@@ -21,7 +21,7 @@ import {
 import { type TComboboxInputElement, KEYS } from 'platejs'
 import type { PlateEditor, PlateElementProps } from 'platejs/react'
 import { PlateElement } from 'platejs/react'
-import * as React from 'react'
+import type * as React from 'react'
 
 import {
   insertBlock,

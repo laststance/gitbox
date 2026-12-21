@@ -11,7 +11,7 @@ import {
   type RenderNodeWrapper,
   useReadOnly,
 } from 'platejs/react'
-import React from 'react'
+import type React from 'react'
 
 import { Checkbox } from '@/components/ui/checkbox'
 import { cn } from '@/lib/utils'

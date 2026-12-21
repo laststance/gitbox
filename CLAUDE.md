@@ -607,7 +607,7 @@ A label on the theme tint (`bg-primary/10`) keeps the text color of the surface 
 | `Z`             | Undo            |
 | `?`             | Help            |
 
-`Z` does nothing while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, or while the sidebar lies over the page below 768px (`isOverlayOpen`, `src/lib/utils/is-overlay-open.ts`): a key typed there belongs to that layer, and a Radix Select lets it travel on to the window. The function knows a Radix layer by its role, the covered page by its `inert` attribute, and a layer the app builds by hand by `data-overlay`. A new layer that is built by hand carries that attribute on an element that is on the page only while the layer is open.
+`Z` does nothing while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, or while the sidebar lies over the page below 768px (`isOverlayOpen`, `src/lib/utils/is-overlay-open.ts`): a key typed there belongs to that layer, and a Radix Select lets it travel on to the window. The function knows a Radix layer by its role, the covered page by `main[inert]`, and a layer the app builds by hand by `data-overlay`. A card that Framer Motion marks `inert` while it animates out of a column is not that page. A new layer that is built by hand carries that attribute on an element that is on the page only while the layer is open.
 
 Escape belongs to the topmost layer as well. Radix prevents the default of an Escape that closed one of its layers (a list of options, a menu, a tooltip that is on screen), in a capture listener on the document, so an `onKeyDown` handler of React sees `e.defaultPrevented`; an `onKeyDownCapture` handler runs before that listener and does not. The Add Repositories panel returns from its Escape branch then (`handleKeyDown` of `AddRepositoryCombobox`): its list of organizations is drawn in a portal, React hands the keys of that list up to the panel all the same, and without the check one Escape closed the list and the picker with it. The sidebar that lies over the page asks where the key came from instead (`isInAnotherLayer` in `Sidebar`). A new handler that closes something on Escape should do one of the two.
 
@@ -665,3 +665,11 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

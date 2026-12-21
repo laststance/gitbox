@@ -2,7 +2,7 @@
 
 import { ExternalLink, Menu, X, Columns3 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, { memo, useState } from 'react'
+import { memo, useState } from 'react'
 
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { Button } from '@/components/ui/button'

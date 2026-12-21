@@ -129,9 +129,9 @@ export default withSentryConfig(nextConfig, {
 
   // Route browser requests to Sentry through this app's own domain to circumvent ad-blockers.
   // This can increase your server load as well as your hosting bill.
-  // The option makes the browser SDK post to this route and adds a rewrite to Sentry's ingest host. That rewrite is
-  // never reached: src/proxy.ts answers every request on the route first and forwards reports itself, to this app's
-  // own Sentry project only and without the Cookie header, for signed-out pages too.
+  // The option makes the browser SDK post to this route. src/proxy.ts answers every request
+  // on the route and forwards reports itself, to this app's own Sentry project only and
+  // without the Cookie header, for signed-out pages too.
   tunnelRoute: SENTRY_TUNNEL_ROUTE,
 
   webpack: {

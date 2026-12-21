@@ -10,7 +10,8 @@
 
 import * as LabelPrimitive from '@radix-ui/react-label'
 import { cva, type VariantProps } from 'class-variance-authority'
-import React, { memo, type Ref } from 'react'
+import type React from 'react'
+import { memo, type Ref } from 'react'
 
 import { cn } from '@/lib/utils'
 

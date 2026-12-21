@@ -8,7 +8,8 @@ import {
   HelpCircle,
   MoreHorizontal,
 } from 'lucide-react'
-import React, { useEffect, useState, memo } from 'react'
+import type React from 'react'
+import { useEffect, useState, memo } from 'react'
 
 import {
   Dialog,
