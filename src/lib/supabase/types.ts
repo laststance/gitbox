@@ -84,6 +84,12 @@ export type Database = {
           repo_owner: string
           updated_at: string | null
           user_id: string
+          v1_approved_at: string | null
+          v1_definition: string | null
+          v1_done_at: string | null
+          v1_proof_url: string | null
+          v1_release_url: string | null
+          v1_steps: NonNullable<Json>
         }
         Insert: {
           comment?: string | null
@@ -98,6 +104,12 @@ export type Database = {
           repo_owner: string
           updated_at?: string | null
           user_id?: string
+          v1_approved_at?: string | null
+          v1_definition?: string | null
+          v1_done_at?: string | null
+          v1_proof_url?: string | null
+          v1_release_url?: string | null
+          v1_steps?: NonNullable<Json>
         }
         Update: {
           comment?: string | null
@@ -112,6 +124,12 @@ export type Database = {
           repo_owner?: string
           updated_at?: string | null
           user_id?: string
+          v1_approved_at?: string | null
+          v1_definition?: string | null
+          v1_done_at?: string | null
+          v1_proof_url?: string | null
+          v1_release_url?: string | null
+          v1_steps?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -336,6 +354,12 @@ export type Database = {
           repo_owner: string
           updated_at: string | null
           user_id: string
+          v1_approved_at: string | null
+          v1_definition: string | null
+          v1_done_at: string | null
+          v1_proof_url: string | null
+          v1_release_url: string | null
+          v1_steps: NonNullable<Json>
         }
         SetofOptions: {
           from: 'repocard'
