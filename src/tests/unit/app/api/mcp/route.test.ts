@@ -43,6 +43,8 @@ vi.mock('mcp-handler', () => ({
 
 vi.mock('@/lib/mcp/tools', () => ({ registerGitboxTools: vi.fn() }))
 
+vi.mock('@/lib/mcp/v1-tools', () => ({ registerV1Tools: vi.fn() }))
+
 vi.mock('@/lib/supabase/server', () => ({ createAdminClient: vi.fn() }))
 
 // The cookie token must never be consulted on this route — the spy makes a

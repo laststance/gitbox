@@ -1,23 +1,28 @@
 /**
  * GitBox MCP tools
  *
- * The seven tools `/api/mcp` exposes, run as the configured owner
- * (`GITBOX_MCP_OWNER_ID`) on the service-role client. RLS does not apply to
- * that client, so every query re-applies the owner filter in code — the same
- * invariants the server actions enforce.
+ * The tools of `/api/mcp` for boards, cards and project memory, run as the
+ * configured owner (`GITBOX_MCP_OWNER_ID`) on the service-role client. RLS
+ * does not apply to that client, so every query re-applies the owner filter
+ * in code — the same invariants the server actions enforce. The tools for the
+ * v1 plan of a repository are in `v1-tools.ts`.
  *
  * Write tools reuse the action cores and invariants
- * ({@link addRepositoriesToBoardCore}, the version-checked `projectinfo`
- * merge) rather than duplicating action logic, so the MCP path cannot
- * drift from what the UI does.
+ * ({@link addRepositoriesToBoardCore}, {@link moveCardToBoardCore}, the
+ * version-checked `projectinfo` merge) rather than duplicating action logic,
+ * so the MCP path cannot drift from what the UI does.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
+import { toV1Plan } from '@/lib/actions/mappers'
 import {
+  MEMORY_WRITE_MAX_ATTEMPTS,
   normalizeLinks,
+  updateMemoryIfUnchanged,
+  type MemoryVersion,
   type ProjectLink,
 } from '@/lib/actions/project-info-core'
 import {
@@ -25,16 +30,25 @@ import {
   lookupRepoPlacements,
   type BoardPlacement,
 } from '@/lib/actions/repo-card-duplicates'
-import { addRepositoriesToBoardCore } from '@/lib/actions/repo-cards-core'
+import {
+  addRepositoriesToBoardCore,
+  moveCardToBoardCore,
+} from '@/lib/actions/repo-cards-core'
 import { ActionUserError } from '@/lib/actions/types'
+import {
+  COLUMN_OF_CARD_RELATION,
+  V1_PLAN_COLUMNS,
+} from '@/lib/constants/board-bundle'
 import { LINK_TYPE_PRESETS } from '@/lib/constants/link-presets'
 import { GITHUB_NAME_SEGMENT } from '@/lib/constants/regex'
+import type { V1Plan } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 import { logSecurityEvent } from '@/lib/security-events'
 import type { Database } from '@/lib/supabase/types'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import { projectLinkUrlSchema } from '@/lib/validations/project-info'
 
+import { describeV1Plan } from './describe-v1-plan'
 import { mcpError, type McpErrorEnvelope } from './errors'
 
 /**
@@ -65,16 +79,38 @@ interface BoardRow {
 }
 
 /**
+ * The rows a name-or-id query means: the one with that exact id, else every
+ * row with that name in any letter case.
+ *
+ * An exact id wins over any name: a row may legitimately be named like
+ * another row's UUID, and its own id still has to select it. Shared by
+ * {@link resolveBoard} and `move_card`, so boards and columns are found by
+ * the same rule.
+ *
+ * @param rows - The boards of the owner, or the columns of one board.
+ * @param query - Name (any case) or id.
+ * @returns No row, the one that is meant, or every row that shares the name.
+ * @example
+ * matchNameOrId([{ id: '1', name: 'Work' }], 'work') // => [{ id: '1', name: 'Work' }]
+ */
+function matchNameOrId<Row extends { id: string; name: string }>(
+  rows: Row[],
+  query: string,
+): Row[] {
+  const wanted = query.trim()
+  const byId = rows.find((row) => row.id === wanted)
+  if (byId) return [byId]
+  return rows.filter((row) => row.name.toLowerCase() === wanted.toLowerCase())
+}
+
+/**
  * Find the one board of the owner a name-or-id query means.
  *
- * An exact `id` match wins first, then matching falls back to a
- * case-insensitive `name` match (what `ilike` would do): a board named like
- * another board's UUID is still selectable by its real id. The owner's
- * whole board list is loaded once — boards are few — so `availableBoards`
- * comes for free on a miss.
+ * The owner's whole board list is loaded once — boards are few — so
+ * `availableBoards` comes for free on a miss.
  *
- * Called by `add_repository_to_board` and `list_columns`. Never picks
- * silently between same-named boards: `ambiguous` returns the candidates.
+ * Called through {@link requireBoard}. Never picks silently between
+ * same-named boards: `ambiguous` returns the candidates.
  *
  * @param supabase - Service-role client.
  * @param ownerId - The user the boards must belong to.
@@ -103,22 +139,11 @@ export async function resolveBoard(
 
   if (error || !boards) return { status: 'error' }
 
-  // An exact id wins over any name: a board may legitimately be named like
-  // another board's UUID, and its own id still has to select it.
-  const byId = boards.find((board) => board.id === boardQuery.trim())
-  if (byId) return { status: 'resolved', board: byId }
-
-  const query = boardQuery.trim().toLowerCase()
-  const matches = boards.filter((board) => board.name.toLowerCase() === query)
-
-  if (matches.length === 0) {
-    return { status: 'notFound', availableBoards: boards }
-  }
+  const matches = matchNameOrId(boards, boardQuery)
   const [board] = matches
-  if (matches.length === 1 && board) {
-    return { status: 'resolved', board }
-  }
-  return { status: 'ambiguous', matches }
+  if (!board) return { status: 'notFound', availableBoards: boards }
+  if (matches.length > 1) return { status: 'ambiguous', matches }
+  return { status: 'resolved', board }
 }
 
 /**
@@ -150,7 +175,15 @@ export function mergeLinksByUrl(
   return merged
 }
 
-function parseRepo(
+/**
+ * Splits the `repo` argument of a tool.
+ *
+ * @param repo - What the agent sent, meant to be `owner/name`.
+ * @returns The two parts, or the INVALID_REPO envelope.
+ * @example
+ * parseRepo('laststance/gitbox') // => { owner: 'laststance', name: 'gitbox' }
+ */
+export function parseRepo(
   repo: string,
 ): { owner: string; name: string } | McpErrorEnvelope {
   const parts = repo.split('/')
@@ -170,8 +203,39 @@ function parseRepo(
   return { owner, name }
 }
 
+/** Find the board a tool was asked for, or the envelope that says why not. */
+async function requireBoard(
+  ctx: McpToolContext,
+  boardQuery: string,
+): Promise<
+  | { board: BoardRow; error?: undefined }
+  | { board?: undefined; error: McpErrorEnvelope }
+> {
+  const resolved = await resolveBoard(ctx.supabase, ctx.ownerId, boardQuery)
+  if (resolved.status === 'error') {
+    return { error: mcpError('INTERNAL', 'Failed to list boards') }
+  }
+  if (resolved.status === 'notFound') {
+    return {
+      error: mcpError('BOARD_NOT_FOUND', `No board named "${boardQuery}"`, {
+        availableBoards: resolved.availableBoards,
+      }),
+    }
+  }
+  if (resolved.status === 'ambiguous') {
+    return {
+      error: mcpError(
+        'AMBIGUOUS_BOARD',
+        `Several boards match "${boardQuery}" — pass the board id instead`,
+        { matches: resolved.matches },
+      ),
+    }
+  }
+  return { board: resolved.board }
+}
+
 /** Find the owner's placement of `owner/name`, or the CARD_NOT_FOUND envelope. */
-async function requirePlacement(
+export async function requirePlacement(
   ctx: McpToolContext,
   owner: string,
   name: string,
@@ -214,6 +278,9 @@ async function readCardProjectInfo(
       comment: string
       links: ProjectLink[]
       updatedAt: string | null
+      v1: V1Plan | null
+      /** The column the card sits in. */
+      column: { id: string; name: string }
     }
   | McpErrorEnvelope
 > {
@@ -223,7 +290,7 @@ async function readCardProjectInfo(
   const { data: card, error } = await ctx.supabase
     .from('repocard')
     .select(
-      'repo_owner, repo_name, github_repo_id, projectinfo(id, note, comment, links, updated_at)',
+      `repo_owner, repo_name, github_repo_id, ${COLUMN_OF_CARD_RELATION}(id, name), projectinfo(id, note, comment, links, updated_at, ${V1_PLAN_COLUMNS})`,
     )
     .eq('id', cardId)
     .single()
@@ -232,13 +299,7 @@ async function readCardProjectInfo(
     return mcpError('INTERNAL', 'Failed to read project info')
   }
 
-  const projectInfo = card.projectinfo as {
-    id?: string | null
-    note?: string | null
-    comment?: string | null
-    links?: unknown
-    updated_at?: string | null
-  } | null
+  const projectInfo = card.projectinfo
 
   return {
     repository: {
@@ -251,6 +312,8 @@ async function readCardProjectInfo(
     comment: projectInfo?.comment || '',
     links: normalizeLinks(projectInfo?.links),
     updatedAt: projectInfo?.updated_at ?? null,
+    v1: toV1Plan(projectInfo),
+    column: card.statuslist,
   }
 }
 
@@ -292,32 +355,18 @@ export async function listColumns(
   ctx: McpToolContext,
   args: { board: string },
 ): Promise<McpToolResult> {
-  const resolved = await resolveBoard(ctx.supabase, ctx.ownerId, args.board)
-  if (resolved.status === 'error') {
-    return mcpError('INTERNAL', 'Failed to list boards')
-  }
-  if (resolved.status === 'notFound') {
-    return mcpError('BOARD_NOT_FOUND', `No board named "${args.board}"`, {
-      availableBoards: resolved.availableBoards,
-    })
-  }
-  if (resolved.status === 'ambiguous') {
-    return mcpError(
-      'AMBIGUOUS_BOARD',
-      `Several boards match "${args.board}" — pass the board id instead`,
-      { matches: resolved.matches },
-    )
-  }
+  const { board, error: boardError } = await requireBoard(ctx, args.board)
+  if (boardError) return boardError
 
   const { data: columns, error } = await ctx.supabase
     .from('statuslist')
     .select('id, name, color, grid_row, grid_col')
-    .eq('board_id', resolved.board.id)
+    .eq('board_id', board.id)
     .order('grid_row', { ascending: true })
     .order('grid_col', { ascending: true })
 
   if (error) return mcpError('INTERNAL', 'Failed to list columns')
-  return { ok: true, board: resolved.board, columns: columns ?? [] }
+  return { ok: true, board, columns: columns ?? [] }
 }
 
 /**
@@ -372,12 +421,15 @@ export async function listLinkPresets(
 }
 
 /**
- * `get_project_info` — the note, comment and links of a repository's memory.
+ * `get_project_info` — what is saved for a repository (note, comment, links
+ * and v1 plan) and where its card sits.
  *
  * @param ctx - Per-request MCP context.
  * @param args.repo - `owner/name`.
- * @returns `{ ok: true, repo, note, comment, links, updatedAt }` or
- *   CARD_NOT_FOUND when the repository sits on no board.
+ * @returns `{ ok: true, repo, cardId, boardId, boardName, columnId,
+ *   columnName, note, comment, links, updatedAt, v1 }` or CARD_NOT_FOUND when
+ *   the repository sits on no board. `v1` is `null` without a plan, else what
+ *   {@link describeV1Plan} answers.
  * @example
  * // tools/call params: { name: 'get_project_info', arguments: { repo: 'laststance/gitbox' } }
  * await getProjectInfo(ctx, { repo: 'laststance/gitbox' })
@@ -401,11 +453,131 @@ export async function getProjectInfo(
     cardId: found.placement.cardId,
     boardId: found.placement.boardId,
     boardName: found.placement.boardName,
+    columnId: info.column.id,
+    columnName: info.column.name,
     note: info.note,
     comment: info.comment,
     links: info.links,
     updatedAt: info.updatedAt,
+    v1: describeV1Plan(info.v1),
   }
+}
+
+/**
+ * `move_card` — put a repository's card at the end of a column.
+ *
+ * On the card's own board, or on the one `board` names. The move is
+ * {@link moveCardToBoardCore}, the one the Move to Another Board dialog runs.
+ * A card that already is in the column stays where it is: the database
+ * function always takes the last place, so a repeated call would undo the
+ * order the owner gave the column since.
+ *
+ * @param ctx - Per-request MCP context.
+ * @param args.repo - `owner/name`.
+ * @param args.column - Column name (any case) or id, on the target board.
+ * @param args.board - Optional board name (any case) or id.
+ * @returns `{ ok: true, repo, cardId, moved, boardId, boardName, columnId,
+ *   columnName }` or the refusal envelope.
+ * @example
+ * // tools/call params: { name: 'move_card', arguments: { repo: 'laststance/gitbox', column: 'Done' } }
+ * await moveCard(ctx, { repo: 'laststance/gitbox', column: 'Done' })
+ */
+export async function moveCard(
+  ctx: McpToolContext,
+  args: { repo: string; column: string; board?: string },
+): Promise<McpToolResult> {
+  const rateLimit = checkRateLimit('boardCrud', ctx.ownerId)
+  if (!rateLimit.allowed) {
+    return mcpError(
+      'RATE_LIMITED',
+      rateLimit.error ?? 'Too many card move requests',
+    )
+  }
+
+  const parsed = parseRepo(args.repo)
+  if ('ok' in parsed) return parsed
+
+  const found = await requirePlacement(ctx, parsed.owner, parsed.name)
+  if (found.error) return found.error
+  const { cardId, boardId, boardName } = found.placement
+
+  const target =
+    args.board === undefined
+      ? { board: { id: boardId, name: boardName } }
+      : await requireBoard(ctx, args.board)
+  if (target.error) return target.error
+  const { board } = target
+
+  const [columnsOfBoard, card] = await Promise.all([
+    ctx.supabase
+      .from('statuslist')
+      .select('id, name')
+      .eq('board_id', board.id)
+      .order('grid_row', { ascending: true })
+      .order('grid_col', { ascending: true }),
+    ctx.supabase
+      .from('repocard')
+      .select('status_id')
+      .eq('id', cardId)
+      .maybeSingle(),
+  ])
+  if (columnsOfBoard.error || card.error) {
+    return mcpError('INTERNAL', 'Failed to read the columns of the board')
+  }
+
+  const matches = matchNameOrId(columnsOfBoard.data, args.column)
+  const [column] = matches
+  if (!column) {
+    return mcpError(
+      'COLUMN_NOT_FOUND',
+      `No column named "${args.column}" on board "${board.name}"`,
+      { availableColumns: columnsOfBoard.data },
+    )
+  }
+  if (matches.length > 1) {
+    return mcpError(
+      'AMBIGUOUS_COLUMN',
+      `Several columns of board "${board.name}" match "${args.column}" — pass the column id instead`,
+      { matches },
+    )
+  }
+
+  const place = {
+    boardId: board.id,
+    boardName: board.name,
+    columnId: column.id,
+    columnName: column.name,
+  }
+  if (card.data?.status_id === column.id) {
+    return { ok: true, repo: args.repo, cardId, moved: false, ...place }
+  }
+
+  try {
+    await moveCardToBoardCore({
+      supabase: ctx.supabase,
+      ownerId: ctx.ownerId,
+      cardId,
+      targetBoardId: board.id,
+      targetStatusId: column.id,
+    })
+  } catch (error) {
+    // No answer from the database: the one failure where the card may stand
+    // in the new column. The core has reported the cause.
+    if (
+      error instanceof ActionUserError &&
+      error.errorCode === 'MOVE_UNCONFIRMED'
+    ) {
+      return mcpError(
+        'OPERATION_FAILED',
+        'Could not confirm that the card was moved',
+        {
+          hint: 'call get_project_info to see the column of the card; calling move_card again is harmless',
+        },
+      )
+    }
+    return mcpError('OPERATION_FAILED', 'Failed to move the card')
+  }
+  return { ok: true, repo: args.repo, cardId, moved: true, ...place }
 }
 
 /**
@@ -440,29 +612,15 @@ export async function addRepositoryToBoard(
   const parsed = parseRepo(args.repo)
   if ('ok' in parsed) return parsed
 
-  const resolved = await resolveBoard(ctx.supabase, ctx.ownerId, args.board)
-  if (resolved.status === 'error') {
-    return mcpError('INTERNAL', 'Failed to list boards')
-  }
-  if (resolved.status === 'notFound') {
-    return mcpError('BOARD_NOT_FOUND', `No board named "${args.board}"`, {
-      availableBoards: resolved.availableBoards,
-    })
-  }
-  if (resolved.status === 'ambiguous') {
-    return mcpError(
-      'AMBIGUOUS_BOARD',
-      `Several boards match "${args.board}" — pass the board id instead`,
-      { matches: resolved.matches },
-    )
-  }
+  const { board, error: boardError } = await requireBoard(ctx, args.board)
+  if (boardError) return boardError
 
   try {
     const result = await addRepositoriesToBoardCore({
       supabase: ctx.supabase,
       userId: ctx.ownerId,
       githubToken: ctx.githubToken,
-      boardId: resolved.board.id,
+      boardId: board.id,
       // The route's maxDuration is 30s — stop dispatching backfill GitHub
       // calls past this budget (in-flight ones finish; the rest sort first
       // on the next call): 5s dispatching + up to 10s for one in-flight
@@ -476,7 +634,7 @@ export async function addRepositoryToBoard(
     })
     return {
       ok: true,
-      board: resolved.board,
+      board,
       addedCount: result.addedCount,
       cards: result.cards.map((card) => ({
         id: card.id,
@@ -499,15 +657,9 @@ export async function addRepositoryToBoard(
   }
 }
 
-/** How many read-merge-write rounds `add_project_links` runs before CONFLICT. */
-const LINK_MERGE_MAX_ATTEMPTS = 3
-
 /** The version a `links` merge of `add_project_links` writes against. */
-interface MemoryLinkSnapshot {
-  id: string
+interface MemoryLinkSnapshot extends MemoryVersion {
   links: ProjectLink[]
-  /** `projectinfo.updated_at` — bumped by a trigger on every write. */
-  updatedAt: string | null
 }
 
 /**
@@ -717,29 +869,20 @@ export async function addProjectLinks(
     }
   }
 
-  for (let attempt = 0; attempt < LINK_MERGE_MAX_ATTEMPTS; attempt++) {
+  for (let attempt = 0; attempt < MEMORY_WRITE_MAX_ATTEMPTS; attempt++) {
     const merged = mergeLinksByUrl(snapshot.links, args.links)
-    const update = ctx.supabase
-      .from('projectinfo')
+    const { written, error } = await updateMemoryIfUnchanged(
+      ctx.supabase,
+      ctx.ownerId,
+      snapshot,
       // Plain literals so `links` satisfies the `Json` column type
-      .update({
-        links: merged.map((link) => ({ type: link.type, url: link.url })),
-      })
-      .eq('id', snapshot.id)
-      .eq('user_id', ctx.ownerId)
-    // `eq` cannot filter on null — `is` is the null-safe version check.
-    // `updated_at` is bumped by a trigger on every write, so a concurrent
-    // write leaves this update unmatched.
-    const { data: writtenRows, error } = await (
-      snapshot.updatedAt === null
-        ? update.is('updated_at', null)
-        : update.eq('updated_at', snapshot.updatedAt)
-    ).select('id')
+      { links: merged.map((link) => ({ type: link.type, url: link.url })) },
+    )
 
     if (error) {
       return mcpError('OPERATION_FAILED', 'Failed to write project links')
     }
-    if (writtenRows && writtenRows.length > 0) {
+    if (written) {
       return {
         ok: true,
         repo: args.repo,
@@ -764,7 +907,8 @@ export async function addProjectLinks(
 // Registration
 // ========================================
 
-const repoInput = z
+/** The `repo` argument every tool about one repository takes. */
+export const repoInput = z
   .string()
   .describe('GitHub repository as "owner/name", e.g. "laststance/gitbox"')
 
@@ -783,7 +927,7 @@ export const addRepositoryToBoardInputSchema = z.object({
 })
 
 /** Audit every invocation, then shape the CallToolResult. */
-async function runTool(
+export async function runTool(
   ctx: McpToolContext,
   tool: string,
   run: () => Promise<McpToolResult>,
@@ -814,11 +958,11 @@ async function runTool(
 }
 
 /**
- * Register the seven GitBox tools on an MCP server instance.
+ * Register the tools for boards, cards and project memory on an MCP server.
  *
  * Called once per request by the `createMcpHandler` initializer in
  * `src/app/api/mcp/route.ts` (the transport is stateless, so each request
- * gets a fresh server).
+ * gets a fresh server), next to {@link registerV1Tools}.
  *
  * @param server - The fresh {@link McpServer} for this request.
  * @param ctx - Per-request MCP context (owner-scoped service client).
@@ -882,7 +1026,7 @@ export function registerGitboxTools(
     {
       title: 'Get project info',
       description:
-        'Read the note, comment and links saved for a repository (project memory). repo is "owner/name".',
+        'Read what is saved for a repository (project memory): note, comment, links and its v1 plan with state and stepsLeft (v1 is null without a plan). Also answers the board and the column of its card. repo is "owner/name".',
       inputSchema: z.object({ repo: repoInput }),
     },
     async (args) =>
@@ -916,5 +1060,20 @@ export function registerGitboxTools(
     },
     async (args) =>
       runTool(ctx, 'add_project_links', async () => addProjectLinks(ctx, args)),
+  )
+
+  server.registerTool(
+    'move_card',
+    {
+      title: 'Move card',
+      description:
+        "Move a repository's card to the end of a column. column is a column name (any case) or id — see list_columns. The card stays on its board unless board, a board name (any case) or id, names another. A card that already is in that column keeps its place (moved: false).",
+      inputSchema: z.object({
+        repo: repoInput,
+        column: z.string().min(1),
+        board: z.string().min(1).optional(),
+      }),
+    },
+    async (args) => runTool(ctx, 'move_card', async () => moveCard(ctx, args)),
   )
 }

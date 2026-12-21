@@ -160,6 +160,55 @@ export interface RepoCardMeta {
 }
 
 // ========================================
+// V1 Plan Domain Model
+// ========================================
+
+/**
+ * One step of a {@link V1Plan}. Its text names the command that passes or the
+ * file that exists when it is done.
+ *
+ * @example
+ * { text: 'README.md shows the install command', done: false }
+ */
+export interface V1Step {
+  /** What to do. No two steps of a plan share a text, so it names the step. */
+  text: string
+  /** Whether the step is done on the default branch. */
+  done: boolean
+}
+
+/**
+ * When a repository is finished: one sentence and what is left until then.
+ * Kept in the `v1_*` columns of `projectinfo`, so it belongs to the
+ * repository and stays when the card goes. An agent writes it through MCP,
+ * the owner approves it. {@link readV1State} tells how far it is.
+ *
+ * @example
+ * {
+ *   definition: 'A React app keeps its state in the URL.',
+ *   steps: [{ text: 'README.md shows the install command', done: false }],
+ *   proofUrl: null,
+ *   releaseUrl: null,
+ *   approvedAt: '2026-12-26T09:00:00+00:00',
+ *   doneAt: null,
+ * }
+ */
+export interface V1Plan {
+  /** The v1 definition: what a user can do when the repository is v1. */
+  definition: string
+  /** What is left until v1, three steps at most. */
+  steps: V1Step[]
+  /** CI run that built and tested the default branch. A plan without steps has one. */
+  proofUrl: string | null
+  /** The closing release, saved when an agent marks the plan done. */
+  releaseUrl: string | null
+  /** When the owner approved. `null` while the plan is a draft. */
+  approvedAt: ISOTimestamp | null
+  /** When the repository was marked v1 done. */
+  doneAt: ISOTimestamp | null
+}
+
+// ========================================
 // Simplified Types for Redux (Immer compatibility)
 // ========================================
 

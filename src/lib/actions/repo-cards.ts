@@ -17,18 +17,16 @@ import {
   withAuthResultRateLimit,
 } from '@/lib/actions/auth-guard'
 import type { GitHubRepository } from '@/lib/actions/github'
-import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
-import { MOVE_UNCONFIRMED_MESSAGE } from '@/lib/constants/card-move'
 import { createModuleLogger } from '@/lib/logger'
-import { didDatabaseRefuse } from '@/lib/utils/did-database-refuse'
 import { readEveryRow } from '@/lib/utils/read-every-row'
 
 import type { SkippedRepository } from './repo-card-duplicates'
 import {
   addRepositoriesToBoardCore,
+  moveCardToBoardCore,
   type CreatedRepoCard,
 } from './repo-cards-core'
-import { ActionUserError, type ActionResult, type BoardOption } from './types'
+import type { ActionResult, BoardOption } from './types'
 
 // The picker's `onRepositoriesAdded` types its cards with this; it lives in
 // `repo-cards-core.ts` so the MCP route can name it too (types are not
@@ -235,81 +233,13 @@ export async function moveCardToBoard(
     return { success: false, error: 'Invalid ID format' }
   }
 
-  return withAuthResultRateLimit('boardCrud', async (supabase, claims) => {
-    // Fetch card with board ownership check
-    const { data: card, error: cardError } = await supabase
-      .from('repocard')
-      .select(`*, ${BOARD_OF_CARD_RELATION}(user_id)`)
-      .eq('id', cardId)
-      .single()
-
-    if (cardError || !card) {
-      throw new Error('Card not found')
-    }
-
-    // Verify ownership via board's user_id
-    const boardData = card.board as { user_id: string } | null
-    if (!boardData || boardData.user_id !== claims.sub) {
-      throw new Error('Unauthorized')
-    }
-
-    // Verify target board exists and user owns it
-    const { data: targetBoard, error: targetBoardError } = await supabase
-      .from('board')
-      .select('id')
-      .eq('id', targetBoardId)
-      .eq('user_id', claims.sub)
-      .single()
-
-    if (targetBoardError || !targetBoard) {
-      throw new Error('Target board not found')
-    }
-
-    // Verify target status belongs to target board
-    const { data: targetStatus, error: targetStatusError } = await supabase
-      .from('statuslist')
-      .select('id')
-      .eq('id', targetStatusId)
-      .eq('board_id', targetBoardId)
-      .single()
-
-    if (targetStatusError || !targetStatus) {
-      throw new Error('Status column does not belong to target board')
-    }
-
-    // No look into the target board for the same repository, and no answer
-    // of its own for a unique violation: a user has one card per repository
-    // (repocard_unique_repo_per_user) and the card stays with its owner, so
-    // the only card of this repository the target board can hold is this one,
-    // already moved by a request whose answer was lost. The function below
-    // moves it again without harm.
-
-    // Atomic move via RPC (calculates next order position)
-    const failure = await supabase
-      .rpc('move_card_to_board', {
-        p_card_id: cardId,
-        p_target_board_id: targetBoardId,
-        p_target_status_id: targetStatusId,
-      })
-      .then(
-        ({ error }) =>
-          error && { cause: error, isRefusal: didDatabaseRefuse(error) },
-        // The client answers with an error and does not throw. If something
-        // throws all the same, the request may be on its way.
-        (thrown: unknown) => ({ cause: thrown, isRefusal: false }),
-      )
-
-    if (failure) {
-      log.error({ error: failure.cause }, 'move_card_to_board RPC error')
-      Sentry.captureException(failure.cause, {
-        extra: { context: 'move_card_to_board RPC', cardId, targetBoardId },
-      })
-      // The function moves the card in one transaction. Only a code of the
-      // database proves that it did not: without one the card may have moved.
-      if (!failure.isRefusal) {
-        throw new ActionUserError(MOVE_UNCONFIRMED_MESSAGE, 'MOVE_UNCONFIRMED')
-      }
-      throw new Error('Failed to move card')
-    }
-  })
+  return withAuthResultRateLimit('boardCrud', async (supabase, claims) =>
+    moveCardToBoardCore({
+      supabase,
+      ownerId: claims.sub,
+      cardId,
+      targetBoardId,
+      targetStatusId,
+    }),
+  )
 }

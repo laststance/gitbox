@@ -16,10 +16,14 @@ import type {
   RepoCardDomain,
   RepoCardMeta,
   StatusListDomain,
+  V1Plan,
 } from '@/lib/models/domain'
 import type { Board, CommentColor, Tables } from '@/lib/supabase/types'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
-import { DEFAULT_COMMENT_COLOR } from '@/lib/validations/project-info'
+import {
+  DEFAULT_COMMENT_COLOR,
+  storedV1StepsSchema,
+} from '@/lib/validations/project-info'
 
 import type { CommentData } from './project-info-core'
 
@@ -201,5 +205,43 @@ export function toCommentData(
   return {
     comment: projectInfo.comment || '',
     color: (projectInfo.comment_color as CommentColor) || DEFAULT_COMMENT_COLOR,
+  }
+}
+
+/**
+ * Turn the `v1_*` columns of a repository's memory into its v1 plan.
+ *
+ * The only place that reads those columns: the MCP tools and the core that
+ * changes a plan both call it.
+ *
+ * @param projectInfo - The row, or `null` when nothing is saved for the
+ *   repository.
+ * @returns The plan, or `null` when the repository has none.
+ * @throws When `v1_steps` is not a list of steps, which the table refuses to
+ *   store (`projectinfo_v1_steps_shape`).
+ * @example
+ * toV1Plan({ v1_definition: 'A user can sign in.', v1_steps: [], ... })
+ * // => { definition: 'A user can sign in.', steps: [], ... }
+ * toV1Plan({ v1_definition: null, ... }) // => null
+ */
+export function toV1Plan(
+  projectInfo: Pick<
+    Tables<'projectinfo'>,
+    | 'v1_definition'
+    | 'v1_steps'
+    | 'v1_proof_url'
+    | 'v1_release_url'
+    | 'v1_approved_at'
+    | 'v1_done_at'
+  > | null,
+): V1Plan | null {
+  if (!projectInfo?.v1_definition) return null
+  return {
+    definition: projectInfo.v1_definition,
+    steps: storedV1StepsSchema.parse(projectInfo.v1_steps),
+    proofUrl: projectInfo.v1_proof_url,
+    releaseUrl: projectInfo.v1_release_url,
+    approvedAt: projectInfo.v1_approved_at,
+    doneAt: projectInfo.v1_done_at,
   }
 }

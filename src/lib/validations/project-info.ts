@@ -177,6 +177,84 @@ export type ProjectLinkInput = z.infer<typeof projectLinkSchema>
 export const projectLinksArraySchema = z.array(projectLinkSchema)
 
 // ========================================
+// V1 Plan Schemas
+// ========================================
+
+/**
+ * Schema for the v1 definition of a repository: one sentence, stored trimmed.
+ *
+ * @example
+ * v1DefinitionSchema.safeParse(' A user can sign in. ') // => { success: true, data: 'A user can sign in.' }
+ * v1DefinitionSchema.safeParse('   ')                   // => { success: false }
+ */
+export const v1DefinitionSchema = z
+  .string()
+  .trim()
+  .min(1, 'The v1 definition is empty')
+  .max(
+    V1_DEFINITION_MAX_LENGTH,
+    `The v1 definition must be ${V1_DEFINITION_MAX_LENGTH} characters or less`,
+  )
+
+/**
+ * Schema for the texts of the steps an agent writes, stored trimmed. More
+ * than three steps means the v1 definition is too big. A step is addressed by
+ * its text, so two steps cannot share one.
+ *
+ * @example
+ * v1StepTextsSchema.safeParse(['README.md exists'])                     // => { success: true }
+ * v1StepTextsSchema.safeParse(['README.md exists', 'README.md exists']) // => { success: false }
+ */
+export const v1StepTextsSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1, 'A step is empty')
+      .max(
+        V1_STEP_MAX_LENGTH,
+        `A step must be ${V1_STEP_MAX_LENGTH} characters or less`,
+      ),
+  )
+  .max(
+    V1_STEPS_MAX,
+    `A v1 plan has ${V1_STEPS_MAX} steps at most: write a smaller v1 definition`,
+  )
+  .refine((texts) => new Set(texts).size === texts.length, {
+    message: 'Two steps have the same text',
+  })
+
+/**
+ * Schema for the steps as `projectinfo.v1_steps` holds them.
+ *
+ * @example
+ * storedV1StepsSchema.parse([{ text: 'README.md exists', done: false }])
+ */
+export const storedV1StepsSchema = z.array(
+  z.object({ text: z.string(), done: z.boolean() }),
+)
+
+/**
+ * Schema for the proof link and the release link of a v1 plan. The card
+ * prints both as the address of a link, so only `https` passes.
+ * {@link projectLinkUrlSchema} also accepts `http` and an empty string.
+ *
+ * @example
+ * v1LinkSchema.safeParse('https://github.com/laststance/gitbox/actions/runs/1') // => { success: true }
+ * v1LinkSchema.safeParse('http://example.com')                                  // => { success: false }
+ */
+export const v1LinkSchema = z
+  .string()
+  .trim()
+  .max(
+    V1_LINK_MAX_LENGTH,
+    `The link must be ${V1_LINK_MAX_LENGTH} characters or less`,
+  )
+  .refine((link) => /^https:\/\/./.test(link) && URL.canParse(link), {
+    message: 'The link must be an https:// address',
+  })
+
+// ========================================
 // Legacy Links Format (backward compatibility)
 // ========================================
 
