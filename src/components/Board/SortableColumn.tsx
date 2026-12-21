@@ -6,7 +6,12 @@ import type React from 'react'
 import { memo } from 'react'
 
 import type { CommentData } from '@/lib/actions/project-info'
-import type { StatusListDomain, RepoCardForRedux } from '@/lib/models/domain'
+import type {
+  StatusListDomain,
+  RepoCardForRedux,
+  V1Plan,
+  V1PlanAction,
+} from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
 import type { CardDisplaySettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
@@ -37,6 +42,12 @@ interface SortableColumnProps {
   onCommentColorChange?: (cardId: RepoCardId, color: CommentColor) => void
   /** Callback when comment is deleted */
   onCommentDelete?: (cardId: RepoCardId) => void
+  /** Map of cardId → v1 plan of its repository, `null` without one */
+  v1Plans?: Record<string, V1Plan | null>
+  /** Cards whose v1 plan has a change on its way */
+  pendingV1PlanCardIds?: ReadonlySet<string>
+  /** Callback when the v1 plan of a card is changed on it */
+  onV1PlanAction?: (cardId: RepoCardId, action: V1PlanAction) => void
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void
@@ -77,6 +88,9 @@ export const SortableColumn = memo<SortableColumnProps>(
     onCommentChange,
     onCommentColorChange,
     onCommentDelete,
+    v1Plans,
+    pendingV1PlanCardIds,
+    onV1PlanAction,
     onEditStatus,
     onDeleteStatus,
     onAddCard,
@@ -126,6 +140,9 @@ export const SortableColumn = memo<SortableColumnProps>(
             onCommentChange={onCommentChange}
             onCommentColorChange={onCommentColorChange}
             onCommentDelete={onCommentDelete}
+            v1Plans={v1Plans}
+            pendingV1PlanCardIds={pendingV1PlanCardIds}
+            onV1PlanAction={onV1PlanAction}
             onEditStatus={onEditStatus}
             onDeleteStatus={onDeleteStatus}
             onAddCard={onAddCard}

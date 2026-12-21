@@ -12,9 +12,14 @@ import {
   useKanbanDnD,
 } from '@/hooks/board/useKanbanDnD'
 import { useKanbanUndo } from '@/hooks/board/useKanbanUndo'
+import { useV1PlanState } from '@/hooks/board/useV1PlanState'
 import { useMounted } from '@/hooks/use-mounted'
 import type { CommentData } from '@/lib/actions/project-info'
-import type { StatusListDomain, RepoCardForRedux } from '@/lib/models/domain'
+import type {
+  StatusListDomain,
+  RepoCardForRedux,
+  V1Plan,
+} from '@/lib/models/domain'
 import {
   selectStatusLists,
   selectRepoCards,
@@ -37,6 +42,9 @@ import { RestingColumn, SortableColumn } from './SortableColumn'
  */
 const NO_COMMENTS: Record<string, CommentData> = {}
 
+/** The v1 plans of a board rendered without any, one object as above. */
+const NO_V1_PLANS: Record<string, V1Plan | null> = {}
+
 interface KanbanBoardProps {
   boardId?: string
   /**
@@ -50,6 +58,13 @@ interface KanbanBoardProps {
    * applied fetch. Absent until then.
    */
   fetchedComments?: Record<string, CommentData> | null
+  /**
+   * V1 plans fetched by the Server Component, plus those of repositories
+   * added again. Keep the object stable, as {@link initialComments}.
+   */
+  initialV1Plans?: Record<string, V1Plan | null>
+  /** V1 plans of a refetch that was applied, as {@link fetchedComments}. */
+  fetchedV1Plans?: Record<string, V1Plan | null> | null
   /**
    * Columns fetched by the Server Component. Shown until the store holds
    * this board, including on the server and the first client render.
@@ -80,6 +95,8 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     boardId: _boardId = 'default-board',
     initialComments,
     fetchedComments = null,
+    initialV1Plans,
+    fetchedV1Plans = null,
     initialStatusLists,
     initialRepoCards,
     cardDisplaySettings,
@@ -134,6 +151,13 @@ export const KanbanBoard = memo<KanbanBoardProps>(
       fetchedComments,
     })
 
+    // V1 plans: what the owner approves, ticks, closes and clears on a card
+    const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction } =
+      useV1PlanState({
+        initialV1Plans: initialV1Plans ?? NO_V1_PLANS,
+        fetchedV1Plans,
+      })
+
     // Undo hook: history stacks + Z-key shortcut (self-contained)
     const { pushCardHistory, pushColumnHistory } = useKanbanUndo({
       dispatch,
@@ -182,6 +206,9 @@ export const KanbanBoard = memo<KanbanBoardProps>(
         onCommentChange: handleCommentChange,
         onCommentColorChange: handleCommentColorChange,
         onCommentDelete: handleCommentDelete,
+        v1Plans,
+        pendingV1PlanCardIds,
+        onV1PlanAction: handleV1PlanAction,
         onEditStatus,
         onDeleteStatus,
         onAddCard,

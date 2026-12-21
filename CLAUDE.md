@@ -318,7 +318,7 @@ src/lib/actions/
 ├── repo-cards.ts              # RepoCard CRUD + D&D
 ├── repo-cards-core.ts         # Add to a board and move, for the actions and the MCP tools (not 'use server')
 ├── repo-card-duplicates.ts    # One-repo-per-user rules: placement lookup, split, 23505 mapping (not 'use server')
-├── project-info.ts            # Notes, links
+├── project-info.ts            # Notes, links, comments, and the four changes of a v1 plan on a card
 ├── project-info-core.ts       # Project info logic: the browser sends a card id, the row is keyed by user and repository (not 'use server')
 ├── v1-plan-core.ts            # Rules and conditional writes of a repository's v1 plan (not 'use server')
 ├── saved-repository-memories.ts # What is saved for repositories on no board, for the picker's marks (not 'use server')
@@ -357,6 +357,8 @@ Stored in the httpOnly cookie named by `getGitHubTokenCookieName()` in `src/lib/
 A v1 plan says when a repository is finished: a v1 definition (one sentence) and at most three steps. An agent drafts it through MCP, the owner approves it, an agent ticks the steps and marks the repository done with its closing release. `readV1State` (`src/lib/utils/read-v1-state.ts`) turns a plan into `none`, `draft`, `approved`, `ready` or `done`, and everything that needs the state asks it. SPEC.md §3.13 lists who may do what in which state.
 
 `src/lib/actions/v1-plan-core.ts` holds every change. A change is a pure function from the stored plan to the plan to store, or to a refusal; `changeV1Plan` reads the row, asks that function and writes with `updateMemoryIfUnchanged` (`project-info-core.ts`), which updates only while `updated_at` still is what was read. A write that loses to another one reads again and asks again, `MEMORY_WRITE_MAX_ATTEMPTS` times. Add a change as another such function; do not send v1 columns through `writeRepositoryMemory`, whose upsert has no version check. No MCP tool approves: `v1-tools.test.ts` calls every registered tool and fails when one does, or when a new tool is missing from its list.
+
+On a card `V1Block` draws the plan and `Clear v1 Plan` stands in the menu. `useV1PlanState` (`src/hooks/board/useV1PlanState.ts`, called once by `KanbanBoard`) holds the plans of the board, because a card that is dragged to another column is mounted anew, and sends a press inside `trackBoardWrite`. A press carries the plan the card drew: `changeDrawnV1PlanCore` compares it with the stored one before it looks at the rule, so every press on an out-of-date card gets `V1_PLAN_CHANGED`, and the board is fetched again. The browser does not send `updated_at`, which a comment moves too. Nothing is shown before the answer, which brings the plan as stored for the next press to send. `useServerValuesByCard` is the rule comments and plans share for following the server without undoing a change of this tab.
 
 ### ActionResult\<T\> Pattern
 

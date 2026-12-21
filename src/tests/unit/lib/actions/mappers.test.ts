@@ -64,6 +64,23 @@ function makeStatusListRow(
   }
 }
 
+/** Build a valid embedded `projectinfo` row; without a v1 plan by default. */
+function makeProjectInfoRow(
+  overrides: Partial<NonNullable<RepoCardEmbedRow['projectinfo']>>,
+): NonNullable<RepoCardEmbedRow['projectinfo']> {
+  return {
+    comment: null,
+    comment_color: null,
+    v1_definition: null,
+    v1_steps: [],
+    v1_proof_url: null,
+    v1_release_url: null,
+    v1_approved_at: null,
+    v1_done_at: null,
+    ...overrides,
+  }
+}
+
 /** Build a valid embedded `repocard` row (projectinfo defaults to null). */
 function makeRepoCardRow(
   overrides: Partial<RepoCardEmbedRow> = {},
@@ -149,7 +166,10 @@ describe('remapBoardEmbed', () => {
       repocard: [
         makeRepoCardRow({
           id: 'card-1',
-          projectinfo: { comment: 'ship it', comment_color: 'blue' },
+          projectinfo: makeProjectInfoRow({
+            comment: 'ship it',
+            comment_color: 'blue',
+          }),
         }),
       ],
     })
@@ -183,7 +203,10 @@ describe('remapBoardEmbed', () => {
       repocard: [
         makeRepoCardRow({
           id: 'card-1',
-          projectinfo: { comment: 'note', comment_color: null },
+          projectinfo: makeProjectInfoRow({
+            comment: 'note',
+            comment_color: null,
+          }),
         }),
       ],
     })
@@ -204,7 +227,10 @@ describe('remapBoardEmbed', () => {
       repocard: [
         makeRepoCardRow({
           id: 'card-with',
-          projectinfo: { comment: 'has', comment_color: 'green' },
+          projectinfo: makeProjectInfoRow({
+            comment: 'has',
+            comment_color: 'green',
+          }),
         }),
         makeRepoCardRow({ id: 'card-without', projectinfo: null }),
       ],
@@ -217,6 +243,47 @@ describe('remapBoardEmbed', () => {
     expect(bundle.comments).toEqual({
       'card-with': { comment: 'has', color: 'green' },
       'card-without': { comment: '', color: 'primary' },
+    })
+  })
+
+  test('hands each card the v1 plan of its repository, and null where there is none', () => {
+    // Arrange: a plan, project info without a plan, and no project info
+    const row = makeBundleRow({
+      repocard: [
+        makeRepoCardRow({
+          id: 'card-planned',
+          projectinfo: makeProjectInfoRow({
+            v1_definition: 'A user can sign in.',
+            v1_steps: [{ text: 'README.md exists', done: true }],
+            v1_proof_url: 'https://example.com/runs/1',
+            v1_release_url: 'https://example.com/releases/1',
+            v1_approved_at: '2026-12-26T09:00:00+00:00',
+            v1_done_at: '2026-12-28T09:00:00+00:00',
+          }),
+        }),
+        makeRepoCardRow({
+          id: 'card-commented',
+          projectinfo: makeProjectInfoRow({ comment: 'no plan yet' }),
+        }),
+        makeRepoCardRow({ id: 'card-empty', projectinfo: null }),
+      ],
+    })
+
+    // Act
+    const bundle = remapBoardEmbed(row)
+
+    // Assert
+    expect(bundle.v1Plans).toEqual({
+      'card-planned': {
+        definition: 'A user can sign in.',
+        steps: [{ text: 'README.md exists', done: true }],
+        proofUrl: 'https://example.com/runs/1',
+        releaseUrl: 'https://example.com/releases/1',
+        approvedAt: '2026-12-26T09:00:00+00:00',
+        doneAt: '2026-12-28T09:00:00+00:00',
+      },
+      'card-commented': null,
+      'card-empty': null,
     })
   })
 

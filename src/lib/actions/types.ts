@@ -48,6 +48,9 @@
  * - `CARD_NOT_FOUND`: the card the browser sent is gone or not the user's.
  *   The Note dialog keeps the typed text under the repository, and says to
  *   add the repository again instead of opening the same card
+ * - `V1_PLAN_CHANGED`: the v1 plan the card drew is not the stored one any
+ *   more, so nothing was written; the client says so and fetches the board
+ *   again
  *
  * @example
  * if (!result.success && result.errorCode === 'GITHUB_TOKEN_MISSING') {
@@ -59,6 +62,7 @@ export type ActionErrorCode =
   | 'BOARD_CREATION_UNCONFIRMED'
   | 'MOVE_UNCONFIRMED'
   | 'CARD_NOT_FOUND'
+  | 'V1_PLAN_CHANGED'
 
 /**
  * Discriminated union for Server Action results.

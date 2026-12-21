@@ -22,6 +22,7 @@ const bundle = {
   statusLists: [{ id: 'status-1' }],
   repoCards: [{ id: 'card-1' }],
   comments: {},
+  v1Plans: {},
 }
 
 describe('fetchBoardBundle', () => {

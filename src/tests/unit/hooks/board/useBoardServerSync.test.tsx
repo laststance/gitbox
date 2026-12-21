@@ -26,7 +26,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { useBoardServerSync } from '@/hooks/board/useBoardServerSync'
 import type { BoardBundle } from '@/lib/actions/mappers'
 import type { CommentData } from '@/lib/actions/project-info-core'
-import type { RepoCardForRedux, StatusListDomain } from '@/lib/models/domain'
+import type {
+  RepoCardForRedux,
+  StatusListDomain,
+  V1Plan,
+} from '@/lib/models/domain'
 import boardReducer, * as boardSliceModule from '@/lib/redux/slices/boardSlice'
 import boardSyncReducer, {
   boardRefreshRequested,
@@ -94,7 +98,7 @@ async function holdFetch(): Promise<BoardBundle | null> {
  * Answers the oldest refetch that is still waiting.
  *
  * @param page - Columns and cards the answer carries.
- * @param details - Name, subtitle, settings and comments the answer carries.
+ * @param details - Name, subtitle, settings, comments and v1 plans the answer carries.
  */
 function answerFetch(page: PageData, details?: FetchDetails): void {
   const held = heldFetches.shift()
@@ -109,6 +113,7 @@ function answerFetch(page: PageData, details?: FetchDetails): void {
     statusLists: page.statusLists,
     repoCards: page.repoCards,
     comments: details?.comments ?? {},
+    v1Plans: details?.v1Plans ?? {},
   } as unknown as BoardBundle)
 }
 
@@ -141,12 +146,13 @@ interface PageData {
   onAppliedDetails?: (details: FetchedBoardDetails) => void
 }
 
-/** Name, subtitle, settings and comments carried by one answered refetch. */
+/** Name, subtitle, settings, comments and v1 plans carried by one answered refetch. */
 interface FetchDetails {
   name: string
   subtitle: string | null
   settings: unknown
   comments: Record<string, CommentData>
+  v1Plans: Record<string, V1Plan | null>
 }
 
 /** A card for `laststance/gitbox` in the given column of the given board. */
@@ -280,7 +286,7 @@ describe('board data from the server', () => {
   })
 
   // Value: protects=a refetch shows the name, subtitle, settings and comments it read (TODOS.md board settings refetch); fails_when=the page is told only about the columns and cards; why_new=those four used to be dropped; seam=none; no_claim=the header rendering (useBoardSettings.test.ts)
-  test('hands the fetched name, subtitle, settings and comments to the page', async () => {
+  test('hands the fetched name, subtitle, settings, comments and v1 plans to the page', async () => {
     // Arrange
     const onAppliedDetails = vi.fn()
     const { store, wrapper } = createAppStore()
@@ -301,6 +307,7 @@ describe('board data from the server', () => {
         comments: {
           'card-1': { comment: 'shipped', color: 'blue' },
         },
+        v1Plans: { 'card-1': null },
       })
     })
 
@@ -314,6 +321,7 @@ describe('board data from the server', () => {
       comments: {
         'card-1': { comment: 'shipped', color: 'blue' },
       },
+      v1Plans: { 'card-1': null },
     })
   })
 
@@ -342,6 +350,7 @@ describe('board data from the server', () => {
         subtitle: null,
         settings: null,
         comments: {},
+        v1Plans: {},
       })
     })
 

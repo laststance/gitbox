@@ -10,6 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import type { CommentData } from '@/lib/actions/project-info'
+import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
 import type { CommentTextSettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
@@ -18,6 +19,7 @@ import type { Priority } from '@/lib/types/domain-primitives'
 import { type CommentSaveOptions } from './CommentInlineEdit'
 import { CommentSection } from './CommentSection'
 import { OverflowMenu } from './OverflowMenu'
+import { V1Block } from './V1Block'
 
 interface RepoCardData {
   id: RepoCardId
@@ -64,6 +66,12 @@ interface RepoCardProps {
   onCommentColorChange?: (id: RepoCardId, color: CommentColor) => void
   /** Callback when comment is deleted */
   onCommentDelete?: (id: RepoCardId) => void
+  /** V1 plan of the repository. Without one the card shows no v1 block */
+  v1Plan?: V1Plan | null
+  /** A change of the v1 plan is on its way: its controls wait */
+  isV1PlanPending?: boolean
+  /** Callback when the v1 plan is changed on the card */
+  onV1PlanAction?: (id: RepoCardId, action: V1PlanAction) => void
 }
 
 /**
@@ -71,6 +79,7 @@ interface RepoCardProps {
  *
  * A draggable card representing a GitHub repository in the Kanban board.
  * - Displays repository info (title, description, tags, assignee, metadata)
+ * - Shows what is left until v1 when the repository has a v1 plan
  * - Drag-and-drop support via @dnd-kit/sortable
  * - Keyboard navigation for accessibility
  * - Overflow menu for card actions
@@ -99,6 +108,9 @@ const RepoCardView = memo(function RepoCardView({
   onCommentChange,
   onCommentColorChange,
   onCommentDelete,
+  v1Plan,
+  isV1PlanPending = false,
+  onV1PlanAction,
   sortable,
 }: RepoCardProps & { sortable?: CardDrag }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -164,6 +176,16 @@ const RepoCardView = memo(function RepoCardView({
   const handleCommentDelete = useCallback(() => {
     onCommentDelete?.(card.id)
   }, [card.id, onCommentDelete])
+
+  /**
+   * Hand a press on the v1 block, or Clear v1 Plan of the menu, to the board
+   */
+  const handleV1PlanAction = useCallback(
+    (action: V1PlanAction) => {
+      onV1PlanAction?.(card.id, action)
+    },
+    [card.id, onV1PlanAction],
+  )
 
   const style: React.CSSProperties | undefined = sortable
     ? {
@@ -254,6 +276,9 @@ const RepoCardView = memo(function RepoCardView({
                 }
                 onRefresh={onRefresh}
                 onRemove={onRemove}
+                v1Plan={v1Plan}
+                isV1PlanPending={isV1PlanPending}
+                onV1PlanAction={onV1PlanAction && handleV1PlanAction}
                 open={menuOpen}
                 onOpenChange={handleMenuOpenChange}
               />
@@ -273,6 +298,16 @@ const RepoCardView = memo(function RepoCardView({
                   </Badge>
                 ))}
               </div>
+            )}
+
+            {/* What is left until v1, only for a repository with a plan */}
+            {v1Plan && (
+              <V1Block
+                repository={card.title}
+                plan={v1Plan}
+                isPending={isV1PlanPending}
+                onAction={handleV1PlanAction}
+              />
             )}
 
             {/* Inline Comment (Card-in-Card style) */}

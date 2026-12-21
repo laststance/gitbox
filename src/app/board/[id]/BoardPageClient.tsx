@@ -55,7 +55,7 @@ import {
   refreshCardMetadata,
 } from '@/lib/actions/refresh-metadata'
 import { deleteRepoCard, type CreatedRepoCard } from '@/lib/actions/repo-cards'
-import type { RepoCardForRedux } from '@/lib/models/domain'
+import type { RepoCardForRedux, V1Plan } from '@/lib/models/domain'
 import {
   addRepoCards,
   applyRefreshedRepoCards,
@@ -73,7 +73,7 @@ import {
   describeColumnDeletion,
   holdColumnDeletionDescription,
 } from '@/lib/utils/describe-column-deletion'
-import { mergeRestoredComments } from '@/lib/utils/merge-restored-comments'
+import { mergeRestoredValues } from '@/lib/utils/merge-restored-values'
 import {
   BOARD_NAME_MAX_LENGTH,
   BOARD_SUBTITLE_MAX_LENGTH,
@@ -99,7 +99,7 @@ export const BoardPageClient = memo(function BoardPageClient({
   const statusLists = useAppSelector(selectStatusLists)
   const repoCards = useAppSelector(selectRepoCards)
 
-  // Name, subtitle, settings and comments of a refetch that was applied.
+  // Name, subtitle, settings, comments and v1 plans of a refetch that was applied.
   // The page props do not change on a refetch, so the hooks read these.
   const [fetchedDetails, setFetchedDetails] =
     useState<FetchedBoardDetails | null>(null)
@@ -268,18 +268,25 @@ export const BoardPageClient = memo(function BoardPageClient({
   }, [boardId, dispatch])
 
   // ========================================
-  // Comments of repositories added on this page
+  // Comments and v1 plans of repositories added on this page
   // ========================================
 
-  // Comments that repositories added on this page brought back (issue #216).
-  // A later load of this page wins: the restored comment is only for a card
-  // the server has not sent yet.
+  // Comments and v1 plans that repositories added on this page brought back
+  // (issue #216). A later load of this page wins: a restored value is only
+  // for a card the server has not sent yet.
   const [restoredComments, setRestoredComments] = useState<
     Record<string, CommentData>
   >({})
   const boardComments = useMemo(
-    () => mergeRestoredComments(initialData.comments, restoredComments),
+    () => mergeRestoredValues(initialData.comments, restoredComments),
     [initialData.comments, restoredComments],
+  )
+  const [restoredV1Plans, setRestoredV1Plans] = useState<
+    Record<string, V1Plan | null>
+  >({})
+  const boardV1Plans = useMemo(
+    () => mergeRestoredValues(initialData.v1Plans, restoredV1Plans),
+    [initialData.v1Plans, restoredV1Plans],
   )
   // The dialog compares its settings prop by identity, and parses a new object
   // on every render of this page. Pass the hook's copy, which changes only
@@ -421,7 +428,7 @@ export const BoardPageClient = memo(function BoardPageClient({
                 onRepositoriesAdded={(createdCards: CreatedRepoCard[]) => {
                   // Optimistic UI update: cards appear instantly without a reload.
                   const newCards: RepoCardForRedux[] = createdCards.map(
-                    ({ comment: _comment, ...card }) => ({
+                    ({ comment: _comment, v1Plan: _v1Plan, ...card }) => ({
                       ...card,
                       title: `${card.repoOwner}/${card.repoName}`,
                       description:
@@ -430,11 +437,18 @@ export const BoardPageClient = memo(function BoardPageClient({
                     }),
                   )
                   dispatch(addRepoCards(newCards))
-                  // A repository added again shows the comment it kept (issue #216)
+                  // A repository added again shows the comment and the v1
+                  // plan it kept (issue #216)
                   setRestoredComments((previous) => ({
                     ...previous,
                     ...Object.fromEntries(
                       createdCards.map((card) => [card.id, card.comment]),
+                    ),
+                  }))
+                  setRestoredV1Plans((previous) => ({
+                    ...previous,
+                    ...Object.fromEntries(
+                      createdCards.map((card) => [card.id, card.v1Plan]),
                     ),
                   }))
                 }}
@@ -496,6 +510,8 @@ export const BoardPageClient = memo(function BoardPageClient({
             initialStatusLists={initialData.statusLists}
             initialRepoCards={initialData.repoCards}
             fetchedComments={detailsForThisBoard?.comments}
+            initialV1Plans={boardV1Plans}
+            fetchedV1Plans={detailsForThisBoard?.v1Plans}
             cardDisplaySettings={boardSettings.cardDisplaySettings}
             onMoveToAnotherBoard={handleMoveToAnotherBoard}
             onNote={noteModal.open}

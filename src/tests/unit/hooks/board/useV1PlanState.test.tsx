@@ -1,0 +1,324 @@
+/**
+ * Unit Tests: the changes the owner makes on a v1 plan, and what the card shows
+ *
+ * A card can be out of date: an agent writes plans through MCP while the board
+ * is open. The hook sends the plan the card showed, takes the plan the server
+ * answers, and has the board fetched when the two no longer agree. Each test
+ * holds the Server Action and answers it when "the server answers".
+ *
+ * @see src/hooks/board/useV1PlanState.ts
+ */
+
+import { configureStore } from '@reduxjs/toolkit'
+import { act, renderHook } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { Provider } from 'react-redux'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { useV1PlanState } from '@/hooks/board/useV1PlanState'
+import {
+  approveV1Plan,
+  checkV1Step,
+  clearV1Plan,
+  markV1Done,
+} from '@/lib/actions/project-info'
+import type { ActionResult } from '@/lib/actions/types'
+import type { V1Plan } from '@/lib/models/domain'
+import boardSyncReducer from '@/lib/redux/slices/boardSyncSlice'
+
+vi.mock('@/lib/actions/project-info', () => ({
+  approveV1Plan: vi.fn(),
+  checkV1Step: vi.fn(),
+  markV1Done: vi.fn(),
+  clearV1Plan: vi.fn(),
+}))
+
+vi.mock('@sentry/nextjs', () => ({
+  captureException: vi.fn(),
+  captureMessage: vi.fn(),
+}))
+
+vi.mock('sonner', () => ({
+  toast: { error: vi.fn(), warning: vi.fn(), success: vi.fn() },
+}))
+
+const DRAFT: V1Plan = {
+  definition: 'A user can sort repositories on a board.',
+  steps: [
+    { text: 'README.md exists', done: false },
+    { text: 'pnpm test passes', done: false },
+  ],
+  proofUrl: null,
+  releaseUrl: null,
+  approvedAt: null,
+  doneAt: null,
+}
+
+const APPROVED: V1Plan = { ...DRAFT, approvedAt: '2026-12-26T09:00:00+00:00' }
+
+type PlanAnswer = ActionResult<V1Plan | null>
+type PlansByCard = Record<string, V1Plan | null>
+
+/** Holds the next call of an action until the test answers it. */
+function holdAnswer(action: typeof approveV1Plan): {
+  answer: (result: PlanAnswer) => void
+  breakOff: (error: Error) => void
+} {
+  let answer = (_result: PlanAnswer): void => undefined
+  let breakOff = (_error: Error): void => undefined
+  vi.mocked(action).mockReturnValueOnce(
+    new Promise<PlanAnswer>((resolve, reject) => {
+      answer = resolve
+      breakOff = reject
+    }),
+  )
+  return {
+    answer: (result): void => answer(result),
+    breakOff: (error): void => breakOff(error),
+  }
+}
+
+/** The hook on a board of its own store, with the plans the page was sent with. */
+function renderPlans(initialV1Plans: PlansByCard) {
+  const store = configureStore({ reducer: { boardSync: boardSyncReducer } })
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <Provider store={store}>{children}</Provider>
+  )
+  const initialProps: {
+    initialV1Plans: PlansByCard
+    fetchedV1Plans: PlansByCard | null
+  } = { initialV1Plans, fetchedV1Plans: null }
+  const hook = renderHook((props) => useV1PlanState(props), {
+    wrapper,
+    initialProps,
+  })
+  return {
+    store,
+    current: () => hook.result.current,
+    /** A fetch of the board was applied. */
+    applyFetch: (fetchedV1Plans: PlansByCard): void =>
+      hook.rerender({ initialV1Plans, fetchedV1Plans }),
+  }
+}
+
+describe('useV1PlanState', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  test('sends the plan the card shows, and the next press sends the plan the server answered', async () => {
+    // Arrange
+    const { current } = renderPlans({ 'card-1': DRAFT })
+    vi.mocked(approveV1Plan).mockResolvedValue({
+      success: true,
+      data: APPROVED,
+    })
+    vi.mocked(checkV1Step).mockResolvedValue({ success: true, data: APPROVED })
+
+    // Act
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'approve' }),
+    )
+    await act(async () =>
+      current().handleV1PlanAction('card-1', {
+        type: 'checkStep',
+        step: 'README.md exists',
+        done: true,
+      }),
+    )
+
+    // Assert
+    expect(approveV1Plan).toHaveBeenCalledWith('card-1', DRAFT)
+    expect(current().v1Plans['card-1']).toEqual(APPROVED)
+    expect(checkV1Step).toHaveBeenCalledWith(
+      'card-1',
+      APPROVED,
+      'README.md exists',
+      true,
+    )
+  })
+
+  test('takes the plan off the card once it is cleared', async () => {
+    // Arrange
+    const { current } = renderPlans({ 'card-1': APPROVED })
+    vi.mocked(clearV1Plan).mockResolvedValue({ success: true, data: null })
+
+    // Act
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'clear' }),
+    )
+
+    // Assert
+    expect(clearV1Plan).toHaveBeenCalledWith('card-1', APPROVED)
+    expect(current().v1Plans['card-1']).toBeNull()
+  })
+
+  test('sends one change of a card at a time, and leaves the other cards free', async () => {
+    // Arrange: Approve is on its way
+    const { current } = renderPlans({ 'card-1': DRAFT, 'card-2': APPROVED })
+    const { answer } = holdAnswer(approveV1Plan)
+    act(() => {
+      void current().handleV1PlanAction('card-1', { type: 'approve' })
+    })
+    expect([...current().pendingV1PlanCardIds]).toEqual(['card-1'])
+
+    // Act: a second press on the same card, and one on another card
+    vi.mocked(markV1Done).mockResolvedValue({ success: true, data: APPROVED })
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'clear' }),
+    )
+    await act(async () =>
+      current().handleV1PlanAction('card-2', { type: 'markDone' }),
+    )
+
+    // Assert
+    expect(clearV1Plan).not.toHaveBeenCalled()
+    expect(markV1Done).toHaveBeenCalledTimes(1)
+
+    // The answer frees the card again
+    await act(async () => answer({ success: true, data: APPROVED }))
+    expect(current().pendingV1PlanCardIds.size).toBe(0)
+  })
+
+  test('has the board fetched when the plan changed meanwhile, and shows what that fetch brings', async () => {
+    // Arrange: the owner approved here. Elsewhere the plan was cleared, and an
+    // agent wrote the first draft again, word for word
+    const { store, current, applyFetch } = renderPlans({ 'card-1': DRAFT })
+    vi.mocked(approveV1Plan).mockResolvedValue({
+      success: true,
+      data: APPROVED,
+    })
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'approve' }),
+    )
+    vi.mocked(markV1Done).mockResolvedValue({
+      success: false,
+      error: 'The v1 plan has changed',
+      errorCode: 'V1_PLAN_CHANGED',
+    })
+
+    // Act
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'markDone' }),
+    )
+
+    // Assert: it says so and asks for the board
+    expect(toast.warning).toHaveBeenCalledWith('The v1 plan has changed', {
+      description: 'Nothing was saved. The card loads the current plan.',
+    })
+    expect(store.getState().boardSync.isRefreshWanted).toBe(true)
+
+    // The fetched draft is the one the page was sent with, and is shown
+    applyFetch({ 'card-1': DRAFT })
+    expect(current().v1Plans['card-1']).toEqual(DRAFT)
+  })
+
+  test('a fetch that read the board before the change does not put the old plan back', async () => {
+    // Arrange
+    const { current, applyFetch } = renderPlans({ 'card-1': DRAFT })
+    vi.mocked(approveV1Plan).mockResolvedValue({
+      success: true,
+      data: APPROVED,
+    })
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'approve' }),
+    )
+
+    // Act
+    applyFetch({ 'card-1': DRAFT })
+
+    // Assert
+    expect(current().v1Plans['card-1']).toEqual(APPROVED)
+  })
+
+  test('shows a plan an agent wrote, and takes one off that was cleared, when the board is fetched', () => {
+    // Arrange
+    const { current, applyFetch } = renderPlans({
+      'card-1': null,
+      'card-2': DRAFT,
+    })
+
+    // Act
+    applyFetch({ 'card-1': DRAFT, 'card-2': null })
+
+    // Assert
+    expect(current().v1Plans).toEqual({ 'card-1': DRAFT, 'card-2': null })
+  })
+
+  test('gives the controls back after 15 seconds without an answer, says so and fetches the board past the queue', async () => {
+    // Arrange
+    vi.useFakeTimers()
+    const { store, current } = renderPlans({ 'card-1': DRAFT })
+    const { answer } = holdAnswer(approveV1Plan)
+    act(() => {
+      void current().handleV1PlanAction('card-1', { type: 'approve' })
+    })
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+
+    // Assert
+    expect(current().pendingV1PlanCardIds.size).toBe(0)
+    expect(toast.warning).toHaveBeenCalledWith(
+      'Could not confirm that the change was saved',
+      expect.anything(),
+    )
+    expect(store.getState().boardSync).toMatchObject({
+      isRefreshWanted: true,
+      refreshBypassesActionQueue: true,
+    })
+
+    // A late answer is not shown: the fetch brings what is stored by then
+    await act(async () => answer({ success: true, data: APPROVED }))
+    expect(current().v1Plans['card-1']).toEqual(DRAFT)
+  })
+
+  test('keeps the plan and gives the reason when the server refuses to save', async () => {
+    // Arrange
+    const { current } = renderPlans({ 'card-1': DRAFT })
+    vi.mocked(approveV1Plan).mockResolvedValue({
+      success: false,
+      error: 'The v1 plan could not be saved. Try again.',
+    })
+
+    // Act
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'approve' }),
+    )
+
+    // Assert
+    expect(toast.error).toHaveBeenCalledWith('Failed to approve the v1 plan', {
+      description: 'The v1 plan could not be saved. Try again.',
+    })
+    expect(current().v1Plans['card-1']).toEqual(DRAFT)
+    expect(current().pendingV1PlanCardIds.size).toBe(0)
+  })
+
+  test('has the board fetched when the request broke off, because the change may be stored', async () => {
+    // Arrange
+    const { store, current } = renderPlans({ 'card-1': APPROVED })
+    const { breakOff } = holdAnswer(clearV1Plan)
+    act(() => {
+      void current().handleV1PlanAction('card-1', { type: 'clear' })
+    })
+
+    // Act
+    await act(async () => breakOff(new TypeError('fetch failed')))
+
+    // Assert
+    expect(store.getState().boardSync.isRefreshWanted).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(
+      'Failed to clear the v1 plan',
+      expect.objectContaining({
+        description: 'Reloading the board to show what was saved.',
+      }),
+    )
+    expect(current().pendingV1PlanCardIds.size).toBe(0)
+  })
+})

@@ -29,6 +29,11 @@ import {
   resetProjectInfoComments,
   resetStatusListPositions,
 } from '../helpers/db-query'
+import {
+  readV1PlanOfCard5,
+  removeV1PlanOfCard5,
+  saveV1PlanOfCard5,
+} from '../helpers/v1-plan'
 
 /** More than the 8px of mouse travel that start a drag on the board. */
 const SLIP_PX = 12
@@ -271,6 +276,137 @@ test.describe('What starts a drag on the board', () => {
       // Assert
       await expect(page.getByTestId('note-modal')).toBeVisible()
       await expect(card).toHaveCSS('opacity', '1')
+    })
+  })
+
+  test.describe('on the v1 block of the card', () => {
+    test.use({ hasTouch: true })
+
+    test.afterEach(removeV1PlanOfCard5)
+
+    test('approves the plan when the mouse slips on Approve', async ({
+      page,
+    }) => {
+      // Arrange
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [{ text: 'pnpm test passes', done: false }],
+      })
+      await page.reload()
+      const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+
+      // Act
+      await clickWithSlip(page, card.getByRole('button', { name: 'Approve' }))
+
+      // Assert
+      await expect(card.getByTestId('v1-block')).toContainText('v1 · 1 left')
+      await expect(card).toHaveCSS('opacity', '1')
+    })
+
+    test('ticks the step whose tick box a finger rests on', async ({
+      page,
+    }) => {
+      // Arrange
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [
+          { text: 'README.md exists', done: false },
+          { text: 'pnpm test passes', done: false },
+        ],
+        v1_approved_at: '2026-12-26T09:00:00Z',
+      })
+      await page.reload()
+      const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+
+      // Act
+      await restFingerOn(
+        page,
+        card.getByRole('checkbox', { name: 'README.md exists' }),
+        async () => {
+          await expect(card).toHaveCSS('opacity', '1')
+        },
+      )
+
+      // Assert
+      await expect(card.getByTestId('v1-block')).toContainText('v1 · 1 left')
+      await expect(
+        card.getByRole('checkbox', { name: 'README.md exists' }),
+      ).toBeChecked()
+    })
+
+    test('ticks the step on Space on its tick box', async ({ page }) => {
+      // Arrange
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [{ text: 'pnpm test passes', done: false }],
+        v1_approved_at: '2026-12-26T09:00:00Z',
+      })
+      await page.reload()
+      const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+      await card.getByRole('checkbox', { name: 'pnpm test passes' }).focus()
+
+      // Act
+      await page.keyboard.press('Space')
+
+      // Assert
+      await expect(card.getByTestId('v1-block')).toContainText(
+        'v1 · Ready to release',
+      )
+      await expect(card).toHaveCSS('opacity', '1')
+    })
+
+    test('leaves the card in place when the mouse slips on Proof', async ({
+      page,
+    }) => {
+      // Arrange
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_proof_url:
+          'https://github.com/laststance/use-app-state/actions/runs/1',
+      })
+      await page.reload()
+      const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+
+      // Act and assert: the card is not lifted while the mouse is down
+      await clickWithSlip(
+        page,
+        card.getByRole('link', { name: 'Proof' }),
+        async () => {
+          await page.evaluate(() => new Promise(requestAnimationFrame))
+          await expect(card).toHaveCSS('opacity', '1')
+        },
+      )
+    })
+
+    test('picks the card up by the text of a step, and ticks nothing', async ({
+      page,
+    }) => {
+      // Arrange: the text belongs to the tick box, and it is most of the block
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [
+          { text: 'README.md shows the install command', done: false },
+        ],
+        v1_approved_at: '2026-12-26T09:00:00Z',
+      })
+      await page.reload()
+      const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+
+      // Act
+      await clickWithSlip(
+        page,
+        card.getByText('README.md shows the install command'),
+        async () => {
+          await expect(card).toHaveCSS('opacity', '0.5')
+        },
+      )
+
+      // Assert
+      await expect(card).toHaveCSS('opacity', '1')
+      await expect(card.getByRole('checkbox')).not.toBeChecked()
+      expect((await readV1PlanOfCard5()).v1_steps).toEqual([
+        { text: 'README.md shows the install command', done: false },
+      ])
     })
   })
 

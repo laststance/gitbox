@@ -17,7 +17,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import type { CommentData } from '@/lib/actions/project-info'
 import { ICON_TRIGGER_CLASS } from '@/lib/constants/touch-target'
-import type { StatusListDomain, RepoCardForRedux } from '@/lib/models/domain'
+import type {
+  StatusListDomain,
+  RepoCardForRedux,
+  V1Plan,
+  V1PlanAction,
+} from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
 import type { CardDisplaySettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
@@ -52,6 +57,12 @@ interface StatusColumnProps {
   onCommentColorChange?: (cardId: RepoCardId, color: CommentColor) => void
   /** Callback when comment is deleted */
   onCommentDelete?: (cardId: RepoCardId) => void
+  /** Map of cardId → v1 plan of its repository, `null` without one */
+  v1Plans?: Record<string, V1Plan | null>
+  /** Cards whose v1 plan has a change on its way */
+  pendingV1PlanCardIds?: ReadonlySet<string>
+  /** Callback when the v1 plan of a card is changed on it */
+  onV1PlanAction?: (cardId: RepoCardId, action: V1PlanAction) => void
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void
@@ -89,6 +100,9 @@ export const StatusColumn = memo<StatusColumnProps>(
     onCommentChange,
     onCommentColorChange,
     onCommentDelete,
+    v1Plans,
+    pendingV1PlanCardIds,
+    onV1PlanAction,
     onEditStatus,
     onDeleteStatus,
     onAddCard,
@@ -195,6 +209,9 @@ export const StatusColumn = memo<StatusColumnProps>(
                   onCommentChange,
                   onCommentColorChange,
                   onCommentDelete,
+                  v1Plan: v1Plans?.[card.id],
+                  isV1PlanPending: pendingV1PlanCardIds?.has(card.id),
+                  onV1PlanAction,
                 }
                 // No enter animation here: it reads reduced motion, which the
                 // server and the browser can disagree on

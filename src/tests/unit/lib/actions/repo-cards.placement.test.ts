@@ -590,6 +590,7 @@ describe('addRepositoriesToBoard', () => {
             createdAt: '2026-10-11T00:00:00Z',
             updatedAt: '2026-10-11T00:00:00Z',
             comment: { comment: '', color: 'primary' },
+            v1Plan: null,
           },
         ],
         skipped: [

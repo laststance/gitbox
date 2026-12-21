@@ -1,0 +1,202 @@
+/**
+ * V1 Plan E2E Tests
+ *
+ * A v1 plan says when a repository is finished. An agent writes it as a draft
+ * while the board is open somewhere, and the owner approves it, ticks its
+ * steps, marks the repository v1 done and clears the plan on the card. These
+ * tests walk that path on a real board and a real database, and press Approve
+ * on a card that is out of date.
+ *
+ * The agent's side is in `mcp-api.spec.ts`, the focus and the presses while an
+ * answer is on its way in `V1Block.stories.tsx`.
+ */
+
+import { expect, test } from '../fixtures/coverage'
+import { cdpCardToColumnDragAndDrop } from '../helpers/cdp-drag'
+import {
+  BOARD_IDS,
+  CARD_IDS,
+  STATUS_IDS,
+  resetCardPositions,
+} from '../helpers/db-query'
+import {
+  readV1PlanOfCard5,
+  removeV1PlanOfCard5,
+  saveV1PlanOfCard5,
+} from '../helpers/v1-plan'
+
+test.describe('V1 plan on a card', () => {
+  test.use({ storageState: 'e2e/.auth/user.json' })
+
+  test.beforeEach(removeV1PlanOfCard5)
+  test.afterEach(removeV1PlanOfCard5)
+
+  test('the owner approves a draft, ticks its steps, marks v1 done and clears the plan', async ({
+    page,
+  }) => {
+    // Arrange: an agent wrote a draft
+    await saveV1PlanOfCard5({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [
+        { text: 'README.md shows the install command', done: false },
+        { text: 'pnpm test passes', done: false },
+      ],
+      v1_proof_url:
+        'https://github.com/laststance/use-app-state/actions/runs/1',
+    })
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+    const block = card.getByTestId('v1-block')
+    await expect(block).toContainText('v1 · Draft')
+    await expect(block.getByRole('checkbox')).toHaveCount(0)
+    await expect(block.getByRole('link', { name: 'Proof' })).toHaveAttribute(
+      'href',
+      'https://github.com/laststance/use-app-state/actions/runs/1',
+    )
+
+    // Act and assert: approved, with both steps left
+    await block.getByRole('button', { name: 'Approve' }).click()
+    await expect(block).toContainText('v1 · 2 left')
+
+    // Each tick counts down
+    await block
+      .getByRole('checkbox', { name: 'README.md shows the install command' })
+      .click()
+    await expect(block).toContainText('v1 · 1 left')
+    await block.getByRole('checkbox', { name: 'pnpm test passes' }).click()
+    await expect(block).toContainText('v1 · Ready to release')
+
+    // The work ends in one line, and a reload shows the same
+    await block.getByRole('button', { name: 'Mark v1 Done' }).click()
+    await expect(block).toHaveText(/^v1 done · [A-Z][a-z]{2} \d{1,2}, \d{4}$/)
+    expect(await readV1PlanOfCard5()).toMatchObject({
+      v1_steps: [
+        { text: 'README.md shows the install command', done: true },
+        { text: 'pnpm test passes', done: true },
+      ],
+      v1_release_url: null,
+      v1_approved_at: expect.any(String),
+      v1_done_at: expect.any(String),
+    })
+    await page.reload()
+    await expect(block).toHaveText(/^v1 done · /)
+
+    // Clearing asks first, and Cancel puts the focus back on the card
+    await card.getByTestId(`overflow-menu-trigger-${CARD_IDS.card5}`).click()
+    await page.getByRole('menuitem', { name: 'Clear v1 Plan' }).click()
+    const confirmation = page.getByRole('alertdialog')
+    await expect(confirmation).toContainText('Clear v1 Plan?')
+    await confirmation.getByRole('button', { name: 'Cancel' }).click()
+    await expect(
+      page.locator(`[data-repo-card-id="${CARD_IDS.card5}"]`),
+    ).toBeFocused()
+    await expect(block).toBeVisible()
+
+    await card.getByTestId(`overflow-menu-trigger-${CARD_IDS.card5}`).click()
+    await page.getByRole('menuitem', { name: 'Clear v1 Plan' }).click()
+    await confirmation.getByRole('button', { name: 'Clear v1 Plan' }).click()
+    await expect(block).toHaveCount(0)
+    expect(await readV1PlanOfCard5()).toEqual({
+      v1_definition: null,
+      v1_steps: [],
+      v1_proof_url: null,
+      v1_release_url: null,
+      v1_approved_at: null,
+      v1_done_at: null,
+    })
+  })
+
+  test('Approve on a card that is out of date approves nothing and shows the draft that is stored', async ({
+    page,
+  }) => {
+    // Arrange: the card shows the first wording
+    await saveV1PlanOfCard5({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [{ text: 'pnpm test passes', done: false }],
+    })
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    const block = page
+      .getByTestId(`repo-card-${CARD_IDS.card5}`)
+      .getByTestId('v1-block')
+    await expect(block).toContainText('A React app keeps its state in the URL.')
+    // An agent rewrites the draft meanwhile
+    await saveV1PlanOfCard5({
+      v1_definition: 'A React app shares its state by a link.',
+      v1_steps: [{ text: 'docs/links.md exists', done: false }],
+    })
+
+    // Act
+    await block.getByRole('button', { name: 'Approve' }).click()
+
+    // Assert: the owner approved no plan the card did not show
+    await expect(page.getByText('The v1 plan has changed')).toBeVisible()
+    await expect(block).toContainText('A React app shares its state by a link.')
+    await expect(block).toContainText('v1 · Draft')
+    expect((await readV1PlanOfCard5()).v1_approved_at).toBeNull()
+
+    // The plan on the card is the stored one now, and can be approved
+    await block.getByRole('button', { name: 'Approve' }).click()
+    await expect(block).toContainText('v1 · 1 left')
+    expect((await readV1PlanOfCard5()).v1_approved_at).not.toBeNull()
+  })
+
+  test('a draft is cleared from the menu without a question', async ({
+    page,
+  }) => {
+    // Arrange
+    await saveV1PlanOfCard5({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [{ text: 'pnpm test passes', done: false }],
+    })
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+    await expect(card.getByTestId('v1-block')).toBeVisible()
+
+    // Act
+    await card.getByTestId(`overflow-menu-trigger-${CARD_IDS.card5}`).click()
+    await page.getByRole('menuitem', { name: 'Clear v1 Plan' }).click()
+
+    // Assert
+    await expect(card.getByTestId('v1-block')).toHaveCount(0)
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    expect((await readV1PlanOfCard5()).v1_definition).toBeNull()
+  })
+
+  test.describe('on a board that fits the window', () => {
+    // Card 5 is the last of its column. A drag needs it and the column it
+    // goes to on screen at once
+    test.use({ viewport: { width: 1600, height: 1400 } })
+
+    test.afterEach(resetCardPositions)
+
+    test('a card that is dragged to another column keeps the plan as it was approved', async ({
+      page,
+    }) => {
+      // Arrange: approved here, so the page was sent with the draft
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [{ text: 'pnpm test passes', done: false }],
+      })
+      await page.goto(`/board/${BOARD_IDS.testBoard}`)
+      const block = page
+        .getByTestId(`repo-card-${CARD_IDS.card5}`)
+        .getByTestId('v1-block')
+      await block.getByRole('button', { name: 'Approve' }).click()
+      await expect(block).toContainText('v1 · 1 left')
+
+      // Act
+      await cdpCardToColumnDragAndDrop(
+        page,
+        CARD_IDS.card5,
+        STATUS_IDS.mvpRelease,
+      )
+
+      // Assert: a card in another column is mounted anew
+      await expect(
+        page
+          .getByTestId(`status-column-${STATUS_IDS.mvpRelease}`)
+          .getByTestId('v1-block'),
+      ).toContainText('v1 · 1 left')
+    })
+  })
+})

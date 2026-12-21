@@ -9,8 +9,9 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
-import { BOARD_IDS, STATUS_IDS } from '../helpers/db-query'
+import { BOARD_IDS, CARD_IDS, STATUS_IDS } from '../helpers/db-query'
 import { expectServerDocumentHolds } from '../helpers/server-document'
+import { removeV1PlanOfCard5, saveV1PlanOfCard5 } from '../helpers/v1-plan'
 
 test.describe('Board page hydration', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -118,5 +119,52 @@ test.describe('Board page hydration', () => {
         }),
       )
       .toEqual(['draft', 'settings'])
+  })
+})
+
+test.describe('Board page hydration in a time zone behind the server', () => {
+  // 03:00 UTC on December 28 is still December 27 here
+  test.use({
+    storageState: 'e2e/.auth/user.json',
+    timezoneId: 'America/Los_Angeles',
+  })
+
+  test.afterEach(removeV1PlanOfCard5)
+
+  test('a repository marked v1 done opens without a hydration error and shows the day where the user is', async ({
+    page,
+  }) => {
+    // Arrange
+    await saveV1PlanOfCard5({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [{ text: 'pnpm test passes', done: true }],
+      v1_release_url:
+        'https://github.com/laststance/use-app-state/releases/tag/v1.0.0',
+      v1_approved_at: '2026-12-26T09:00:00Z',
+      v1_done_at: '2026-12-28T03:00:00Z',
+    })
+    await expectServerDocumentHolds(
+      page,
+      `/board/${BOARD_IDS.testBoard}`,
+      'Dec 28, 2026',
+    )
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (/hydrat|did not match|server-rendered HTML/i.test(message.text())) {
+        errors.push(message.text())
+      }
+    })
+
+    // Act
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+
+    // Assert
+    const block = page
+      .getByTestId(`repo-card-${CARD_IDS.card5}`)
+      .getByTestId('v1-block')
+    await expect(block).toContainText('v1 done · Dec 27, 2026')
+    await expect(block.getByRole('link', { name: 'Release' })).toBeVisible()
+    expect(errors).toEqual([])
   })
 })

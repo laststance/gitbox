@@ -152,6 +152,22 @@ describe('dates the server renders and the browser hydrates', () => {
     expect(container.textContent).toContain('Linked since December 31, 2023')
   })
 
+  test('the day a repository was marked v1 done hydrates without a mismatch and always shows the year', async () => {
+    // Arrange
+    const doneDate = (
+      <LocalDate isoDate="2027-01-01T00:00:00+00:00" dateStyle="medium" />
+    )
+
+    // Act
+    const { serverHtml, container, hydrationErrors } =
+      await renderInUtcAndHydrateInLosAngeles(doneDate)
+
+    // Assert: between the two midnights even the year differs
+    expect(serverHtml).toContain('Jan 1, 2027')
+    expect(hydrationErrors).toEqual([])
+    expect(container.querySelector('time')?.textContent).toBe('Dec 31, 2026')
+  })
+
   test('a date carries its moment in the dateTime attribute, as the database returned it', async () => {
     // Arrange
     const date = (
