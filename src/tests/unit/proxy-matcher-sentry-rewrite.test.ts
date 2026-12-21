@@ -1,11 +1,12 @@
 /**
- * Unit Tests: the proxy still stands in front of Sentry's own tunnel rewrite
+ * Unit Tests: the proxy still stands in front of the Sentry tunnel path
  *
- * `tunnelRoute` registers a rewrite that forwards cookies and takes the
- * Sentry project from the query string. It stays unused only while the proxy
- * runs for every path that rewrite matches. These tests compile the matcher
- * the build compiles, and pin the rewrite source. They do not boot Next and
- * they do not send a report.
+ * The browser posts error reports to `/monitoring`. `src/proxy.ts` answers
+ * every request on that path. `@sentry/nextjs` 11.27 no longer registers the
+ * old `tunnelRoute` rewrite that forwarded cookies and took the Sentry
+ * project from the query string. These tests compile the matcher the build
+ * compiles, and they fail if that ingest rewrite comes back. They do not
+ * boot Next and they do not send a report.
  *
  * @see src/proxy.ts
  * @see next.config.ts
@@ -53,9 +54,9 @@ const listRewrites = (result: unknown): Rewrite[] => {
 }
 
 describe('proxy matcher', () => {
-  // Value: protects=the proxy still runs for the paths the Sentry rewrite matches
+  // Value: protects=the proxy still runs for the paths the Sentry tunnel uses
   //   fails_when=the matcher excludes /monitoring, its trailing slash, or a capital M
-  //   no_claim=the rewrite is unreachable in production. The test compiles the matcher; it does not boot Next.
+  //   no_claim=the tunnel is unreachable in production. The test compiles the matcher; it does not boot Next.
   test('runs for /monitoring, /Monitoring, and /monitoring/', () => {
     // Arrange
     const matchers = config.matcher
@@ -72,26 +73,21 @@ describe('proxy matcher', () => {
 })
 
 describe('Sentry tunnel rewrite', () => {
-  // Value: protects=the registered rewrite source stays /monitoring(/?)
-  //   fails_when=the source widens or a third ingest rewrite appears
-  //   no_claim=a request with cookies reached Sentry. The test calls the config's rewrites function.
-  test('pins both ingest rewrites at /monitoring(/?)', async () => {
+  // Value: protects=Next does not register a rewrite that forwards /monitoring to Sentry
+  //   fails_when=an ingest rewrite whose destination is sentry.io appears again
+  //   no_claim=a request with cookies reached Sentry. The test reads the exported Next config.
+  test('does not register an ingest rewrite to sentry.io', async () => {
     // Arrange
     const rewrites = nextConfig.rewrites
-    if (typeof rewrites !== 'function') {
-      throw new Error('The Next config does not expose rewrites.')
-    }
 
     // Act
-    const result = await rewrites()
+    const result =
+      typeof rewrites === 'function' ? await rewrites() : (rewrites ?? [])
     const ingestRewrites = listRewrites(result).filter((rewrite) =>
       rewrite.destination?.includes('sentry.io'),
     )
 
     // Assert
-    expect(ingestRewrites.map((rewrite) => rewrite.source)).toEqual([
-      '/monitoring(/?)',
-      '/monitoring(/?)',
-    ])
+    expect(ingestRewrites).toEqual([])
   })
 })

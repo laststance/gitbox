@@ -2,7 +2,8 @@
 
 import { DragOverlay, useDndContext } from '@dnd-kit/core'
 import { rectSortingStrategy, SortableContext } from '@dnd-kit/sortable'
-import React, { memo } from 'react'
+import type React from 'react'
+import { memo } from 'react'
 
 import { Card, CardContent } from '@/components/ui/card'
 import type { RepoCardForRedux, StatusListDomain } from '@/lib/models/domain'

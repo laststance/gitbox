@@ -7,7 +7,8 @@
 
 'use client'
 
-import React, { memo } from 'react'
+import type React from 'react'
+import { memo } from 'react'
 
 import { Sidebar } from '@/components/Sidebar'
 import { ThemeApplicator } from '@/components/ThemeApplicator'

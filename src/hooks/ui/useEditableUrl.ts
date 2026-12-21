@@ -153,24 +153,24 @@ export function useEditableUrl({
   // Sync editValue when link.url changes externally
   // This is a controlled component pattern - sync internal state with props
   // ----------------------------------------
-  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-chain-state-updates, react-you-might-not-need-an-effect/no-derived-state */
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-derived-state */
   useEffect(() => {
     if (!isEditing) {
       setEditValue(link.url)
     }
   }, [link.url, isEditing])
-  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-chain-state-updates, react-you-might-not-need-an-effect/no-derived-state */
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-derived-state */
 
   // ----------------------------------------
   // Announce mode changes for screen readers
   // ----------------------------------------
-  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-chain-state-updates, react-you-might-not-need-an-effect/no-derived-state -- Accessibility announcement requires effect */
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-derived-state -- Accessibility announcement requires effect */
   useEffect(() => {
     if (isEditing) {
       setAnnouncement(`Editing ${link.type || 'URL'}`)
     }
   }, [isEditing, link.type])
-  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-chain-state-updates, react-you-might-not-need-an-effect/no-derived-state */
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-derived-state */
 
   // ----------------------------------------
   // Focus restoration helper
@@ -262,7 +262,7 @@ export function useEditableUrl({
   // This effect responds to prop changes for coordinating multiple editors
   // Uses try/finally pattern consistent with handleSave for ref cleanup
   // ----------------------------------------
-  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-adjust-state-on-prop-change, react-you-might-not-need-an-effect/no-pass-live-state-to-parent, react-you-might-not-need-an-effect/no-derived-state */
+  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-adjust-state-on-prop-change, react-you-might-not-need-an-effect/no-pass-live-state-to-parent */
   useEffect(() => {
     if (!forceExitEdit || !isEditing) return
 
@@ -297,7 +297,7 @@ export function useEditableUrl({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [forceExitEdit]) // Intentionally minimal - snapshot values when forceExitEdit triggers
-  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-adjust-state-on-prop-change, react-you-might-not-need-an-effect/no-pass-live-state-to-parent, react-you-might-not-need-an-effect/no-derived-state */
+  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-adjust-state-on-prop-change, react-you-might-not-need-an-effect/no-pass-live-state-to-parent */
 
   // ----------------------------------------
   // Edit start handler

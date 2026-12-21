@@ -4,7 +4,8 @@ import { useDroppable } from '@dnd-kit/core'
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { m, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { MoreHorizontal, Pencil, Trash2, Plus, Inbox } from 'lucide-react'
-import React, { memo } from 'react'
+import type React from 'react'
+import { memo } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {

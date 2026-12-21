@@ -11,7 +11,7 @@
  * lies on top of the board, the key belongs to that layer: a Radix Select
  * reads a typed letter as "jump to the option that starts with it" and lets
  * the key travel on to the window. The sidebar that lies over the page below
- * 768px is such a layer too: the page behind it is inert. So are the layers
+ * 768px is such a layer too: the page behind it is `main[inert]`. So are the layers
  * the app builds by hand, the command palette and the Add Repositories
  * panel: they carry `data-overlay`.
  *
@@ -1127,6 +1127,39 @@ describe('useKanbanUndo: Z while something lies on top of the board', () => {
     expect(dispatch).not.toHaveBeenCalled()
     expect(batchUpdateRepoCardOrders).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=Z after a card drop still undoes the drag while the card is animating out of its old column; fails_when=an inert card wrapper is treated as a layer over the board; why_new=Framer Motion 15 marks an exiting card inert, and that used to swallow Z until the card left the document; seam=none; no_claim=that Motion sets the attribute (refused-undo.spec.ts)
+  test('undoes the last drag while a card wrapper is inert', () => {
+    // Arrange: card-1 was dragged from To Do to Done, and the wrapper of the
+    // card that left To Do is inert, as Framer Motion leaves it during exit
+    const dispatch = vi.fn()
+    const snapshotBeforeDrag = [makeCard('card-1', 'gitbox', 'status-todo', 0)]
+    const { result, rerender } = renderHook(
+      ({ cards }) =>
+        useKanbanUndo({
+          dispatch,
+          cards,
+          statuses: CARD_COLUMNS,
+        }),
+      { initialProps: { cards: snapshotBeforeDrag } },
+    )
+    act(() => {
+      result.current.pushCardHistory(snapshotBeforeDrag)
+    })
+    rerender({ cards: [makeCard('card-1', 'gitbox', 'status-done', 0)] })
+    openLayer = document.createElement('div')
+    openLayer.setAttribute('inert', '')
+    document.body.append(openLayer)
+
+    // Act
+    pressUndoKey()
+
+    // Assert: the card goes back to To Do
+    expect(batchUpdateRepoCardOrders).toHaveBeenCalledTimes(1)
+    expect(batchUpdateRepoCardOrders).toHaveBeenCalledWith([
+      { id: 'card-1', statusId: 'status-todo', order: 0 },
+    ])
   })
 
   // Value: protects=a board change is not taken back from behind the command palette or the Add Repositories panel; fails_when=the undo shortcut stops asking for the mark of a layer the app builds by hand; why_new=those two have no role of a layer (the panel holds a list of options only while it has repositories to offer), so the rows above do not stand for them; seam=none; no_claim=that the palette and the panel carry the mark (CommandPalette.test.tsx, AddRepositoryCombobox.placements.test.tsx)

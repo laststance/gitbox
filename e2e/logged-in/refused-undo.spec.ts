@@ -103,7 +103,9 @@ test.describe('A refused undo', () => {
  * @returns Locator for that card inside that column.
  */
 function cardIn(page: Page, columnId: string, cardId: string) {
+  // Streaming HTML may still contain a hidden pre-hydration copy outside the main landmark.
   return page
+    .getByRole('main')
     .getByTestId(`status-column-${columnId}`)
     .getByTestId(`repo-card-${cardId}`)
 }

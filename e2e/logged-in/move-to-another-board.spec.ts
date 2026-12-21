@@ -235,8 +235,9 @@ test.describe('Move to Another Board Feature', () => {
 
     // Dialog closes, card disappears from source board
     await expect(dialog).not.toBeVisible({ timeout: 5000 })
+    // Streaming HTML may still contain a hidden pre-hydration copy outside the main landmark.
     await expect(
-      page.locator(`[data-testid="repo-card-${cardId}"]`),
+      page.getByRole('main').locator(`[data-testid="repo-card-${cardId}"]`),
     ).not.toBeVisible({ timeout: 5000 })
 
     // DB verification: card now on workProjects board
@@ -332,8 +333,9 @@ test.describe('Move to Another Board Feature', () => {
 
     // Assert: the destination board shows the card
     await expect(page).toHaveURL(`/board/${BOARD_IDS.workProjects}`)
+    // Streaming HTML may still contain a hidden pre-hydration copy outside the main landmark.
     await expect(
-      page.locator(`[data-testid="repo-card-${cardId}"]`),
+      page.getByRole('main').locator(`[data-testid="repo-card-${cardId}"]`),
     ).toBeVisible({ timeout: 15000 })
   })
 
@@ -356,8 +358,9 @@ test.describe('Move to Another Board Feature', () => {
     await page.getByRole('option', { name: 'Work Projects' }).click()
     await parkDialog.getByRole('button', { name: 'Move', exact: true }).click()
     await expect(parkDialog).toBeHidden({ timeout: 10000 })
+    // Streaming HTML may still contain a hidden pre-hydration copy outside the main landmark.
     await expect(
-      page.locator(`[data-testid="repo-card-${cardId}"]`),
+      page.getByRole('main').locator(`[data-testid="repo-card-${cardId}"]`),
     ).toHaveCount(0, { timeout: 10000 })
 
     // ... and bring it back from there
@@ -372,8 +375,10 @@ test.describe('Move to Another Board Feature', () => {
     // Assert: the card is on Test Board again, in the first column the dialog
     // offered, and the note is the same row with the same text
     await page.goto(BOARD_URL)
+    // Streaming HTML may still contain a hidden pre-hydration copy outside the main landmark.
     await expect(
       page
+        .getByRole('main')
         .locator(`[data-testid="status-column-${STATUS_IDS.pending}"]`)
         .locator(`[data-testid="repo-card-${cardId}"]`),
     ).toBeVisible({ timeout: 15000 })
@@ -527,10 +532,13 @@ test.describe('Move to Another Board Feature', () => {
     await dialog.getByRole('button', { name: 'Move', exact: true }).click()
 
     // Assert: card-4 has the focus, also once card-1 has left the page
-    const nextCard = page.locator(`[data-repo-card-id="${CARD_IDS.card4}"]`)
+    // Streaming HTML may still contain a hidden pre-hydration copy outside the main landmark.
+    const nextCard = page
+      .getByRole('main')
+      .locator(`[data-repo-card-id="${CARD_IDS.card4}"]`)
     await expect(nextCard).toBeFocused({ timeout: 10000 })
     await expect(
-      page.locator(`[data-testid="repo-card-${cardId}"]`),
+      page.getByRole('main').locator(`[data-testid="repo-card-${cardId}"]`),
     ).toHaveCount(0, { timeout: 10000 })
     await expect(nextCard).toBeFocused()
   })
@@ -548,7 +556,10 @@ test.describe('Move to Another Board Feature', () => {
 
     // Assert
     await expect(dialog).toBeHidden({ timeout: 5000 })
-    await expect(page.locator(`[data-repo-card-id="${cardId}"]`)).toBeFocused({
+    // Streaming HTML may still contain a hidden pre-hydration copy outside the main landmark.
+    await expect(
+      page.getByRole('main').locator(`[data-repo-card-id="${cardId}"]`),
+    ).toBeFocused({
       timeout: 10000,
     })
   })

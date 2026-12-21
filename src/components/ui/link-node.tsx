@@ -5,7 +5,6 @@ import { SuggestionPlugin } from '@platejs/suggestion/react'
 import type { TLinkElement } from 'platejs'
 import type { PlateElementProps } from 'platejs/react'
 import { PlateElement } from 'platejs/react'
-import * as React from 'react'
 
 import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
 import { cn } from '@/lib/utils'

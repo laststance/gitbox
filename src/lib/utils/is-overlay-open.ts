@@ -11,9 +11,10 @@
  * a menu (DropdownMenu) and a list of options (Select). Radix renders each
  * of them only while it is open.
  *
- * By `inert`: a part of the page that was set aside. {@link Sidebar} does
- * that to the page while it lies over it below 768px, and it has no role of
- * a layer: it stays the sidebar.
+ * By `main[inert]`: the page that was set aside. {@link Sidebar} does that
+ * to `main` while it lies over the page below 768px, and it has no role of
+ * a layer: it stays the sidebar. A card that Framer Motion marks `inert`
+ * while it animates out of a column is not the page, so it is not asked.
  *
  * By `data-overlay`: a layer the app builds by hand and renders only while
  * it is open. {@link CommandPalette} has no role at all, and the panel of
@@ -21,7 +22,7 @@
  * repositories to offer, not while it loads them or finds none.
  */
 const OVERLAY_SELECTOR =
-  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [inert], [data-overlay]'
+  '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], main[inert], [data-overlay]'
 
 /**
  * Tells whether a dialog, a menu, a list of options, the command palette,

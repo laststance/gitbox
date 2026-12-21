@@ -18,7 +18,8 @@ import {
   FolderGit2,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import React, {
+import type React from 'react'
+import {
   useEffect,
   useLayoutEffect,
   useMemo,

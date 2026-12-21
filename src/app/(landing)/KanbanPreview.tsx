@@ -1,7 +1,8 @@
 'use client'
 
 import { Columns3 } from 'lucide-react'
-import React, { memo, useState } from 'react'
+import type React from 'react'
+import { memo, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 

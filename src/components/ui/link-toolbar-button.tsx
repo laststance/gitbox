@@ -5,7 +5,7 @@ import {
   useLinkToolbarButtonState,
 } from '@platejs/link/react'
 import { Link } from 'lucide-react'
-import * as React from 'react'
+import type * as React from 'react'
 
 import { ToolbarButton } from './toolbar'
 

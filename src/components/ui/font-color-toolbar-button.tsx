@@ -1,7 +1,7 @@
 'use client'
 
 import type { DropdownMenuItemProps } from '@radix-ui/react-dropdown-menu'
-import React from 'react'
+import type React from 'react'
 
 import { buttonVariants } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'

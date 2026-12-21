@@ -3,7 +3,7 @@
 import { DndContext } from '@dnd-kit/core'
 import { restrictToWindowEdges } from '@dnd-kit/modifiers'
 import { LazyMotion, domAnimation } from 'framer-motion'
-import React, { memo, useMemo } from 'react'
+import { memo, useMemo } from 'react'
 
 import { KanbanSkeleton } from '@/components/Board/KanbanSkeleton'
 import { useCommentState } from '@/hooks/board/useCommentState'

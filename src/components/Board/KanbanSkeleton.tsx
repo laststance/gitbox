@@ -1,5 +1,5 @@
 import { useReducedMotion, m } from 'framer-motion'
-import React, { memo } from 'react'
+import { memo } from 'react'
 
 import { Skeleton } from '@/components/ui/skeleton'
 
