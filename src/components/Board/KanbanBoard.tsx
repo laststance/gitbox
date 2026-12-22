@@ -154,11 +154,15 @@ export const KanbanBoard = memo<KanbanBoardProps>(
 
     // V1 plans: what the owner writes, and what is approved, ticked, closed
     // and cleared on a card
-    const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1Draft } =
-      useV1PlanState({
-        initialV1Plans: initialV1Plans ?? NO_V1_PLANS,
-        fetchedV1Plans,
-      })
+    const {
+      v1Plans,
+      pendingV1PlanCardIds,
+      handleV1PlanAction,
+      saveV1PlanEdit,
+    } = useV1PlanState({
+      initialV1Plans: initialV1Plans ?? NO_V1_PLANS,
+      fetchedV1Plans,
+    })
 
     // Card whose v1 plan is being written in the dialog, `null` while closed
     const [v1PlanDialogCardId, setV1PlanDialogCardId] =
@@ -296,7 +300,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
               isCardOnBoard={v1PlanDialogCard !== undefined}
               plan={v1Plans[v1PlanDialogCardId] ?? null}
               isPending={pendingV1PlanCardIds.has(v1PlanDialogCardId)}
-              onSave={async (draft) => saveV1Draft(v1PlanDialogCardId, draft)}
+              onSave={async (edit) => saveV1PlanEdit(v1PlanDialogCardId, edit)}
               onClose={closeV1PlanDialog}
             />
           )}

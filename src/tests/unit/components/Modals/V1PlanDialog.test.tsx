@@ -139,6 +139,7 @@ describe('V1PlanDialog', () => {
       definition: 'A user can share a board.',
       steps: ['docs/sharing.md exists', 'pnpm test passes'],
       proofUrl: null,
+      state: 'draft',
     })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -522,21 +523,22 @@ describe('V1PlanDialog', () => {
     await user.click(saveButton())
 
     // Act: the save was stored all the same, and a fetch brings it
-    const ownDraft: V1Plan = {
-      ...DRAFT,
+    const ownSave: V1Plan = {
+      ...APPROVED,
+      approvedAt: '2026-12-28T12:00:00+00:00',
       steps: [
         { text: 'README.md exists', done: true },
         { text: 'pnpm test passes', done: false },
         { text: 'docs/sharing.md exists', done: false },
       ],
     }
-    showPlan(ownDraft)
+    showPlan(ownSave)
 
     // Assert
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
-    // An agent's rewrite of that draft is news
-    showPlan({ ...ownDraft, definition: 'A user can sort projects.' })
+    // Another text than the one that was sent is news
+    showPlan({ ...ownSave, definition: 'A user can sort projects.' })
     expect(screen.getByRole('status')).toHaveTextContent(
       'The v1 plan changed while this dialog was open.',
     )

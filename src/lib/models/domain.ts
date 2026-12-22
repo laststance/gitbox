@@ -232,6 +232,33 @@ export interface V1Draft {
 }
 
 /**
+ * A state the owner can give a {@link V1Plan} in the v1 plan dialog. There is
+ * no `ready`: that is `approved` with no step left, which the steps decide.
+ *
+ * @example
+ * const state: V1StateChoice = 'done'
+ */
+export type V1StateChoice = 'draft' | 'approved' | 'done'
+
+/**
+ * What the v1 plan dialog saves: the text and the state the owner chose. Only
+ * the owner sends one. An agent writes a {@link V1Draft}, which has no state,
+ * so no MCP tool can approve a plan or mark it done with it.
+ *
+ * @example
+ * {
+ *   definition: 'A React app keeps its state in the URL.',
+ *   steps: ['README.md shows the install command'],
+ *   proofUrl: null,
+ *   state: 'approved',
+ * }
+ */
+export interface V1PlanEdit extends V1Draft {
+  /** The state the plan has once it is saved. */
+  state: V1StateChoice
+}
+
+/**
  * One press on a card that changes its {@link V1Plan}: approve the draft, tick
  * or untick the step with that text, mark the repository v1 done, or clear
  * the plan.

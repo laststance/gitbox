@@ -32,7 +32,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useCardDialogFocusReturn } from '@/hooks/board/useCardDialogFocusReturn'
 import { useV1PlanForm } from '@/hooks/board/useV1PlanForm'
 import { NEAR_LIMIT_COUNTER_TEXT_CLASS } from '@/lib/constants/character-counter'
-import type { V1Draft, V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
 import type { RepoCardId } from '@/lib/types/brands'
 import { cn } from '@/lib/utils'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
@@ -73,8 +73,8 @@ interface V1PlanDialogProps {
   plan: V1Plan | null
   /** A save is on its way: every control waits, and the dialog stays open */
   isPending: boolean
-  /** Saves a draft; resolves `true` once the server has stored it */
-  onSave: (draft: V1Draft) => Promise<boolean>
+  /** Saves the text and the state; resolves `true` once the server has stored them */
+  onSave: (edit: V1PlanEdit) => Promise<boolean>
   onClose: () => void
 }
 
@@ -93,7 +93,7 @@ interface V1PlanDialogProps {
  *     isCardOnBoard
  *     plan={v1Plans[cardId] ?? null}
  *     isPending={pendingV1PlanCardIds.has(cardId)}
- *     onSave={(draft) => saveV1Draft(cardId, draft)}
+ *     onSave={(edit) => saveV1PlanEdit(cardId, edit)}
  *     onClose={() => setCardId(null)}
  *   />
  * )}
@@ -112,21 +112,21 @@ export const V1PlanDialog = memo(function V1PlanDialog({
     openedPlan,
     fields,
     errors,
-    hasUnsavedText,
+    hasUnsavedChanges,
     hasPlanChanged,
     editDefinition,
     editStep,
     editProofUrl,
-    readDraft,
-    sendDraft,
+    readEdit,
+    sendEdit,
   } = useV1PlanForm(plan)
   const { rememberCardMayLeave, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
   const formRef = useRef<HTMLFormElement>(null)
 
   /** Stops Escape and a press outside while closing would lose something. */
-  const keepOpenOverText = (event: Event): void => {
-    if (isPending || hasUnsavedText) event.preventDefault()
+  const keepOpenOverChanges = (event: Event): void => {
+    if (isPending || hasUnsavedChanges) event.preventDefault()
   }
 
   const handleSubmit = async (
@@ -134,8 +134,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
   ): Promise<void> => {
     event.preventDefault()
 
-    const draft = readDraft()
-    if (!draft) {
+    const edit = readEdit()
+    if (!edit) {
       // The first wrong input in the order of the form
       formRef.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
@@ -146,7 +146,7 @@ export const V1PlanDialog = memo(function V1PlanDialog({
     // A refused save has the board fetched, which can take the card away
     rememberCardMayLeave()
     // A save that failed leaves the dialog open with the text in it
-    if (await sendDraft(draft, onSave)) onClose()
+    if (await sendEdit(edit, onSave)) onClose()
   }
 
   const definitionLength = fields.definition.length
@@ -174,8 +174,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
       <DialogContent
         className="sm:max-w-md"
         isCloseDisabled={isPending}
-        onEscapeKeyDown={keepOpenOverText}
-        onInteractOutside={keepOpenOverText}
+        onEscapeKeyDown={keepOpenOverChanges}
+        onInteractOutside={keepOpenOverChanges}
         onCloseAutoFocus={handleCloseAutoFocus}
       >
         <DialogHeader>

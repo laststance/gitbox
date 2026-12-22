@@ -1,26 +1,29 @@
 /**
  * useV1PlanForm Hook
  *
- * What the v1 plan dialog holds while it is open: the text in its inputs, what
- * is wrong with it, and the plan it opened with. The dialog opens on a plan,
- * and an agent may write another one before the owner presses Save, so both
- * are kept apart.
+ * What the v1 plan dialog holds while it is open: the text in its inputs and
+ * the chosen state, what is wrong with the text, and the plan it opened with.
+ * The dialog opens on a plan, and an agent may write another one before the
+ * owner presses Save, so both are kept apart.
  */
 
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 
-import type { V1Draft, V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanEdit, V1StateChoice } from '@/lib/models/domain'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
-import { V1_STEPS_MAX, v1DraftSchema } from '@/lib/validations/project-info'
+import { toV1StateChoice } from '@/lib/utils/to-v1-state-choice'
+import { V1_STEPS_MAX, v1PlanEditSchema } from '@/lib/validations/project-info'
 
-/** The inputs of the dialog, as typed. */
+/** The inputs of the dialog, as typed and chosen. */
 export interface V1PlanFields {
   definition: string
   /** The step inputs from top to bottom, {@link V1_STEPS_MAX} of them. */
   steps: string[]
   proofUrl: string
+  /** The checked radio button. */
+  state: V1StateChoice
 }
 
 /** What is wrong, under the input it is about. */
@@ -42,11 +45,11 @@ interface UseV1PlanFormReturn {
    * was right then is not named before the next Save.
    */
   errors: V1PlanFieldErrors
-  /** The inputs differ from what the dialog opened with. */
-  hasUnsavedText: boolean
+  /** The inputs or the state differ from what the dialog opened with. */
+  hasUnsavedChanges: boolean
   /**
    * The plan on the card is another one than the dialog opened with, and not
-   * the draft this dialog sent. That one can arrive while the dialog is still
+   * what this dialog sent. That one can arrive while the dialog is still
    * open: a save without an answer in time may be stored all the same.
    */
   hasPlanChanged: boolean
@@ -54,14 +57,14 @@ interface UseV1PlanFormReturn {
   editStep: (inputIndex: number, text: string) => void
   editProofUrl: (proofUrl: string) => void
   /**
-   * The draft in the inputs, or `null` with the messages already on screen,
-   * so the caller can move the focus to the first wrong input.
+   * What the dialog holds, or `null` with the messages already on screen, so
+   * the caller can move the focus to the first wrong input.
    */
-  readDraft: () => V1Draft | null
-  /** Sends a draft through `save` and answers what `save` answered. */
-  sendDraft: (
-    draft: V1Draft,
-    save: (draft: V1Draft) => Promise<boolean>,
+  readEdit: () => V1PlanEdit | null
+  /** Sends an edit through `save` and answers what `save` answered. */
+  sendEdit: (
+    edit: V1PlanEdit,
+    save: (edit: V1PlanEdit) => Promise<boolean>,
   ) => Promise<boolean>
 }
 
@@ -73,15 +76,15 @@ interface UseV1PlanFormReturn {
  *   fills the inputs; a later one only raises `hasPlanChanged`.
  * @returns See {@link UseV1PlanFormReturn}.
  * @example
- * const { fields, editDefinition, readDraft, sendDraft } = useV1PlanForm(plan)
- * const draft = readDraft()
- * if (draft && (await sendDraft(draft, onSave))) onClose()
+ * const { fields, editDefinition, readEdit, sendEdit } = useV1PlanForm(plan)
+ * const edit = readEdit()
+ * if (edit && (await sendEdit(edit, onSave))) onClose()
  */
 export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
   const [openedPlan] = useState(plan)
   const [fields, setFields] = useState(() => toV1PlanFields(plan))
   const [errorsAtSave, setErrorsAtSave] = useState(NO_ERRORS)
-  const [sentDraft, setSentDraft] = useState<V1Draft | null>(null)
+  const [sentEdit, setSentEdit] = useState<V1PlanEdit | null>(null)
 
   const editDefinition = (definition: string): void => {
     setFields((previous) => ({ ...previous, definition }))
@@ -100,40 +103,40 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     setFields((previous) => ({ ...previous, proofUrl }))
   }
 
-  const readDraft = (): V1Draft | null => {
+  const readEdit = (): V1PlanEdit | null => {
     const checked = checkV1PlanFields(fields)
     // flushSync: the inputs are marked invalid once this returns
     flushSync(() =>
       setErrorsAtSave('errors' in checked ? checked.errors : NO_ERRORS),
     )
-    return 'draft' in checked ? checked.draft : null
+    return 'edit' in checked ? checked.edit : null
   }
 
-  const sendDraft = async (
-    draft: V1Draft,
-    save: (draft: V1Draft) => Promise<boolean>,
+  const sendEdit = async (
+    edit: V1PlanEdit,
+    save: (edit: V1PlanEdit) => Promise<boolean>,
   ): Promise<boolean> => {
-    setSentDraft(draft)
-    return save(draft)
+    setSentEdit(edit)
+    return save(edit)
   }
 
-  const isOwnDraft =
+  const isOwnSave =
     plan !== null &&
-    sentDraft !== null &&
-    plan.approvedAt === null &&
-    isSameV1Text(plan, sentDraft)
+    sentEdit !== null &&
+    toV1StateChoice(plan) === sentEdit.state &&
+    isSameV1Text(plan, sentEdit)
 
   return {
     openedPlan,
     fields,
     errors: recheckWrongInputs(errorsAtSave, fields),
-    hasUnsavedText: !isSameFields(fields, toV1PlanFields(openedPlan)),
-    hasPlanChanged: !isOwnDraft && !isSameV1Plan(openedPlan, plan),
+    hasUnsavedChanges: !isSameFields(fields, toV1PlanFields(openedPlan)),
+    hasPlanChanged: !isOwnSave && !isSameV1Plan(openedPlan, plan),
     editDefinition,
     editStep,
     editProofUrl,
-    readDraft,
-    sendDraft,
+    readEdit,
+    sendEdit,
   }
 }
 
@@ -146,12 +149,14 @@ function toV1PlanFields(plan: V1Plan | null): V1PlanFields {
       (_, index) => plan?.steps[index]?.text ?? '',
     ),
     proofUrl: plan?.proofUrl ?? '',
+    state: toV1StateChoice(plan),
   }
 }
 
-/** Whether two sets of inputs hold the same characters. */
+/** Whether two sets of inputs hold the same characters and the same state. */
 function isSameFields(first: V1PlanFields, second: V1PlanFields): boolean {
   return (
+    first.state === second.state &&
     first.definition === second.definition &&
     first.proofUrl === second.proofUrl &&
     first.steps.every((step, index) => step === second.steps[index])
@@ -164,25 +169,26 @@ function isSameFields(first: V1PlanFields, second: V1PlanFields): boolean {
  *
  * @param fields - The inputs as typed.
  * @returns
- * - `{ draft }`: trimmed, ready to send
+ * - `{ edit }`: trimmed, ready to send
  * - `{ errors }`: one message under each wrong input
  * @example
- * checkV1PlanFields({ definition: 'A user can sign in.', steps: ['', 'README.md exists', ''], proofUrl: '' })
- * // => { draft: { definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null } }
+ * checkV1PlanFields({ definition: 'A user can sign in.', steps: ['', 'README.md exists', ''], proofUrl: '', state: 'draft' })
+ * // => { edit: { definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null, state: 'draft' } }
  */
 function checkV1PlanFields(
   fields: V1PlanFields,
-): { draft: V1Draft } | { errors: V1PlanFieldErrors } {
+): { edit: V1PlanEdit } | { errors: V1PlanFieldErrors } {
   // Each step keeps the position of its input, so its message stands there
   const filledSteps = fields.steps
     .map((text, inputIndex) => ({ text: text.trim(), inputIndex }))
     .filter(({ text }) => text !== '')
-  const parsed = v1DraftSchema.safeParse({
+  const parsed = v1PlanEditSchema.safeParse({
     definition: fields.definition,
     steps: filledSteps.map(({ text }) => text),
     proofUrl: fields.proofUrl.trim() === '' ? null : fields.proofUrl,
+    state: fields.state,
   })
-  if (parsed.success) return { draft: parsed.data }
+  if (parsed.success) return { edit: parsed.data }
 
   const errors: V1PlanFieldErrors = { steps: [] }
   for (const { path, message } of parsed.error.issues) {
@@ -219,7 +225,7 @@ function recheckWrongInputs(
   // Before the first failed Save no input is named
   if (errorsAtSave === NO_ERRORS) return NO_ERRORS
   const checked = checkV1PlanFields(fields)
-  if ('draft' in checked) return NO_ERRORS
+  if ('edit' in checked) return NO_ERRORS
   const { errors } = checked
 
   return {
