@@ -28,6 +28,7 @@ import {
   resolveBoard,
   type McpToolContext,
 } from '@/lib/mcp/tools'
+import { checkRateLimit } from '@/lib/rate-limit/check'
 import type { Database } from '@/lib/supabase/types'
 
 vi.mock('@sentry/nextjs', () => ({
@@ -38,6 +39,12 @@ vi.mock('@sentry/nextjs', () => ({
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(),
   createAdminClient: vi.fn(),
+}))
+
+// Allowed unless a test says otherwise: the real limiter would count every
+// call of this file against one minute's budget.
+vi.mock('@/lib/rate-limit/check', () => ({
+  checkRateLimit: vi.fn(() => ({ allowed: true })),
 }))
 
 vi.mock('@/lib/logger', () => ({
@@ -166,6 +173,7 @@ const GITBOX_CARD: QueryResult = {
     repo_owner: 'laststance',
     repo_name: 'gitbox',
     github_repo_id: null,
+    board: { id: 'board-1', name: 'Work' },
     statuslist: { id: 'column-1', name: 'v1 作業中' },
     projectinfo: {
       id: 'memory-1',
@@ -992,6 +1000,7 @@ describe('get_project_info', () => {
           repo_owner: 'laststance',
           repo_name: 'gitbox',
           github_repo_id: null,
+          board: { id: 'board-1', name: 'Work' },
           statuslist: { id: 'column-1', name: 'v1 作業中' },
           projectinfo: {
             id: 'memory-1',
@@ -1035,6 +1044,41 @@ describe('get_project_info', () => {
         state: 'approved',
         stepsLeft: 1,
       },
+    })
+  })
+
+  // Value: protects=get_project_info answers a board and a column that belong together; fails_when=the board comes from the placement lookup while the column comes from the later card read; why_new=a move that lands between the two reads (an unconfirmed move_card, whose hint sends the agent here) answered the old board with the new column; seam=none; no_claim=real timing of a concurrent move (stubbed reads)
+  test('answers the board and the column of one read when the card moved to another board after the placement lookup', async () => {
+    // Arrange: the placement lookup still saw the card on board "Work"; the
+    // card read that follows finds it on board "Personal"
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      repocard: {
+        data: {
+          repo_owner: 'laststance',
+          repo_name: 'gitbox',
+          github_repo_id: null,
+          board: { id: 'board-2', name: 'Personal' },
+          statuslist: { id: 'column-9', name: 'Inbox' },
+          projectinfo: null,
+        },
+        error: null,
+      },
+    })
+
+    // Act
+    const result = await getProjectInfo(ctxWith(from), {
+      repo: 'laststance/gitbox',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      cardId: 'card-1',
+      boardId: 'board-2',
+      boardName: 'Personal',
+      columnId: 'column-9',
+      columnName: 'Inbox',
     })
   })
 
@@ -1174,6 +1218,35 @@ describe('move_card', () => {
       moved: false,
       columnId: 'column-1',
     })
+    expect(moveCardToBoardCore).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=move_card counts against the boardCrud limit the Move dialog uses and moves nothing past it; fails_when=moveCard drops the limit check or asks another key; why_new=no test limited a tool of tools.ts; seam=none; no_claim=the limiter's window and counts (mocked limiter; unit only)
+  test('refuses past the limit of board operations and moves nothing', async () => {
+    // Arrange
+    vi.mocked(checkRateLimit).mockReturnValueOnce({
+      allowed: false,
+      error: 'Too many board requests. Please try again later.',
+    })
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'Done',
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      code: 'RATE_LIMITED',
+      error: 'Too many board requests. Please try again later.',
+    })
+    expect(checkRateLimit).toHaveBeenCalledWith('boardCrud', 'user-1')
     expect(moveCardToBoardCore).not.toHaveBeenCalled()
   })
 

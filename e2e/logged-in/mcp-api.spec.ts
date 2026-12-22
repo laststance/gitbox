@@ -10,7 +10,7 @@
  * - add_project_links merges into project memory without touching the note
  * - get_project_info reads the same memory back
  * - the v1 tools draft a plan, list it, tick it and close it, on the table's
- *   own checks and version check
+ *   own checks and version check; the queue lists no plan of another user
  * - move_card moves a card through the database function as the service role
  *
  * The repository is `testuser/private-project`: the only mock GitHub repo
@@ -37,6 +37,8 @@ const MCP_TOKEN =
 const REPO_OWNER = 'testuser'
 const REPO_NAME = 'private-project'
 const BOARD_NAME = 'Test Board'
+/** A repository the second user has a card of, and gets a plan for. */
+const OTHER_USERS_PLANNED_REPO = 'testuser/test-repo'
 
 let requestId = 0
 
@@ -105,6 +107,11 @@ async function removeRepositoryArtifacts(): Promise<void> {
     .eq('user_id', TEST_USER_ID)
     .eq('repo_owner', REPO_OWNER)
     .eq('repo_name', REPO_NAME)
+  const otherUsersMemoryDelete = await service
+    .from('projectinfo')
+    .delete()
+    .eq('user_id', OTHER_USER.id)
+    .eq('repo_key', OTHER_USERS_PLANNED_REPO)
 
   const failures: string[] = []
   if (cardDelete.error) {
@@ -112,6 +119,11 @@ async function removeRepositoryArtifacts(): Promise<void> {
   }
   if (memoryDelete.error) {
     failures.push(`projectinfo delete — ${memoryDelete.error.message}`)
+  }
+  if (otherUsersMemoryDelete.error) {
+    failures.push(
+      `projectinfo delete of the second user — ${otherUsersMemoryDelete.error.message}`,
+    )
   }
   if (failures.length > 0) {
     throw new Error(
@@ -138,6 +150,27 @@ async function readPlaceOfCard(): Promise<{
     .single()
   if (error) throw new Error(`readPlaceOfCard failed: ${error.message}`)
   return data
+}
+
+/**
+ * Give the second user's memory of testuser/test-repo a v1 draft. The MCP
+ * endpoint runs on the service-role client, where row level security does
+ * not apply, so only the owner filter of each query keeps this plan out of
+ * what the configured owner is answered.
+ */
+async function saveV1DraftOfAnotherUser(): Promise<void> {
+  const { error } = await createServiceRoleSupabaseClient()
+    .from('projectinfo')
+    .insert({
+      user_id: OTHER_USER.id,
+      repo_owner: 'testuser',
+      repo_name: 'test-repo',
+      v1_definition: 'Another user can open the test repository.',
+      v1_steps: [{ text: 'README.md exists', done: false }],
+    })
+  if (error) {
+    throw new Error(`saveV1DraftOfAnotherUser failed: ${error.message}`)
+  }
 }
 
 /**
@@ -335,7 +368,8 @@ test.describe('MCP endpoint', () => {
   test('drafts a v1 plan, lists it, refuses work on it, and clears it', async ({
     request,
   }) => {
-    // Arrange
+    // Arrange — the second user has a plan too, which the queue must not list
+    await saveV1DraftOfAnotherUser()
     await callMcpTool(request, 'add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
@@ -371,7 +405,7 @@ test.describe('MCP endpoint', () => {
     const listed = await callMcpTool(request, 'list_v1_queue', {})
 
     // Assert 2 — only repositories of the owner are listed, and only those
-    // with a plan
+    // with a plan: the second user's draft of testuser/test-repo is not
     expect(info).toMatchObject({
       ok: true,
       columnId: STATUS_IDS.pending,

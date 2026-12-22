@@ -36,6 +36,7 @@ import {
 } from '@/lib/actions/repo-cards-core'
 import { ActionUserError } from '@/lib/actions/types'
 import {
+  BOARD_OF_CARD_RELATION,
   COLUMN_OF_CARD_RELATION,
   V1_PLAN_COLUMNS,
 } from '@/lib/constants/board-bundle'
@@ -261,7 +262,13 @@ export async function requirePlacement(
   return { placement }
 }
 
-/** The project-info row a card embeds through `projectinfo(repocard)`. */
+/**
+ * The project-info row a card embeds through `projectinfo(repocard)`, and
+ * where the card sits.
+ *
+ * The board and the column come from this one read of the card, so they
+ * belong together even when the card moves to another board meanwhile.
+ */
 async function readCardProjectInfo(
   ctx: McpToolContext,
   cardId: string,
@@ -279,7 +286,9 @@ async function readCardProjectInfo(
       links: ProjectLink[]
       updatedAt: string | null
       v1: V1Plan | null
-      /** The column the card sits in. */
+      /** The board the card sits on. */
+      board: { id: string; name: string }
+      /** The column the card sits in, on that board. */
       column: { id: string; name: string }
     }
   | McpErrorEnvelope
@@ -290,7 +299,7 @@ async function readCardProjectInfo(
   const { data: card, error } = await ctx.supabase
     .from('repocard')
     .select(
-      `repo_owner, repo_name, github_repo_id, ${COLUMN_OF_CARD_RELATION}(id, name), projectinfo(id, note, comment, links, updated_at, ${V1_PLAN_COLUMNS})`,
+      `repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}(id, name), ${COLUMN_OF_CARD_RELATION}(id, name), projectinfo(id, note, comment, links, updated_at, ${V1_PLAN_COLUMNS})`,
     )
     .eq('id', cardId)
     .single()
@@ -313,6 +322,7 @@ async function readCardProjectInfo(
     links: normalizeLinks(projectInfo?.links),
     updatedAt: projectInfo?.updated_at ?? null,
     v1: toV1Plan(projectInfo),
+    board: card.board,
     column: card.statuslist,
   }
 }
@@ -451,8 +461,10 @@ export async function getProjectInfo(
     ok: true,
     repo: args.repo,
     cardId: found.placement.cardId,
-    boardId: found.placement.boardId,
-    boardName: found.placement.boardName,
+    // Board and column of one read: a move between the placement lookup and
+    // that read must not answer the old board with the new column
+    boardId: info.board.id,
+    boardName: info.board.name,
     columnId: info.column.id,
     columnName: info.column.name,
     note: info.note,

@@ -39,6 +39,9 @@ export interface V1PlanDatabase {
   writes: number
 }
 
+/** What an `eq` filter on null compares with: no stored value equals it. */
+const MATCHES_NO_ROW = Symbol('= NULL')
+
 /** `laststance/gitbox` with a note and no v1 plan. */
 export const GITBOX_MEMORY: StoredMemory = {
   id: 'memory-1',
@@ -101,7 +104,9 @@ export function createV1PlanDatabase(options: {
     let write: Partial<StoredMemory> | null = null
     const query = {
       select: () => query,
-      eq: collectFilter,
+      // `= NULL` matches no row in SQL: only `is` finds a null
+      eq: (column: string, value: unknown) =>
+        collectFilter(column, value === null ? MATCHES_NO_ROW : value),
       is: collectFilter,
       update: (fields: Partial<StoredMemory>) => {
         write = fields
