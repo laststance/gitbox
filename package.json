@@ -29,7 +29,7 @@
     "lint:actions": "actionlint",
     "lint:shell": "shellcheck scripts/*.sh",
     "test": "vitest",
-    "e2e": "playwright test",
+    "e2e": "bunx --bun playwright test",
     "e2e:parallel": "bash scripts/e2e-parallel.sh",
     "prepare": "husky",
     "prettier": "prettier --ignore-unknown --write .",
