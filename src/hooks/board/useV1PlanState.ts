@@ -88,10 +88,9 @@ interface UseV1PlanStateReturn {
  * - A confirmation (Clear v1 Plan) sends the plan it asked about, so a plan a
  *   fetch put on the card while the question was open is refused too.
  * - An answer that does not come within the time limit of
- *   {@link trackBoardWrite}, or a request that breaks off, gives the controls
- *   back and says so. What was saved is unknown, so the board fetch that
- *   follows is shown whatever it brings, also the plan this tab was sent
- *   first. A late answer itself is not shown: the board is fetched once more.
+ *   {@link trackBoardWrite} gives the controls back and says so. The board is
+ *   fetched then and once more after a late answer, so that answer itself is
+ *   not shown.
  * - The controls are disabled while they wait, and a disabled control loses
  *   the keyboard focus. When they come back, the pressed one takes it again,
  *   or the card when that control is gone (Approve, once it is approved).
@@ -157,9 +156,6 @@ export function useV1PlanState(
           sendV1PlanAction(cardId, drawnPlan, action),
           () => {
             isOverdue = true
-            // What was saved is unknown: the fetches trackBoardWrite sends
-            // now and after a late answer are shown whatever they bring
-            forgetServerCopy(cardId)
             giveControlsBack('pressed control')
             reportUnconfirmedBoardSave(`v1Plan.${action.type}`)
           },
@@ -194,10 +190,8 @@ export function useV1PlanState(
           tags: { action: `v1Plan.${action.type}` },
         })
         if (isOverdue) return
-        // The request broke off, so the change may be stored all the same:
-        // the fetch reportThrownBoardSave asks for is shown whatever it brings
-        forgetServerCopy(cardId)
         giveControlsBack('pressed control')
+        // The request broke off, so the change may be stored all the same
         reportThrownBoardSave(dispatch, FAILURE_TITLES[action.type], 'restored')
       }
     },

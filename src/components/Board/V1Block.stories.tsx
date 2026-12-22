@@ -268,6 +268,13 @@ export const ApproveHandsTheFocusToTheCard: Story = {
   },
 }
 
+/** The answer a card gets when the plan changed elsewhere. */
+const PLAN_CHANGED: ActionResult<V1Plan | null> = {
+  success: false,
+  error: 'The v1 plan has changed',
+  errorCode: 'V1_PLAN_CHANGED',
+}
+
 /**
  * The plan changed elsewhere. The fetch that follows draws the block anew and
  * can take Approve away (the plan was approved or cleared there), so the card
@@ -279,15 +286,34 @@ export const ChangedPlanHandsTheFocusToTheCard: Story = {
     const answer = holdAnswer()
     const approve = await canvas.findByRole('button', { name: 'Approve' })
 
+    // Act: Enter approves, and the browser takes the focus away
+    approve.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () => expect(approve).toBeDisabled())
+    await letTheBrowserDraw()
+    await expect(document.activeElement).toBe(document.body)
+    answer(PLAN_CHANGED)
+
+    // Assert
+    await waitFor(async () => expect(approve).toBeEnabled())
+    await expect(
+      document.activeElement?.getAttribute('data-repo-card-id'),
+    ).toBe('card-1')
+  },
+}
+
+/** The same, for an answer that comes while Approve still has the focus. */
+export const QuickChangedPlanAnswerHandsTheFocusToTheCard: Story = {
+  ...onABoard(DRAFT),
+  play: async ({ canvas }) => {
+    const answer = holdAnswer()
+    const approve = await canvas.findByRole('button', { name: 'Approve' })
+
     // Act
     approve.focus()
     await userEvent.keyboard('{Enter}')
     await waitFor(async () => expect(approve).toBeDisabled())
-    answer({
-      success: false,
-      error: 'The v1 plan has changed',
-      errorCode: 'V1_PLAN_CHANGED',
-    })
+    answer(PLAN_CHANGED)
 
     // Assert
     await waitFor(async () => expect(approve).toBeEnabled())

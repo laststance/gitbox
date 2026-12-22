@@ -970,7 +970,7 @@ describe('addRepositoriesToBoard', () => {
     })
   })
 
-  // Value: protects=a repository added again shows the v1 plan it kept, on the new card, without a reload; fails_when=the insert stops selecting the v1 columns or the plan is not mapped to CreatedRepoCard.v1Plan; why_new=every add test expects v1Plan null; seam=none; no_claim=that the page puts the plan on the card (BoardPageClient) and that PostgREST returns the columns
+  // Value: protects=a repository added again gets the v1 plan it kept on its new card, without a reload; fails_when=the kept row's plan is not mapped to CreatedRepoCard.v1Plan; why_new=every add test expects v1Plan null; seam=none; no_claim=that the insert selects the v1 columns (this stub answers any select), that PostgREST returns them, or that the page puts the plan on the card (BoardPageClient)
   test('gives a card added again the v1 plan its repository kept', async () => {
     // Arrange
     signInWithSupabaseStub({

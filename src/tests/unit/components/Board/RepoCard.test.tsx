@@ -15,7 +15,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { RepoCard } from '@/components/Board/RepoCard'
-import type { V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import { toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
 // Mock @dnd-kit/sortable
@@ -45,18 +45,33 @@ vi.mock('@/components/Board/OverflowMenu', () => ({
     cardId,
     open,
     onOpenChange,
+    v1Plan,
+    onV1PlanAction,
   }: {
     cardId: string
     open: boolean
     onOpenChange: (open: boolean) => void
+    v1Plan?: V1Plan | null
+    onV1PlanAction?: (action: V1PlanAction, shownPlan?: V1Plan) => void
   }) => (
-    <button
-      type="button"
-      data-testid={`overflow-menu-${cardId}`}
-      onClick={() => onOpenChange(!open)}
-    >
-      Menu {open ? 'open' : 'closed'}
-    </button>
+    <>
+      <button
+        type="button"
+        data-testid={`overflow-menu-${cardId}`}
+        onClick={() => onOpenChange(!open)}
+      >
+        Menu {open ? 'open' : 'closed'}
+      </button>
+      {/* The confirmation of Clear v1 Plan, with the plan it asked about */}
+      {v1Plan && onV1PlanAction && (
+        <button
+          type="button"
+          onClick={() => onV1PlanAction({ type: 'clear' }, v1Plan)}
+        >
+          Confirm Clear v1 Plan
+        </button>
+      )}
+    </>
   ),
 }))
 
@@ -609,6 +624,35 @@ describe('RepoCard', () => {
       expect(onV1PlanAction).toHaveBeenCalledWith('card-1', {
         type: 'approve',
       })
+    })
+
+    test('confirming Clear v1 Plan hands the board the plan the question was about', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      const approved: V1Plan = {
+        ...draft,
+        approvedAt: '2026-12-26T09:00:00+00:00',
+      }
+      render(
+        <RepoCard
+          card={defaultCard}
+          v1Plan={approved}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+
+      // Act
+      await user.click(
+        screen.getByRole('button', { name: 'Confirm Clear v1 Plan' }),
+      )
+
+      // Assert: the server compares this plan with the stored one
+      expect(onV1PlanAction).toHaveBeenCalledWith(
+        'card-1',
+        { type: 'clear' },
+        approved,
+      )
     })
 
     test('Enter on Approve approves and does not open the note of the card', async () => {
