@@ -398,6 +398,7 @@ interface BoardSettings {
 | `addReposToBoard`  | 10           | 1 min  | Add repository        |
 | `batchDnD`         | 60           | 1 min  | D&D batch operations  |
 | `boardCrud`        | 20           | 1 min  | Board CRUD            |
+| `projectInfo`      | 60           | 1 min  | Project info          |
 | `userSettings`     | 20           | 1 min  | User settings         |
 | `sentryTunnel`     | 120          | 1 min  | Error reports (edge)  |
 
@@ -508,7 +509,7 @@ type ActionErrorCode =
 | `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved). |
 | `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.        |
 | `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.  |
-| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first.              |
+| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.   |
 | `set_v1_definition`       | Write or clear the draft of a v1 plan.                                        |
 | `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                 |
 | `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.   |

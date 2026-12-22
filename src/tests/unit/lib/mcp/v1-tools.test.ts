@@ -207,6 +207,64 @@ describe('set_v1_definition', () => {
     expect(database.memory).toEqual(DRAFT)
   })
 
+  // Value: protects=a plan without steps is stored with the CI run that proves it, trimmed; fails_when=set_v1_definition drops or does not trim proofUrl, so every plan without steps is refused; why_new=only the refusal without a proof had a test; seam=none; no_claim=the table checks (fake database; v1-plan-data-access.spec.ts covers the table)
+  test('stores a plan with nothing left together with the CI run that proves it', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({
+      memory: GITBOX_MEMORY,
+    })
+
+    // Act
+    const result = await setV1Definition(contextWith(supabase), {
+      repo: 'laststance/gitbox',
+      definition: 'A user can sort repositories on a board.',
+      proofUrl: ' https://github.com/laststance/gitbox/actions/runs/1 ',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      v1: {
+        steps: [],
+        proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+        state: 'draft',
+        stepsLeft: 0,
+      },
+    })
+    expect(database.memory?.v1_proof_url).toBe(
+      'https://github.com/laststance/gitbox/actions/runs/1',
+    )
+  })
+
+  // Value: protects=a proofUrl sent with steps is kept on the draft; fails_when=set_v1_definition stores the proof only for a plan without steps; why_new=no test stored a proof beside steps; seam=none; no_claim=the table checks (fake database)
+  test('keeps the CI run sent with a plan that has steps', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({
+      memory: GITBOX_MEMORY,
+    })
+
+    // Act
+    const result = await setV1Definition(contextWith(supabase), {
+      repo: 'laststance/gitbox',
+      definition: 'A user can sort repositories on a board.',
+      steps: ['pnpm test passes'],
+      proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      v1: {
+        steps: [{ text: 'pnpm test passes', done: false }],
+        proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+        stepsLeft: 1,
+      },
+    })
+    expect(database.memory?.v1_proof_url).toBe(
+      'https://github.com/laststance/gitbox/actions/runs/1',
+    )
+  })
+
   test('shows the plan the owner approved when it refuses to rewrite it', async () => {
     // Arrange
     const { supabase, database } = createV1PlanDatabase({ memory: APPROVED })
