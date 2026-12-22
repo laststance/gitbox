@@ -187,6 +187,8 @@ setup() {
       GRANT EXECUTE ON FUNCTION public.projectinfo_note_holds_text(text) TO authenticated;
       REVOKE ALL ON FUNCTION public.projectinfo_link_count(jsonb) FROM PUBLIC, anon;
       GRANT EXECUTE ON FUNCTION public.projectinfo_link_count(jsonb) TO authenticated;
+      REVOKE ALL ON FUNCTION public.projectinfo_v1_steps_are_valid(jsonb) FROM PUBLIC, anon;
+      GRANT EXECUTE ON FUNCTION public.projectinfo_v1_steps_are_valid(jsonb) TO authenticated, service_role;
       REVOKE ALL ON TABLE public.saved_repository_mark FROM PUBLIC, anon;
       GRANT SELECT ON TABLE public.saved_repository_mark TO authenticated;
     " > /dev/null

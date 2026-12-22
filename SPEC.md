@@ -783,6 +783,13 @@ projectinfo {
   note text,  -- Rich text (Plate Editor, max 20,000 chars)
   comment text,  -- Inline comment (max 2,000 chars)
   comment_color text DEFAULT 'primary',  -- CHECK IN ('primary','blue','green','amber','purple','rose','cyan','neutral')
+  -- The v1 plan of the repository. The table refuses a bad plan whoever writes it (checks projectinfo_v1_*).
+  v1_definition text,  -- What a user can do when the repository is v1, one sentence (max 280 chars, stored trimmed). NULL: no plan
+  v1_steps jsonb NOT NULL DEFAULT '[]',  -- {text, done}[] - at most 3, text max 120 chars and stored trimmed, no two with the same text
+  v1_proof_url text,  -- https link to the CI run that built and tested the default branch (required without steps)
+  v1_release_url text,  -- https link to the closing release
+  v1_approved_at timestamptz,  -- NULL: the plan is a draft
+  v1_done_at timestamptz,  -- Needs the approval and no step left
   created_at, updated_at
 }
 
@@ -1380,6 +1387,7 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)          |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                |
 | Links      | `project-info-links.spec.ts`               | Project info links                    |
+| V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan   |
 | Settings   | `settings.spec.ts`                         | Settings page                         |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                          |
 | Theme      | `theme-persistence.spec.ts`                | Theme persistence                     |

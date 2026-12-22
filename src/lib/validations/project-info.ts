@@ -22,6 +22,18 @@ export const NOTE_MAX_LENGTH = 20000
 /** Maximum character limit for comments (inline, Card-in-Card) */
 export const COMMENT_MAX_LENGTH = 2000
 
+/** Longest v1 definition: one sentence. `projectinfo_v1_definition_length` repeats it */
+export const V1_DEFINITION_MAX_LENGTH = 280
+
+/** Longest text of one v1 step. `projectinfo_v1_steps_are_valid` repeats it */
+export const V1_STEP_MAX_LENGTH = 120
+
+/** Most steps of a v1 plan. `projectinfo_v1_steps_are_valid` repeats it */
+export const V1_STEPS_MAX = 3
+
+/** Longest proof or release link of a v1 plan. `projectinfo_v1_links_https` repeats it */
+export const V1_LINK_MAX_LENGTH = 2048
+
 /** Valid comment colors (matches DB CHECK constraint) */
 export const VALID_COMMENT_COLORS = [
   'neutral',
