@@ -14,6 +14,7 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/server'
+import * as Sentry from '@sentry/nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 
@@ -950,7 +951,9 @@ export async function runTool(
     result = await run()
   } catch (error) {
     // A tool that threw instead of refusing: answer the generic envelope —
-    // a raw error message could leak schema detail to the agent.
+    // a raw error message could leak schema detail to the agent. Nobody but
+    // Sentry hears of it, so it raises an issue there.
+    Sentry.captureException(error, { tags: { action: `mcp.${tool}` } })
     thrownMessage = error instanceof Error ? error.message : String(error)
     result = mcpError('INTERNAL', 'The tool failed — run the call again')
   }
