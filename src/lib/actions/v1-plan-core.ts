@@ -54,8 +54,8 @@ import { ActionUserError } from './types'
 /**
  * Why a change of a v1 plan was refused.
  *
- * - `V1_PLAN_APPROVED`: the owner approved the plan, so it is not a draft
- *   anyone may rewrite or clear
+ * - `V1_PLAN_APPROVED`: the owner approved the plan, so no agent may rewrite
+ *   or clear it, and it is not approved twice
  * - `V1_NO_PLAN`: the repository has no plan
  * - `V1_NOT_APPROVED`: the plan is a draft
  * - `V1_PLAN_CHANGED`: the caller read another plan than the stored one
