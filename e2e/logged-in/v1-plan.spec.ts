@@ -4,8 +4,9 @@
  * A v1 plan says when a repository is finished. An agent writes it as a draft
  * while the board is open somewhere, or the owner writes it in the dialog of
  * the card. The owner approves it, ticks its steps, marks the repository v1
- * done, edits and clears the plan on the card. These tests walk those paths on
- * a real board and a real database, and press Approve on a card that is out of
+ * done, edits and clears the plan on the card, and in the dialog puts a plan
+ * in another state, a done one included. These tests walk those paths on a
+ * real board and a real database, and press Approve on a card that is out of
  * date.
  *
  * The agent's side is in `mcp-api.spec.ts`, the focus and the presses while an
@@ -24,7 +25,19 @@ import {
   readV1PlanOfCard5,
   removeV1PlanOfCard5,
   saveV1PlanOfCard5,
+  type StoredV1Plan,
 } from '../helpers/v1-plan'
+
+/** A plan marked v1 done, as the database holds it. */
+const DONE_PLAN = {
+  v1_definition: 'A React app keeps its state in the URL.',
+  v1_steps: [{ text: 'pnpm test passes', done: true }],
+  v1_proof_url: null,
+  v1_release_url:
+    'https://github.com/laststance/use-app-state/releases/tag/v1.0.0',
+  v1_approved_at: '2026-12-26T09:00:00+00:00',
+  v1_done_at: '2026-12-28T09:00:00+00:00',
+} satisfies StoredV1Plan
 
 test.describe('V1 plan on a card', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -180,7 +193,7 @@ test.describe('V1 plan on a card', () => {
     })
   })
 
-  test('an approved plan that is edited is a draft again, with its ticked step kept', async ({
+  test('an approved plan saved as a draft has no approval and keeps its ticked step', async ({
     page,
   }) => {
     // Arrange
@@ -198,15 +211,14 @@ test.describe('V1 plan on a card', () => {
       .getByTestId('v1-block')
     await expect(block).toContainText('v1 · 1 left')
 
-    // Act: the open step is rewritten
+    // Act: the open step is rewritten and the approval taken back
     await block.getByRole('button', { name: 'Edit v1 Plan' }).click()
     const dialog = page.getByRole('dialog', { name: 'Edit v1 Plan' })
-    await expect(dialog).toContainText(
-      'A change turns it back into a draft, and you approve it again.',
-    )
+    await expect(dialog.getByRole('radio', { name: 'Approved' })).toBeChecked()
     await dialog
       .getByRole('textbox', { name: 'Step 2' })
       .fill('docs/links.md exists')
+    await dialog.getByRole('radio', { name: 'Draft' }).click()
     await dialog.getByRole('button', { name: 'Save' }).click()
 
     // Assert
@@ -222,6 +234,75 @@ test.describe('V1 plan on a card', () => {
         { text: 'docs/links.md exists', done: false },
       ],
       v1_approved_at: null,
+    })
+  })
+
+  test('a done plan is reopened from the menu of its card and shows its steps again', async ({
+    page,
+  }) => {
+    // Arrange: marked done a while ago, with its release
+    await saveV1PlanOfCard5(DONE_PLAN)
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+    const block = card.getByTestId('v1-block')
+    await expect(block).toHaveText(/^v1 done · Dec 28, 2026/)
+    await expect(block.getByRole('checkbox')).toHaveCount(0)
+
+    // Act
+    await card.getByTestId(`overflow-menu-trigger-${CARD_IDS.card5}`).click()
+    await page.getByRole('menuitem', { name: 'Edit v1 Plan' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Edit v1 Plan' })
+    await expect(
+      dialog.getByRole('textbox', { name: 'v1 definition' }),
+    ).toHaveValue('A React app keeps its state in the URL.')
+    await expect(dialog.getByRole('radio', { name: 'v1 done' })).toBeChecked()
+    await dialog.getByRole('radio', { name: 'Approved' }).click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+
+    // Assert: the step is there again, ticked, and nothing says done
+    await expect(dialog).toHaveCount(0)
+    await expect(block).toContainText('v1 · Ready to release')
+    await expect(
+      block.getByRole('checkbox', { name: 'pnpm test passes' }),
+    ).toBeChecked()
+    const stored = await readV1PlanOfCard5()
+    expect(stored).toMatchObject({ v1_done_at: null, v1_release_url: null })
+    // A new approval, not the one from before the plan was done
+    expect(stored.v1_approved_at).not.toBe(DONE_PLAN.v1_approved_at)
+
+    await page.reload()
+    await expect(block).toContainText('v1 · Ready to release')
+  })
+
+  test('the text of a done plan is corrected and the repository stays done', async ({
+    page,
+  }) => {
+    // Arrange
+    await saveV1PlanOfCard5(DONE_PLAN)
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+    const block = card.getByTestId('v1-block')
+    await expect(block).toHaveText(/^v1 done · Dec 28, 2026/)
+
+    // Act: the state is left at v1 done
+    await card.getByTestId(`overflow-menu-trigger-${CARD_IDS.card5}`).click()
+    await page.getByRole('menuitem', { name: 'Edit v1 Plan' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Edit v1 Plan' })
+    await dialog
+      .getByRole('textbox', { name: 'v1 definition' })
+      .fill('A React app shares its state by a link.')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+
+    // Assert: the same day and the same release
+    await expect(dialog).toHaveCount(0)
+    await expect(block).toHaveText(/^v1 done · Dec 28, 2026/)
+    await expect(block.getByRole('link', { name: 'Release' })).toHaveAttribute(
+      'href',
+      DONE_PLAN.v1_release_url,
+    )
+    expect(await readV1PlanOfCard5()).toEqual({
+      ...DONE_PLAN,
+      v1_definition: 'A React app shares its state by a link.',
     })
   })
 
