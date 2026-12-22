@@ -13,6 +13,7 @@ import { flushSync } from 'react-dom'
 import type { V1Plan, V1PlanEdit, V1StateChoice } from '@/lib/models/domain'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
+import { toSavedV1Steps } from '@/lib/utils/to-saved-v1-steps'
 import { toV1StateChoice } from '@/lib/utils/to-v1-state-choice'
 import {
   V1_STATE_CHOICES,
@@ -39,6 +40,12 @@ export interface V1PlanFieldErrors {
 }
 
 const NO_ERRORS: V1PlanFieldErrors = { steps: [] }
+
+/** The last save this dialog sent, and the plan it was to replace. */
+interface SentSave {
+  edit: V1PlanEdit
+  replacedPlan: V1Plan | null
+}
 
 interface UseV1PlanFormReturn {
   /** The plan the dialog opened with; the inputs started from it. */
@@ -90,7 +97,7 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
   const [openedPlan] = useState(plan)
   const [fields, setFields] = useState(() => toV1PlanFields(plan))
   const [errorsAtSave, setErrorsAtSave] = useState(NO_ERRORS)
-  const [sentEdit, setSentEdit] = useState<V1PlanEdit | null>(null)
+  const [sentSave, setSentSave] = useState<SentSave | null>(null)
 
   const editDefinition = (definition: string): void => {
     setFields((previous) => ({ ...previous, definition }))
@@ -127,15 +134,12 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     edit: V1PlanEdit,
     save: (edit: V1PlanEdit) => Promise<boolean>,
   ): Promise<boolean> => {
-    setSentEdit(edit)
+    setSentSave({ edit, replacedPlan: plan })
     return save(edit)
   }
 
   const isOwnSave =
-    plan !== null &&
-    sentEdit !== null &&
-    toV1StateChoice(plan) === sentEdit.state &&
-    isSameV1Text(plan, sentEdit)
+    plan !== null && sentSave !== null && isStoredSave(plan, sentSave)
 
   return {
     openedPlan,
@@ -163,6 +167,19 @@ function toV1PlanFields(plan: V1Plan | null): V1PlanFields {
     proofUrl: plan?.proofUrl ?? '',
     state: toV1StateChoice(plan),
   }
+}
+
+/**
+ * Whether a plan is what a save of this dialog stored. The done flags count: a
+ * step an agent ticked meanwhile is news, also when the text is the same.
+ */
+function isStoredSave(plan: V1Plan, { edit, replacedPlan }: SentSave): boolean {
+  const savedSteps = toSavedV1Steps(replacedPlan, edit)
+  return (
+    toV1StateChoice(plan) === edit.state &&
+    isSameV1Text(plan, edit) &&
+    plan.steps.every((step, index) => step.done === savedSteps[index]?.done)
+  )
 }
 
 /** Whether two sets of inputs hold the same characters and the same state. */

@@ -721,7 +721,7 @@ describe('V1PlanDialog', () => {
       ...APPROVED,
       approvedAt: '2026-12-28T12:00:00+00:00',
       steps: [
-        { text: 'README.md exists', done: true },
+        { text: 'README.md exists', done: false },
         { text: 'pnpm test passes', done: false },
         { text: 'docs/sharing.md exists', done: false },
       ],
@@ -735,6 +735,30 @@ describe('V1PlanDialog', () => {
     showPlan({ ...ownSave, definition: 'A user can sort projects.' })
     expect(screen.getByRole('status')).toHaveTextContent(
       'The v1 plan changed while this dialog was open.',
+    )
+  })
+
+  test('names a step an agent ticked while an unchanged approved plan was saved', async () => {
+    // Arrange: the server refuses the save, because the stored plan is newer
+    const user = userEvent.setup()
+    const { showPlan } = renderDialog({
+      plan: APPROVED,
+      onSave: async () => false,
+    })
+    await user.click(saveButton())
+
+    // Act: the fetch that follows brings the tick
+    showPlan({
+      ...APPROVED,
+      steps: [
+        { text: 'README.md exists', done: true },
+        { text: 'pnpm test passes', done: false },
+      ],
+    })
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Its steps now: “README.md exists” (done), “pnpm test passes”',
     )
   })
 

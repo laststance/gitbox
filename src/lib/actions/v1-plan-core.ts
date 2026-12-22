@@ -44,6 +44,7 @@ import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
 import { readV1State } from '@/lib/utils/read-v1-state'
+import { toSavedV1Steps } from '@/lib/utils/to-saved-v1-steps'
 import { toV1StateChoice } from '@/lib/utils/to-v1-state-choice'
 import {
   drawnV1PlanSchema,
@@ -346,10 +347,8 @@ function toDrawnChangeResult(change: V1PlanChange): V1Plan | null {
 }
 
 /**
- * What a save of the v1 plan dialog makes of the plan the card drew. A step
- * keeps its done flag when the plan already had its text, and every step of a
- * done plan is done, which the table insists on
- * (`projectinfo_v1_done_is_complete`). Called by {@link writeDrawnV1PlanCore}.
+ * What a save of the v1 plan dialog makes of the plan the card drew. Called by
+ * {@link writeDrawnV1PlanCore}.
  */
 function rewritePlan(plan: V1Plan | null, edit: V1PlanEdit): V1PlanVerdict {
   // Nothing retyped and no other state chosen: the plan stays as it is
@@ -360,16 +359,10 @@ function rewritePlan(plan: V1Plan | null, edit: V1PlanEdit): V1PlanVerdict {
   ) {
     return { next: plan }
   }
-  const doneByText = new Map(
-    plan?.steps.map((step) => [step.text, step.done]) ?? [],
-  )
   return {
     next: {
       definition: edit.definition,
-      steps: edit.steps.map((text) => ({
-        text,
-        done: edit.state === 'done' || (doneByText.get(text) ?? false),
-      })),
+      steps: toSavedV1Steps(plan, edit),
       proofUrl: edit.proofUrl,
       ...stampState(plan, edit.state),
     },

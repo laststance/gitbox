@@ -356,7 +356,12 @@ export const V1PlanDialog = memo(function V1PlanDialog({
                 </label>
               ))}
             </RadioGroup>
-            <p id={STATE_HINT_ID} className="text-muted-foreground text-xs">
+            {/* Live: it changes while the focus is on a radio button */}
+            <p
+              id={STATE_HINT_ID}
+              aria-live="polite"
+              className="text-muted-foreground text-xs"
+            >
               {V1_STATE_COPY[fields.state].hint}
             </p>
           </div>

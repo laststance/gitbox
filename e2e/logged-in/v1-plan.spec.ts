@@ -35,8 +35,9 @@ const DONE_PLAN = {
   v1_proof_url: null,
   v1_release_url:
     'https://github.com/laststance/use-app-state/releases/tag/v1.0.0',
-  v1_approved_at: '2026-12-26T09:00:00+00:00',
-  v1_done_at: '2026-12-28T09:00:00+00:00',
+  v1_approved_at: '2026-12-26T12:00:00+00:00',
+  // Noon: the 28th in the time zone of every machine that runs this
+  v1_done_at: '2026-12-28T12:00:00+00:00',
 } satisfies StoredV1Plan
 
 test.describe('V1 plan on a card', () => {
