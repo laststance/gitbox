@@ -432,7 +432,11 @@ describe('StatusColumn', () => {
   describe('Comment Integration', () => {
     test('should pass comments to RepoCard', () => {
       const comments = {
-        'card-1': { comment: 'Test comment', color: 'blue' as const },
+        'card-1': {
+          comment: 'Test comment',
+          color: 'blue' as const,
+          showComment: null,
+        },
       }
 
       render(

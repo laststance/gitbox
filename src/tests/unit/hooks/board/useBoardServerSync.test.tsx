@@ -305,7 +305,7 @@ describe('board data from the server', () => {
         subtitle: 'from the other tab',
         settings: { showSubtitle: false },
         comments: {
-          'card-1': { comment: 'shipped', color: 'blue' },
+          'card-1': { comment: 'shipped', color: 'blue', showComment: null },
         },
         v1Plans: { 'card-1': null },
       })
@@ -319,7 +319,7 @@ describe('board data from the server', () => {
       subtitle: 'from the other tab',
       settings: { showSubtitle: false },
       comments: {
-        'card-1': { comment: 'shipped', color: 'blue' },
+        'card-1': { comment: 'shipped', color: 'blue', showComment: null },
       },
       v1Plans: { 'card-1': null },
     })

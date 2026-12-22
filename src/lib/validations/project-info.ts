@@ -73,6 +73,21 @@ export const commentColorSchema = z.enum(VALID_COMMENT_COLORS, {
 })
 
 // ========================================
+// Comment Visibility Schema
+// ========================================
+
+/**
+ * Schema for whether a card shows the comment of its repository
+ * (`projectinfo.show_comment`). `null` follows the board's setting Inline
+ * Comment.
+ *
+ * @example
+ * commentVisibilitySchema.safeParse(null)    // => { success: true, data: null }
+ * commentVisibilitySchema.safeParse('false') // => { success: false }
+ */
+export const commentVisibilitySchema = z.boolean().nullable()
+
+// ========================================
 // Note Schema (Slate JSON with text length validation)
 // ========================================
 

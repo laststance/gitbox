@@ -33,6 +33,12 @@ export {
   REPO_CARD_COLUMNS,
 } from '@/lib/constants/board-bundle'
 
+/** The `projectinfo` columns of a card's comment. */
+type CommentRow = Pick<
+  Tables<'projectinfo'>,
+  'comment' | 'comment_color' | 'show_comment'
+>
+
 /** The `projectinfo` columns of a v1 plan ({@link V1_PLAN_COLUMNS}). */
 type V1PlanRow = Pick<
   Tables<'projectinfo'>,
@@ -127,9 +133,7 @@ export type BoardBundleRow = Tables<'board'> & {
   statuslist: Tables<'statuslist'>[]
   repocard: Array<
     RepoCardRow & {
-      projectinfo:
-        | (Pick<Tables<'projectinfo'>, 'comment' | 'comment_color'> & V1PlanRow)
-        | null
+      projectinfo: (CommentRow & V1PlanRow) | null
     }
   >
 }
@@ -161,8 +165,9 @@ export interface BoardBundle {
  * legacy per-table queries did. Called by `getBoardBundle` right after the
  * embed resolves. Sorts columns by gridRow then gridCol and cards by order
  * ascending, and builds a comments map and a v1 plan map with one entry per
- * card — filling `{ comment: '', color: DEFAULT_COMMENT_COLOR }` and `null`
- * whenever `projectinfo` is absent (the card has no info yet).
+ * card — filling `{ comment: '', color: DEFAULT_COMMENT_COLOR, showComment:
+ * null }` and `null` whenever `projectinfo` is absent (the card has no info
+ * yet).
  *
  * @param row - Raw board row with embedded `statuslist` + `repocard(+projectinfo)`.
  * @returns A {@link BoardBundle}: raw board, sorted columns/cards, comments and v1 plans by card.
@@ -170,7 +175,7 @@ export interface BoardBundle {
  * remapBoardEmbed({ id: 'b1', name: 'My Board', statuslist: [], repocard: [
  *   { id: 'c1', order: 0, projectinfo: { comment: 'hi', comment_color: 'blue' } },
  * ] })
- * // => { board, statusLists: [], repoCards: [card], comments: { c1: { comment: 'hi', color: 'blue' } }, v1Plans: { c1: null } }
+ * // => { board, statusLists: [], repoCards: [card], comments: { c1: { comment: 'hi', color: 'blue', showComment: null } }, v1Plans: { c1: null } }
  */
 export function remapBoardEmbed(row: BoardBundleRow): BoardBundle {
   // Separate the embedded children from the plain board columns.
@@ -208,21 +213,21 @@ export function remapBoardEmbed(row: BoardBundleRow): BoardBundle {
  *
  * @param projectInfo - The embedded row, or `null` when nothing is saved.
  * @returns
- * - The saved text and color (`primary` when the color is empty)
- * - `{ comment: '', color: 'primary' }` when `projectInfo` is `null`
+ * - The saved text, color (`primary` when the color is empty) and visibility
+ * - `{ comment: '', color: 'primary', showComment: null }` when `projectInfo`
+ *   is `null`
  * @example
- * toCommentData({ comment: 'v2 soon', comment_color: 'blue' }) // => { comment: 'v2 soon', color: 'blue' }
- * toCommentData(null) // => { comment: '', color: 'primary' }
+ * toCommentData({ comment: 'v2 soon', comment_color: 'blue', show_comment: false }) // => { comment: 'v2 soon', color: 'blue', showComment: false }
+ * toCommentData(null) // => { comment: '', color: 'primary', showComment: null }
  */
-export function toCommentData(
-  projectInfo: Pick<Tables<'projectinfo'>, 'comment' | 'comment_color'> | null,
-): CommentData {
+export function toCommentData(projectInfo: CommentRow | null): CommentData {
   if (!projectInfo) {
-    return { comment: '', color: DEFAULT_COMMENT_COLOR }
+    return { comment: '', color: DEFAULT_COMMENT_COLOR, showComment: null }
   }
   return {
     comment: projectInfo.comment || '',
     color: (projectInfo.comment_color as CommentColor) || DEFAULT_COMMENT_COLOR,
+    showComment: projectInfo.show_comment,
   }
 }
 

@@ -26,6 +26,7 @@ import {
   upsertProjectInfoCore,
   updateCommentCore,
   updateCommentColorCore,
+  updateCommentVisibilityCore,
   deleteCommentCore,
   type ProjectInfoData,
 } from './project-info-core'
@@ -123,6 +124,29 @@ export async function updateCommentColor(
 ): Promise<ActionResult<void>> {
   return withAuthResultRateLimit('projectInfo', async () => {
     await updateCommentColorCore(repoCardId, color)
+  })
+}
+
+/**
+ * Show or hide the comment of a single repo card. Called by the items Hide
+ * Comment and Show Comment of a card's menu.
+ *
+ * @param repoCardId - RepoCard ID
+ * @param showComment - `true` shows it, `false` hides it, `null` follows the
+ *   board's setting Inline Comment
+ * @returns
+ * - On success: `{ success: true, data: undefined }`
+ * - On error: `{ success: false, error: string }`
+ *
+ * @example
+ * const result = await updateCommentVisibility('card-1', false)
+ */
+export async function updateCommentVisibility(
+  repoCardId: string,
+  showComment: boolean | null,
+): Promise<ActionResult<void>> {
+  return withAuthResultRateLimit('projectInfo', async () => {
+    await updateCommentVisibilityCore(repoCardId, showComment)
   })
 }
 

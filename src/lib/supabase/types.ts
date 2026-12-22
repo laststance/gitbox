@@ -82,6 +82,7 @@ export type Database = {
           repo_key: string | null
           repo_name: string
           repo_owner: string
+          show_comment: boolean | null
           updated_at: string | null
           user_id: string
           v1_approved_at: string | null
@@ -102,6 +103,7 @@ export type Database = {
           repo_key?: never
           repo_name: string
           repo_owner: string
+          show_comment?: boolean | null
           updated_at?: string | null
           user_id?: string
           v1_approved_at?: string | null
@@ -122,6 +124,7 @@ export type Database = {
           repo_key?: never
           repo_name?: string
           repo_owner?: string
+          show_comment?: boolean | null
           updated_at?: string | null
           user_id?: string
           v1_approved_at?: string | null
@@ -352,6 +355,7 @@ export type Database = {
           repo_key: string | null
           repo_name: string
           repo_owner: string
+          show_comment: boolean | null
           updated_at: string | null
           user_id: string
           v1_approved_at: string | null

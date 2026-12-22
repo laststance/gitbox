@@ -34,6 +34,7 @@ import {
   noteSchema,
   commentSchema,
   commentColorSchema,
+  commentVisibilitySchema,
   projectLinkUrlSchema,
   DEFAULT_COMMENT_COLOR,
 } from '@/lib/validations/project-info'
@@ -405,6 +406,11 @@ export interface ProjectInfoData {
 export interface CommentData {
   comment: string
   color: CommentColor
+  /**
+   * Whether the card shows the comment (`projectinfo.show_comment`). `null`
+   * follows the board's setting Inline Comment.
+   */
+  showComment: boolean | null
 }
 
 /**
@@ -495,6 +501,17 @@ function validateCommentColor(color: string): color is CommentColor {
     explainToUser(`Invalid comment color: ${color}`)
   }
   return true
+}
+
+/**
+ * Validate a comment's visibility using Zod schema. A signed-in browser can
+ * send anything.
+ * @throws Error if validation fails
+ */
+function validateCommentVisibility(showComment: boolean | null): void {
+  if (!commentVisibilitySchema.safeParse(showComment).success) {
+    explainToUser('Invalid comment visibility')
+  }
 }
 
 /**
@@ -819,6 +836,42 @@ export async function updateCommentColorCore(
 
   if (error) {
     reportDatabaseRefusal('Failed to update comment color', error)
+  }
+}
+
+/**
+ * Say whether cards show the comment of the repository a RepoCard holds.
+ *
+ * Called by the Server Action `updateCommentVisibility`, for Hide Comment and
+ * Show Comment in a card's menu. The text and the color stay. Like them, the
+ * choice belongs to the repository and comes back with its card.
+ *
+ * @param repoCardId - The RepoCard ID
+ * @param showComment - `true` shows it, `false` hides it, `null` follows the
+ *   board's setting Inline Comment
+ * @throws The validation message when `showComment` is no boolean or `null`;
+ *   "Card not found" or "Failed to read the card" from the card read; "Failed
+ *   to update comment visibility" when the database refused the write.
+ *
+ * @example
+ * await updateCommentVisibilityCore('card-1', false)
+ */
+export async function updateCommentVisibilityCore(
+  repoCardId: string,
+  showComment: boolean | null,
+): Promise<void> {
+  const supabase = await createClient()
+
+  validateCommentVisibility(showComment)
+
+  const { repository, ownerId } = await readCardRepository(supabase, repoCardId)
+
+  const { error } = await writeRepositoryMemory(supabase, ownerId, repository, {
+    show_comment: showComment,
+  })
+
+  if (error) {
+    reportDatabaseRefusal('Failed to update comment visibility', error)
   }
 }
 

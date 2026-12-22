@@ -1,12 +1,13 @@
 /**
  * useCommentState Hook
  *
- * Manages comment CRUD operations for repo cards on the Kanban board.
+ * Manages comment CRUD operations for repo cards on the Kanban board, and
+ * whether each card shows its comment.
  * All mutations use optimistic updates with database persistence.
  * Error handling includes Sentry reporting and toast feedback.
  *
  * @example
- * const { comments, handleCommentChange, handleCommentColorChange, handleCommentDelete } =
+ * const { comments, handleCommentChange, handleCommentColorChange, handleCommentDelete, handleCommentVisibilityChange } =
  *   useCommentState({ initialComments })
  * <SortableColumn comments={comments} onCommentChange={handleCommentChange} />
  */
@@ -18,6 +19,7 @@ import { toast } from 'sonner'
 import {
   updateComment,
   updateCommentColor,
+  updateCommentVisibility,
   deleteComment,
   type CommentData,
 } from '@/lib/actions/project-info'
@@ -25,7 +27,11 @@ import type { CommentColor } from '@/lib/supabase/types'
 
 import { useServerValuesByCard } from './useServerValuesByCard'
 
-const DEFAULT_COMMENT: CommentData = { comment: '', color: 'primary' }
+const DEFAULT_COMMENT: CommentData = {
+  comment: '',
+  color: 'primary',
+  showComment: null,
+}
 
 interface UseCommentStateParams {
   /**
@@ -53,6 +59,14 @@ interface UseCommentStateReturn {
   ) => Promise<void>
   /** Delete comment (clear text, reset color) with optimistic update + DB persist */
   handleCommentDelete: (cardId: string) => Promise<void>
+  /**
+   * Show or hide the comment of one card with optimistic update + DB persist.
+   * `null` follows the board's setting Inline Comment.
+   */
+  handleCommentVisibilityChange: (
+    cardId: string,
+    showComment: boolean | null,
+  ) => Promise<void>
 }
 
 /**
@@ -117,7 +131,7 @@ export function useCommentState(
     async (cardId: string, newComment: string) =>
       applyOptimisticUpdate(
         cardId,
-        (prev) => ({ comment: newComment, color: prev?.color ?? 'primary' }),
+        (prev) => ({ ...(prev ?? DEFAULT_COMMENT), comment: newComment }),
         async () => updateComment(cardId, newComment),
         'Failed to save comment',
       ),
@@ -128,7 +142,7 @@ export function useCommentState(
     async (cardId: string, color: CommentColor) =>
       applyOptimisticUpdate(
         cardId,
-        (prev) => ({ comment: prev?.comment ?? '', color }),
+        (prev) => ({ ...(prev ?? DEFAULT_COMMENT), color }),
         async () => updateCommentColor(cardId, color),
         'Failed to update comment color',
       ),
@@ -139,10 +153,25 @@ export function useCommentState(
     async (cardId: string) =>
       applyOptimisticUpdate(
         cardId,
-        () => DEFAULT_COMMENT,
+        // Whether the card shows its comment is not part of the comment
+        (prev) => ({
+          ...DEFAULT_COMMENT,
+          showComment: prev?.showComment ?? null,
+        }),
         async () => deleteComment(cardId),
         'Failed to delete comment',
         'Comment deleted',
+      ),
+    [applyOptimisticUpdate],
+  )
+
+  const handleCommentVisibilityChange = useCallback(
+    async (cardId: string, showComment: boolean | null) =>
+      applyOptimisticUpdate(
+        cardId,
+        (prev) => ({ ...(prev ?? DEFAULT_COMMENT), showComment }),
+        async () => updateCommentVisibility(cardId, showComment),
+        'Failed to update comment visibility',
       ),
     [applyOptimisticUpdate],
   )
@@ -152,18 +181,24 @@ export function useCommentState(
     handleCommentChange,
     handleCommentColorChange,
     handleCommentDelete,
+    handleCommentVisibilityChange,
   }
 }
 
 /**
- * Whether two comments show the same text in the same color.
+ * Whether two comments show the same: the text, the color and whether the
+ * card shows it.
  *
  * @param left - One comment.
  * @param right - Another comment.
- * @returns `true` when the text and the color match.
+ * @returns `true` when all three match.
  * @example
- * isSameComment({ comment: 'a', color: 'blue' }, { comment: 'a', color: 'rose' }) // => false
+ * isSameComment({ comment: 'a', color: 'blue', showComment: null }, { comment: 'a', color: 'blue', showComment: false }) // => false
  */
 function isSameComment(left: CommentData, right: CommentData): boolean {
-  return left.comment === right.comment && left.color === right.color
+  return (
+    left.comment === right.comment &&
+    left.color === right.color &&
+    left.showComment === right.showComment
+  )
 }

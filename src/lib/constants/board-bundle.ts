@@ -22,7 +22,7 @@ export const V1_PLAN_COLUMNS =
 
 /**
  * What a card shows of its repository's memory, as a PostgREST embed: the
- * comment and the v1 plan.
+ * comment, whether it is shown, and the v1 plan.
  *
  * The computed relationship `projectinfo(repocard)` answers the repository's
  * row or `null`. {@link getBoardBundle} and {@link addRepositoriesToBoard}
@@ -32,7 +32,7 @@ export const V1_PLAN_COLUMNS =
  * supabase.from('repocard').select(`${REPO_CARD_COLUMNS}, ${PROJECT_INFO_EMBED}`)
  */
 export const PROJECT_INFO_EMBED =
-  `projectinfo(comment, comment_color, ${V1_PLAN_COLUMNS})` as const
+  `projectinfo(comment, comment_color, show_comment, ${V1_PLAN_COLUMNS})` as const
 
 /**
  * The cards embedded on a board, pinned to `repocard_board_id_fkey`.

@@ -272,7 +272,11 @@ describe('RepoCard', () => {
     })
 
     test('should pass comment data to CommentDisplay', () => {
-      const commentData = { comment: 'Test comment', color: 'blue' as const }
+      const commentData = {
+        comment: 'Test comment',
+        color: 'blue' as const,
+        showComment: null,
+      }
       render(
         <RepoCard
           card={defaultCard}
@@ -464,7 +468,11 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Initial', color: 'neutral' }}
+          commentData={{
+            comment: 'Initial',
+            color: 'neutral',
+            showComment: null,
+          }}
           onCommentChange={mockOnCommentChange}
         />,
       )
@@ -485,7 +493,11 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Initial', color: 'neutral' }}
+          commentData={{
+            comment: 'Initial',
+            color: 'neutral',
+            showComment: null,
+          }}
           onCommentChange={mockOnCommentChange}
         />,
       )
@@ -506,7 +518,7 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Test', color: 'neutral' }}
+          commentData={{ comment: 'Test', color: 'neutral', showComment: null }}
           onCommentColorChange={mockOnCommentColorChange}
         />,
       )
@@ -523,7 +535,7 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Test', color: 'neutral' }}
+          commentData={{ comment: 'Test', color: 'neutral', showComment: null }}
           onCommentDelete={mockOnCommentDelete}
         />,
       )

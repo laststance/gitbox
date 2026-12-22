@@ -21,6 +21,7 @@ import {
   markV1Done,
   updateComment,
   updateCommentColor,
+  updateCommentVisibility,
   upsertProjectInfo,
   writeV1Plan,
 } from '@/lib/actions/project-info'
@@ -29,6 +30,7 @@ import {
   getProjectInfoCore,
   updateCommentColorCore,
   updateCommentCore,
+  updateCommentVisibilityCore,
   upsertProjectInfoCore,
 } from '@/lib/actions/project-info-core'
 import { ActionUserError } from '@/lib/actions/types'
@@ -60,6 +62,7 @@ vi.mock('@/lib/actions/project-info-core', () => ({
   upsertProjectInfoCore: vi.fn(),
   updateCommentCore: vi.fn(),
   updateCommentColorCore: vi.fn(),
+  updateCommentVisibilityCore: vi.fn(),
   deleteCommentCore: vi.fn(),
 }))
 
@@ -144,6 +147,11 @@ describe('project info actions', () => {
       write: 'deleting a comment',
       run: async () => deleteComment('card-1'),
       core: deleteCommentCore,
+    },
+    {
+      write: 'hiding a comment',
+      run: async () => updateCommentVisibility('card-1', false),
+      core: updateCommentVisibilityCore,
     },
     {
       write: 'writing a v1 plan',

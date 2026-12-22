@@ -188,8 +188,16 @@ export const WithInitialComments: Story = {
   args: {
     boardId: toBoardId('board-1'),
     initialComments: {
-      'card-1': { comment: 'Test comment', color: 'primary' },
-      'card-2': { comment: 'Another comment', color: 'neutral' },
+      'card-1': {
+        comment: 'Test comment',
+        color: 'primary',
+        showComment: null,
+      },
+      'card-2': {
+        comment: 'Another comment',
+        color: 'neutral',
+        showComment: null,
+      },
     },
     onNote: () => {},
     onEditStatus: () => {},
@@ -274,7 +282,11 @@ export const WithShowComment: Story = {
       commentText: { fontSize: 'sm', fontWeight: 'normal' },
     },
     initialComments: {
-      'card-1': { comment: 'Visible comment', color: 'primary' },
+      'card-1': {
+        comment: 'Visible comment',
+        color: 'primary',
+        showComment: null,
+      },
     },
     onNote: () => {},
     onEditStatus: () => {},
@@ -304,7 +316,11 @@ export const WithoutShowComment: Story = {
       commentText: { fontSize: 'sm', fontWeight: 'normal' },
     },
     initialComments: {
-      'card-1': { comment: 'Hidden comment', color: 'primary' },
+      'card-1': {
+        comment: 'Hidden comment',
+        color: 'primary',
+        showComment: null,
+      },
     },
     onNote: () => {},
     onEditStatus: () => {},

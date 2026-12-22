@@ -873,7 +873,11 @@ describe('KanbanBoard Initial Comments', () => {
     })
 
     const initialComments = {
-      'card-1': { comment: 'Great library!', color: 'primary' as const },
+      'card-1': {
+        comment: 'Great library!',
+        color: 'primary' as const,
+        showComment: null,
+      },
     }
 
     const { getByText } = render(

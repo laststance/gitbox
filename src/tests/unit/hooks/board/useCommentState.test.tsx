@@ -1,5 +1,6 @@
 /**
- * Unit Tests: useCommentState adopts the comments of cards added later
+ * Unit Tests: useCommentState adopts the comments of cards added later and
+ * keeps whether each card shows its comment
  *
  * The board reads its comments once per page load. A repository added again
  * brings its comment back (issue #216): the board page passes it in with the
@@ -10,16 +11,21 @@
  */
 
 import { renderHook, act } from '@testing-library/react'
+import { toast } from 'sonner'
 import { describe, expect, test, vi } from 'vitest'
 
 import { useCommentState } from '@/hooks/board/useCommentState'
 import type { CommentData } from '@/lib/actions/project-info'
-import { updateComment } from '@/lib/actions/project-info'
+import {
+  updateComment,
+  updateCommentVisibility,
+} from '@/lib/actions/project-info'
 
 vi.mock('@/lib/actions/project-info', () => ({
   updateComment: vi.fn(async () => ({ success: true })),
   updateCommentColor: vi.fn(async () => ({ success: true })),
   deleteComment: vi.fn(async () => ({ success: true })),
+  updateCommentVisibility: vi.fn(async () => ({ success: true })),
 }))
 
 vi.mock('sonner', () => ({
@@ -27,6 +33,78 @@ vi.mock('sonner', () => ({
 }))
 
 describe('useCommentState', () => {
+  test('hides the comment of one card and keeps it hidden through an edit, a color and a delete', async () => {
+    // Arrange
+    const firstComments: Record<string, CommentData> = {
+      'card-1': { comment: 'from the page', color: 'blue', showComment: null },
+      'card-2': { comment: 'another', color: 'primary', showComment: null },
+    }
+    const { result } = renderHook(() =>
+      useCommentState({ initialComments: firstComments }),
+    )
+
+    // Act
+    await act(async () => {
+      await result.current.handleCommentVisibilityChange('card-1', false)
+    })
+
+    // Assert: the text and the color stay, and so does the other card
+    expect(updateCommentVisibility).toHaveBeenCalledWith('card-1', false)
+    expect(result.current.comments).toEqual({
+      'card-1': { comment: 'from the page', color: 'blue', showComment: false },
+      'card-2': { comment: 'another', color: 'primary', showComment: null },
+    })
+
+    await act(async () => {
+      await result.current.handleCommentChange('card-1', 'edited')
+    })
+    await act(async () => {
+      await result.current.handleCommentColorChange('card-1', 'rose')
+    })
+    expect(result.current.comments['card-1']).toEqual({
+      comment: 'edited',
+      color: 'rose',
+      showComment: false,
+    })
+    await act(async () => {
+      await result.current.handleCommentDelete('card-1')
+    })
+    expect(result.current.comments['card-1']).toEqual({
+      comment: '',
+      color: 'primary',
+      showComment: false,
+    })
+  })
+
+  test('shows the comment again and says so when the server does not save that it is hidden', async () => {
+    // Arrange
+    vi.mocked(updateCommentVisibility).mockResolvedValueOnce({
+      success: false,
+      error: 'Too many project info requests.',
+    })
+    const firstComments: Record<string, CommentData> = {
+      'card-1': { comment: 'from the page', color: 'blue', showComment: null },
+    }
+    const { result } = renderHook(() =>
+      useCommentState({ initialComments: firstComments }),
+    )
+
+    // Act
+    await act(async () => {
+      await result.current.handleCommentVisibilityChange('card-1', false)
+    })
+
+    // Assert
+    expect(result.current.comments['card-1']).toEqual({
+      comment: 'from the page',
+      color: 'blue',
+      showComment: null,
+    })
+    expect(toast.error).toHaveBeenCalledWith(
+      'Failed to update comment visibility',
+    )
+  })
+
   interface CommentProps {
     initialComments: Record<string, CommentData>
     fetchedComments: Record<string, CommentData> | null
@@ -36,7 +114,11 @@ describe('useCommentState', () => {
   test('shows the comment of a card added later and keeps the comment the user just edited', async () => {
     // Arrange
     const firstComments: Record<string, CommentData> = {
-      'card-1': { comment: 'from the page', color: 'primary' },
+      'card-1': {
+        comment: 'from the page',
+        color: 'primary',
+        showComment: null,
+      },
     }
     const { result, rerender } = renderHook(
       ({ initialComments }) => useCommentState({ initialComments }),
@@ -50,7 +132,11 @@ describe('useCommentState', () => {
     rerender({
       initialComments: {
         ...firstComments,
-        'card-2': { comment: 'v2.0リリース準備中', color: 'blue' },
+        'card-2': {
+          comment: 'v2.0リリース準備中',
+          color: 'blue',
+          showComment: null,
+        },
       },
     })
 
@@ -60,8 +146,12 @@ describe('useCommentState', () => {
       'edited here',
     )
     expect(result.current.comments).toEqual({
-      'card-1': { comment: 'edited here', color: 'primary' },
-      'card-2': { comment: 'v2.0リリース準備中', color: 'blue' },
+      'card-1': { comment: 'edited here', color: 'primary', showComment: null },
+      'card-2': {
+        comment: 'v2.0リリース準備中',
+        color: 'blue',
+        showComment: null,
+      },
     })
   })
 
@@ -69,8 +159,16 @@ describe('useCommentState', () => {
   test('shows a comment changed in another tab and keeps a comment edited here when the fetch still has its previous text', async () => {
     // Arrange
     const firstComments: Record<string, CommentData> = {
-      'card-1': { comment: 'from the page', color: 'primary' },
-      'card-2': { comment: 'also from the page', color: 'primary' },
+      'card-1': {
+        comment: 'from the page',
+        color: 'primary',
+        showComment: null,
+      },
+      'card-2': {
+        comment: 'also from the page',
+        color: 'primary',
+        showComment: null,
+      },
     }
     const initialProps: CommentProps = {
       initialComments: firstComments,
@@ -88,26 +186,84 @@ describe('useCommentState', () => {
     rerender({
       initialComments: firstComments,
       fetchedComments: {
-        'card-1': { comment: 'from the page', color: 'primary' },
-        'card-2': { comment: 'changed elsewhere', color: 'blue' },
-        'card-3': { comment: 'added elsewhere', color: 'green' },
+        'card-1': {
+          comment: 'from the page',
+          color: 'primary',
+          showComment: null,
+        },
+        'card-2': {
+          comment: 'changed elsewhere',
+          color: 'blue',
+          showComment: null,
+        },
+        'card-3': {
+          comment: 'added elsewhere',
+          color: 'green',
+          showComment: null,
+        },
       },
     })
 
     // Assert
     expect(result.current.comments).toEqual({
-      'card-1': { comment: 'edited here', color: 'primary' },
-      'card-2': { comment: 'changed elsewhere', color: 'blue' },
-      'card-3': { comment: 'added elsewhere', color: 'green' },
+      'card-1': { comment: 'edited here', color: 'primary', showComment: null },
+      'card-2': {
+        comment: 'changed elsewhere',
+        color: 'blue',
+        showComment: null,
+      },
+      'card-3': {
+        comment: 'added elsewhere',
+        color: 'green',
+        showComment: null,
+      },
     })
+  })
+
+  test('hides a comment that was hidden in another tab once the board is fetched', () => {
+    // Arrange
+    const firstComments: Record<string, CommentData> = {
+      'card-1': { comment: 'same text', color: 'primary', showComment: null },
+    }
+    const initialProps: CommentProps = {
+      initialComments: firstComments,
+      fetchedComments: null,
+    }
+    const { result, rerender } = renderHook(
+      (props: CommentProps) => useCommentState(props),
+      { initialProps },
+    )
+
+    // Act: only the visibility differs
+    rerender({
+      initialComments: firstComments,
+      fetchedComments: {
+        'card-1': {
+          comment: 'same text',
+          color: 'primary',
+          showComment: false,
+        },
+      },
+    })
+
+    // Assert
+    expect(result.current.comments['card-1']?.showComment).toBe(false)
   })
 
   // Value: protects=a comment removed in another tab leaves the card, while an edit on this tab stays when that read no longer has the card; fails_when=a removed comment stays, or an edit is dropped with the card; why_new=the refetch can omit a card; seam=none; no_claim=deleting the card
   test('drops a comment the fetch no longer has and keeps one edited here', async () => {
     // Arrange
     const firstComments: Record<string, CommentData> = {
-      'card-1': { comment: 'from the page', color: 'primary' },
-      'card-2': { comment: 'also from the page', color: 'primary' },
+      'card-1': {
+        comment: 'from the page',
+        color: 'primary',
+        showComment: null,
+      },
+      'card-2': {
+        comment: 'also from the page',
+        color: 'primary',
+        showComment: null,
+      },
     }
     const initialProps: CommentProps = {
       initialComments: firstComments,
@@ -129,7 +285,7 @@ describe('useCommentState', () => {
 
     // Assert
     expect(result.current.comments).toEqual({
-      'card-1': { comment: 'edited here', color: 'primary' },
+      'card-1': { comment: 'edited here', color: 'primary', showComment: null },
     })
   })
 
@@ -137,7 +293,11 @@ describe('useCommentState', () => {
   test('keeps a comment written here on a card the fetch does not have', async () => {
     // Arrange
     const firstComments: Record<string, CommentData> = {
-      'card-1': { comment: 'from the page', color: 'primary' },
+      'card-1': {
+        comment: 'from the page',
+        color: 'primary',
+        showComment: null,
+      },
     }
     const initialProps: CommentProps = {
       initialComments: firstComments,
@@ -155,14 +315,26 @@ describe('useCommentState', () => {
     rerender({
       initialComments: firstComments,
       fetchedComments: {
-        'card-1': { comment: 'from the page', color: 'primary' },
+        'card-1': {
+          comment: 'from the page',
+          color: 'primary',
+          showComment: null,
+        },
       },
     })
 
     // Assert
     expect(result.current.comments).toEqual({
-      'card-1': { comment: 'from the page', color: 'primary' },
-      'card-9': { comment: 'written here', color: 'primary' },
+      'card-1': {
+        comment: 'from the page',
+        color: 'primary',
+        showComment: null,
+      },
+      'card-9': {
+        comment: 'written here',
+        color: 'primary',
+        showComment: null,
+      },
     })
   })
 })
