@@ -268,6 +268,35 @@ export const ApproveHandsTheFocusToTheCard: Story = {
   },
 }
 
+/**
+ * The plan changed elsewhere. The fetch that follows draws the block anew and
+ * can take Approve away (the plan was approved or cleared there), so the card
+ * takes the focus.
+ */
+export const ChangedPlanHandsTheFocusToTheCard: Story = {
+  ...onABoard(DRAFT),
+  play: async ({ canvas }) => {
+    const answer = holdAnswer()
+    const approve = await canvas.findByRole('button', { name: 'Approve' })
+
+    // Act
+    approve.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () => expect(approve).toBeDisabled())
+    answer({
+      success: false,
+      error: 'The v1 plan has changed',
+      errorCode: 'V1_PLAN_CHANGED',
+    })
+
+    // Assert
+    await waitFor(async () => expect(approve).toBeEnabled())
+    await expect(
+      document.activeElement?.getAttribute('data-repo-card-id'),
+    ).toBe('card-1')
+  },
+}
+
 /** A press while another one waits is not sent: it would carry the old plan. */
 export const OnePressAtATime: Story = {
   ...onABoard(APPROVED),

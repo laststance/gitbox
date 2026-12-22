@@ -137,8 +137,8 @@
   - **Ready**: `v1 · Ready to release` and **Mark v1 Done**, which needs no release: pressing it is the owner's own word. Unticking a step brings the plan back to approved
   - **Done**: one line, `✓ v1 done · Dec 28, 2026`, always with the year, and the link **Release** when an agent saved one
   - The link **Proof** opens the CI run in the first three states
-  - A press sends the plan the card shows. When the stored plan is another one, nothing is saved, a notice says that the plan has changed, and the board is fetched again: the owner never approves a plan the card did not show
-  - One press at a time: the controls of the block and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone
+  - A press sends the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed, the board is fetched again and the card has the keyboard focus: the owner never approves or clears a plan the card did not show
+  - One press at a time: the controls of the block and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. After a press without an answer, the board fetch shows what was stored
   - A plan an agent writes shows when the board is loaded the next time. Writing or editing one by hand in the app is not possible yet ([#342](https://github.com/laststance/gitbox/issues/342))
 - **⋯ (Overflow menu)**: external links, Move to Another Board, Remove from Board and Clear v1 Plan (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled

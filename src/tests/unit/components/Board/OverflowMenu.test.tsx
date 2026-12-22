@@ -43,7 +43,7 @@ const ColumnWithCardMenu = memo(function ColumnWithCardMenu({
 }: {
   onRemove?: (cardId: RepoCardId) => void
   v1Plan?: V1Plan
-  onV1PlanAction?: (action: V1PlanAction) => void
+  onV1PlanAction?: (action: V1PlanAction, shownPlan?: V1Plan) => void
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
 
@@ -701,7 +701,38 @@ describe('OverflowMenu', () => {
 
       // Assert
       expect(onV1PlanAction).toHaveBeenCalledTimes(1)
-      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' })
+      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' }, APPROVED)
+    })
+
+    test('confirming clears the plan the question was about, also when a fetch put another plan on the card meanwhile', async () => {
+      // Arrange: the question is open, and a fetch brings the plan with its
+      // step ticked by an agent
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      const { rerender } = render(
+        <ColumnWithCardMenu
+          v1Plan={APPROVED}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+      await user.click(screen.getByTestId('overflow-menu-trigger-card-1'))
+      await user.click(await screen.findByText('Clear v1 Plan'))
+      await screen.findByRole('alertdialog')
+      rerender(
+        <ColumnWithCardMenu
+          v1Plan={{
+            ...APPROVED,
+            steps: [{ text: 'README.md exists', done: true }],
+          }}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+
+      // Act
+      await user.click(screen.getByTestId('confirm-clear-v1-plan-card-1'))
+
+      // Assert: the server compares this plan with the stored one
+      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' }, APPROVED)
     })
 
     test('Cancel keeps the plan and puts the keyboard focus back on the card', async () => {

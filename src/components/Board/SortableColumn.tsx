@@ -47,7 +47,11 @@ interface SortableColumnProps {
   /** Cards whose v1 plan has a change on its way */
   pendingV1PlanCardIds?: ReadonlySet<string>
   /** Callback when the v1 plan of a card is changed on it */
-  onV1PlanAction?: (cardId: RepoCardId, action: V1PlanAction) => void
+  onV1PlanAction?: (
+    cardId: RepoCardId,
+    action: V1PlanAction,
+    shownPlan?: V1Plan,
+  ) => void
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void

@@ -70,8 +70,15 @@ interface RepoCardProps {
   v1Plan?: V1Plan | null
   /** A change of the v1 plan is on its way: its controls wait */
   isV1PlanPending?: boolean
-  /** Callback when the v1 plan is changed on the card */
-  onV1PlanAction?: (id: RepoCardId, action: V1PlanAction) => void
+  /**
+   * Callback when the v1 plan is changed on the card. `shownPlan` is the plan
+   * the Clear v1 Plan question was about
+   */
+  onV1PlanAction?: (
+    id: RepoCardId,
+    action: V1PlanAction,
+    shownPlan?: V1Plan,
+  ) => void
 }
 
 /**
@@ -178,11 +185,12 @@ const RepoCardView = memo(function RepoCardView({
   }, [card.id, onCommentDelete])
 
   /**
-   * Hand a press on the v1 block, or Clear v1 Plan of the menu, to the board
+   * Hand a press on the v1 block, or Clear v1 Plan of the menu, to the board.
+   * The menu adds the plan its question showed; the block sends the action only
    */
   const handleV1PlanAction = useCallback(
-    (action: V1PlanAction) => {
-      onV1PlanAction?.(card.id, action)
+    (...press: [action: V1PlanAction, shownPlan?: V1Plan]) => {
+      onV1PlanAction?.(card.id, ...press)
     },
     [card.id, onV1PlanAction],
   )

@@ -65,8 +65,15 @@ interface UseV1PlanStateReturn {
   v1Plans: Record<string, V1Plan | null>
   /** Cards with a change on its way: their controls wait for the answer. */
   pendingV1PlanCardIds: ReadonlySet<string>
-  /** Sends one change, with the plan the card shows. */
-  handleV1PlanAction: (cardId: string, action: V1PlanAction) => Promise<void>
+  /**
+   * Sends one change, with the plan the card shows, or with `shownPlan`: the
+   * plan a confirmation asked about.
+   */
+  handleV1PlanAction: (
+    cardId: string,
+    action: V1PlanAction,
+    shownPlan?: V1Plan,
+  ) => Promise<void>
 }
 
 /**
@@ -76,11 +83,15 @@ interface UseV1PlanStateReturn {
  * - One change per card at a time: a second press before the answer would
  *   carry a plan from before it.
  * - A plan that changed meanwhile is refused by the server. The board is
- *   fetched again, and the plan it brings is shown.
+ *   fetched again, and the plan it brings is shown. The card takes the
+ *   keyboard focus: that plan may not have the control that was pressed.
+ * - A confirmation (Clear v1 Plan) sends the plan it asked about, so a plan a
+ *   fetch put on the card while the question was open is refused too.
  * - An answer that does not come within the time limit of
- *   {@link trackBoardWrite} gives the controls back and says so. The board is
- *   fetched then and once more after a late answer, so that answer itself is
- *   not shown.
+ *   {@link trackBoardWrite}, or a request that breaks off, gives the controls
+ *   back and says so. What was saved is unknown, so the board fetch that
+ *   follows is shown whatever it brings, also the plan this tab was sent
+ *   first. A late answer itself is not shown: the board is fetched once more.
  * - The controls are disabled while they wait, and a disabled control loses
  *   the keyboard focus. When they come back, the pressed one takes it again,
  *   or the card when that control is gone (Approve, once it is approved).
@@ -92,6 +103,7 @@ interface UseV1PlanStateReturn {
  *   initialV1Plans, fetchedV1Plans,
  * })
  * await handleV1PlanAction('card-1', { type: 'approve' })
+ * await handleV1PlanAction('card-1', { type: 'clear' }, planTheQuestionShowed)
  */
 export function useV1PlanState(
   params: UseV1PlanStateParams,
@@ -111,14 +123,23 @@ export function useV1PlanState(
   >(new Set())
 
   const handleV1PlanAction = useCallback(
-    async (cardId: string, action: V1PlanAction): Promise<void> => {
-      const drawnPlan = v1Plans[cardId]
+    async (
+      cardId: string,
+      action: V1PlanAction,
+      shownPlan?: V1Plan,
+    ): Promise<void> => {
+      // A confirmation names the plan it asked about: a fetch may have put
+      // another one on the card while the question was open
+      const drawnPlan = shownPlan ?? v1Plans[cardId]
       if (!drawnPlan || pendingV1PlanCardIds.has(cardId)) return
 
       const pressedControl = document.activeElement
       let isOverdue = false
       /** Shows what the answer changed and ends the wait, in one paint. */
-      const giveControlsBack = (applyAnswer?: () => void): void => {
+      const giveControlsBack = (
+        focusTarget: FocusTargetAfterAnswer,
+        applyAnswer?: () => void,
+      ): void => {
         // The focus can go only to what is on the page already
         flushSync(() => {
           applyAnswer?.()
@@ -126,7 +147,7 @@ export function useV1PlanState(
             (previous) => new Set([...previous].filter((id) => id !== cardId)),
           )
         })
-        returnFocusToPressedControl(cardId, pressedControl)
+        returnFocusAfterAnswer(cardId, pressedControl, focusTarget)
       }
 
       setPendingV1PlanCardIds((previous) => new Set(previous).add(cardId))
@@ -136,7 +157,10 @@ export function useV1PlanState(
           sendV1PlanAction(cardId, drawnPlan, action),
           () => {
             isOverdue = true
-            giveControlsBack()
+            // What was saved is unknown: the fetches trackBoardWrite sends
+            // now and after a late answer are shown whatever they bring
+            forgetServerCopy(cardId)
+            giveControlsBack('pressed control')
             reportUnconfirmedBoardSave(`v1Plan.${action.type}`)
           },
         )
@@ -145,11 +169,15 @@ export function useV1PlanState(
         if (isOverdue) return
 
         if (result.success) {
-          giveControlsBack(() => setV1Plan(cardId, () => result.data))
+          giveControlsBack('pressed control', () =>
+            setV1Plan(cardId, () => result.data),
+          )
           return
         }
-        giveControlsBack()
         if (result.errorCode === 'V1_PLAN_CHANGED') {
+          // The fetch below draws the block anew and may take the pressed
+          // control away
+          giveControlsBack('card')
           // The plan on the card is known to be old, whatever the last copy
           // from the server was
           forgetServerCopy(cardId)
@@ -159,14 +187,17 @@ export function useV1PlanState(
           })
           return
         }
+        giveControlsBack('pressed control')
         toast.error(FAILURE_TITLES[action.type], { description: result.error })
       } catch (error) {
         Sentry.captureException(error, {
           tags: { action: `v1Plan.${action.type}` },
         })
         if (isOverdue) return
-        giveControlsBack()
-        // The request broke off, so the change may be stored all the same
+        // The request broke off, so the change may be stored all the same:
+        // the fetch reportThrownBoardSave asks for is shown whatever it brings
+        forgetServerCopy(cardId)
+        giveControlsBack('pressed control')
         reportThrownBoardSave(dispatch, FAILURE_TITLES[action.type], 'restored')
       }
     },
@@ -177,22 +208,46 @@ export function useV1PlanState(
 }
 
 /**
- * Puts the keyboard focus back where the press took it from. A user who moved
- * on while the change was on its way keeps their new place, and one who
- * pressed without a focus (a mouse in Safari) gets none.
+ * Where the keyboard focus goes when the answer has come: back to the pressed
+ * control, or to the card when the block is drawn anew from a fetch.
  */
-function returnFocusToPressedControl(
+type FocusTargetAfterAnswer = 'pressed control' | 'card'
+
+/**
+ * Puts the keyboard focus back where the press took it from, once the answer
+ * has come. Called by {@link useV1PlanState} when it gives the controls back.
+ *
+ * A user who moved on while the change was on its way keeps their new place,
+ * and one who pressed without a focus (a mouse in Safari) gets none. The card
+ * takes the focus when the pressed control is gone, and when the block is
+ * about to be drawn anew: then it also takes it from the pressed control.
+ *
+ * @param cardId - The card the press was made on.
+ * @param pressedControl - What had the focus when the owner pressed.
+ * @param focusTarget - `card` when a fetch will draw the block anew.
+ * @example
+ * returnFocusAfterAnswer('card-1', approveButton, 'pressed control') // focuses Approve, or the card once Approve is gone
+ * returnFocusAfterAnswer('card-1', approveButton, 'card') // focuses the card
+ */
+function returnFocusAfterAnswer(
   cardId: string,
   pressedControl: Element | null,
+  focusTarget: FocusTargetAfterAnswer,
 ): void {
-  const isFocusAtRest =
-    document.activeElement === null || document.activeElement === document.body
-  if (!isFocusAtRest) return
   if (!isHTMLElement(pressedControl) || pressedControl === document.body) return
-  const focusTarget = pressedControl.isConnected
-    ? pressedControl
-    : findRepoCardElement(toRepoCardId(cardId))
-  focusTarget?.focus()
+  const { activeElement } = document
+  const isFocusAtRest =
+    activeElement === null || activeElement === document.body
+  // The focus may still be on the pressed control when the answer came fast
+  const isFocusOnPressedControl = activeElement === pressedControl
+  if (!isFocusAtRest && !(focusTarget === 'card' && isFocusOnPressedControl)) {
+    return
+  }
+  const elementToFocus =
+    focusTarget === 'pressed control' && pressedControl.isConnected
+      ? pressedControl
+      : findRepoCardElement(toRepoCardId(cardId))
+  elementToFocus?.focus()
 }
 
 /** Calls the Server Action of a press. */

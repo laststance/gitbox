@@ -52,8 +52,11 @@ interface OverflowMenuProps {
   v1Plan?: V1Plan | null
   /** A change of the v1 plan is on its way: Clear v1 Plan waits */
   isV1PlanPending?: boolean
-  /** Callback when the v1 plan is cleared */
-  onV1PlanAction?: (action: V1PlanAction) => void
+  /**
+   * Callback when the v1 plan is cleared. After the confirmation it gets the
+   * plan the question was about as `shownPlan`
+   */
+  onV1PlanAction?: (action: V1PlanAction, shownPlan?: V1Plan) => void
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
@@ -90,7 +93,9 @@ export const OverflowMenu = memo(function OverflowMenu({
   onOpenChange,
 }: OverflowMenuProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  const [showClearPlanDialog, setShowClearPlanDialog] = useState(false)
+  // The plan the confirmation asks about, `null` while it is closed. Confirming
+  // sends this plan: one a fetch put on the card meanwhile is refused
+  const [planToClear, setPlanToClear] = useState<V1Plan | null>(null)
   const { rememberCardSuccessor, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
 
@@ -117,7 +122,7 @@ export const OverflowMenu = memo(function OverflowMenu({
    */
   const handleClearPlan = (): void => {
     if (v1Plan?.approvedAt) {
-      setShowClearPlanDialog(true)
+      setPlanToClear(v1Plan)
       return
     }
     onV1PlanAction?.({ type: 'clear' })
@@ -322,8 +327,10 @@ export const OverflowMenu = memo(function OverflowMenu({
 
       {/* Clear v1 Plan Confirmation Dialog */}
       <AlertDialog
-        open={showClearPlanDialog}
-        onOpenChange={setShowClearPlanDialog}
+        open={planToClear !== null}
+        onOpenChange={(open) => {
+          if (!open) setPlanToClear(null)
+        }}
       >
         <AlertDialogContent onCloseAutoFocus={handleCloseAutoFocus}>
           <AlertDialogHeader>
@@ -340,7 +347,11 @@ export const OverflowMenu = memo(function OverflowMenu({
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() => onV1PlanAction?.({ type: 'clear' })}
+              onClick={() => {
+                // The dialog is open only while it holds a plan
+                if (planToClear === null) return
+                onV1PlanAction?.({ type: 'clear' }, planToClear)
+              }}
               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
               data-testid={`confirm-clear-v1-plan-${cardId}`}
             >

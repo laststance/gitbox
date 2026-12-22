@@ -57,11 +57,20 @@ const DRAFT: V1Plan = {
 
 const APPROVED: V1Plan = { ...DRAFT, approvedAt: '2026-12-26T09:00:00+00:00' }
 
+/** The approved plan with its first step ticked. */
+const ONE_TICKED: V1Plan = {
+  ...APPROVED,
+  steps: [
+    { text: 'README.md exists', done: true },
+    { text: 'pnpm test passes', done: false },
+  ],
+}
+
 type PlanAnswer = ActionResult<V1Plan | null>
 type PlansByCard = Record<string, V1Plan | null>
 
 /** Holds the next call of an action until the test answers it. */
-function holdAnswer(action: typeof approveV1Plan): {
+function holdAnswer(action: (...args: never[]) => Promise<PlanAnswer>): {
   answer: (result: PlanAnswer) => void
   breakOff: (error: Error) => void
 } {
@@ -277,6 +286,92 @@ describe('useV1PlanState', () => {
     // A late answer is not shown: the fetch brings what is stored by then
     await act(async () => answer({ success: true, data: APPROVED }))
     expect(current().v1Plans['card-1']).toEqual(DRAFT)
+  })
+
+  test('shows what the board fetch brings after a press that got no answer, also the plan the page was sent with', async () => {
+    // Arrange: a tick was saved. The untick that followed got no answer in
+    // time, and it is stored: the board holds the plan the page was sent with
+    vi.useFakeTimers()
+    const { current, applyFetch } = renderPlans({ 'card-1': APPROVED })
+    vi.mocked(checkV1Step).mockResolvedValueOnce({
+      success: true,
+      data: ONE_TICKED,
+    })
+    await act(async () =>
+      current().handleV1PlanAction('card-1', {
+        type: 'checkStep',
+        step: 'README.md exists',
+        done: true,
+      }),
+    )
+    const { answer } = holdAnswer(checkV1Step)
+    act(() => {
+      void current().handleV1PlanAction('card-1', {
+        type: 'checkStep',
+        step: 'README.md exists',
+        done: false,
+      })
+    })
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+    await act(async () => answer({ success: true, data: APPROVED }))
+
+    // Act
+    applyFetch({ 'card-1': APPROVED })
+
+    // Assert
+    expect(current().v1Plans['card-1']).toEqual(APPROVED)
+  })
+
+  test('shows what the board fetch brings after a press whose request broke off, also the plan the page was sent with', async () => {
+    // Arrange: a tick was saved. The request of the untick broke off, and the
+    // untick is stored all the same
+    const { current, applyFetch } = renderPlans({ 'card-1': APPROVED })
+    vi.mocked(checkV1Step).mockResolvedValueOnce({
+      success: true,
+      data: ONE_TICKED,
+    })
+    await act(async () =>
+      current().handleV1PlanAction('card-1', {
+        type: 'checkStep',
+        step: 'README.md exists',
+        done: true,
+      }),
+    )
+    vi.mocked(checkV1Step).mockRejectedValueOnce(new TypeError('fetch failed'))
+    await act(async () =>
+      current().handleV1PlanAction('card-1', {
+        type: 'checkStep',
+        step: 'README.md exists',
+        done: false,
+      }),
+    )
+
+    // Act
+    applyFetch({ 'card-1': APPROVED })
+
+    // Assert
+    expect(current().v1Plans['card-1']).toEqual(APPROVED)
+  })
+
+  test('a confirmation sends the plan it asked about, not one a fetch put on the card meanwhile', async () => {
+    // Arrange: the owner was asked about the approved plan. While the
+    // question was open, a fetch brought that plan with a step ticked
+    const { current, applyFetch } = renderPlans({ 'card-1': APPROVED })
+    applyFetch({ 'card-1': ONE_TICKED })
+    vi.mocked(clearV1Plan).mockResolvedValue({
+      success: false,
+      error: 'The v1 plan has changed',
+      errorCode: 'V1_PLAN_CHANGED',
+    })
+
+    // Act
+    await act(async () =>
+      current().handleV1PlanAction('card-1', { type: 'clear' }, APPROVED),
+    )
+
+    // Assert
+    expect(clearV1Plan).toHaveBeenCalledWith('card-1', APPROVED)
+    expect(current().v1Plans['card-1']).toEqual(ONE_TICKED)
   })
 
   test('keeps the plan and gives the reason when the server refuses to save', async () => {
