@@ -729,6 +729,24 @@ describe('a press on the card', () => {
     })
   })
 
+  test('Mark v1 Done on a plan that is done keeps the first done date and the release', async () => {
+    // Arrange: an agent closed it with its release link
+    const { supabase, database } = createV1PlanDatabase({ memory: DONE })
+
+    // Act
+    const plan = await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(DONE),
+      { type: 'markDone' },
+    )
+
+    // Assert
+    expect(plan).toEqual(drawnFrom(DONE))
+    expect(database.memory).toEqual(DONE)
+  })
+
   test.each([
     { state: 'draft', memory: DRAFT },
     { state: 'approved', memory: APPROVED },
@@ -844,6 +862,16 @@ describe('a press on the card', () => {
     {
       call: 'approve a plan twice',
       memory: APPROVED,
+      action: { type: 'approve' },
+    },
+    {
+      call: 'approve a plan that is ready',
+      memory: READY,
+      action: { type: 'approve' },
+    },
+    {
+      call: 'approve a plan that is done',
+      memory: DONE,
       action: { type: 'approve' },
     },
     {
