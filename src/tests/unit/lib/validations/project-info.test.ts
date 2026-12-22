@@ -19,6 +19,7 @@ import {
   validateCommentColorWithSchema,
   validateUrlWithSchema,
   v1DefinitionSchema,
+  v1DraftSchema,
   v1LinkSchema,
   v1StepTextsSchema,
 } from '@/lib/validations/project-info'
@@ -340,5 +341,89 @@ describe('v1LinkSchema', () => {
     expect(result.error?.issues[0]?.message).toBe(
       'The link must be 2048 characters or less',
     )
+  })
+})
+
+describe('v1DraftSchema', () => {
+  test('takes a plan with steps and no proof link, trimmed', () => {
+    // Act
+    const result = v1DraftSchema.safeParse({
+      definition: ' A user can sign in. ',
+      steps: [' README.md exists '],
+      proofUrl: null,
+    })
+
+    // Assert
+    expect(result.data).toEqual({
+      definition: 'A user can sign in.',
+      steps: ['README.md exists'],
+      proofUrl: null,
+    })
+  })
+
+  test('takes a plan without steps that links the CI run', () => {
+    const result = v1DraftSchema.safeParse({
+      definition: 'A user can sign in.',
+      steps: [],
+      proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+    })
+    expect(result.success).toBe(true)
+  })
+
+  test.each([
+    {
+      plan: 'no step left and no proof link',
+      draft: {
+        definition: 'A user can sign in.',
+        steps: [],
+        proofUrl: null,
+      },
+      field: 'proofUrl',
+      message:
+        'Without a step left, add the link to the CI run that shows it works',
+    },
+    {
+      plan: 'two steps with the same text',
+      draft: {
+        definition: 'A user can sign in.',
+        steps: ['README.md exists', 'README.md exists '],
+        proofUrl: null,
+      },
+      field: 'steps',
+      message: 'Two steps have the same text',
+    },
+    {
+      plan: 'a proof link that is not https',
+      draft: {
+        definition: 'A user can sign in.',
+        steps: [],
+        proofUrl: 'http://github.com/laststance/gitbox/actions/runs/1',
+      },
+      field: 'proofUrl',
+      message: 'The link must be an https:// address',
+    },
+  ])('refuses $plan, under $field', ({ draft, field, message }) => {
+    // Act
+    const result = v1DraftSchema.safeParse(draft)
+
+    // Assert
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ path: [field], message }),
+    ])
+  })
+
+  test('names the missing proof link together with an empty definition', () => {
+    // Arrange: the dialog shows every message at once
+    const result = v1DraftSchema.safeParse({
+      definition: '',
+      steps: [],
+      proofUrl: null,
+    })
+
+    // Assert
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['definition'],
+      ['proofUrl'],
+    ])
   })
 })

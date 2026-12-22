@@ -17,7 +17,7 @@
 
 'use server'
 
-import type { V1Plan } from '@/lib/models/domain'
+import type { V1Draft, V1Plan } from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
 
 import { withAuthResult, withAuthResultRateLimit } from './auth-guard'
@@ -30,7 +30,7 @@ import {
   type ProjectInfoData,
 } from './project-info-core'
 import type { ActionResult } from './types'
-import { changeDrawnV1PlanCore } from './v1-plan-core'
+import { changeDrawnV1PlanCore, writeDrawnV1PlanCore } from './v1-plan-core'
 export type {
   ProjectLink,
   ProjectInfoData,
@@ -171,6 +171,31 @@ export async function approveV1Plan(
     changeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, {
       type: 'approve',
     }),
+  )
+}
+
+/**
+ * Write the v1 plan of a repository as the owner typed it. Called by the
+ * button Save of the v1 plan dialog, which a card opens with "Add v1 Plan" or
+ * "Edit v1 Plan".
+ *
+ * @param repoCardId - RepoCard ID
+ * @param drawnPlan - The plan the card shows, `null` when it shows none
+ * @param draft - The definition, the steps and the proof link
+ * @returns As {@link approveV1Plan}
+ *
+ * @example
+ * const result = await writeV1Plan('card-1', null, {
+ *   definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null,
+ * })
+ */
+export async function writeV1Plan(
+  repoCardId: string,
+  drawnPlan: V1Plan | null,
+  draft: V1Draft,
+): Promise<ActionResult<V1Plan | null>> {
+  return withAuthResultRateLimit('projectInfo', async (supabase, claims) =>
+    writeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, draft),
   )
 }
 

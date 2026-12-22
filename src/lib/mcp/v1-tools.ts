@@ -69,7 +69,7 @@ const REFUSALS: Record<
 > = {
   V1_PLAN_APPROVED: {
     error:
-      'The owner approved this v1 plan, so no tool rewrites or clears it. The owner clears it in the app before it can be drafted again',
+      'The owner approved this v1 plan, so no tool rewrites or clears it. The owner clears or edits it in the app before it can be drafted again',
     hints: (plan) => ({ v1: describeV1Plan(plan) }),
   },
   V1_NO_PLAN: {

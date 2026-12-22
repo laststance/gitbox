@@ -22,6 +22,7 @@ import {
   updateComment,
   updateCommentColor,
   upsertProjectInfo,
+  writeV1Plan,
 } from '@/lib/actions/project-info'
 import {
   deleteCommentCore,
@@ -31,7 +32,10 @@ import {
   upsertProjectInfoCore,
 } from '@/lib/actions/project-info-core'
 import { ActionUserError } from '@/lib/actions/types'
-import { changeDrawnV1PlanCore } from '@/lib/actions/v1-plan-core'
+import {
+  changeDrawnV1PlanCore,
+  writeDrawnV1PlanCore,
+} from '@/lib/actions/v1-plan-core'
 import { getCachedClaims } from '@/lib/auth/get-cached-claims'
 import type { V1Plan } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
@@ -61,6 +65,7 @@ vi.mock('@/lib/actions/project-info-core', () => ({
 
 vi.mock('@/lib/actions/v1-plan-core', () => ({
   changeDrawnV1PlanCore: vi.fn(),
+  writeDrawnV1PlanCore: vi.fn(),
 }))
 
 const DRAFT: V1Plan = {
@@ -139,6 +144,16 @@ describe('project info actions', () => {
       write: 'deleting a comment',
       run: async () => deleteComment('card-1'),
       core: deleteCommentCore,
+    },
+    {
+      write: 'writing a v1 plan',
+      run: async () =>
+        writeV1Plan('card-1', null, {
+          definition: 'A user can sign in.',
+          steps: ['README.md exists'],
+          proofUrl: null,
+        }),
+      core: writeDrawnV1PlanCore,
     },
     {
       write: 'approving a v1 plan',
@@ -280,6 +295,29 @@ describe('project info actions', () => {
       )
     },
   )
+
+  test('writes the typed plan for the signed-in user and answers the stored plan', async () => {
+    // Arrange
+    vi.mocked(writeDrawnV1PlanCore).mockResolvedValueOnce(DRAFT)
+    const typed = {
+      definition: 'A user can sign in.',
+      steps: ['README.md exists'],
+      proofUrl: null,
+    }
+
+    // Act
+    const result = await writeV1Plan('card-1', null, typed)
+
+    // Assert: the owner comes from the session, never from the browser
+    expect(result).toEqual({ success: true, data: DRAFT })
+    expect(writeDrawnV1PlanCore).toHaveBeenCalledWith(
+      {},
+      '00000000-0000-0000-0000-000000000001',
+      'card-1',
+      null,
+      typed,
+    )
+  })
 
   test('tells the card that its plan is out of date, by a code', async () => {
     // Arrange

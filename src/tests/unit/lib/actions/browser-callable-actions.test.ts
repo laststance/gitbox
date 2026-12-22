@@ -72,6 +72,7 @@ describe('what a browser can call in src/lib/actions', () => {
         'updateCommentColor',
         'deleteComment',
         'approveV1Plan',
+        'writeV1Plan',
         'checkV1Step',
         'markV1Done',
         'clearV1Plan',
