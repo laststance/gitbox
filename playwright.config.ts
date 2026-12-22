@@ -14,13 +14,21 @@ import { removeBunNodeFromPath } from './e2e/helpers/remove-bun-node-from-path'
  * - Global setup/teardown for database reset
  */
 
-// `bunx --bun` puts a `node` that is Bun first on PATH, and `webServer` and
-// `globalSetup` inherit it: `next build`, `next start` and `db:reset` would run
-// on Bun. Production runs on Node, so only the test runner stays on Bun.
+// The test runner runs on Bun (`pnpm e2e`), everything it starts runs on Node.
 if (process.versions.bun) {
+  // `bunx --bun` puts a `node` that is Bun first on PATH, and `webServer` and
+  // `globalSetup` inherit it: `next build`, `next start` and `db:reset` would
+  // run on Bun, while production runs on Node.
   process.env.PATH = removeBunNodeFromPath(
     process.env.PATH ?? '',
     process.execPath,
+  )
+} else if (process.argv[2] === 'test' && !process.argv.includes('--list')) {
+  // A run on Node passes too, so nobody would notice it. Stop it here, before
+  // the build and the database reset. `--list` runs no test, and the editor's
+  // `test-server` and `merge-reports` are other commands: they stay on Node.
+  throw new Error(
+    'The E2E tests run on Bun. Use `pnpm e2e` or `pnpm e2e:parallel`.',
   )
 }
 
