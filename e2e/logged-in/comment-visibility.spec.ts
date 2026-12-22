@@ -31,7 +31,13 @@ async function readShowCommentOfCard1(): Promise<boolean | null | undefined> {
 }
 
 test.describe('Comment of one card', () => {
-  test.use({ storageState: 'e2e/.auth/user.json' })
+  test.use({
+    storageState: 'e2e/.auth/user.json',
+    // A hidden comment stays on the page. And for up to 300 ms after a load
+    // React keeps the streamed copy of the page in a hidden element
+    // (`<div hidden id="S:1">`), beside the page it has drawn already.
+    locateOnlyVisible: true,
+  })
 
   test.beforeEach(async () => {
     await resetProjectInfoComments()
@@ -92,12 +98,8 @@ test.describe('Comment of one card', () => {
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
     const card1 = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
     const card2 = page.getByTestId(`repo-card-${CARD_IDS.card2}`)
-    // A hidden comment stays on the page
-    const visibleComments = page
-      .getByTestId('comment-display')
-      .filter({ visible: true })
     await expect(card2.getByTestId('repo-name')).toBeVisible()
-    await expect(visibleComments).toHaveCount(0)
+    await expect(page.getByTestId('comment-display')).toHaveCount(0)
 
     // Act
     await card1.getByTestId(`overflow-menu-trigger-${CARD_IDS.card1}`).click()
@@ -107,11 +109,11 @@ test.describe('Comment of one card', () => {
     await expect(card1.getByTestId('comment-display')).toContainText(
       'npmリリース完了、当分は機能追加予定なし',
     )
-    await expect(visibleComments).toHaveCount(1)
+    await expect(page.getByTestId('comment-display')).toHaveCount(1)
     await expect.poll(readShowCommentOfCard1).toBe(true)
 
     await page.reload()
     await expect(card1.getByTestId('comment-display')).toBeVisible()
-    await expect(visibleComments).toHaveCount(1)
+    await expect(page.getByTestId('comment-display')).toHaveCount(1)
   })
 })
