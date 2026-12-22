@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { removeBunNodeFromPath } from './e2e/helpers/remove-bun-node-from-path'
+
 /**
  * Playwright E2E Test Configuration for GitBox
  *
@@ -11,6 +13,16 @@ import { defineConfig, devices } from '@playwright/test'
  * - V8 code coverage collection with monocart-reporter
  * - Global setup/teardown for database reset
  */
+
+// `bunx --bun` puts a `node` that is Bun first on PATH, and `webServer` and
+// `globalSetup` inherit it: `next build`, `next start` and `db:reset` would run
+// on Bun. Production runs on Node, so only the test runner stays on Bun.
+if (process.versions.bun) {
+  process.env.PATH = removeBunNodeFromPath(
+    process.env.PATH ?? '',
+    process.execPath,
+  )
+}
 
 /** Path to store authenticated state for reuse across tests */
 const AUTH_FILE = 'e2e/.auth/user.json'

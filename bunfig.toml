@@ -1,0 +1,4 @@
+# Bun runs only the Playwright test runner here. Unlike Node it loads `.env*`
+# files on its own, so the specs would take their Supabase URL from them, and
+# `.env.local` holds production's after `vercel env pull`.
+env = false
