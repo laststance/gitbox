@@ -13,7 +13,7 @@
  */
 
 import * as Sentry from '@sentry/nextjs'
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -31,6 +31,14 @@ const DEFAULT_COMMENT: CommentData = {
   comment: '',
   color: 'primary',
   showComment: null,
+}
+
+/** The saves of one card that wait for their answer. */
+interface PendingSaves {
+  /** The comment as the server is known to have it. */
+  confirmed: CommentData
+  /** How many saves of each field are on their way. */
+  count: Record<keyof CommentData, number>
 }
 
 interface UseCommentStateParams {
@@ -90,7 +98,9 @@ export function useCommentState(
     initialValues: initialComments,
     fetchedValues: fetchedComments,
     isSame: isSameComment,
+    mergeFetched: mergeFetchedComment,
   })
+  const pendingSavesRef = useRef(new Map<string, PendingSaves>())
 
   const applyOptimisticUpdate = useCallback(
     async (
@@ -100,7 +110,20 @@ export function useCommentState(
       errorMessage: string,
       successMessage?: string,
     ) => {
-      const previous = comments[cardId] ?? DEFAULT_COMMENT
+      const shown = comments[cardId] ?? DEFAULT_COMMENT
+      const pending = pendingSavesRef.current.get(cardId) ?? {
+        confirmed: shown,
+        count: { comment: 0, color: 0, showComment: 0 },
+      }
+      pendingSavesRef.current.set(cardId, pending)
+      const isChanged = (field: keyof CommentData): boolean => field in change
+      // Without a save on its way the server has what the card shows
+      pending.confirmed = takeFields(
+        pending.confirmed,
+        shown,
+        (field) => isChanged(field) && pending.count[field] === 0,
+      )
+      countSaves(pending, change, 1)
       setComment(cardId, (current = DEFAULT_COMMENT) => ({
         ...current,
         ...change,
@@ -109,20 +132,37 @@ export function useCommentState(
       // Rollback helper — used both on `{success:false}` and thrown errors so
       // a network rejection doesn't leave the UI showing un-persisted state.
       const rollback = (): void => {
+        const { confirmed } = pending
+        // A field with a later save on its way shows that one, and a field
+        // that shows something else by now was changed since
+        const isLastSave = (field: keyof CommentData): boolean =>
+          isChanged(field) && pending.count[field] === 0
+        const fieldsToRestore = (
+          ['comment', 'color', 'showComment'] as const
+        ).filter(isLastSave)
         setComment(cardId, (current = DEFAULT_COMMENT) =>
-          undoChange(current, change, previous),
+          takeFields(
+            current,
+            confirmed,
+            (field) =>
+              fieldsToRestore.includes(field) &&
+              current[field] === change[field],
+          ),
         )
         toast.error(errorMessage)
       }
 
       try {
         const result = await persist()
+        countSaves(pending, change, -1)
         if (!result.success) {
           rollback()
           return
         }
+        pending.confirmed = { ...pending.confirmed, ...change }
         if (successMessage) toast.success(successMessage)
       } catch (error) {
+        countSaves(pending, change, -1)
         Sentry.captureException(error, {
           extra: { context: 'useCommentState.applyOptimisticUpdate', cardId },
         })
@@ -187,41 +227,59 @@ export function useCommentState(
   }
 }
 
+/** Counts a save of the changed fields in (1) or out (-1). */
+function countSaves(
+  pending: PendingSaves,
+  change: Partial<CommentData>,
+  step: 1 | -1,
+): void {
+  if ('comment' in change) pending.count.comment += step
+  if ('color' in change) pending.count.color += step
+  if ('showComment' in change) pending.count.showComment += step
+}
+
 /**
- * Takes one change of a comment back after the server refused it.
+ * Takes some fields of a comment from another copy of it and keeps the rest.
  *
  * The text, the color and the visibility are saved by separate requests that
- * can overlap: an edit is saved when the user leaves the editor for Hide
- * Comment. A refused one takes back its own fields only, and only while the
- * card still shows what it put there. Called by {@link useCommentState}.
+ * can overlap, so every step of {@link useCommentState} works field by field.
  *
- * @param current - The comment on screen now.
- * @param change - What the refused request had changed.
- * @param previous - The comment from before that change.
- * @returns The comment without that change.
+ * @param comment - The comment whose other fields stay.
+ * @param source - The copy the fields are taken from.
+ * @param shouldTake - Whether a field is taken.
+ * @returns A new comment.
  * @example
- * undoChange(
- *   { comment: 'edited', color: 'blue', showComment: false },
- *   { comment: 'edited' },
- *   { comment: 'old', color: 'blue', showComment: null },
- * ) // => { comment: 'old', color: 'blue', showComment: false }
+ * takeFields(onScreen, saved, (field) => field === 'color')
+ * // => { ...onScreen, color: saved.color }
  */
-function undoChange(
-  current: CommentData,
-  change: Partial<CommentData>,
-  previous: CommentData,
+function takeFields(
+  comment: CommentData,
+  source: CommentData,
+  shouldTake: (field: keyof CommentData) => boolean,
 ): CommentData {
-  const readField = <Field extends keyof CommentData>(
-    field: Field,
-  ): CommentData[Field] =>
-    field in change && current[field] === change[field]
-      ? previous[field]
-      : current[field]
   return {
-    comment: readField('comment'),
-    color: readField('color'),
-    showComment: readField('showComment'),
+    comment: shouldTake('comment') ? source.comment : comment.comment,
+    color: shouldTake('color') ? source.color : comment.color,
+    showComment: shouldTake('showComment')
+      ? source.showComment
+      : comment.showComment,
   }
+}
+
+/**
+ * Takes the fields of a fetched comment that differ from the last copy of the
+ * server. One that does not may have been read before this tab changed it.
+ */
+function mergeFetchedComment(
+  onScreen: CommentData,
+  lastCopy: CommentData,
+  fetched: CommentData,
+): CommentData {
+  return takeFields(
+    onScreen,
+    fetched,
+    (field) => fetched[field] !== lastCopy[field],
+  )
 }
 
 /**

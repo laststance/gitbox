@@ -29,6 +29,13 @@ interface UseServerValuesByCardParams<Value> {
   fetchedValues: Record<string, Value> | null
   /** Whether two values show the same. */
   isSame: (left: Value, right: Value) => boolean
+  /**
+   * What the board shows when a fetched value differs from the last copy.
+   * Left out, the fetched value. A value of several parts that are saved on
+   * their own takes only the parts that differ, so a part changed on this tab
+   * stays. Pass a function from outside the component.
+   */
+  mergeFetched?: (onScreen: Value, lastCopy: Value, fetched: Value) => Value
 }
 
 interface UseServerValuesByCardReturn<Value> {
@@ -63,7 +70,7 @@ interface UseServerValuesByCardReturn<Value> {
 export function useServerValuesByCard<Value>(
   params: UseServerValuesByCardParams<Value>,
 ): UseServerValuesByCardReturn<Value> {
-  const { initialValues, fetchedValues, isSame } = params
+  const { initialValues, fetchedValues, isSame, mergeFetched } = params
 
   const [values, setValues] = useState(initialValues)
   const [adoptedValues, setAdoptedValues] = useState(initialValues)
@@ -99,6 +106,7 @@ export function useServerValuesByCard<Value>(
       nextBaseline,
       fetchedValues,
       isSame,
+      mergeFetched,
     )
     if (adopted.screen !== nextValues) setValues(adopted.screen)
     if (adopted.baseline !== nextBaseline) setBaseline(adopted.baseline)

@@ -184,6 +184,40 @@ describe('useCommentState', () => {
     expect(result.current.comments['card-1']?.comment).toBe('second edit')
   })
 
+  test('two refused presses, Hide Comment and Show Comment, leave the comment as it was', async () => {
+    // Arrange: both are refused, in the order they were sent
+    const refusals: (() => void)[] = []
+    vi.mocked(updateCommentVisibility).mockImplementation(
+      async () =>
+        new Promise((resolve) => {
+          refusals.push(() => resolve({ success: false, error: 'Not saved.' }))
+        }),
+    )
+    const firstComments: Record<string, CommentData> = {
+      'card-1': { comment: 'from the page', color: 'blue', showComment: null },
+    }
+    const { result } = renderHook(() =>
+      useCommentState({ initialComments: firstComments }),
+    )
+
+    // Act
+    act(() => {
+      void result.current.handleCommentVisibilityChange('card-1', false)
+    })
+    act(() => {
+      void result.current.handleCommentVisibilityChange('card-1', null)
+    })
+    await act(async () => refusals[0]?.())
+    await act(async () => refusals[1]?.())
+
+    // Assert
+    expect(result.current.comments['card-1']?.showComment).toBeNull()
+    vi.mocked(updateCommentVisibility).mockImplementation(async () => ({
+      success: true,
+      data: undefined,
+    }))
+  })
+
   interface CommentProps {
     initialComments: Record<string, CommentData>
     fetchedComments: Record<string, CommentData> | null
@@ -327,6 +361,75 @@ describe('useCommentState', () => {
 
     // Assert
     expect(result.current.comments['card-1']?.showComment).toBe(false)
+  })
+
+  test('a fetch sent before Hide Comment brings the saved text and does not show the comment again', async () => {
+    // Arrange: an edit is saved, a fetch reads the board, then the owner hides
+    const firstComments: Record<string, CommentData> = {
+      'card-1': { comment: 'from the page', color: 'blue', showComment: null },
+    }
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useCommentState>,
+      CommentProps
+    >((props) => useCommentState(props), {
+      initialProps: { initialComments: firstComments, fetchedComments: null },
+    })
+    await act(async () => {
+      await result.current.handleCommentChange('card-1', 'edited')
+    })
+    await act(async () => {
+      await result.current.handleCommentVisibilityChange('card-1', false)
+    })
+
+    // Act: the fetch lands with the edit and without the press
+    rerender({
+      initialComments: firstComments,
+      fetchedComments: {
+        'card-1': { comment: 'edited', color: 'blue', showComment: null },
+      },
+    })
+
+    // Assert
+    expect(result.current.comments['card-1']).toEqual({
+      comment: 'edited',
+      color: 'blue',
+      showComment: false,
+    })
+  })
+
+  test('a comment hidden in another tab is hidden here, and the text just edited here stays', async () => {
+    // Arrange
+    const firstComments: Record<string, CommentData> = {
+      'card-1': { comment: 'from the page', color: 'blue', showComment: null },
+    }
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useCommentState>,
+      CommentProps
+    >((props) => useCommentState(props), {
+      initialProps: { initialComments: firstComments, fetchedComments: null },
+    })
+    await act(async () => {
+      await result.current.handleCommentChange('card-1', 'edited')
+    })
+
+    // Act: the fetch was read before the edit was saved
+    rerender({
+      initialComments: firstComments,
+      fetchedComments: {
+        'card-1': {
+          comment: 'from the page',
+          color: 'blue',
+          showComment: false,
+        },
+      },
+    })
+
+    // Assert
+    expect(result.current.comments['card-1']).toEqual({
+      comment: 'edited',
+      color: 'blue',
+      showComment: false,
+    })
   })
 
   // Value: protects=a comment removed in another tab leaves the card, while an edit on this tab stays when that read no longer has the card; fails_when=a removed comment stays, or an edit is dropped with the card; why_new=the refetch can omit a card; seam=none; no_claim=deleting the card
