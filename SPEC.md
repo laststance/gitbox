@@ -30,7 +30,7 @@
 | Database   | Supabase (PostgreSQL + Auth + RLS)                   |
 | Rich Text  | Plate.js (Platejs 53)                                |
 | D&D        | @dnd-kit (core + sortable + modifiers)               |
-| Testing    | Vitest 5, Playwright 1.63, Storybook 10              |
+| Testing    | Vitest 5, Playwright 1.66 (on Bun), Storybook 10     |
 | Monitoring | Sentry 11                                            |
 | Analytics  | Vercel Analytics                                     |
 | Validation | Zod 4                                                |
@@ -111,7 +111,7 @@
 - **Organization Filter**: Filter repositories by user/org (persisted to Redux/localStorage)
 - **One repository, one card per user** ([#215](https://github.com/laststance/gitbox/issues/215)): a repository can sit on at most one of a user's boards. Identity is `owner/name`, case-insensitive. The database enforces it.
 - **Already placed elsewhere**: the combobox lists repos held by another board (`On <board name>`) under their own heading, each with a link to that board, instead of offering them. Repos on the current board stay hidden. Placements are fetched every time the combobox opens.
-- **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board). Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
+- **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board), and whether its card shows the comment. Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color or a hidden comment alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
 - **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
 
@@ -132,16 +132,16 @@
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Card**: repo name, quick note, optional meta (Stars/Updated/Visibility/Language/Topics)
 - **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **Add v1 Plan** beside its Note button
-  - **Draft** (dashed border): `v1 · Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was edited, is struck through
+  - **Draft** (dashed border): `v1 · Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was saved as a draft, is struck through
   - **Approved**: `v1 · 2 left`, the steps with tick boxes. A done step stays, struck through
   - **Ready**: `v1 · Ready to release` and **Mark v1 Done**, which needs no release: pressing it is the owner's own word. Unticking a step brings the plan back to approved
-  - **Done**: one line, `✓ v1 done · Dec 28, 2026`, always with the year, and the link **Release** when an agent saved one
-  - The link **Proof** opens the CI run in the first three states, and in the same three a pencil button, **Edit v1 Plan**, opens the dialog below
-  - **The dialog** (Add v1 Plan, Edit v1 Plan): the v1 definition with a character counter, three inputs for the steps (an empty one is no step) and the proof link. **Save** stores a draft: a changed text takes the approval of an approved plan back, a step keeps its done mark while its text stays, and the same text changes nothing. What is wrong stands under its input until it is right, and the first wrong input has the focus. While an input differs from what the dialog opened with, Escape and a press outside leave it open; Cancel and Close close it. When the plan changes while the dialog is open, it says what is new (the definition, the steps, the proof link, an approval, a done date), and Save replaces that plan. When the card has left the board, it says that Save may be refused
+  - **Done**: one line, `✓ v1 done · Dec 28, 2026`, always with the year, and the link **Release** when an agent saved one. Its definition and its steps are read in the dialog below
+  - The link **Proof** opens the CI run in the first three states, and in the same three a pencil button, **Edit v1 Plan**, opens the dialog below. **Edit v1 Plan** in the card's menu opens it in every state
+  - **The dialog** (Add v1 Plan, Edit v1 Plan): the v1 definition with a character counter, three inputs for the steps (an empty one is no step), the proof link, and **State**: Draft, Approved or v1 done. State starts at the state of the plan (Draft for a new one), and **Save** stores the text in the state that is chosen, from any state to any other. Saved as Approved, a changed text or a reopened plan gets a new approval. Saved as v1 done, every step counts as done, and a plan that was done keeps its date and its release. Saved as Draft, the approval, the done date and the release go. A step keeps its done mark while its text stays, and the same text in the same state changes nothing. What is wrong stands under its input until it is right, and the first wrong input has the focus. While an input or the state differs from what the dialog opened with, Escape and a press outside leave it open; Cancel and Close close it. When the plan changes while the dialog is open, it says what is new (the definition, the steps, the proof link, the state), and Save replaces that plan. When the card has left the board, it says that Save may be refused
   - A press and a save send the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed and the board is fetched again: the owner never approves, replaces or clears a plan the card did not show. After a press the card has the keyboard focus; after a save the dialog stays open and Save has it
-  - One change at a time: the controls of the block, of the dialog and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A change without an answer by then gets the notice of a save without an answer (below)
+  - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A change without an answer by then gets the notice of a save without an answer (below)
   - A plan an agent writes shows when the board is loaded the next time
-- **⋯ (Overflow menu)**: external links, Move to Another Board, Remove from Board and Clear v1 Plan (see 4.1). Notes and links open from the card's Note button
+- **⋯ (Overflow menu)**: external links, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Remove from Board, Edit v1 Plan and Clear v1 Plan (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
@@ -258,6 +258,7 @@ Display free-text status comments on RepoCard in Card-in-Card style.
 - **Card-in-Card UI**: Left border accent + background color for visual distinction
 - **Full text display**: No truncation, card height expands with content
 - **Inline editing**: Click to edit directly, 2,000 character limit
+- **Shown or hidden per card**: the board setting Inline Comment says whether cards show their comment, the empty "Add comment" included. **Hide Comment** and **Show Comment** in a card's menu choose it for that repository alone, on a board that shows comments and on one that hides them. Hiding keeps the text and the color. A card put back to what the board says follows the board again
 - **Color customization**: 8 colors available (primary/blue/green/amber/purple/rose/cyan/neutral)
 - **Per-comment color**: Color stored per comment in `projectinfo.comment_color`
 - **Actions menu**: Edit, Color and Delete, from a button on the comment (shown on hover and on focus, and always where the main pointer is a finger). The colors open on hover, on a click or a tap, and from the keyboard. Of the menu, only Edit opens the editor: neither its button nor Color, a color or Delete does
@@ -298,16 +299,17 @@ interface BoardSettings {
 
 #### Data Model
 
-| Column                      | Type | Limit       | Description                  |
-| --------------------------- | ---- | ----------- | ---------------------------- |
-| `projectinfo.comment`       | TEXT | 2,000 chars | Inline comment               |
-| `projectinfo.comment_color` | TEXT | -           | 8 color choice (per-comment) |
+| Column                      | Type    | Limit       | Description                                           |
+| --------------------------- | ------- | ----------- | ----------------------------------------------------- |
+| `projectinfo.comment`       | TEXT    | 2,000 chars | Inline comment                                        |
+| `projectinfo.comment_color` | TEXT    | -           | 8 color choice (per-comment)                          |
+| `projectinfo.show_comment`  | BOOLEAN | -           | Shown on its card; `NULL` follows the board's setting |
 
 #### Acceptance Criteria
 
 - Comment displays on RepoCard
 - Full text display (no truncate)
-- Toggle visibility in Board Settings
+- Toggle visibility in Board Settings, and for one card in its menu
 - Inline editing with instant save
 - Empty state shows "+ Add comment" placeholder
 
@@ -533,7 +535,7 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 - **`set_v1_definition`** replaces the whole draft: every step starts not done, and a call without `proofUrl` removes the stored link. A plan without steps needs `proofUrl`, the CI run that built and tested the default branch. `definition: null` clears the draft and takes nothing else.
 - **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
 - **The owner's changes on a card** (3.2) go through the same rules. The five Server Actions `approveV1Plan`, `writeV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`.
-- **`writeV1Plan`** stores what the owner typed, over a plan in any state. A changed text makes the plan a draft: the approval, the done date and the release link go, and a step keeps its done flag when its text stays. The same text writes nothing. An agent may rewrite that draft like any other until the owner approves it.
+- **`writeV1Plan`** stores what the owner typed in the state the owner chose, over a plan in any state. `draft` takes the approval, the done date and the release link away. `approved` sets a new approval and takes the other two away, so an agent that read the plan from before is refused, and a repeated `mark_v1_done` does not close a reopened plan. `done` marks every step done and keeps the dates and the release link a done plan has. A step keeps its done flag when its text stays. The same text in the same state writes nothing. An agent may rewrite a draft until the owner approves it.
 - **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`updateMemoryIfUnchanged`), up to three times. Then it answers `CONFLICT`.
 - **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
 
@@ -566,8 +568,11 @@ Open on GitHub
 Open Production URL
 Open Tracking dashboard
 Open Supabase dashboard
+Refresh from GitHub     // Reads the repository from GitHub again
 Move to Another Board   // Dialog with board selector; keeps the note, links, comment and v1 plan
+Hide Comment            // Or Show Comment: for this repository only, whatever the board's Inline Comment says; keeps the text
 Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links, comment and v1 plan for when it is added again
+Edit v1 Plan            // Only when the repository has a v1 plan, in every state; opens the v1 plan dialog
 Clear v1 Plan           // Only when the repository has a v1 plan; destructive, confirmation dialog in every state
 ```
 
@@ -829,6 +834,7 @@ projectinfo {
   note text,  -- Rich text (Plate Editor, max 20,000 chars)
   comment text,  -- Inline comment (max 2,000 chars)
   comment_color text DEFAULT 'primary',  -- CHECK IN ('primary','blue','green','amber','purple','rose','cyan','neutral')
+  show_comment boolean,  -- Whether a card shows the comment. NULL: as the board setting Inline Comment
   -- The v1 plan of the repository. The table refuses a bad plan whoever writes it (checks projectinfo_v1_*).
   v1_definition text,  -- What a user can do when the repository is v1, one sentence (max 280 chars, stored trimmed). NULL: no plan
   v1_steps jsonb NOT NULL DEFAULT '[]',  -- {text, done}[] - at most 3, text max 120 chars and stored trimmed, no two with the same text
@@ -1379,7 +1385,7 @@ export async function cdpBoardDragAndDrop(
 
 ### 12.2 E2E Tests (Hybrid Architecture)
 
-- **Runner**: Playwright 1.63
+- **Runner**: Playwright 1.66 on Bun 1.5.0. The app under test runs on Node
 - **Database**: Real local Supabase (not mocked)
 - **GitHub API**: MSW mocking (stability for external API)
 - **Auth**: Pre-authenticated via `e2e/auth.setup.ts`
@@ -1431,9 +1437,10 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                |
 | Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence              |
 | Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)          |
+| Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card   |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                |
 | Links      | `project-info-links.spec.ts`               | Project info links                    |
-| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, tick, clear     |
+| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear   |
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan   |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route    |
 | Settings   | `settings.spec.ts`                         | Settings page                         |
