@@ -14,16 +14,21 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { lookupRepoPlacements } from '@/lib/actions/repo-card-duplicates'
-import { addRepositoriesToBoardCore } from '@/lib/actions/repo-cards-core'
+import {
+  addRepositoriesToBoardCore,
+  moveCardToBoardCore,
+} from '@/lib/actions/repo-cards-core'
 import { ActionUserError } from '@/lib/actions/types'
 import {
   addProjectLinks,
   addRepositoryToBoard,
   addRepositoryToBoardInputSchema,
   getProjectInfo,
+  moveCard,
   resolveBoard,
   type McpToolContext,
 } from '@/lib/mcp/tools'
+import { checkRateLimit } from '@/lib/rate-limit/check'
 import type { Database } from '@/lib/supabase/types'
 
 vi.mock('@sentry/nextjs', () => ({
@@ -34,6 +39,12 @@ vi.mock('@sentry/nextjs', () => ({
 vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(),
   createAdminClient: vi.fn(),
+}))
+
+// Allowed unless a test says otherwise: the real limiter would count every
+// call of this file against one minute's budget.
+vi.mock('@/lib/rate-limit/check', () => ({
+  checkRateLimit: vi.fn(() => ({ allowed: true })),
 }))
 
 vi.mock('@/lib/logger', () => ({
@@ -55,6 +66,7 @@ vi.mock('@/lib/actions/repo-card-duplicates', async (importOriginal) => {
 // test.
 vi.mock('@/lib/actions/repo-cards-core', () => ({
   addRepositoriesToBoardCore: vi.fn(),
+  moveCardToBoardCore: vi.fn(),
 }))
 
 type QueryResult = {
@@ -96,6 +108,7 @@ function makeQuery(result: QueryResult | QueryResult[]) {
  */
 function supabaseStub(tables: {
   boards: QueryResult
+  statuslist?: QueryResult
   repocard: QueryResult | QueryResult[]
   projectinfoInsertError?: { code?: string; message: string } | null
   projectinfoUpdate?: QueryResult[]
@@ -125,6 +138,9 @@ function supabaseStub(tables: {
   const repocardQuery = makeQuery(tables.repocard)
   const from = vi.fn((table: string) => {
     if (table === 'board') return makeQuery(tables.boards)
+    if (table === 'statuslist' && tables.statuslist) {
+      return makeQuery(tables.statuslist)
+    }
     if (table === 'repocard') return repocardQuery
     if (table === 'projectinfo') {
       return { select: () => filter, insert, update }
@@ -157,6 +173,8 @@ const GITBOX_CARD: QueryResult = {
     repo_owner: 'laststance',
     repo_name: 'gitbox',
     github_repo_id: null,
+    board: { id: 'board-1', name: 'Work' },
+    statuslist: { id: 'column-1', name: 'v1 作業中' },
     projectinfo: {
       id: 'memory-1',
       note: 'the note that must survive',
@@ -963,10 +981,104 @@ describe('get_project_info', () => {
       cardId: 'card-1',
       boardId: 'board-1',
       boardName: 'Work',
+      columnId: 'column-1',
+      columnName: 'v1 作業中',
       note: 'the note that must survive',
       comment: '',
       links: [{ type: 'vercel', url: 'https://a.example.com' }],
       updatedAt: '2026-11-01T00:00:00Z',
+      v1: null,
+    })
+  })
+
+  test('answers the v1 plan with its state and what is left', async () => {
+    // Arrange: an approved plan with one of two steps left
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      repocard: {
+        data: {
+          repo_owner: 'laststance',
+          repo_name: 'gitbox',
+          github_repo_id: null,
+          board: { id: 'board-1', name: 'Work' },
+          statuslist: { id: 'column-1', name: 'v1 作業中' },
+          projectinfo: {
+            id: 'memory-1',
+            note: null,
+            comment: null,
+            links: [],
+            updated_at: '2026-12-26T09:00:00Z',
+            v1_definition: 'A user can sort repositories on a board.',
+            v1_steps: [
+              { text: 'README.md shows the install command', done: true },
+              { text: 'pnpm test passes', done: false },
+            ],
+            v1_proof_url: 'https://github.com/laststance/gitbox/actions/runs/1',
+            v1_release_url: null,
+            v1_approved_at: '2026-12-26T09:00:00+00:00',
+            v1_done_at: null,
+          },
+        },
+        error: null,
+      },
+    })
+
+    // Act
+    const result = await getProjectInfo(ctxWith(from), {
+      repo: 'laststance/gitbox',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      v1: {
+        definition: 'A user can sort repositories on a board.',
+        steps: [
+          { text: 'README.md shows the install command', done: true },
+          { text: 'pnpm test passes', done: false },
+        ],
+        proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+        releaseUrl: null,
+        approvedAt: '2026-12-26T09:00:00+00:00',
+        doneAt: null,
+        state: 'approved',
+        stepsLeft: 1,
+      },
+    })
+  })
+
+  // Value: protects=get_project_info answers a board and a column that belong together; fails_when=the board comes from the placement lookup while the column comes from the later card read; why_new=a move that lands between the two reads (an unconfirmed move_card, whose hint sends the agent here) answered the old board with the new column; seam=none; no_claim=real timing of a concurrent move (stubbed reads)
+  test('answers the board and the column of one read when the card moved to another board after the placement lookup', async () => {
+    // Arrange: the placement lookup still saw the card on board "Work"; the
+    // card read that follows finds it on board "Personal"
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      repocard: {
+        data: {
+          repo_owner: 'laststance',
+          repo_name: 'gitbox',
+          github_repo_id: null,
+          board: { id: 'board-2', name: 'Personal' },
+          statuslist: { id: 'column-9', name: 'Inbox' },
+          projectinfo: null,
+        },
+        error: null,
+      },
+    })
+
+    // Act
+    const result = await getProjectInfo(ctxWith(from), {
+      repo: 'laststance/gitbox',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      cardId: 'card-1',
+      boardId: 'board-2',
+      boardName: 'Personal',
+      columnId: 'column-9',
+      columnName: 'Inbox',
     })
   })
 
@@ -986,5 +1098,299 @@ describe('get_project_info', () => {
 
     // Assert
     expect(result).toMatchObject({ ok: false, code: 'CARD_NOT_FOUND' })
+  })
+})
+
+describe('move_card', () => {
+  /** The columns of board "Work"; two of them share a name. */
+  const COLUMNS: QueryResult = {
+    data: [
+      { id: 'column-1', name: 'v1 作業中' },
+      { id: 'column-2', name: 'Done' },
+      { id: 'column-3', name: 'Ideas' },
+      { id: 'column-4', name: 'ideas' },
+    ],
+    error: null,
+  }
+  /** The card of laststance/gitbox sits in the first column. */
+  const CARD_IN_FIRST_COLUMN: QueryResult = {
+    data: { status_id: 'column-1' },
+    error: null,
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(moveCardToBoardCore).mockResolvedValue(undefined)
+    vi.mocked(lookupRepoPlacements).mockResolvedValue([GITBOX_PLACEMENT])
+  })
+
+  test.each([
+    { way: 'by its name, any letter case', column: 'DONE' },
+    { way: 'by its id', column: 'column-2' },
+  ])('moves the card to a column named $way', async ({ column }) => {
+    // Arrange
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+    const ctx = ctxWith(from)
+
+    // Act
+    const result = await moveCard(ctx, { repo: 'laststance/gitbox', column })
+
+    // Assert: on the card's own board, as the owner
+    expect(result).toEqual({
+      ok: true,
+      repo: 'laststance/gitbox',
+      cardId: 'card-1',
+      moved: true,
+      boardId: 'board-1',
+      boardName: 'Work',
+      columnId: 'column-2',
+      columnName: 'Done',
+    })
+    expect(moveCardToBoardCore).toHaveBeenCalledWith({
+      supabase: ctx.supabase,
+      ownerId: 'user-1',
+      cardId: 'card-1',
+      targetBoardId: 'board-1',
+      targetStatusId: 'column-2',
+    })
+  })
+
+  test('moves the card to another board when one is named', async () => {
+    // Arrange
+    const { from } = supabaseStub({
+      boards: {
+        data: [
+          { id: 'board-1', name: 'Work' },
+          { id: 'board-9', name: 'v1完成トリアージ' },
+        ],
+        error: null,
+      },
+      statuslist: {
+        data: [{ id: 'column-9', name: 'v1 完成' }],
+        error: null,
+      },
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'v1 完成',
+      board: 'v1完成トリアージ',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      moved: true,
+      boardId: 'board-9',
+      columnId: 'column-9',
+    })
+    expect(moveCardToBoardCore).toHaveBeenCalledWith(
+      expect.objectContaining({
+        targetBoardId: 'board-9',
+        targetStatusId: 'column-9',
+      }),
+    )
+  })
+
+  test('leaves a card that already is in the column at its place, so a repeated call keeps the order of the owner', async () => {
+    // Arrange
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'v1 作業中',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      moved: false,
+      columnId: 'column-1',
+    })
+    expect(moveCardToBoardCore).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=move_card counts against the boardCrud limit the Move dialog uses and moves nothing past it; fails_when=moveCard drops the limit check or asks another key; why_new=no test limited a tool of tools.ts; seam=none; no_claim=the limiter's window and counts (mocked limiter; unit only)
+  test('refuses past the limit of board operations and moves nothing', async () => {
+    // Arrange
+    vi.mocked(checkRateLimit).mockReturnValueOnce({
+      allowed: false,
+      error: 'Too many board requests. Please try again later.',
+    })
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'Done',
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      code: 'RATE_LIMITED',
+      error: 'Too many board requests. Please try again later.',
+    })
+    expect(checkRateLimit).toHaveBeenCalledWith('boardCrud', 'user-1')
+    expect(moveCardToBoardCore).not.toHaveBeenCalled()
+  })
+
+  test('answers COLUMN_NOT_FOUND with the columns of the board', async () => {
+    // Arrange
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: { data: [{ id: 'column-2', name: 'Done' }], error: null },
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'v1 完成',
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      code: 'COLUMN_NOT_FOUND',
+      error: 'No column named "v1 完成" on board "Work"',
+      hints: { availableColumns: [{ id: 'column-2', name: 'Done' }] },
+    })
+    expect(moveCardToBoardCore).not.toHaveBeenCalled()
+  })
+
+  test('answers AMBIGUOUS_COLUMN with the columns that share the name', async () => {
+    // Arrange
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'Ideas',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'AMBIGUOUS_COLUMN',
+      hints: {
+        matches: [
+          { id: 'column-3', name: 'Ideas' },
+          { id: 'column-4', name: 'ideas' },
+        ],
+      },
+    })
+    expect(moveCardToBoardCore).not.toHaveBeenCalled()
+  })
+
+  test('answers BOARD_NOT_FOUND when the board does not exist', async () => {
+    // Arrange
+    const { from } = supabaseStub({
+      boards: { data: [{ id: 'board-1', name: 'Work' }], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'Done',
+      board: 'Missing',
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: false, code: 'BOARD_NOT_FOUND' })
+    expect(moveCardToBoardCore).not.toHaveBeenCalled()
+  })
+
+  test('answers CARD_NOT_FOUND when the repository sits on no board', async () => {
+    // Arrange
+    vi.mocked(lookupRepoPlacements).mockResolvedValue([])
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: NO_CARDS,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/not-placed',
+      column: 'Done',
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: false, code: 'CARD_NOT_FOUND' })
+  })
+
+  test('tells the agent to look where the card is when the database gave no answer', async () => {
+    // Arrange: the move may have happened
+    vi.mocked(moveCardToBoardCore).mockRejectedValue(
+      new ActionUserError(
+        'Could not confirm that the card was moved.',
+        'MOVE_UNCONFIRMED',
+      ),
+    )
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'Done',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: false,
+      code: 'OPERATION_FAILED',
+      hints: { hint: expect.stringContaining('get_project_info') },
+    })
+  })
+
+  test('promises no second try when the database refused the move', async () => {
+    // Arrange
+    vi.mocked(moveCardToBoardCore).mockRejectedValue(
+      new Error('Failed to move card'),
+    )
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      statuslist: COLUMNS,
+      repocard: CARD_IN_FIRST_COLUMN,
+    })
+
+    // Act
+    const result = await moveCard(ctxWith(from), {
+      repo: 'laststance/gitbox',
+      column: 'Done',
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      code: 'OPERATION_FAILED',
+      error: 'Failed to move the card',
+    })
   })
 })

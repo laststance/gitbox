@@ -388,6 +388,7 @@ interface BoardSettings {
 | `addReposToBoard`  | 10           | 1 min  | Add repository        |
 | `batchDnD`         | 60           | 1 min  | D&D batch operations  |
 | `boardCrud`        | 20           | 1 min  | Board CRUD            |
+| `projectInfo`      | 60           | 1 min  | Project info          |
 | `userSettings`     | 20           | 1 min  | User settings         |
 | `sentryTunnel`     | 120          | 1 min  | Error reports (edge)  |
 
@@ -471,15 +472,15 @@ type ActionErrorCode =
 
 ### 3.13 MCP Server (Agent API)
 
-`/api/mcp` exposes the board and project memory as an MCP (Model Context Protocol) server, so an AI agent can run first-party operations — "add the drinkgo repository to the Laststance board", "add the Supabase/Resend/Vercel dashboard URLs to its project note" — through the same invariants as the UI, not raw SQL.
+`/api/mcp` exposes the board and project memory as an MCP (Model Context Protocol) server, so an AI agent can run first-party operations — "add the drinkgo repository to the Laststance board", "add the Supabase/Resend/Vercel dashboard URLs to its project note", "which repository is closest to v1?" — through the same invariants as the UI, not raw SQL.
 
 #### Transport & Authentication
 
 - **Endpoint**: `POST /api/mcp` — streamable-HTTP JSON-RPC (`tools/call`, `tools/list`, `initialize`). Stateless: every POST opens a fresh transport. GET/DELETE answer 405, matching the canonical stateless serving.
 - **Auth**: `Authorization: Bearer $GITBOX_MCP_TOKEN`, compared via SHA-256 + `timingSafeEqual` before MCP initialization. 401 (with `WWW-Authenticate: Bearer`) on a missing/wrong bearer, 503 when `GITBOX_MCP_TOKEN` is unset — or when `GITBOX_MCP_OWNER_ID` / `GITBOX_MCP_GITHUB_TOKEN` is unset: a partially configured endpoint is disabled outright. Responses carry `Cache-Control: no-store`.
 - **Client**: every call sends `Accept: application/json, text/event-stream`; the response frames the JSON-RPC result as SSE `data:`.
-- **Identity**: all operations run as `GITBOX_MCP_OWNER_ID` on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`). GitHub verification uses `GITBOX_MCP_GITHUB_TOKEN` (a PAT), never the cookie token — the endpoint refuses to serve without it, so the cookie-token fallback in the verification cores can never run on this path.
-- **Rate limiting**: the write tools reuse the action limiters (`addReposToBoard`, `projectInfo`); a hit answers `RATE_LIMITED`.
+- **Identity**: all operations run as `GITBOX_MCP_OWNER_ID` on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). GitHub verification uses `GITBOX_MCP_GITHUB_TOKEN` (a PAT), never the cookie token — the endpoint refuses to serve without it, so the cookie-token fallback in the verification cores can never run on this path.
+- **Rate limiting**: the write tools reuse the action limiters: `addReposToBoard` (add a repository), `projectInfo` (links and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
 - **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `ok`).
 
 #### Tools
@@ -492,11 +493,38 @@ type ActionErrorCode =
 | `list_link_presets`       | Built-in link types + user-defined presets.                                   |
 | `add_repository_to_board` | Verify via GitHub, then insert through `addRepositoriesToBoardCore`.          |
 | `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved). |
-| `get_project_info`        | Read note, comment, links, card/board of a repository.                        |
+| `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.        |
+| `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.  |
+| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.   |
+| `set_v1_definition`       | Write or clear the draft of a v1 plan.                                        |
+| `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                 |
+| `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.   |
+
+`move_card` leaves a card that already is in the column where it is (`moved: false`), so a repeated call does not undo the order the owner gave the column.
+
+#### V1 Plan
+
+A **v1 plan** says when a repository is finished: a **v1 definition** (one sentence, what a user can do when it is v1) and at most three **steps** (what is left). It is kept on `projectinfo` (§6.1), so it stays when the card is removed. `readV1State` (`src/lib/utils/read-v1-state.ts`) is the one place that tells how far a repository is:
+
+| State      | Row                                            | What a tool may do                                     |
+| ---------- | ---------------------------------------------- | ------------------------------------------------------ |
+| `none`     | No `v1_definition`                             | `set_v1_definition`                                    |
+| `draft`    | Definition set, `v1_approved_at` is `NULL`     | `set_v1_definition` (rewrite, or clear with `null`)    |
+| `approved` | Approved, 1 to 3 steps not done                | `check_v1_step`                                        |
+| `ready`    | Approved, no step left, `v1_done_at` is `NULL` | `check_v1_step`, `mark_v1_done`                        |
+| `done`     | `v1_done_at` is set                            | Nothing; `mark_v1_done` answers ok and changes nothing |
+
+- **Approving is the owner's act.** No tool sets `v1_approved_at`, and no tool rewrites or clears a plan past `draft`, so an agent that drafts again never undoes an approval or a done date.
+- **`set_v1_definition`** replaces the whole draft: every step starts not done, and a call without `proofUrl` removes the stored link. A plan without steps needs `proofUrl`, the CI run that built and tested the default branch. `definition: null` clears the draft and takes nothing else.
+- **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
+- **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`updateMemoryIfUnchanged`), up to three times. Then it answers `CONFLICT`.
+- **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
 
 #### Error Envelope
 
-Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
+Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
+
+The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUIRED`, `V1_NO_PLAN`, `V1_NOT_APPROVED`, `V1_PLAN_APPROVED`, `V1_PLAN_CHANGED` and `V1_ALREADY_DONE` (the last four with the stored plan in `v1`), `V1_STEP_NOT_FOUND` (with the `steps`) and `V1_STEPS_LEFT` (with the `steps` that are left).
 
 #### Environment Variables
 
@@ -1388,6 +1416,7 @@ export async function cdpBoardDragAndDrop(
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                |
 | Links      | `project-info-links.spec.ts`               | Project info links                    |
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan   |
+| MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route    |
 | Settings   | `settings.spec.ts`                         | Settings page                         |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                          |
 | Theme      | `theme-persistence.spec.ts`                | Theme persistence                     |

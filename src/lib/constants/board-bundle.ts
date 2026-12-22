@@ -23,6 +23,16 @@ export const REPO_CARD_COLUMNS =
 export const PROJECT_COMMENT_EMBED = 'projectinfo(comment, comment_color)'
 
 /**
+ * The `projectinfo` columns that hold a repository's v1 plan, as a PostgREST
+ * select list. {@link toV1Plan} turns them into a plan.
+ *
+ * @example
+ * supabase.from('repocard').select(`id, projectinfo(${V1_PLAN_COLUMNS})`)
+ */
+export const V1_PLAN_COLUMNS =
+  'v1_definition, v1_steps, v1_proof_url, v1_release_url, v1_approved_at, v1_done_at'
+
+/**
  * The cards embedded on a board, pinned to `repocard_board_id_fkey`.
  *
  * `repocard_board_owner_fkey` is a second link between the same tables, so
@@ -38,6 +48,14 @@ export const CARDS_OF_BOARD_RELATION = 'repocard!repocard_board_id_fkey'
  * name, `board!inner` is ambiguous with `repocard_board_owner_fkey`.
  */
 export const BOARD_OF_CARD_RELATION = 'board!repocard_board_id_fkey'
+
+/**
+ * The column embedded on a card, pinned to `repocard_status_id_fkey`.
+ *
+ * `repocard_status_board_fkey` is a second link between the same tables, so
+ * PostgREST refuses a bare `statuslist(...)` on a card.
+ */
+export const COLUMN_OF_CARD_RELATION = 'statuslist!repocard_status_id_fkey'
 
 /**
  * The one PostgREST select {@link getBoardBundle} sends for a board.

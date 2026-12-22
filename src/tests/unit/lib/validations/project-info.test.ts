@@ -18,6 +18,9 @@ import {
   validateCommentWithSchema,
   validateCommentColorWithSchema,
   validateUrlWithSchema,
+  v1DefinitionSchema,
+  v1LinkSchema,
+  v1StepTextsSchema,
 } from '@/lib/validations/project-info'
 
 describe('noteSchema', () => {
@@ -257,5 +260,85 @@ describe('validateUrlWithSchema', () => {
     const result = validateUrlWithSchema('not-a-url')
     expect(result.success).toBe(false)
     expect(result.error).toBeDefined()
+  })
+})
+
+describe('v1DefinitionSchema', () => {
+  test('keeps a sentence of 280 characters, without the spaces around it', () => {
+    const sentence = `${'a'.repeat(279)}.`
+    const result = v1DefinitionSchema.safeParse(`  ${sentence}\n`)
+    expect(result.data).toBe(sentence)
+  })
+
+  test.each([
+    { definition: 'a'.repeat(281), message: '280 characters or less' },
+    { definition: '   ', message: 'The v1 definition is empty' },
+  ])('refuses a definition: $message', ({ definition, message }) => {
+    const result = v1DefinitionSchema.safeParse(definition)
+    expect(result.error?.issues[0]?.message).toContain(message)
+  })
+})
+
+describe('v1StepTextsSchema', () => {
+  test('accepts no step at all', () => {
+    expect(v1StepTextsSchema.safeParse([]).data).toEqual([])
+  })
+
+  test('keeps three steps in their order, without the spaces around them', () => {
+    const result = v1StepTextsSchema.safeParse([
+      ' README.md exists ',
+      's'.repeat(120),
+      'pnpm test passes',
+    ])
+    expect(result.data).toEqual([
+      'README.md exists',
+      's'.repeat(120),
+      'pnpm test passes',
+    ])
+  })
+
+  test.each([
+    { steps: ['a', 'b', 'c', 'd'], message: 'write a smaller v1 definition' },
+    { steps: ['s'.repeat(121)], message: '120 characters or less' },
+    { steps: ['README.md exists', '  '], message: 'A step is empty' },
+    {
+      steps: ['README.md exists', ' README.md exists'],
+      message: 'Two steps have the same text',
+    },
+  ])('refuses steps: $message', ({ steps, message }) => {
+    const result = v1StepTextsSchema.safeParse(steps)
+    expect(result.error?.issues[0]?.message).toContain(message)
+  })
+})
+
+describe('v1LinkSchema', () => {
+  test('accepts the address of a CI run', () => {
+    const result = v1LinkSchema.safeParse(
+      'https://github.com/laststance/gitbox/actions/runs/1',
+    )
+    expect(result.success).toBe(true)
+  })
+
+  test.each([
+    { link: 'http://github.com/laststance/gitbox/actions/runs/1' },
+    { link: 'javascript:alert(1)' },
+    { link: 'https://' },
+    { link: '' },
+    { link: 'github.com/laststance/gitbox' },
+  ])(
+    'refuses "$link", which the card would print as an address',
+    ({ link }) => {
+      const result = v1LinkSchema.safeParse(link)
+      expect(result.error?.issues[0]?.message).toBe(
+        'The link must be an https:// address',
+      )
+    },
+  )
+
+  test('refuses a link of 2049 characters', () => {
+    const result = v1LinkSchema.safeParse(`https://${'a'.repeat(2041)}`)
+    expect(result.error?.issues[0]?.message).toBe(
+      'The link must be 2048 characters or less',
+    )
   })
 })

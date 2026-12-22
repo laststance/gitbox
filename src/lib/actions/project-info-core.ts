@@ -17,10 +17,18 @@
 import * as Sentry from '@sentry/nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
-import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
+import {
+  BOARD_OF_CARD_RELATION,
+  V1_PLAN_COLUMNS,
+} from '@/lib/constants/board-bundle'
 import { lookupRepositoryByGitHubId } from '@/lib/github/verify-repository-identity'
 import { createClient } from '@/lib/supabase/server'
-import type { Database, TablesInsert, CommentColor } from '@/lib/supabase/types'
+import type {
+  Database,
+  TablesInsert,
+  TablesUpdate,
+  CommentColor,
+} from '@/lib/supabase/types'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import {
   noteSchema,
@@ -301,6 +309,62 @@ export async function writeRepositoryMemory(
     { onConflict: PROJECT_INFO_CONFLICT_TARGET },
   )
   return { error }
+}
+
+/**
+ * How many times a guarded write reads the memory and tries before it gives
+ * up. Every write moves the version, so a comment saved at the same moment
+ * costs one round.
+ */
+export const MEMORY_WRITE_MAX_ATTEMPTS = 3
+
+/** A memory row as its last read found it. */
+export interface MemoryVersion {
+  id: string
+  /** `projectinfo.updated_at`: a trigger moves it on every write. */
+  updatedAt: string | null
+}
+
+/**
+ * Updates a memory row only while it still is the version the caller read.
+ *
+ * For a write that depends on what it read (links merged into the saved ones,
+ * a step ticked in the saved plan). A write that landed in between leaves
+ * this one without a row, so nothing is lost: the caller reads again, up to
+ * {@link MEMORY_WRITE_MAX_ATTEMPTS} times. Called by `add_project_links` and
+ * by {@link changeV1Plan}.
+ *
+ * @param supabase - Client scoped to the caller (session or service role).
+ * @param ownerId - The user whose memory the write may touch.
+ * @param memory - The id and version of the row as the caller read it.
+ * @param fields - The columns this write changes, and no other.
+ * @returns
+ * - `written`: the v1 columns of the row after the write
+ * - `written: null` without an `error`: another write came first
+ * - `error`: the database refused the write
+ * @example
+ * await updateMemoryIfUnchanged(supabase, 'user-1', memory, { links })
+ * // => { written: null, error: null } when a note was saved meanwhile
+ */
+export async function updateMemoryIfUnchanged(
+  supabase: SupabaseClient<Database>,
+  ownerId: string,
+  memory: MemoryVersion,
+  fields: TablesUpdate<'projectinfo'>,
+) {
+  const update = supabase
+    .from('projectinfo')
+    .update(fields)
+    .eq('id', memory.id)
+    .eq('user_id', ownerId)
+  // `eq` cannot match a null, `is` can
+  const { data, error } = await (
+    memory.updatedAt === null
+      ? update.is('updated_at', null)
+      : update.eq('updated_at', memory.updatedAt)
+  ).select(`id, ${V1_PLAN_COLUMNS}`)
+
+  return { written: data?.[0] ?? null, error }
 }
 
 // ========================================

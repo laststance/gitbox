@@ -3,13 +3,14 @@
  *
  * Lets an AI agent do first-party board operations with the same invariants
  * as the UI: "add the drinkgo repository to the Laststance board", "add the
- * Supabase/Resend/Vercel dashboard URLs to its project note".
+ * Supabase/Resend/Vercel dashboard URLs to its project note", "which
+ * repository is closest to v1?".
  *
  * Access: `Authorization: Bearer $GITBOX_MCP_TOKEN` — checked by
  * {@link checkMcpAuth} before the MCP handler sees the request, so a wrong or
  * missing credential never reaches MCP initialization. Operations run as
  * `GITBOX_MCP_OWNER_ID` on the service-role client (RLS does not apply; the
- * owner filter is re-applied in `src/lib/mcp/tools.ts`). Repository identity
+ * owner filter is re-applied in `src/lib/mcp/`). Repository identity
  * is verified with `GITBOX_MCP_GITHUB_TOKEN`; the route refuses to serve
  * without it (503), so the cookie-token fallback inside the verification
  * cores can never run on this path.
@@ -25,6 +26,7 @@ import { env } from '@/lib/env'
 import { checkMcpAuth } from '@/lib/mcp/auth'
 import { mcpError } from '@/lib/mcp/errors'
 import { registerGitboxTools, type McpToolContext } from '@/lib/mcp/tools'
+import { registerV1Tools } from '@/lib/mcp/v1-tools'
 import { createAdminClient } from '@/lib/supabase/server'
 
 import packageJson from '../../../../package.json'
@@ -65,7 +67,9 @@ function mcpContext(): McpToolContext {
 
 const handler = createMcpHandler(
   (server) => {
-    registerGitboxTools(server, mcpContext())
+    const ctx = mcpContext()
+    registerGitboxTools(server, ctx)
+    registerV1Tools(server, ctx)
   },
   {
     serverInfo: { name: 'gitbox', version: packageJson.version },
@@ -73,6 +77,9 @@ const handler = createMcpHandler(
       'GitBox board and project memory server. Repository arguments are ' +
       '"owner/name". Call list_boards before add_repository_to_board or ' +
       'list_columns, and list_link_presets before add_project_links. ' +
+      'A v1 plan says when a repository is finished: read it with ' +
+      'get_project_info, draft it with set_v1_definition, and work only on a ' +
+      'plan the owner approved. ' +
       'Failures answer { ok: false, error, code, hints } — read hints and retry.',
   },
 )

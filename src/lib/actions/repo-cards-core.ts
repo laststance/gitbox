@@ -1,13 +1,15 @@
 /**
- * RepoCard add-to-board core logic
+ * RepoCard add-to-board and move core logic
  *
- * The write half of {@link addRepositoriesToBoard} with the client, the user
- * and the GitHub token injected instead of read from the request: the server
- * action calls it with the signed-in user's cookie context, and the MCP
- * endpoint (`src/app/api/mcp/route.ts`) calls it with the service-role client
- * and `GITBOX_MCP_*` credentials. Steps are identical either way — board
+ * The write half of {@link addRepositoriesToBoard} and
+ * {@link moveCardToBoard} with the client, the user and the GitHub token
+ * injected instead of read from the request: the server action calls it with
+ * the signed-in user's cookie context, and the MCP endpoint
+ * (`src/app/api/mcp/route.ts`) calls it with the service-role client and
+ * `GITBOX_MCP_*` credentials. Steps are identical either way. An add: board
  * ownership check, payload validation, placement split, GitHub identity
- * confirmation, rename release, order computation, batch insert.
+ * confirmation, rename release, order computation, batch insert. A move:
+ * three ownership checks, then the database function.
  *
  * NOT a 'use server' module — it is imported by `repo-cards.ts`, which is.
  */
@@ -15,6 +17,8 @@
 import * as Sentry from '@sentry/nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
+import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
+import { MOVE_UNCONFIRMED_MESSAGE } from '@/lib/constants/card-move'
 import {
   backfillVerifiedRepositoryIds,
   lookupRepositoryByGitHubId,
@@ -31,6 +35,7 @@ import {
   type StatusListId,
 } from '@/lib/types/brands'
 import type { ISOTimestamp, Visibility } from '@/lib/types/domain-primitives'
+import { didDatabaseRefuse } from '@/lib/utils/did-database-refuse'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import {
   addRepositoriesRequestSchema,
@@ -608,5 +613,114 @@ export async function addRepositoriesToBoardCore(params: {
     addedCount: createdCards.length,
     cards: createdCards,
     skipped,
+  }
+}
+
+/**
+ * Move a card to the end of a column, on its own board or on another one,
+ * with the client and the owner injected.
+ *
+ * {@link moveCardToBoard} wraps it in the auth guard and the rate limit; the
+ * MCP tool `move_card` passes the service-role client and
+ * `GITBOX_MCP_OWNER_ID`. Row level security does not apply to that client and
+ * the database function checks no ownership itself, so the three checks here
+ * are what keeps a move inside the boards of one user.
+ *
+ * @param params.supabase - Client scoped to the caller.
+ * @param params.ownerId - The user the card and the target board must belong to.
+ * @param params.cardId - The card to move.
+ * @param params.targetBoardId - Destination board.
+ * @param params.targetStatusId - Destination column, on that board.
+ * @throws {@link ActionUserError} with the code `MOVE_UNCONFIRMED` when the
+ *   database gave no answer, so the card may have moved; a plain `Error` when
+ *   a check failed or the database refused the move.
+ * @example
+ * await moveCardToBoardCore({
+ *   supabase, ownerId: claims.sub, cardId, targetBoardId, targetStatusId,
+ * })
+ */
+export async function moveCardToBoardCore(params: {
+  supabase: SupabaseClient<Database>
+  ownerId: string
+  cardId: string
+  targetBoardId: string
+  targetStatusId: string
+}): Promise<void> {
+  const { supabase, ownerId, cardId, targetBoardId, targetStatusId } = params
+
+  // Fetch card with board ownership check
+  const { data: card, error: cardError } = await supabase
+    .from('repocard')
+    .select(`*, ${BOARD_OF_CARD_RELATION}(user_id)`)
+    .eq('id', cardId)
+    .single()
+
+  if (cardError || !card) {
+    throw new Error('Card not found')
+  }
+
+  // Verify ownership via board's user_id
+  const boardData = card.board as { user_id: string } | null
+  if (!boardData || boardData.user_id !== ownerId) {
+    throw new Error('Unauthorized')
+  }
+
+  // Verify target board exists and user owns it
+  const { data: targetBoard, error: targetBoardError } = await supabase
+    .from('board')
+    .select('id')
+    .eq('id', targetBoardId)
+    .eq('user_id', ownerId)
+    .single()
+
+  if (targetBoardError || !targetBoard) {
+    throw new Error('Target board not found')
+  }
+
+  // Verify target status belongs to target board
+  const { data: targetStatus, error: targetStatusError } = await supabase
+    .from('statuslist')
+    .select('id')
+    .eq('id', targetStatusId)
+    .eq('board_id', targetBoardId)
+    .single()
+
+  if (targetStatusError || !targetStatus) {
+    throw new Error('Status column does not belong to target board')
+  }
+
+  // No look into the target board for the same repository, and no answer
+  // of its own for a unique violation: a user has one card per repository
+  // (repocard_unique_repo_per_user) and the card stays with its owner, so
+  // the only card of this repository the target board can hold is this one,
+  // already moved by a request whose answer was lost. The function below
+  // moves it again without harm.
+
+  // Atomic move via RPC (calculates next order position)
+  const failure = await supabase
+    .rpc('move_card_to_board', {
+      p_card_id: cardId,
+      p_target_board_id: targetBoardId,
+      p_target_status_id: targetStatusId,
+    })
+    .then(
+      ({ error }) =>
+        error && { cause: error, isRefusal: didDatabaseRefuse(error) },
+      // The client answers with an error and does not throw. If something
+      // throws all the same, the request may be on its way.
+      (thrown: unknown) => ({ cause: thrown, isRefusal: false }),
+    )
+
+  if (failure) {
+    log.error({ error: failure.cause }, 'move_card_to_board RPC error')
+    Sentry.captureException(failure.cause, {
+      extra: { context: 'move_card_to_board RPC', cardId, targetBoardId },
+    })
+    // The function moves the card in one transaction. Only a code of the
+    // database proves that it did not: without one the card may have moved.
+    if (!failure.isRefusal) {
+      throw new ActionUserError(MOVE_UNCONFIRMED_MESSAGE, 'MOVE_UNCONFIRMED')
+    }
+    throw new Error('Failed to move card')
   }
 }
