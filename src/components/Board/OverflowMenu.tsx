@@ -72,7 +72,7 @@ interface OverflowMenuProps {
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
  * - Move to Another Board - Keeps the note, links and comment
  * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
- * - Clear v1 Plan - Only with a plan. Asks first once the owner has approved it
+ * - Clear v1 Plan - Only with a plan. Asks first: nothing brings it back
  *
  * Note: "Edit Project Info" was consolidated into NoteModal (Issue #37)
  */
@@ -93,9 +93,11 @@ export const OverflowMenu = memo(function OverflowMenu({
   onOpenChange,
 }: OverflowMenuProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
-  // The plan the confirmation asks about, `null` while it is closed. Confirming
-  // sends this plan: one a fetch put on the card meanwhile is refused
+  // The plan the confirmation asks about. Confirming sends this plan: one a
+  // fetch put on the card meanwhile is refused. Kept after the dialog closes,
+  // so its sentence stays the same while it fades out
   const [planToClear, setPlanToClear] = useState<V1Plan | null>(null)
+  const [isAskingToClear, setIsAskingToClear] = useState(false)
   const { rememberCardSuccessor, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
 
@@ -114,18 +116,6 @@ export const OverflowMenu = memo(function OverflowMenu({
     rememberCardSuccessor()
     onRemove?.(cardId)
     setShowDeleteDialog(false)
-  }
-
-  /**
-   * Clears a draft at once: an agent writes it again. An approval, ticked
-   * steps and a done date are the owner's, so a plan past that asks first.
-   */
-  const handleClearPlan = (): void => {
-    if (v1Plan?.approvedAt) {
-      setPlanToClear(v1Plan)
-      return
-    }
-    onV1PlanAction?.({ type: 'clear' })
   }
 
   /**
@@ -283,7 +273,11 @@ export const OverflowMenu = memo(function OverflowMenu({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={handleClearPlan}
+                onClick={() => {
+                  // A draft too: the owner may have written it by hand
+                  setPlanToClear(v1Plan)
+                  setIsAskingToClear(true)
+                }}
                 disabled={isV1PlanPending}
                 data-testid={`clear-v1-plan-${cardId}`}
               >
@@ -326,12 +320,7 @@ export const OverflowMenu = memo(function OverflowMenu({
       </AlertDialog>
 
       {/* Clear v1 Plan Confirmation Dialog */}
-      <AlertDialog
-        open={planToClear !== null}
-        onOpenChange={(open) => {
-          if (!open) setPlanToClear(null)
-        }}
-      >
+      <AlertDialog open={isAskingToClear} onOpenChange={setIsAskingToClear}>
         <AlertDialogContent onCloseAutoFocus={handleCloseAutoFocus}>
           <AlertDialogHeader>
             <AlertDialogTitle>Clear v1 Plan?</AlertDialogTitle>
@@ -340,15 +329,18 @@ export const OverflowMenu = memo(function OverflowMenu({
               <span className="text-foreground font-semibold">
                 {repoOwner}/{repoName}
               </span>
-              : its definition, its steps, your approval and the done date. Its
-              note, links and comment are kept.
+              : its definition
+              {planToClear?.approvedAt
+                ? ', its steps, your approval and the done date'
+                : ' and its steps'}
+              . Its note, links and comment are kept.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                // The dialog is open only while it holds a plan
+                // The dialog opens only after it was given a plan
                 if (planToClear === null) return
                 onV1PlanAction?.({ type: 'clear' }, planToClear)
               }}
