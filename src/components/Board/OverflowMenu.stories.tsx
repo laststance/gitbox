@@ -116,9 +116,9 @@ export const WithCommentAndDonePlan: Story = {
       'Open on GitHub',
       'Move to Another Board',
       'Hide Comment',
-      'Remove from Board',
       'Edit v1 Plan',
       'Clear v1 Plan',
+      'Remove from Board',
     ])
     await userEvent.click(
       screen.getByRole('menuitem', { name: 'Edit v1 Plan' }),
