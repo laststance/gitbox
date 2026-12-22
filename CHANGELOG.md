@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.26.0] - 2026-12-23
+
+### Added
+
+- You can now write a repository's v1 plan yourself. **Add v1 Plan** on a card opens a dialog for the v1 definition, up to three steps and a proof link, and saves a draft for you to approve.
+- **Edit v1 Plan**, the pencil on a plan that is not done, changes any of it. Changing an approved plan turns it back into a draft; a step you had ticked stays done while its text stays, and saving without a change keeps your approval.
+- When an agent or another tab changes the plan while the dialog is open, nothing is saved over it unseen. Your text stays, and the dialog names what is new before you press Save again.
+
+### Changed
+
+- Clear v1 Plan always asks first, for a draft too.
+
 ## [0.7.25.0] - 2026-12-22
 
 ### Added
