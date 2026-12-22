@@ -12,16 +12,23 @@
 -- of it, and the MCP endpoint writes it with the service role. So the table
 -- refuses a bad plan itself, whoever writes it:
 --
---   projectinfo_v1_definition_length   1 to 280 characters, not only spaces
+--   projectinfo_v1_definition_length   1 to 280 characters, stored trimmed
 --   projectinfo_v1_steps_shape         at most 3 objects of a text (1 to 120
---                                      characters) and a boolean done, and no
---                                      two with the same text
+--                                      characters, stored trimmed) and a
+--                                      boolean done, and no two with the same
+--                                      text
 --   projectinfo_v1_plan_has_definition nothing else is set without one
 --   projectinfo_v1_no_steps_has_proof  a plan without steps links a CI run
 --   projectinfo_v1_links_https         the card prints both links as an
 --                                      address, so no other scheme is stored
 --   projectinfo_v1_done_is_complete    a done date needs the approval and no
 --                                      step that is still open
+--
+-- Stored trimmed: a text neither starts nor ends with one of the 25
+-- characters JavaScript's String.prototype.trim() removes (tab, line breaks,
+-- the Unicode spaces, U+FEFF), the bracket expression in both checks below.
+-- So a text of only blanks is refused, and two texts are the same exactly
+-- when they are the same after trimming, as the design defines a step.
 --
 -- The numbers 280, 120, 3 and 2048 are also V1_DEFINITION_MAX_LENGTH,
 -- V1_STEP_MAX_LENGTH, V1_STEPS_MAX and V1_LINK_MAX_LENGTH in
@@ -102,7 +109,10 @@ BEGIN
                 THEN false
               -- Nothing beside the two keys, so a row has a known size
               WHEN step - 'text' - 'done' <> '{}'::jsonb THEN false
-              ELSE btrim(step ->> 'text') <> ''
+              -- Stored trimmed: no blank at either end, so a text of only
+              -- blanks is refused too
+              ELSE (step ->> 'text') <> ''
+                AND (step ->> 'text') !~ '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]|[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]$'
                 AND char_length(step ->> 'text') <= 120
             END
           )
@@ -124,7 +134,8 @@ BEGIN
     ADD CONSTRAINT projectinfo_v1_definition_length CHECK (
       v1_definition IS NULL
       OR (
-        btrim(v1_definition) <> ''
+        v1_definition <> ''
+        AND v1_definition !~ '^[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]|[\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]$'
         AND char_length(v1_definition) <= 280
       )
     ) NOT VALID,

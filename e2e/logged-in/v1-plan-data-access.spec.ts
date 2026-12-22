@@ -155,6 +155,34 @@ test.describe('V1 plan data access', () => {
     })
   })
 
+  test('stores a done plan without steps that links its CI run', async () => {
+    // Act
+    const stored = await createTestUserSupabaseClient()
+      .from('projectinfo')
+      .insert({
+        ...USE_APP_STATE,
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_proof_url: CI_RUN_URL,
+        v1_release_url:
+          'https://github.com/laststance/use-app-state/releases/tag/v1.0.0',
+        v1_approved_at: '2026-12-26T09:00:00+00:00',
+        v1_done_at: '2026-12-28T09:00:00+00:00',
+      })
+
+    // Assert
+    expect(stored.error).toBeNull()
+    expect(await readPlanThroughTheCard()).toEqual({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [],
+      v1_proof_url:
+        'https://github.com/laststance/use-app-state/actions/runs/1234567890',
+      v1_release_url:
+        'https://github.com/laststance/use-app-state/releases/tag/v1.0.0',
+      v1_approved_at: '2026-12-26T09:00:00+00:00',
+      v1_done_at: '2026-12-28T09:00:00+00:00',
+    })
+  })
+
   test('a comment save keeps the v1 plan', async () => {
     // Arrange
     const testUser = createTestUserSupabaseClient()
@@ -205,6 +233,22 @@ test.describe('V1 plan data access', () => {
       },
     },
     {
+      plan: 'whose definition ends with a space',
+      check: 'projectinfo_v1_definition_length',
+      row: {
+        v1_definition: 'A React app keeps its state in the URL. ',
+        v1_steps: [{ text: 'README.md exists', done: false }],
+      },
+    },
+    {
+      plan: 'whose definition is a tab and a line break',
+      check: 'projectinfo_v1_definition_length',
+      row: {
+        v1_definition: '\t\n',
+        v1_steps: [{ text: 'README.md exists', done: false }],
+      },
+    },
+    {
       plan: 'with four steps',
       check: 'projectinfo_v1_steps_shape',
       row: {
@@ -234,6 +278,33 @@ test.describe('V1 plan data access', () => {
       },
     },
     {
+      plan: 'whose second step is only spaces',
+      check: 'projectinfo_v1_steps_shape',
+      row: {
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [
+          { text: 'README.md exists', done: false },
+          { text: '   ', done: false },
+        ],
+      },
+    },
+    {
+      plan: 'with a step that is only an ideographic space',
+      check: 'projectinfo_v1_steps_shape',
+      row: {
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [{ text: '\u3000', done: false }],
+      },
+    },
+    {
+      plan: 'with a step whose text has spaces around it',
+      check: 'projectinfo_v1_steps_shape',
+      row: {
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [{ text: ' README.md exists ', done: false }],
+      },
+    },
+    {
       plan: 'with two steps of the same text',
       check: 'projectinfo_v1_steps_shape',
       row: {
@@ -242,6 +313,26 @@ test.describe('V1 plan data access', () => {
           { text: 'README.md exists', done: false },
           { text: 'README.md exists', done: true },
         ],
+      },
+    },
+    {
+      // Texts are stored trimmed, so these two are the same step
+      plan: 'with two steps that differ only by a trailing space',
+      check: 'projectinfo_v1_steps_shape',
+      row: {
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [
+          { text: 'README.md exists', done: false },
+          { text: 'README.md exists ', done: false },
+        ],
+      },
+    },
+    {
+      plan: 'whose step text is a number',
+      check: 'projectinfo_v1_steps_shape',
+      row: {
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [{ text: 42, done: false }],
       },
     },
     {
