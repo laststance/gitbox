@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { RepoCard } from '@/components/Board/RepoCard'
+import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import { toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
 // Mock @dnd-kit/sortable
@@ -44,18 +45,33 @@ vi.mock('@/components/Board/OverflowMenu', () => ({
     cardId,
     open,
     onOpenChange,
+    v1Plan,
+    onV1PlanAction,
   }: {
     cardId: string
     open: boolean
     onOpenChange: (open: boolean) => void
+    v1Plan?: V1Plan | null
+    onV1PlanAction?: (action: V1PlanAction, shownPlan?: V1Plan) => void
   }) => (
-    <button
-      type="button"
-      data-testid={`overflow-menu-${cardId}`}
-      onClick={() => onOpenChange(!open)}
-    >
-      Menu {open ? 'open' : 'closed'}
-    </button>
+    <>
+      <button
+        type="button"
+        data-testid={`overflow-menu-${cardId}`}
+        onClick={() => onOpenChange(!open)}
+      >
+        Menu {open ? 'open' : 'closed'}
+      </button>
+      {/* The confirmation of Clear v1 Plan, with the plan it asked about */}
+      {v1Plan && onV1PlanAction && (
+        <button
+          type="button"
+          onClick={() => onV1PlanAction({ type: 'clear' }, v1Plan)}
+        >
+          Confirm Clear v1 Plan
+        </button>
+      )}
+    </>
   ),
 }))
 
@@ -567,6 +583,98 @@ describe('RepoCard', () => {
         .querySelector('[data-repo-card-id]')
       expect(focusableCard).toHaveAttribute('data-repo-card-id', 'card-1')
       expect(focusableCard).toHaveAttribute('tabindex', '0')
+    })
+  })
+
+  describe('v1 plan', () => {
+    const draft: V1Plan = {
+      definition: 'A user can sort repositories on a board.',
+      steps: [{ text: 'README.md exists', done: false }],
+      proofUrl: null,
+      releaseUrl: null,
+      approvedAt: null,
+      doneAt: null,
+    }
+
+    test('a repository without a v1 plan has the card it had before', () => {
+      // Act
+      render(<RepoCard card={defaultCard} v1Plan={null} />)
+
+      // Assert
+      expect(screen.getByTestId('repo-name')).toBeVisible()
+      expect(screen.queryByTestId('v1-block')).not.toBeInTheDocument()
+    })
+
+    test('a press on the v1 block goes to the board with the id of the card', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      render(
+        <RepoCard
+          card={defaultCard}
+          v1Plan={draft}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Approve' }))
+
+      // Assert
+      expect(onV1PlanAction).toHaveBeenCalledWith('card-1', {
+        type: 'approve',
+      })
+    })
+
+    test('confirming Clear v1 Plan hands the board the plan the question was about', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      const approved: V1Plan = {
+        ...draft,
+        approvedAt: '2026-12-26T09:00:00+00:00',
+      }
+      render(
+        <RepoCard
+          card={defaultCard}
+          v1Plan={approved}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+
+      // Act
+      await user.click(
+        screen.getByRole('button', { name: 'Confirm Clear v1 Plan' }),
+      )
+
+      // Assert: the server compares this plan with the stored one
+      expect(onV1PlanAction).toHaveBeenCalledWith(
+        'card-1',
+        { type: 'clear' },
+        approved,
+      )
+    })
+
+    test('Enter on Approve approves and does not open the note of the card', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      render(
+        <RepoCard
+          card={defaultCard}
+          v1Plan={draft}
+          onNote={mockOnNote}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+
+      // Act
+      screen.getByRole('button', { name: 'Approve' }).focus()
+      await user.keyboard('{Enter}')
+
+      // Assert
+      expect(onV1PlanAction).toHaveBeenCalledTimes(1)
+      expect(mockOnNote).not.toHaveBeenCalled()
     })
   })
 })

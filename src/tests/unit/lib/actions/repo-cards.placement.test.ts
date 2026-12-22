@@ -590,6 +590,7 @@ describe('addRepositoriesToBoard', () => {
             createdAt: '2026-10-11T00:00:00Z',
             updatedAt: '2026-10-11T00:00:00Z',
             comment: { comment: '', color: 'primary' },
+            v1Plan: null,
           },
         ],
         skipped: [
@@ -966,6 +967,56 @@ describe('addRepositoriesToBoard', () => {
     expect(result.success && result.data.cards[0]?.comment).toEqual({
       comment: 'v2.0リリース準備中',
       color: 'blue',
+    })
+  })
+
+  // Value: protects=a repository added again gets the v1 plan it kept on its new card, without a reload; fails_when=the kept row's plan is not mapped to CreatedRepoCard.v1Plan; why_new=every add test expects v1Plan null; seam=none; no_claim=that the insert selects the v1 columns (this stub answers any select), that PostgREST returns them, or that the page puts the plan on the card (BoardPageClient)
+  test('gives a card added again the v1 plan its repository kept', async () => {
+    // Arrange
+    signInWithSupabaseStub({
+      repocard: { data: [], error: null },
+      repocardMaybeSingle: { data: null, error: null },
+      insert: {
+        data: [
+          {
+            id: 'card-10',
+            board_id: 'board-1',
+            status_id: 'status-1',
+            repo_owner: 'laststance',
+            repo_name: 'nsx',
+            order: 0,
+            meta: { stars: 0, visibility: 'public', githubId: 1001 },
+            created_at: '2026-10-14T00:00:00Z',
+            updated_at: '2026-10-14T00:00:00Z',
+            projectinfo: {
+              comment: '',
+              comment_color: 'primary',
+              v1_definition: 'A user can read a blog post on a phone.',
+              v1_steps: [{ text: 'pnpm test passes', done: true }],
+              v1_proof_url: null,
+              v1_release_url: null,
+              v1_approved_at: '2026-12-26T09:00:00+00:00',
+              v1_done_at: null,
+            },
+          },
+        ],
+        error: null,
+      },
+    })
+
+    // Act
+    const result = await addRepositoriesToBoard('board-1', 'status-1', [
+      makeRepository('laststance', 'nsx'),
+    ])
+
+    // Assert
+    expect(result.success && result.data.cards[0]?.v1Plan).toEqual({
+      definition: 'A user can read a blog post on a phone.',
+      steps: [{ text: 'pnpm test passes', done: true }],
+      proofUrl: null,
+      releaseUrl: null,
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: null,
     })
   })
 

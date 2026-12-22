@@ -29,9 +29,20 @@ import type { CommentData } from './project-info-core'
 
 export {
   BOARD_BUNDLE_SELECT,
-  PROJECT_COMMENT_EMBED,
+  PROJECT_INFO_EMBED,
   REPO_CARD_COLUMNS,
 } from '@/lib/constants/board-bundle'
+
+/** The `projectinfo` columns of a v1 plan ({@link V1_PLAN_COLUMNS}). */
+type V1PlanRow = Pick<
+  Tables<'projectinfo'>,
+  | 'v1_definition'
+  | 'v1_steps'
+  | 'v1_proof_url'
+  | 'v1_release_url'
+  | 'v1_approved_at'
+  | 'v1_done_at'
+>
 
 type StatusListRow = Tables<'statuslist'>
 // user_id is the owner's and is never sent to the browser. github_repo_id and
@@ -116,10 +127,9 @@ export type BoardBundleRow = Tables<'board'> & {
   statuslist: Tables<'statuslist'>[]
   repocard: Array<
     RepoCardRow & {
-      projectinfo: Pick<
-        Tables<'projectinfo'>,
-        'comment' | 'comment_color'
-      > | null
+      projectinfo:
+        | (Pick<Tables<'projectinfo'>, 'comment' | 'comment_color'> & V1PlanRow)
+        | null
     }
   >
 }
@@ -137,6 +147,12 @@ export interface BoardBundle {
   repoCards: RepoCardDomain[]
   /** Map of cardId → comment data, with one entry per card (defaults filled). */
   comments: Record<string, CommentData>
+  /**
+   * Map of cardId → v1 plan of its repository, with one entry per card.
+   * `null` without a plan: an entry that is there tells a plan that was
+   * cleared from a card that left the board.
+   */
+  v1Plans: Record<string, V1Plan | null>
 }
 
 /**
@@ -144,17 +160,17 @@ export interface BoardBundle {
  * Pure/synchronous; exists so the embed read path produces the exact shape the
  * legacy per-table queries did. Called by `getBoardBundle` right after the
  * embed resolves. Sorts columns by gridRow then gridCol and cards by order
- * ascending, and builds a comments map with one entry per card — filling
- * `{ comment: '', color: DEFAULT_COMMENT_COLOR }` whenever `projectinfo` is
- * absent (the card has no info yet).
+ * ascending, and builds a comments map and a v1 plan map with one entry per
+ * card — filling `{ comment: '', color: DEFAULT_COMMENT_COLOR }` and `null`
+ * whenever `projectinfo` is absent (the card has no info yet).
  *
  * @param row - Raw board row with embedded `statuslist` + `repocard(+projectinfo)`.
- * @returns A {@link BoardBundle}: raw board, sorted columns/cards, parity comments map.
+ * @returns A {@link BoardBundle}: raw board, sorted columns/cards, comments and v1 plans by card.
  * @example
  * remapBoardEmbed({ id: 'b1', name: 'My Board', statuslist: [], repocard: [
  *   { id: 'c1', order: 0, projectinfo: { comment: 'hi', comment_color: 'blue' } },
  * ] })
- * // => { board, statusLists: [], repoCards: [card], comments: { c1: { comment: 'hi', color: 'blue' } } }
+ * // => { board, statusLists: [], repoCards: [card], comments: { c1: { comment: 'hi', color: 'blue' } }, v1Plans: { c1: null } }
  */
 export function remapBoardEmbed(row: BoardBundleRow): BoardBundle {
   // Separate the embedded children from the plain board columns.
@@ -173,16 +189,18 @@ export function remapBoardEmbed(row: BoardBundleRow): BoardBundle {
   // One comment entry per card — fill defaults when projectinfo is absent so
   // `comments[id].color` is never undefined downstream.
   const comments: Record<string, CommentData> = {}
+  const v1Plans: Record<string, V1Plan | null> = {}
   for (const card of repocard) {
     comments[card.id] = toCommentData(card.projectinfo)
+    v1Plans[card.id] = toV1Plan(card.projectinfo)
   }
 
-  return { board, statusLists, repoCards, comments }
+  return { board, statusLists, repoCards, comments, v1Plans }
 }
 
 /**
- * Turn the embedded `projectinfo(comment, comment_color)` of a card into the
- * comment the board shows, with defaults when nothing is saved.
+ * Turn the embedded `projectinfo` of a card into the comment the board shows,
+ * with defaults when nothing is saved.
  *
  * Shared by {@link remapBoardEmbed} (every card of a board) and
  * {@link addRepositoriesToBoard} (a card added again gets the comment its
@@ -211,8 +229,8 @@ export function toCommentData(
 /**
  * Turn the `v1_*` columns of a repository's memory into its v1 plan.
  *
- * The only place that reads those columns: the MCP tools and the core that
- * changes a plan both call it.
+ * The only place that reads those columns: the board, the MCP tools and the
+ * core that changes a plan all call it.
  *
  * @param projectInfo - The row, or `null` when nothing is saved for the
  *   repository.
@@ -224,17 +242,7 @@ export function toCommentData(
  * // => { definition: 'A user can sign in.', steps: [], ... }
  * toV1Plan({ v1_definition: null, ... }) // => null
  */
-export function toV1Plan(
-  projectInfo: Pick<
-    Tables<'projectinfo'>,
-    | 'v1_definition'
-    | 'v1_steps'
-    | 'v1_proof_url'
-    | 'v1_release_url'
-    | 'v1_approved_at'
-    | 'v1_done_at'
-  > | null,
-): V1Plan | null {
+export function toV1Plan(projectInfo: V1PlanRow | null): V1Plan | null {
   if (!projectInfo?.v1_definition) return null
   return {
     definition: projectInfo.v1_definition,

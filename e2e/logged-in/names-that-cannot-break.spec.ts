@@ -36,6 +36,7 @@ import {
   resetStatusListNames,
   resetUserSettings,
 } from '../helpers/db-query'
+import { removeV1PlanOfCard5, saveV1PlanOfCard5 } from '../helpers/v1-plan'
 
 /** 50 characters, the longest name of a board, a column and the boards page, as one word. */
 const FIFTY_LETTERS_WITHOUT_A_SPACE = 'W'.repeat(50)
@@ -231,6 +232,7 @@ test.describe('Names without a place to break', () => {
     await resetStatusListNames()
     await resetRepoCards()
     await resetUserSettings()
+    await removeV1PlanOfCard5()
   })
 
   // Value: protects=the menu of a card ("Move to Another Board", "Remove from Board") can be reached with the mouse whatever the repository is called; fails_when=the title of a card cannot shrink below its longest piece, so a name in snake_case pushes the menu button out of the card and under the next column; why_new=every card of the seed has a short name with hyphens; seam=none; no_claim=how the broken title looks, and the keyboard, which reached the menu before
@@ -796,5 +798,61 @@ test.describe('Names without a place to break', () => {
           colorDotWidthPx: 12,
         })
     })
+  })
+
+  test('keeps the tick boxes and the menu inside the card when a v1 plan is one long word', async ({
+    page,
+  }) => {
+    // Arrange: a definition and a step of the longest length, without a space
+    await saveV1PlanOfCard5({
+      v1_definition: 'd'.repeat(280),
+      v1_steps: [
+        { text: 's'.repeat(120), done: false },
+        { text: 'README.md exists', done: false },
+      ],
+      v1_approved_at: '2026-12-26T09:00:00Z',
+    })
+
+    // Act
+    await openTestBoard(page)
+
+    // Assert
+    const card = page.locator(`[data-repo-card-id="${CARD_IDS.card5}"]`)
+    await expect(card.getByTestId('v1-block')).toContainText('v1 · 2 left')
+    expect(
+      await measureControl(
+        card,
+        `[data-testid="overflow-menu-trigger-${CARD_IDS.card5}"]`,
+      ),
+    ).toEqual({ beyondRightEdgePx: 0, isReachedByAPress: true })
+    // The definition makes the card taller than the window
+    await card.getByRole('checkbox').first().scrollIntoViewIfNeeded()
+    expect(await measureControl(card, '[role="checkbox"]')).toEqual({
+      beyondRightEdgePx: 0,
+      isReachedByAPress: true,
+    })
+    expect(await measureTextBeyondItsBox(card.getByTestId('v1-block'))).toBe(0)
+  })
+
+  test('leaves an ordinary word of a step whole beside its tick box', async ({
+    page,
+  }) => {
+    // Arrange
+    await saveV1PlanOfCard5({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [{ text: 'Documentation', done: false }],
+      v1_approved_at: '2026-12-26T09:00:00Z',
+    })
+
+    // Act
+    await openTestBoard(page)
+
+    // Assert
+    const card = page.locator(`[data-repo-card-id="${CARD_IDS.card5}"]`)
+    expect(
+      (await measureTextLines(card.getByText('Documentation'))).lines,
+    ).toBe(1)
+    const tickBox = await card.getByRole('checkbox').boundingBox()
+    expect(tickBox?.width).toBe(16)
   })
 })

@@ -68,7 +68,7 @@ interface BoardServerSnapshot {
   repoCards: RepoCardForRedux[]
   /**
    * Called when a refetch is applied, with that read's name, subtitle,
-   * settings and comments. A fetch that is dropped is not reported. The page
+   * settings, comments and v1 plans. A fetch that is dropped is not reported. The page
    * props are not reported here: the hooks already start from them.
    */
   onAppliedDetails?: (details: FetchedBoardDetails) => void
@@ -105,7 +105,8 @@ interface BoardServerSnapshot {
  *   no board, offers "Reload page": the same read would answer the same way.
  *   Leaving the board clears the mark without a notice.
  * - A fetch that is applied also reports the board name, the subtitle, the
- *   card display settings and the comments through `onAppliedDetails`. A
+ *   card display settings, the comments and the v1 plans through
+ *   `onAppliedDetails`. A
  *   fetch that is dropped does not, so a read from before a save is not
  *   handed to the page.
  *
@@ -252,7 +253,7 @@ export function useBoardServerSync(serverSnapshot: BoardServerSnapshot): void {
  * @param request.isStillMounted - Whether the instance that sent the fetch is still on the page.
  * @param request.dispatch - Dispatch of the store that holds the board.
  * @param request.getState - Reads that store.
- * @param request.onAppliedDetails - Receives the name, subtitle, settings and comments when the fetch is applied.
+ * @param request.onAppliedDetails - Receives the name, subtitle, settings, comments and v1 plans when the fetch is applied.
  */
 async function applyFetchedBoard(request: {
   boardId: BoardId
@@ -330,14 +331,16 @@ async function applyFetchedBoard(request: {
   dispatch(setStatusLists(bundle.statusLists))
   dispatch(setRepoCards(bundle.repoCards))
   dispatch(serverSnapshotApplied(boardId))
-  // The columns and cards are in the store. The name, the settings and the
-  // comments stay in the hooks, which compare them to the last server copy.
+  // The columns and cards are in the store. The name, the settings, the
+  // comments and the v1 plans stay in the hooks, which compare them to the
+  // last server copy.
   onAppliedDetails?.({
     boardId,
     name: bundle.board.name,
     subtitle: bundle.board.subtitle,
     settings: bundle.board.settings,
     comments: bundle.comments,
+    v1Plans: bundle.v1Plans,
   })
 }
 

@@ -297,6 +297,7 @@ describe('useBoardSettings', () => {
             },
           },
           comments: {},
+          v1Plans: {},
         },
       })
 
@@ -322,6 +323,7 @@ describe('useBoardSettings', () => {
             },
           },
           comments: {},
+          v1Plans: {},
         },
       })
 
@@ -352,6 +354,7 @@ describe('useBoardSettings', () => {
           subtitle: 'from the other tab',
           settings: defaultBoardSettings,
           comments: {},
+          v1Plans: {},
         },
       })
       expect(result.current.displayName).toBe('Renamed elsewhere')
@@ -368,6 +371,7 @@ describe('useBoardSettings', () => {
           subtitle: 'from the other tab',
           settings: defaultBoardSettings,
           comments: {},
+          v1Plans: {},
         },
       })
 

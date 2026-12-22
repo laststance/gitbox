@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.25.0] - 2026-12-22
+
+### Added
+
+- A card whose repository has a v1 plan now shows what is left until v1: the draft an agent wrote with Approve, the steps with tick boxes once you approved it, Mark v1 Done when nothing is left, and one line with the date (and the closing release, when an agent saved one) once it is done. A Proof link opens the CI run behind a plan.
+- Clear v1 Plan in a card's menu takes the plan away. Once you have approved the plan, it asks first.
+- A card that shows an older plan than the stored one saves nothing: it says the plan has changed and loads the current one, so you never approve or clear a plan you did not see.
+
 ## [0.7.24.0] - 2026-12-22
 
 ### Added

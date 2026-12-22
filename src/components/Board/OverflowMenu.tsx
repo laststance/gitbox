@@ -6,6 +6,7 @@ import {
   BarChart2,
   Database,
   ArrowRightLeft,
+  ListX,
   RefreshCw,
   Trash2,
 } from 'lucide-react'
@@ -32,6 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useCardDialogFocusReturn } from '@/hooks/board/useCardDialogFocusReturn'
 import { ICON_TRIGGER_CLASS } from '@/lib/constants/touch-target'
+import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import type { RepoCardId } from '@/lib/types/brands'
 
 interface OverflowMenuProps {
@@ -46,6 +48,15 @@ interface OverflowMenuProps {
   onRefresh?: (id: RepoCardId) => void
   /** Callback when repository is removed from board */
   onRemove?: (id: RepoCardId) => void
+  /** V1 plan of the repository: only with one there is something to clear */
+  v1Plan?: V1Plan | null
+  /** A change of the v1 plan is on its way: Clear v1 Plan waits */
+  isV1PlanPending?: boolean
+  /**
+   * Callback when the v1 plan is cleared. After the confirmation it gets the
+   * plan the question was about as `shownPlan`
+   */
+  onV1PlanAction?: (action: V1PlanAction, shownPlan?: V1Plan) => void
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
@@ -61,6 +72,7 @@ interface OverflowMenuProps {
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
  * - Move to Another Board - Keeps the note, links and comment
  * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
+ * - Clear v1 Plan - Only with a plan. Asks first once the owner has approved it
  *
  * Note: "Edit Project Info" was consolidated into NoteModal (Issue #37)
  */
@@ -74,10 +86,16 @@ export const OverflowMenu = memo(function OverflowMenu({
   onMoveToAnotherBoard,
   onRefresh,
   onRemove,
+  v1Plan,
+  isV1PlanPending = false,
+  onV1PlanAction,
   open,
   onOpenChange,
 }: OverflowMenuProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  // The plan the confirmation asks about, `null` while it is closed. Confirming
+  // sends this plan: one a fetch put on the card meanwhile is refused
+  const [planToClear, setPlanToClear] = useState<V1Plan | null>(null)
   const { rememberCardSuccessor, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
 
@@ -96,6 +114,18 @@ export const OverflowMenu = memo(function OverflowMenu({
     rememberCardSuccessor()
     onRemove?.(cardId)
     setShowDeleteDialog(false)
+  }
+
+  /**
+   * Clears a draft at once: an agent writes it again. An approval, ticked
+   * steps and a done date are the owner's, so a plan past that asks first.
+   */
+  const handleClearPlan = (): void => {
+    if (v1Plan?.approvedAt) {
+      setPlanToClear(v1Plan)
+      return
+    }
+    onV1PlanAction?.({ type: 'clear' })
   }
 
   /**
@@ -247,6 +277,21 @@ export const OverflowMenu = memo(function OverflowMenu({
               </DropdownMenuItem>
             </>
           )}
+
+          {/* Clear v1 Plan */}
+          {v1Plan && onV1PlanAction && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={handleClearPlan}
+                disabled={isV1PlanPending}
+                data-testid={`clear-v1-plan-${cardId}`}
+              >
+                <ListX className="mr-2 h-4 w-4" />
+                Clear v1 Plan
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
@@ -275,6 +320,42 @@ export const OverflowMenu = memo(function OverflowMenu({
               data-testid={`confirm-remove-${cardId}`}
             >
               Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Clear v1 Plan Confirmation Dialog */}
+      <AlertDialog
+        open={planToClear !== null}
+        onOpenChange={(open) => {
+          if (!open) setPlanToClear(null)
+        }}
+      >
+        <AlertDialogContent onCloseAutoFocus={handleCloseAutoFocus}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear v1 Plan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This deletes the v1 plan of{' '}
+              <span className="text-foreground font-semibold">
+                {repoOwner}/{repoName}
+              </span>
+              : its definition, its steps, your approval and the done date. Its
+              note, links and comment are kept.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                // The dialog is open only while it holds a plan
+                if (planToClear === null) return
+                onV1PlanAction?.({ type: 'clear' }, planToClear)
+              }}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+              data-testid={`confirm-clear-v1-plan-${cardId}`}
+            >
+              Clear v1 Plan
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -11,12 +11,15 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { toV1Plan } from '@/lib/actions/mappers'
 import {
+  changeDrawnV1PlanCore,
   checkV1StepCore,
   clearV1DraftCore,
   markV1DoneCore,
   writeV1DraftCore,
 } from '@/lib/actions/v1-plan-core'
+import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 
 import {
   createV1PlanDatabase,
@@ -648,5 +651,290 @@ describe('marking v1 done', () => {
     // Assert
     expect(change).toMatchObject({ refusal: 'V1_STEPS_LEFT' })
     expect(database.memory?.v1_done_at).toBeNull()
+  })
+})
+
+/** The plan a card draws from a stored row. */
+function drawnFrom(memory: StoredMemory): V1Plan {
+  const plan = toV1Plan(memory)
+  if (!plan) throw new Error('The row holds no plan')
+  return plan
+}
+
+describe('a press on the card', () => {
+  test('Approve turns the draft the card shows into an approved plan', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: DRAFT })
+
+    // Act
+    const plan = await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(DRAFT),
+      { type: 'approve' },
+    )
+
+    // Assert
+    expect(plan).toEqual({
+      ...drawnFrom(DRAFT),
+      approvedAt: '2026-12-28T12:00:00.000Z',
+    })
+    expect(database.memory?.v1_approved_at).toBe('2026-12-28T12:00:00.000Z')
+  })
+
+  test('a tick marks one step, and an untick opens it again', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: APPROVED })
+
+    // Act
+    const ticked = await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(APPROVED),
+      { type: 'checkStep', step: 'pnpm test passes', done: true },
+    )
+    if (!ticked) throw new Error('The plan is gone')
+    await changeDrawnV1PlanCore(supabase, 'user-1', 'card-1', ticked, {
+      type: 'checkStep',
+      step: 'README.md shows the install command',
+      done: false,
+    })
+
+    // Assert
+    expect(database.memory?.v1_steps).toEqual([
+      { text: 'README.md shows the install command', done: false },
+      { text: 'pnpm test passes', done: true },
+    ])
+  })
+
+  test("Mark v1 Done needs no release: it is the owner's own word", async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: READY })
+
+    // Act
+    await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(READY),
+      { type: 'markDone' },
+    )
+
+    // Assert
+    expect(database.memory).toMatchObject({
+      v1_done_at: '2026-12-28T12:00:00.000Z',
+      v1_release_url: null,
+    })
+  })
+
+  test('Mark v1 Done on a plan that is done keeps the first done date and the release', async () => {
+    // Arrange: an agent closed it with its release link
+    const { supabase, database } = createV1PlanDatabase({ memory: DONE })
+
+    // Act
+    const plan = await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(DONE),
+      { type: 'markDone' },
+    )
+
+    // Assert
+    expect(plan).toEqual(drawnFrom(DONE))
+    expect(database.memory).toEqual(DONE)
+  })
+
+  test.each([
+    { state: 'draft', memory: DRAFT },
+    { state: 'approved', memory: APPROVED },
+    { state: 'ready', memory: READY },
+    { state: 'done', memory: DONE },
+  ])(
+    'Clear v1 Plan takes a plan away that is $state, and keeps the note',
+    async ({ memory }) => {
+      // Arrange
+      const { supabase, database } = createV1PlanDatabase({ memory })
+
+      // Act
+      const plan = await changeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        drawnFrom(memory),
+        { type: 'clear' },
+      )
+
+      // Assert
+      expect(plan).toBeNull()
+      expect(database.memory).toMatchObject({
+        note: 'the note that must survive',
+        v1_definition: null,
+        v1_steps: [],
+        v1_proof_url: null,
+        v1_release_url: null,
+        v1_approved_at: null,
+        v1_done_at: null,
+      })
+    },
+  )
+
+  test.each<{ press: string; action: V1PlanAction }>([
+    { press: 'Approve', action: { type: 'approve' } },
+    {
+      press: 'a tick',
+      action: { type: 'checkStep', step: 'pnpm test passes', done: true },
+    },
+    { press: 'Mark v1 Done', action: { type: 'markDone' } },
+    { press: 'Clear v1 Plan', action: { type: 'clear' } },
+  ])(
+    '$press changes nothing when the card shows another plan than the stored one',
+    async ({ action }) => {
+      // Arrange: an agent rewrote one word of the draft since
+      const rewritten = {
+        ...DRAFT,
+        v1_definition: 'A user can sort projects on a board.',
+      }
+      const { supabase, database } = createV1PlanDatabase({
+        memory: rewritten,
+      })
+
+      // Act
+      const pressing = changeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        drawnFrom(DRAFT),
+        action,
+      )
+
+      // Assert: the owner never approves a plan the card did not show
+      await expect(pressing).rejects.toMatchObject({
+        message: 'The v1 plan has changed',
+        errorCode: 'V1_PLAN_CHANGED',
+      })
+      expect(database.memory).toEqual(rewritten)
+    },
+  )
+
+  test('a plan that was cleared meanwhile is a plan that changed', async () => {
+    // Arrange
+    const { supabase } = createV1PlanDatabase({ memory: GITBOX_MEMORY })
+
+    // Act
+    const pressing = changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(DRAFT),
+      { type: 'approve' },
+    )
+
+    // Assert
+    await expect(pressing).rejects.toMatchObject({
+      errorCode: 'V1_PLAN_CHANGED',
+    })
+  })
+
+  test('a comment saved a moment before is no reason to refuse', async () => {
+    // Arrange: the comment moves the version of the row, not the plan
+    const { supabase, database } = createV1PlanDatabase({
+      memory: { ...DRAFT, updated_at: '2026-12-28T11:59:59+00:00' },
+    })
+
+    // Act
+    await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(DRAFT),
+      { type: 'approve' },
+    )
+
+    // Assert
+    expect(database.memory?.v1_approved_at).not.toBeNull()
+  })
+
+  // The card offers none of these. A signed-in browser can still send them.
+  test.each<{ call: string; memory: StoredMemory; action: V1PlanAction }>([
+    {
+      call: 'approve a plan twice',
+      memory: APPROVED,
+      action: { type: 'approve' },
+    },
+    {
+      call: 'approve a plan that is ready',
+      memory: READY,
+      action: { type: 'approve' },
+    },
+    {
+      call: 'approve a plan that is done',
+      memory: DONE,
+      action: { type: 'approve' },
+    },
+    {
+      call: 'tick a draft',
+      memory: DRAFT,
+      action: { type: 'checkStep', step: 'pnpm test passes', done: true },
+    },
+    {
+      call: 'mark a draft done',
+      memory: DRAFT,
+      action: { type: 'markDone' },
+    },
+    {
+      call: 'mark a plan done that has a step left',
+      memory: APPROVED,
+      action: { type: 'markDone' },
+    },
+    {
+      call: 'untick a step of a done plan',
+      memory: DONE,
+      action: { type: 'checkStep', step: 'pnpm test passes', done: false },
+    },
+  ])('refuses a call of its own to $call', async ({ memory, action }) => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory })
+
+    // Act
+    const pressing = changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(memory),
+      action,
+    )
+
+    // Assert
+    await expect(pressing).rejects.toThrow('V1 plan change refused')
+    expect(database.memory).toEqual(memory)
+  })
+
+  test('asks for another try when other writes keep coming first', async () => {
+    // Arrange
+    let otherWrites = 0
+    const { supabase } = createV1PlanDatabase({
+      memory: DRAFT,
+      beforeWrite: (current) => {
+        otherWrites++
+        current.memory = { ...DRAFT, updated_at: `version ${otherWrites}` }
+      },
+    })
+
+    // Act
+    const pressing = changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(DRAFT),
+      { type: 'approve' },
+    )
+
+    // Assert
+    await expect(pressing).rejects.toThrow(
+      'The v1 plan could not be saved. Try again.',
+    )
   })
 })

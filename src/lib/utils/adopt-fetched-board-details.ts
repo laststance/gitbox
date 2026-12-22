@@ -1,11 +1,11 @@
 /**
- * Take a board's name, subtitle, card display settings and comments from a
- * refetch, without putting back a copy that was read before a save on this
- * tab landed.
+ * Take a board's name, subtitle, card display settings, comments and v1
+ * plans from a refetch, without putting back a copy that was read before a
+ * save on this tab landed.
  *
  * A refetch does not rebuild the page, so the values on screen stay in hook
- * state. {@link useBoardSettings} and {@link useCommentState} call these when
- * {@link useBoardServerSync} has applied a fetch. Each field is compared to
+ * state. {@link useBoardSettings} and {@link useServerValuesByCard} call
+ * these when {@link useBoardServerSync} has applied a fetch. Each field is compared to
  * the last copy taken from the server. A field that still matches that copy
  * is the one this tab already showed, including a read that started before a
  * rename or a comment edit was saved, and the screen keeps what the save put
@@ -14,6 +14,7 @@
  */
 
 import type { CommentData } from '@/lib/actions/project-info-core'
+import type { V1Plan } from '@/lib/models/domain'
 import {
   DEFAULT_CARD_DISPLAY_SETTINGS,
   parseBoardSettings,
@@ -37,12 +38,12 @@ export interface ShownBoardDetails {
 }
 
 /**
- * The board row and the comments of one fetch that was applied.
+ * The board row, the comments and the v1 plans of one fetch that was applied.
  *
  * Passed by {@link useBoardServerSync} to the page, which hands the name and
- * the settings to {@link useBoardSettings} and the comments to
- * {@link useCommentState}. A new object on every applied fetch. A fetch that
- * was dropped never produces one.
+ * the settings to {@link useBoardSettings}, the comments to
+ * {@link useCommentState} and the v1 plans to {@link useV1PlanState}. A new
+ * object on every applied fetch. A fetch that was dropped never produces one.
  */
 export interface FetchedBoardDetails {
   /** Board the fetch read. */
@@ -55,6 +56,8 @@ export interface FetchedBoardDetails {
   settings: unknown
   /** Comments from that read, one entry per card. */
   comments: Record<string, CommentData>
+  /** V1 plans from that read, one entry per card, `null` without a plan. */
+  v1Plans: Record<string, V1Plan | null>
 }
 
 /**
@@ -163,45 +166,50 @@ export function adoptFetchedBoardDetails(
 }
 
 /**
- * Take the comments of a fetch that differ from the last copy this tab took
- * from the server.
+ * Take the values of a fetch, one per card, that differ from the last copy
+ * this tab took from the server.
  *
- * Called by {@link useCommentState} during render. A comment equal to the
- * baseline stays as the screen has it, so an edit saved on this tab is not
- * replaced by a read that started before that save. A comment that differs,
- * and a card the screen has not seen, is shown. A comment this tab wrote on a
- * card the last server copy does not have stays, even when the fetch does not
- * have that card. A comment the server copy had, and this tab has not edited,
- * drops off with the card.
+ * Called by {@link useServerValuesByCard} during render, for the comments and
+ * the v1 plans of a board. A value equal to the baseline stays as the screen
+ * has it, so a change saved on this tab is not replaced by a read that
+ * started before that save. A value that differs, and a card the screen has
+ * not seen, is shown. A value this tab wrote on a card the last server copy
+ * does not have stays, even when the fetch does not have that card. A value
+ * the server copy had, and this tab has not changed, drops off with the card.
  *
- * @param screen - Comments the board shows now.
- * @param baseline - The last comments taken from the server.
- * @param fetched - Comments of the fetch just applied.
+ * @param screen - Values the board shows now.
+ * @param baseline - The last values taken from the server.
+ * @param fetched - Values of the fetch just applied.
+ * @param isSame - Whether two values show the same.
  * @returns The same objects when nothing moved, so the hook skips the update.
+ * @example
+ * adoptFetchedCardValues({ a: edited }, { a: old }, { a: old }, isSameComment)
+ * // => { screen: { a: edited }, baseline: { a: old } }
  */
-export function adoptFetchedComments(
-  screen: Record<string, CommentData>,
-  baseline: Record<string, CommentData>,
-  fetched: Record<string, CommentData>,
+export function adoptFetchedCardValues<Value>(
+  screen: Record<string, Value>,
+  baseline: Record<string, Value>,
+  fetched: Record<string, Value>,
+  isSame: (left: Value, right: Value) => boolean,
 ): {
-  screen: Record<string, CommentData>
-  baseline: Record<string, CommentData>
+  screen: Record<string, Value>
+  baseline: Record<string, Value>
 } {
   let nextScreen = screen
   let nextBaseline = baseline
 
-  for (const [cardId, fetchedComment] of Object.entries(fetched)) {
+  for (const [cardId, fetchedValue] of Object.entries(fetched)) {
     const base = nextBaseline[cardId]
-    // The read still has the comment this tab last took from the server
-    if (base !== undefined && sameComment(base, fetchedComment)) continue
+    // The read still has the value this tab last took from the server
+    if (base !== undefined && isSame(base, fetchedValue)) continue
 
     const current = nextScreen[cardId]
-    if (current === undefined || !sameComment(current, fetchedComment)) {
+    if (current === undefined || !isSame(current, fetchedValue)) {
       if (nextScreen === screen) nextScreen = { ...screen }
-      nextScreen[cardId] = fetchedComment
+      nextScreen[cardId] = fetchedValue
     }
     if (nextBaseline === baseline) nextBaseline = { ...baseline }
-    nextBaseline[cardId] = fetchedComment
+    nextBaseline[cardId] = fetchedValue
   }
 
   for (const cardId of Object.keys(screen)) {
@@ -210,10 +218,10 @@ export function adoptFetchedComments(
     const base = nextBaseline[cardId]
     const current = nextScreen[cardId]
     if (current === undefined) continue
-    // Created or edited here since the last server copy: keep it. A comment
+    // Created or changed here since the last server copy: keep it. A value
     // with no baseline was written on this tab, so a fetch that started
     // before that save must not take it off the card.
-    if (base === undefined || !sameComment(base, current)) continue
+    if (base === undefined || !isSame(base, current)) continue
     if (nextScreen === screen) nextScreen = { ...screen }
     delete nextScreen[cardId]
     if (nextBaseline === baseline) nextBaseline = { ...baseline }
@@ -262,15 +270,4 @@ function sameCardDisplay(
     left.commentText.fontSize === right.commentText.fontSize &&
     left.commentText.fontWeight === right.commentText.fontWeight
   )
-}
-
-/**
- * Whether two comments show the same text in the same color.
- *
- * @param left - One comment.
- * @param right - Another comment.
- * @returns `true` when the text and the color match.
- */
-function sameComment(left: CommentData, right: CommentData): boolean {
-  return left.comment === right.comment && left.color === right.color
 }

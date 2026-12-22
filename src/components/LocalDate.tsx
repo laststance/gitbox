@@ -5,13 +5,15 @@ import { memo } from 'react'
 import { useMounted } from '@/hooks/use-mounted'
 
 /**
- * How {@link LocalDate} spells a date: `numeric` is 1/31/2024, `long` is
- * January 31, 2024.
+ * How {@link LocalDate} spells a date: `numeric` is 1/31/2024, `medium` is
+ * Jan 31, 2024, `long` is January 31, 2024. Each has the year: leaving out the
+ * current one would need the server and the browser to agree on which that is.
  */
-type LocalDateStyle = 'numeric' | 'long'
+type LocalDateStyle = 'numeric' | 'medium' | 'long'
 
 const DATE_STYLE_OPTIONS = {
   numeric: { year: 'numeric', month: 'numeric', day: 'numeric' },
+  medium: { year: 'numeric', month: 'short', day: 'numeric' },
   long: { year: 'numeric', month: 'long', day: 'numeric' },
 } as const satisfies Record<LocalDateStyle, Intl.DateTimeFormatOptions>
 
@@ -31,10 +33,11 @@ interface LocalDateProps {
  * #418 on /boards, seen on production for a board made at 22:59 UTC). Until
  * the page has hydrated, both sides spell the date in UTC; then the browser
  * spells it where the user is. Used by {@link BoardCard} for the day a board
- * was made and by {@link AccountClient} for the day the account was linked.
+ * was made, by {@link AccountClient} for the day the account was linked and by
+ * {@link V1Block} for the day a repository was marked v1 done.
  *
  * @param isoDate - The moment to show.
- * @param dateStyle - `numeric` or `long`.
+ * @param dateStyle - `numeric`, `medium` or `long`.
  * @returns A `time` element whose text is the date in the browser's time zone
  *   once the page has hydrated, and in UTC before.
  *

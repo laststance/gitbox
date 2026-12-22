@@ -291,6 +291,22 @@ By 2026-12-28, 3 repositories have their closing release and carry a done date i
 
 SUCCESS: on 2027-01-31, at least 10 repositories carry a done date in GitBox and each has its closing release on GitHub. 3 to 9 means the path works and one stage is slow: read the time log of the first ten and fix that stage before drafting more. Fewer than 3 means the board is not what slows the work: stop adding to GitBox.
 
+## Implementation notes (2026-12-22)
+
+What the code does differently from the text above, and why:
+
+- **A fourth limit.** The proof link and the closing release may have 2,048 characters (`V1_LINK_MAX_LENGTH`). The design gave a limit to the definition and the steps only, and a link without one could fill a card and the board's payload.
+- **The checks are added in two migrations.** The first adds the six columns and the checks as `NOT VALID`, the second validates them, so the table is not locked while its rows are read.
+- **The rules of a plan live in `src/lib/actions/v1-plan-core.ts`.** The design put them into `project-info-core.ts`, which already holds the memory of a repository. That file keeps the guarded update (`updateMemoryIfUnchanged`), which `addProjectLinks` and the plan share. The constant of the attempts is now `MEMORY_WRITE_MAX_ATTEMPTS`.
+- **Comments and plans follow the server through one hook.** `useServerValuesByCard` was taken out of `useCommentState`. `useV1PlanState` holds the plans, what waits for an answer, and the way the focus comes back.
+- **After `V1_PLAN_CHANGED` the tab forgets the copy it compares a fetch with.** Without that a fetch that brings the plan this tab was first sent would count as nothing new, and the refused plan would stay on the card.
+- **After `V1_PLAN_CHANGED` the card takes the keyboard focus,** not the pressed control: the fetch that follows draws the block anew, and Approve or a tick box may be gone from it.
+- **The confirmation of Clear v1 Plan sends the plan it asked about,** not the one on the card when it is confirmed: a fetch that brought another plan while the question was open is refused with `V1_PLAN_CHANGED`.
+- **The embed is `PROJECT_INFO_EMBED`.** `PROJECT_COMMENT_EMBED` became the comment and the v1 columns together, so its name says what the card reads of the memory.
+- **A repository added again brings its plan at once,** as it brings its comment: `addRepositoriesToBoard` returns the plan with the card.
+- **The done line is `text-xs`.** With the link `Release` it is one line on the narrowest card (238px).
+- **The open question on `service_role` is settled.** Production lets `service_role` execute `move_card_to_board` (`has_function_privilege`, asked on 2026-12-22), so no grant is needed.
+
 ## What I noticed about how you think
 
 - 「これやってこれやってこれやったら、もうV1でもうあとは触んなくていい」: you described the end as three steps and a full stop. The limit of three steps in this design is your sentence kept as a rule.

@@ -235,6 +235,23 @@ export const storedV1StepsSchema = z.array(
 )
 
 /**
+ * Schema for the plan a card sends back with a press: the {@link V1Plan} it
+ * drew. It is compared with the stored plan and never written, so only its
+ * shape is checked.
+ *
+ * @example
+ * drawnV1PlanSchema.safeParse({ definition: 'A user can sign in.' }) // => { success: false }
+ */
+export const drawnV1PlanSchema = z.object({
+  definition: z.string(),
+  steps: storedV1StepsSchema,
+  proofUrl: z.string().nullable(),
+  releaseUrl: z.string().nullable(),
+  approvedAt: z.string().nullable(),
+  doneAt: z.string().nullable(),
+})
+
+/**
  * Schema for the proof link and the release link of a v1 plan. The card
  * prints both as the address of a link, so only `https` passes.
  * {@link projectLinkUrlSchema} also accepts `http` and an empty string.

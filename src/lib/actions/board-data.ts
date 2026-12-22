@@ -33,7 +33,7 @@ import { withAuthResult } from './auth-guard'
 import { createDefaultStatusLists } from './board-creation'
 import {
   BOARD_BUNDLE_SELECT,
-  PROJECT_COMMENT_EMBED,
+  PROJECT_INFO_EMBED,
   REPO_CARD_COLUMNS,
   remapBoardEmbed,
   type BoardBundle,
@@ -51,7 +51,7 @@ import type { ActionResult } from './types'
 
 /**
  * What {@link BoardPageClient} needs besides the board row: the columns, the
- * cards and their comments, as {@link getBoardBundle} reads them. The page (a
+ * cards, their comments and v1 plans, as {@link getBoardBundle} reads them. The page (a
  * Server Component) hands it over, so the board renders without a fetch of
  * its own.
  */
@@ -240,7 +240,7 @@ export async function getBoardBundle(
         readEveryRow((from, to) =>
           supabase
             .from('repocard')
-            .select(`${REPO_CARD_COLUMNS}, ${PROJECT_COMMENT_EMBED}`)
+            .select(`${REPO_CARD_COLUMNS}, ${PROJECT_INFO_EMBED}`)
             .eq('board_id', boardId)
             .order('order', { ascending: true })
             .order('id', { ascending: true })
@@ -283,6 +283,7 @@ export async function getBoardBundle(
       statusLists: defaultStatusLists,
       repoCards: [],
       comments: {},
+      v1Plans: {},
     }
   }
 

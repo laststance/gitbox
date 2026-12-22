@@ -23,6 +23,7 @@ const bundle = {
   statusLists: [],
   repoCards: [],
   comments: {},
+  v1Plans: {},
 } as unknown as BoardBundle
 
 describe('GET /api/boards/[id]', () => {

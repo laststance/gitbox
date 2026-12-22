@@ -208,6 +208,20 @@ export interface V1Plan {
   doneAt: ISOTimestamp | null
 }
 
+/**
+ * One press on a card that changes its {@link V1Plan}: approve the draft, tick
+ * or untick the step with that text, mark the repository v1 done, or clear
+ * the plan.
+ *
+ * @example
+ * { type: 'checkStep', step: 'README.md exists', done: true }
+ */
+export type V1PlanAction =
+  | { type: 'approve' }
+  | { type: 'checkStep'; step: string; done: boolean }
+  | { type: 'markDone' }
+  | { type: 'clear' }
+
 // ========================================
 // Simplified Types for Redux (Immer compatibility)
 // ========================================

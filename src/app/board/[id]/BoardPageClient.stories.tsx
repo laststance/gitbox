@@ -88,6 +88,7 @@ const createMockInitialData = (): BoardInitialData => ({
   ],
   repoCards: [],
   comments: {},
+  v1Plans: {},
 })
 
 export const Default: Story = {
@@ -157,6 +158,16 @@ export const WithRepoCards: Story = {
       comments: {
         'card-1': { comment: 'Initial setup', color: 'neutral' },
       },
+      v1Plans: {
+        'card-1': {
+          definition: 'A user can sort repositories on a board.',
+          steps: [{ text: 'README.md shows the live demo', done: false }],
+          proofUrl: null,
+          releaseUrl: null,
+          approvedAt: '2026-12-26T09:00:00+00:00',
+          doneAt: null,
+        },
+      },
     },
   },
 }
@@ -173,6 +184,7 @@ export const EmptyBoard: Story = {
       statusLists: [],
       repoCards: [],
       comments: {},
+      v1Plans: {},
     },
   },
 }

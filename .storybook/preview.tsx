@@ -23,6 +23,13 @@ import '@/styles/globals.css'
  * run in ten. It also never applied to the Storybook UI.
  */
 sb.mock(import('../src/lib/actions/board.ts'), { spy: true })
+/**
+ * The guard of the project info actions, for a story that answers one of
+ * them: `mocked(withAuthResultRateLimit).mockReturnValue(answer)`. Not
+ * `project-info.ts` itself: it exports types again, and the rewritten module
+ * asks for them at run time.
+ */
+sb.mock(import('../src/lib/actions/auth-guard.ts'), { spy: true })
 
 // Theme constants (duplicated from lib/constants/themes.ts to avoid bundling issues)
 const DARK_THEME_IDS = [

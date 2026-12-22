@@ -71,6 +71,10 @@ describe('what a browser can call in src/lib/actions', () => {
         'updateComment',
         'updateCommentColor',
         'deleteComment',
+        'approveV1Plan',
+        'checkV1Step',
+        'markV1Done',
+        'clearV1Plan',
       ],
       'repo-cards.ts': [
         'addRepositoriesToBoard',

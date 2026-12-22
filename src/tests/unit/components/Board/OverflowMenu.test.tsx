@@ -16,7 +16,20 @@ import { memo, useState } from 'react'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { OverflowMenu } from '@/components/Board/OverflowMenu'
+import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import { toRepoCardId, type RepoCardId } from '@/lib/types/brands'
+
+/** A plan an agent wrote and nobody approved. */
+const DRAFT: V1Plan = {
+  definition: 'A user can sort repositories on a board.',
+  steps: [{ text: 'README.md exists', done: false }],
+  proofUrl: null,
+  releaseUrl: null,
+  approvedAt: null,
+  doneAt: null,
+}
+
+const APPROVED: V1Plan = { ...DRAFT, approvedAt: '2026-12-26T09:00:00+00:00' }
 
 /**
  * One column with the cards card-1 (laststance/gitbox, with its menu) and
@@ -25,8 +38,12 @@ import { toRepoCardId, type RepoCardId } from '@/lib/types/brands'
  */
 const ColumnWithCardMenu = memo(function ColumnWithCardMenu({
   onRemove,
+  v1Plan,
+  onV1PlanAction,
 }: {
-  onRemove: (cardId: RepoCardId) => void
+  onRemove?: (cardId: RepoCardId) => void
+  v1Plan?: V1Plan
+  onV1PlanAction?: (action: V1PlanAction, shownPlan?: V1Plan) => void
 }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
 
@@ -44,6 +61,8 @@ const ColumnWithCardMenu = memo(function ColumnWithCardMenu({
           open={isMenuOpen}
           onOpenChange={(open) => setIsMenuOpen(open)}
           onRemove={onRemove}
+          v1Plan={v1Plan}
+          onV1PlanAction={onV1PlanAction}
         />
       </div>
       <div
@@ -620,6 +639,141 @@ describe('OverflowMenu', () => {
       await user.keyboard('{Enter}')
 
       expect(ancestorKeyDownSpy).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('Clear v1 Plan', () => {
+    test('is not offered for a repository without a v1 plan', () => {
+      // Act
+      render(
+        <OverflowMenu
+          {...defaultProps}
+          open={true}
+          v1Plan={null}
+          onV1PlanAction={vi.fn()}
+        />,
+      )
+
+      // Assert
+      expect(screen.getByText('Open on GitHub')).toBeVisible()
+      expect(screen.queryByText('Clear v1 Plan')).not.toBeInTheDocument()
+    })
+
+    test('clears a draft without asking: an agent can write it again', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      render(
+        <ColumnWithCardMenu v1Plan={DRAFT} onV1PlanAction={onV1PlanAction} />,
+      )
+      await user.click(screen.getByTestId('overflow-menu-trigger-card-1'))
+
+      // Act
+      await user.click(await screen.findByText('Clear v1 Plan'))
+
+      // Assert
+      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' })
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    test('asks before it clears a plan the owner approved, and says what goes and what stays', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      render(
+        <ColumnWithCardMenu
+          v1Plan={APPROVED}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+      await user.click(screen.getByTestId('overflow-menu-trigger-card-1'))
+      await user.click(await screen.findByText('Clear v1 Plan'))
+
+      // Assert: nothing is cleared yet
+      const confirmation = await screen.findByRole('alertdialog')
+      expect(confirmation).toHaveTextContent(
+        'This deletes the v1 plan of laststance/gitbox: its definition, its steps, your approval and the done date. Its note, links and comment are kept.',
+      )
+      expect(onV1PlanAction).not.toHaveBeenCalled()
+
+      // Act
+      await user.click(screen.getByTestId('confirm-clear-v1-plan-card-1'))
+
+      // Assert
+      expect(onV1PlanAction).toHaveBeenCalledTimes(1)
+      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' }, APPROVED)
+    })
+
+    test('confirming clears the plan the question was about, also when a fetch put another plan on the card meanwhile', async () => {
+      // Arrange: the question is open, and a fetch brings the plan with its
+      // step ticked by an agent
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      const { rerender } = render(
+        <ColumnWithCardMenu
+          v1Plan={APPROVED}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+      await user.click(screen.getByTestId('overflow-menu-trigger-card-1'))
+      await user.click(await screen.findByText('Clear v1 Plan'))
+      await screen.findByRole('alertdialog')
+      rerender(
+        <ColumnWithCardMenu
+          v1Plan={{
+            ...APPROVED,
+            steps: [{ text: 'README.md exists', done: true }],
+          }}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+
+      // Act
+      await user.click(screen.getByTestId('confirm-clear-v1-plan-card-1'))
+
+      // Assert: the server compares this plan with the stored one
+      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' }, APPROVED)
+    })
+
+    test('Cancel keeps the plan and puts the keyboard focus back on the card', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onV1PlanAction = vi.fn()
+      render(
+        <ColumnWithCardMenu
+          v1Plan={APPROVED}
+          onV1PlanAction={onV1PlanAction}
+        />,
+      )
+      await user.click(screen.getByTestId('overflow-menu-trigger-card-1'))
+      await user.click(await screen.findByText('Clear v1 Plan'))
+
+      // Act
+      await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+      // Assert
+      await waitFor(() =>
+        expect(screen.getByLabelText('laststance/gitbox')).toHaveFocus(),
+      )
+      expect(onV1PlanAction).not.toHaveBeenCalled()
+    })
+
+    test('is disabled while another change of the plan is on its way', () => {
+      // Act
+      render(
+        <OverflowMenu
+          {...defaultProps}
+          open={true}
+          v1Plan={DRAFT}
+          isV1PlanPending
+          onV1PlanAction={vi.fn()}
+        />,
+      )
+
+      // Assert
+      expect(
+        screen.getByRole('menuitem', { name: 'Clear v1 Plan' }),
+      ).toHaveAttribute('aria-disabled', 'true')
     })
   })
 })

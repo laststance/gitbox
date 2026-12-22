@@ -12,24 +12,31 @@
  * only while the row still is the one the transition was given. A step ticked
  * on a plan that was rewritten meanwhile is therefore never written over it.
  *
- * NOT a 'use server' module. The MCP tools call it with the service-role
- * client, where row level security does not apply, so every query names the
- * owner itself.
+ * An agent and the owner change a plan from different ends. An agent names
+ * the approval it read. The card sends the plan it drew, and a change is
+ * refused when that is not the stored plan any more, so the owner never
+ * approves a plan the card did not show.
+ *
+ * NOT a 'use server' module. `project-info.ts` calls it for the signed-in
+ * user, and the MCP tools call it with the service-role client, where row
+ * level security does not apply, so every query names the owner itself.
  *
  * @see docs/designs/GitBox v1完成トリアージ（Vigil統合）.md
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { match } from 'ts-pattern'
 
 import {
   BOARD_OF_CARD_RELATION,
   V1_PLAN_COLUMNS,
 } from '@/lib/constants/board-bundle'
-import type { V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import type { Database, TablesInsert } from '@/lib/supabase/types'
 import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { readV1State } from '@/lib/utils/read-v1-state'
+import { drawnV1PlanSchema } from '@/lib/validations/project-info'
 
 import { toV1Plan } from './mappers'
 import {
@@ -196,20 +203,7 @@ export async function checkV1StepCore(
     supabase,
     ownerId,
     cardId,
-    onApprovedPlan(check.approvedAt, (plan) => {
-      if (plan.doneAt !== null) return { refusal: 'V1_ALREADY_DONE' }
-      if (!plan.steps.some((step) => step.text === check.step)) {
-        return { refusal: 'V1_STEP_NOT_FOUND' }
-      }
-      return {
-        next: {
-          ...plan,
-          steps: plan.steps.map((step) =>
-            step.text === check.step ? { ...step, done: check.done } : step,
-          ),
-        },
-      }
-    }),
+    onApprovalRead(check.approvedAt, tickStep(check)),
   )
 }
 
@@ -243,18 +237,102 @@ export async function markV1DoneCore(
     supabase,
     ownerId,
     cardId,
-    onApprovedPlan(closing.approvedAt, (plan) => {
-      if (plan.doneAt !== null) return { next: plan }
-      if (countV1StepsLeft(plan) > 0) return { refusal: 'V1_STEPS_LEFT' }
-      return {
-        next: {
-          ...plan,
-          releaseUrl: closing.releaseUrl,
-          doneAt: new Date().toISOString(),
-        },
-      }
-    }),
+    onApprovalRead(closing.approvedAt, closePlan(closing.releaseUrl)),
   )
+}
+
+/**
+ * Make one change of a plan the owner pressed for on the card.
+ *
+ * Called by the Server Actions `approveV1Plan`, `checkV1Step`, `markV1Done`
+ * and `clearV1Plan`. The plan the card drew is compared with the stored one
+ * before the rule of the change, so a press on an out-of-date card always
+ * gets the same answer, and the card fetches the plan that is stored.
+ *
+ * @param supabase - Client of the signed-in user.
+ * @param ownerId - The user the card must belong to.
+ * @param cardId - A card of the repository.
+ * @param drawnPlan - The plan the card showed, as the browser sent it back.
+ * @param action - What was pressed.
+ * @returns The plan as stored after the change, `null` once it is cleared.
+ * @throws {@link ActionUserError} with `V1_PLAN_CHANGED` when the card drew
+ *   another plan, or without a code when other writes kept coming first; a
+ *   plain `Error` for a payload that is no plan, a change the stored plan
+ *   does not allow, and a database failure.
+ * @example
+ * await changeDrawnV1PlanCore(supabase, claims.sub, 'card-1', plan, { type: 'approve' })
+ * // => { ...plan, approvedAt: '2026-12-26T09:00:00+00:00' }
+ */
+export async function changeDrawnV1PlanCore(
+  supabase: SupabaseClient<Database>,
+  ownerId: string,
+  cardId: string,
+  drawnPlan: V1Plan,
+  action: V1PlanAction,
+): Promise<V1Plan | null> {
+  // A signed-in browser can send anything. This is compared, never written
+  const drawn = drawnV1PlanSchema.parse(drawnPlan)
+  const change = await changeV1Plan(supabase, ownerId, cardId, (plan) =>
+    plan && isSameV1Plan(plan, drawn)
+      ? applyAction(plan, action)
+      : { refusal: 'V1_PLAN_CHANGED' },
+  )
+
+  if (change.outcome === 'stored') return change.plan
+  if (change.outcome === 'conflict') {
+    throw new ActionUserError('The v1 plan could not be saved. Try again.')
+  }
+  if (change.refusal === 'V1_PLAN_CHANGED') {
+    throw new ActionUserError('The v1 plan has changed', 'V1_PLAN_CHANGED')
+  }
+  // The card offers no press its plan does not allow: a call of its own
+  throw new Error(`V1 plan change refused: ${change.refusal}`)
+}
+
+/** What a press on the card makes of the plan the card drew. */
+function applyAction(plan: V1Plan, action: V1PlanAction): V1PlanVerdict {
+  return match(action)
+    .with({ type: 'approve' }, (): V1PlanVerdict =>
+      plan.approvedAt === null
+        ? { next: { ...plan, approvedAt: new Date().toISOString() } }
+        : { refusal: 'V1_PLAN_APPROVED' },
+    )
+    .with({ type: 'checkStep' }, (check) => tickStep(check)(plan))
+    .with({ type: 'markDone' }, () => closePlan(null)(plan))
+    .with({ type: 'clear' }, () => ({ next: null }))
+    .exhaustive()
+}
+
+/** Ticks or unticks the step with that text, on an approved plan. */
+function tickStep(check: { step: string; done: boolean }) {
+  return (plan: V1Plan): V1PlanVerdict => {
+    if (plan.approvedAt === null) return { refusal: 'V1_NOT_APPROVED' }
+    if (plan.doneAt !== null) return { refusal: 'V1_ALREADY_DONE' }
+    if (!plan.steps.some((step) => step.text === check.step)) {
+      return { refusal: 'V1_STEP_NOT_FOUND' }
+    }
+    return {
+      next: {
+        ...plan,
+        steps: plan.steps.map((step) =>
+          step.text === check.step ? { ...step, done: check.done } : step,
+        ),
+      },
+    }
+  }
+}
+
+/**
+ * Marks an approved plan with nothing left as done. An agent brings the
+ * closing release; the owner's own word needs none.
+ */
+function closePlan(releaseUrl: string | null) {
+  return (plan: V1Plan): V1PlanVerdict => {
+    if (plan.approvedAt === null) return { refusal: 'V1_NOT_APPROVED' }
+    if (plan.doneAt !== null) return { next: plan }
+    if (countV1StepsLeft(plan) > 0) return { refusal: 'V1_STEPS_LEFT' }
+    return { next: { ...plan, releaseUrl, doneAt: new Date().toISOString() } }
+  }
 }
 
 /** Agents write and clear drafts. A plan past that is the owner's. */
@@ -264,17 +342,18 @@ function isWritableByAgents(plan: V1Plan | null): boolean {
 }
 
 /**
- * Guards a transition of an agent: it runs only on an approved plan, and only
- * on the one the agent read.
+ * Guards a change of an agent: it runs only on the plan whose approval the
+ * agent read. A draft has no approval, and the change itself refuses it.
  */
-function onApprovedPlan(
+function onApprovalRead(
   approvedAt: string,
   transition: (plan: V1Plan) => V1PlanVerdict,
 ): V1PlanTransition {
   return (plan) => {
     if (!plan) return { refusal: 'V1_NO_PLAN' }
-    if (plan.approvedAt === null) return { refusal: 'V1_NOT_APPROVED' }
-    if (plan.approvedAt !== approvedAt) return { refusal: 'V1_PLAN_CHANGED' }
+    if (plan.approvedAt !== null && plan.approvedAt !== approvedAt) {
+      return { refusal: 'V1_PLAN_CHANGED' }
+    }
     return transition(plan)
   }
 }

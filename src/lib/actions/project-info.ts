@@ -1,8 +1,9 @@
 /**
  * Project Info CRUD Operations
  *
- * Thin wrappers around project-info-core.ts core functions.
- * All logic is centralized in the core module; this file only provides
+ * Thin wrappers around the core functions of project-info-core.ts and, for
+ * the v1 plan of a repository, v1-plan-core.ts.
+ * All logic is centralized in the core modules; this file only provides
  * the 'use server' boundary. The read goes through {@link withAuthResult}.
  * Each write goes through {@link withAuthResultRateLimit} on the
  * `projectInfo` key: a signed-in browser can call them with any arguments,
@@ -11,10 +12,12 @@
  * the guard's generic message.
  *
  * @see project-info-core.ts for core implementation
+ * @see v1-plan-core.ts for the rules of a v1 plan
  */
 
 'use server'
 
+import type { V1Plan } from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
 
 import { withAuthResult, withAuthResultRateLimit } from './auth-guard'
@@ -27,6 +30,7 @@ import {
   type ProjectInfoData,
 } from './project-info-core'
 import type { ActionResult } from './types'
+import { changeDrawnV1PlanCore } from './v1-plan-core'
 export type {
   ProjectLink,
   ProjectInfoData,
@@ -142,4 +146,102 @@ export async function deleteComment(
   return withAuthResultRateLimit('projectInfo', async () => {
     await deleteCommentCore(repoCardId)
   })
+}
+
+/**
+ * Approve the draft of a repository's v1 plan. Called by the button Approve of
+ * the v1 block on a card.
+ *
+ * @param repoCardId - RepoCard ID
+ * @param drawnPlan - The plan the card shows
+ * @returns
+ * - On success: `{ success: true, data: V1Plan }`, the plan as stored
+ * - When the card shows another plan than the stored one:
+ *   `{ success: false, error: string, errorCode: 'V1_PLAN_CHANGED' }`
+ * - On any other error: `{ success: false, error: string }`
+ *
+ * @example
+ * const result = await approveV1Plan('card-1', plan)
+ */
+export async function approveV1Plan(
+  repoCardId: string,
+  drawnPlan: V1Plan,
+): Promise<ActionResult<V1Plan | null>> {
+  return withAuthResultRateLimit('projectInfo', async (supabase, claims) =>
+    changeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, {
+      type: 'approve',
+    }),
+  )
+}
+
+/**
+ * Tick or untick a step of an approved v1 plan. Called by a tick box of the v1
+ * block on a card.
+ *
+ * @param repoCardId - RepoCard ID
+ * @param drawnPlan - The plan the card shows
+ * @param step - The text of the step
+ * @param done - Whether the step is done
+ * @returns As {@link approveV1Plan}
+ *
+ * @example
+ * const result = await checkV1Step('card-1', plan, 'README.md exists', true)
+ */
+export async function checkV1Step(
+  repoCardId: string,
+  drawnPlan: V1Plan,
+  step: string,
+  done: boolean,
+): Promise<ActionResult<V1Plan | null>> {
+  return withAuthResultRateLimit('projectInfo', async (supabase, claims) =>
+    changeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, {
+      type: 'checkStep',
+      step,
+      done,
+    }),
+  )
+}
+
+/**
+ * Mark a repository v1 done when no step of its plan is left. Called by the
+ * button Mark v1 Done of the v1 block on a card.
+ *
+ * @param repoCardId - RepoCard ID
+ * @param drawnPlan - The plan the card shows
+ * @returns As {@link approveV1Plan}
+ *
+ * @example
+ * const result = await markV1Done('card-1', plan)
+ */
+export async function markV1Done(
+  repoCardId: string,
+  drawnPlan: V1Plan,
+): Promise<ActionResult<V1Plan | null>> {
+  return withAuthResultRateLimit('projectInfo', async (supabase, claims) =>
+    changeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, {
+      type: 'markDone',
+    }),
+  )
+}
+
+/**
+ * Take the v1 plan of a repository away, whatever its state. Called by the
+ * item Clear v1 Plan of a card's menu.
+ *
+ * @param repoCardId - RepoCard ID
+ * @param drawnPlan - The plan the card shows
+ * @returns As {@link approveV1Plan}, with `data: null` on success
+ *
+ * @example
+ * const result = await clearV1Plan('card-1', plan)
+ */
+export async function clearV1Plan(
+  repoCardId: string,
+  drawnPlan: V1Plan,
+): Promise<ActionResult<V1Plan | null>> {
+  return withAuthResultRateLimit('projectInfo', async (supabase, claims) =>
+    changeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, {
+      type: 'clear',
+    }),
+  )
 }

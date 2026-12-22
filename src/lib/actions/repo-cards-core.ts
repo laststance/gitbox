@@ -25,6 +25,7 @@ import {
   verifyRepositoryIdentities,
 } from '@/lib/github/verify-repository-identity'
 import { createModuleLogger } from '@/lib/logger'
+import type { V1Plan } from '@/lib/models/domain'
 import type { Database } from '@/lib/supabase/types'
 import {
   toBoardId,
@@ -43,9 +44,10 @@ import {
 } from '@/lib/validations/repo-card'
 
 import {
-  PROJECT_COMMENT_EMBED,
+  PROJECT_INFO_EMBED,
   REPO_CARD_COLUMNS,
   toCommentData,
+  toV1Plan,
 } from './mappers'
 import type { CommentData } from './project-info-core'
 import {
@@ -216,10 +218,10 @@ async function releaseNamesHeldByAnotherRepository(
  *   createdAt: '2026-04-21T12:00:00Z',
  *   updatedAt: '2026-04-21T12:00:00Z',
  *   comment: { comment: 'v2 soon', color: 'blue' },
+ *   v1Plan: null,
  * }
- * // `comment` is not a field of the card in Redux. The board page puts it
- * // in the comment map and leaves it off the card:
- * // `({ comment: _comment, ...card })`, then `setRestoredComments`.
+ * // `comment` and `v1Plan` are not fields of the card in Redux. The board
+ * // page puts them in maps of their own and leaves them off the card.
  */
 export interface CreatedRepoCard {
   /** Newly-inserted {@link RepoCardId}. */
@@ -254,6 +256,8 @@ export interface CreatedRepoCard {
    * when nothing is saved.
    */
   comment: CommentData
+  /** V1 plan the repository kept from an earlier card, `null` without one. */
+  v1Plan: V1Plan | null
 }
 
 /**
@@ -569,12 +573,13 @@ export async function addRepositoriesToBoardCore(params: {
   }))
 
   // The note, links and comment of a repository outlive its cards
-  // (issue #216): the insert's own response carries the comment the
-  // repository kept, read through the computed relationship
+  // (issue #216), and so does its v1 plan: the insert's own response
+  // carries what the card shows of them, read through the computed
+  // relationship
   const { data: insertedCards, error: insertError } = await supabase
     .from('repocard')
     .insert(cardsToInsert)
-    .select(`${REPO_CARD_COLUMNS}, ${PROJECT_COMMENT_EMBED}`)
+    .select(`${REPO_CARD_COLUMNS}, ${PROJECT_INFO_EMBED}`)
 
   if (insertError) {
     // Another tab placed one of these repositories after the lookup. The
@@ -607,6 +612,7 @@ export async function addRepositoriesToBoardCore(params: {
     createdAt: card.created_at ?? new Date().toISOString(),
     updatedAt: card.updated_at ?? new Date().toISOString(),
     comment: toCommentData(card.projectinfo),
+    v1Plan: toV1Plan(card.projectinfo),
   }))
 
   return {

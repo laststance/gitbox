@@ -13,8 +13,12 @@ import * as Sentry from '@sentry/nextjs'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import {
+  approveV1Plan,
+  checkV1Step,
+  clearV1Plan,
   deleteComment,
   getProjectInfo,
+  markV1Done,
   updateComment,
   updateCommentColor,
   upsertProjectInfo,
@@ -27,7 +31,9 @@ import {
   upsertProjectInfoCore,
 } from '@/lib/actions/project-info-core'
 import { ActionUserError } from '@/lib/actions/types'
+import { changeDrawnV1PlanCore } from '@/lib/actions/v1-plan-core'
 import { getCachedClaims } from '@/lib/auth/get-cached-claims'
+import type { V1Plan } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 
 vi.mock('@sentry/nextjs', () => ({
@@ -52,6 +58,19 @@ vi.mock('@/lib/actions/project-info-core', () => ({
   updateCommentColorCore: vi.fn(),
   deleteCommentCore: vi.fn(),
 }))
+
+vi.mock('@/lib/actions/v1-plan-core', () => ({
+  changeDrawnV1PlanCore: vi.fn(),
+}))
+
+const DRAFT: V1Plan = {
+  definition: 'A user can sign in.',
+  steps: [{ text: 'README.md exists', done: false }],
+  proofUrl: null,
+  releaseUrl: null,
+  approvedAt: null,
+  doneAt: null,
+}
 
 describe('project info actions', () => {
   beforeEach(() => {
@@ -120,6 +139,26 @@ describe('project info actions', () => {
       write: 'deleting a comment',
       run: async () => deleteComment('card-1'),
       core: deleteCommentCore,
+    },
+    {
+      write: 'approving a v1 plan',
+      run: async () => approveV1Plan('card-1', DRAFT),
+      core: changeDrawnV1PlanCore,
+    },
+    {
+      write: 'ticking a v1 step',
+      run: async () => checkV1Step('card-1', DRAFT, 'README.md exists', true),
+      core: changeDrawnV1PlanCore,
+    },
+    {
+      write: 'marking v1 done',
+      run: async () => markV1Done('card-1', DRAFT),
+      core: changeDrawnV1PlanCore,
+    },
+    {
+      write: 'clearing a v1 plan',
+      run: async () => clearV1Plan('card-1', DRAFT),
+      core: changeDrawnV1PlanCore,
     },
   ])(
     '$write does not run once the project info limit is reached',
@@ -197,6 +236,65 @@ describe('project info actions', () => {
     })
     expect(Sentry.captureException).toHaveBeenCalledWith(databaseError, {
       extra: { context: 'withAuthResultRateLimit:projectInfo' },
+    })
+  })
+
+  test.each([
+    {
+      press: 'Approve',
+      run: async () => approveV1Plan('card-1', DRAFT),
+      action: { type: 'approve' },
+    },
+    {
+      press: 'a tick',
+      run: async () => checkV1Step('card-1', DRAFT, 'README.md exists', true),
+      action: { type: 'checkStep', step: 'README.md exists', done: true },
+    },
+    {
+      press: 'Mark v1 Done',
+      run: async () => markV1Done('card-1', DRAFT),
+      action: { type: 'markDone' },
+    },
+    {
+      press: 'Clear v1 Plan',
+      run: async () => clearV1Plan('card-1', DRAFT),
+      action: { type: 'clear' },
+    },
+  ])(
+    '$press changes a plan of the signed-in user and answers the stored plan',
+    async ({ run, action }) => {
+      // Arrange
+      vi.mocked(changeDrawnV1PlanCore).mockResolvedValueOnce(DRAFT)
+
+      // Act
+      const result = await run()
+
+      // Assert: the owner comes from the session, never from the browser
+      expect(result).toEqual({ success: true, data: DRAFT })
+      expect(changeDrawnV1PlanCore).toHaveBeenCalledWith(
+        {},
+        '00000000-0000-0000-0000-000000000001',
+        'card-1',
+        DRAFT,
+        action,
+      )
+    },
+  )
+
+  test('tells the card that its plan is out of date, by a code', async () => {
+    // Arrange
+    vi.mocked(changeDrawnV1PlanCore).mockRejectedValueOnce(
+      new ActionUserError('The v1 plan has changed', 'V1_PLAN_CHANGED'),
+    )
+
+    // Act
+    const result = await approveV1Plan('card-1', DRAFT)
+
+    // Assert
+    expect(result).toEqual({
+      success: false,
+      error: 'The v1 plan has changed',
+      errorCode: 'V1_PLAN_CHANGED',
     })
   })
 })

@@ -111,7 +111,7 @@
 - **Organization Filter**: Filter repositories by user/org (persisted to Redux/localStorage)
 - **One repository, one card per user** ([#215](https://github.com/laststance/gitbox/issues/215)): a repository can sit on at most one of a user's boards. Identity is `owner/name`, case-insensitive. The database enforces it.
 - **Already placed elsewhere**: the combobox lists repos held by another board (`On <board name>`) under their own heading, each with a link to that board, instead of offering them. Repos on the current board stay hidden. Placements are fetched every time the combobox opens.
-- **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links and comment when its card leaves the board (Remove from Board, Delete Column, Delete Board). Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color alone does not. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again and empty its note, links and comment. Deleting the account deletes every memory.
+- **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board). Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
 - **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
 
@@ -121,7 +121,7 @@
 - D&D/Undo works smoothly
 - Organization selection persists across sessions
 - A repo held by another board cannot be added or moved in as a duplicate; the UI names the holding board
-- A repository removed from a board, or whose column or board was deleted, comes back with its note, links and comment when it is added again, whatever the letter case GitHub spells it in; the combobox marks it before that
+- A repository removed from a board, or whose column or board was deleted, comes back with its note, links, comment and v1 plan when it is added again, whatever the letter case GitHub spells it in; the combobox marks it before that
 
 ### 3.2 Board (Kanban)
 
@@ -131,7 +131,16 @@
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Card**: repo name, quick note, optional meta (Stars/Updated/Visibility/Language/Topics)
-- **⋯ (Overflow menu)**: external links, Move to Another Board and Remove from Board (see 4.1). Notes and links open from the card's Note button
+- **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one looks as it did before
+  - **Draft** (dashed border): `v1 · Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left"
+  - **Approved**: `v1 · 2 left`, the steps with tick boxes. A done step stays, struck through
+  - **Ready**: `v1 · Ready to release` and **Mark v1 Done**, which needs no release: pressing it is the owner's own word. Unticking a step brings the plan back to approved
+  - **Done**: one line, `✓ v1 done · Dec 28, 2026`, always with the year, and the link **Release** when an agent saved one
+  - The link **Proof** opens the CI run in the first three states
+  - A press sends the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed, the board is fetched again and the card has the keyboard focus: the owner never approves or clears a plan the card did not show
+  - One press at a time: the controls of the block and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A press without an answer by then gets the notice of a save without an answer (below)
+  - A plan an agent writes shows when the board is loaded the next time. Writing or editing one by hand in the app is not possible yet ([#342](https://github.com/laststance/gitbox/issues/342))
+- **⋯ (Overflow menu)**: external links, Move to Another Board, Remove from Board and Clear v1 Plan (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
@@ -141,17 +150,17 @@
 - **Board Settings**: 3-tab dialog (General, Cards, Danger Zone). On a phone, where the dialog is as wide as the screen, tabs that do not fit in one row take a second row, so the dialog does not scroll sideways
   - **General**: Rename board, subtitle edit form, "Show Subtitle" visibility toggle
   - **Cards**: Card display settings (description, comment, font size/weight)
-  - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links and comments of their repositories are kept (see Repository memory in 3.1)
+  - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links, comments and v1 plans of their repositories are kept (see Repository memory in 3.1)
 - **Copy Link** (board header): Copies the board's own address (`/board/<id>`, without a query), with a note that only the account that owns the board can open it
-- **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links and comment
+- **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links, comment and v1 plan
   - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there has one column, "Repositories"
   - The dialog opens on the board the last move from this board went to, when that board is still offered (remembered in this browser). Without one it opens on the newest board
   - The columns of the destination are listed in the order its board shows them, and the first one (the left-most of the first row) is selected until another is picked
   - While the move or a board creation waits for the server the dialog stays open and its controls are disabled. After 15 seconds without an answer it says that the outcome could not be confirmed and can be closed again. After every move that was not confirmed the board is fetched again, and the same move can be sent a second time without harm. That fetch waits until the request has settled, so the dialog offers **Reload page** next to the message of a move with an unknown outcome. A move the server itself could not confirm (the database gave it no answer) is shown the same way
   - A board creation that could not be confirmed is not sent a second time from the dialog, because the board may exist: **Reload boards** loads the list again and shows it. When the creation got no answer in 15 seconds its request is still running and that load would wait behind it, so **Reload page** takes the place of Reload boards
   - The keyboard focus is on the Board select once the boards are loaded, and after a request that did not go through on the control needed next (Move, the name field, Reload boards, Reload page)
-- **Remove from Board**: Deletes the card after a confirmation. Its note, links and comment are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
-- **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links and comments of their repositories are kept
+- **Remove from Board**: Deletes the card after a confirmation. Its note, links, comment and v1 plan are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
+- **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links, comments and v1 plans of their repositories are kept
 - **Board D&D Reorder**: Drag & drop board cards on `/boards` page to reorder (position persisted to DB)
   - GripVertical drag handle (visible on hover)
   - Optimistic UI with `useOptimistic` + `useState` dual pattern
@@ -165,7 +174,8 @@
 - Favorites toggle reflects immediately
 - Columns don't expand to fill available space (constrained to max width)
 - Board card order persists after page reload (DB-backed position)
-- A card moved to another board keeps its note, links and comment
+- A card moved to another board keeps its note, links, comment and v1 plan
+- A card dragged to another column shows the v1 plan as it was changed on this page
 
 ### 3.3 Project Note (Rich Text Notes)
 
@@ -457,10 +467,14 @@ type ActionResult<T> =
   | { success: false; error: string; errorCode?: ActionErrorCode }
 
 type ActionErrorCode =
-  'GITHUB_TOKEN_MISSING' | 'BOARD_CREATION_UNCONFIRMED' | 'MOVE_UNCONFIRMED'
+  | 'GITHUB_TOKEN_MISSING'
+  | 'BOARD_CREATION_UNCONFIRMED'
+  | 'MOVE_UNCONFIRMED'
+  | 'CARD_NOT_FOUND'
+  | 'V1_PLAN_CHANGED'
 ```
 
-`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`).
+`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`).
 
 #### Auth Guard Wrappers (`src/lib/actions/auth-guard.ts`)
 
@@ -517,6 +531,7 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 - **Approving is the owner's act.** No tool sets `v1_approved_at`, and no tool rewrites or clears a plan past `draft`, so an agent that drafts again never undoes an approval or a done date.
 - **`set_v1_definition`** replaces the whole draft: every step starts not done, and a call without `proofUrl` removes the stored link. A plan without steps needs `proofUrl`, the CI run that built and tested the default branch. `definition: null` clears the draft and takes nothing else.
 - **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
+- **The owner's changes on a card** (3.2) go through the same rules. The four Server Actions `approveV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`.
 - **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`updateMemoryIfUnchanged`), up to three times. Then it answers `CONFLICT`.
 - **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
 
@@ -549,8 +564,9 @@ Open on GitHub
 Open Production URL
 Open Tracking dashboard
 Open Supabase dashboard
-Move to Another Board   // Dialog with board selector; keeps the note, links and comment
-Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links and comment for when it is added again
+Move to Another Board   // Dialog with board selector; keeps the note, links, comment and v1 plan
+Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links, comment and v1 plan for when it is added again
+Clear v1 Plan           // Only when the repository has a v1 plan; a draft goes at once, a plan the owner approved after a confirmation dialog
 ```
 
 ### 4.2 Shortcuts (Unified)
@@ -1415,6 +1431,7 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)          |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                |
 | Links      | `project-info-links.spec.ts`               | Project info links                    |
+| V1 plan    | `v1-plan.spec.ts`                          | Approve, tick, done and clear         |
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan   |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route    |
 | Settings   | `settings.spec.ts`                         | Settings page                         |
