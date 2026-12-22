@@ -84,9 +84,9 @@ interface OverflowMenuProps {
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
  * - Move to Another Board - Keeps the note, links and comment
  * - Hide Comment / Show Comment - For this repository only. Keeps the text
- * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
  * - Edit v1 Plan - Only with a plan, in any state: a done plan has no other way to its text
  * - Clear v1 Plan - Only with a plan. Asks first: nothing brings it back
+ * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
  *
  * Note: "Edit Project Info" was consolidated into NoteModal (Issue #37)
  */
@@ -286,21 +286,6 @@ export const OverflowMenu = memo(function OverflowMenu({
             </DropdownMenuItem>
           )}
 
-          {/* Remove from Board - Destructive action */}
-          {onRemove && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => setShowDeleteDialog(true)}
-                className="text-destructive focus:text-destructive focus:bg-destructive/10"
-                data-testid={`remove-from-board-${cardId}`}
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Remove from Board
-              </DropdownMenuItem>
-            </>
-          )}
-
           {/* The v1 plan: edit it, whatever its state, or clear it */}
           {v1Plan && (onEditV1Plan || onV1PlanAction) && (
             <>
@@ -329,6 +314,21 @@ export const OverflowMenu = memo(function OverflowMenu({
                   Clear v1 Plan
                 </DropdownMenuItem>
               )}
+            </>
+          )}
+
+          {/* Remove from Board - Destructive, so last and on its own */}
+          {onRemove && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => setShowDeleteDialog(true)}
+                className="text-destructive focus:text-destructive focus:bg-destructive/10"
+                data-testid={`remove-from-board-${cardId}`}
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                Remove from Board
+              </DropdownMenuItem>
             </>
           )}
         </DropdownMenuContent>

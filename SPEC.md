@@ -141,7 +141,7 @@
   - A press and a save send the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed and the board is fetched again: the owner never approves, replaces or clears a plan the card did not show. After a press the card has the keyboard focus; after a save the dialog stays open and Save has it
   - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A change without an answer by then gets the notice of a save without an answer (below)
   - A plan an agent writes shows when the board is loaded the next time
-- **⋯ (Overflow menu)**: external links, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Remove from Board, Edit v1 Plan and Clear v1 Plan (see 4.1). Notes and links open from the card's Note button
+- **⋯ (Overflow menu)**: external links, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
@@ -571,9 +571,9 @@ Open Supabase dashboard
 Refresh from GitHub     // Reads the repository from GitHub again
 Move to Another Board   // Dialog with board selector; keeps the note, links, comment and v1 plan
 Hide Comment            // Or Show Comment: for this repository only, whatever the board's Inline Comment says; keeps the text
-Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links, comment and v1 plan for when it is added again
 Edit v1 Plan            // Only when the repository has a v1 plan, in every state; opens the v1 plan dialog
 Clear v1 Plan           // Only when the repository has a v1 plan; destructive, confirmation dialog in every state
+Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links, comment and v1 plan for when it is added again
 ```
 
 ### 4.2 Shortcuts (Unified)
