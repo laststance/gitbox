@@ -84,11 +84,11 @@ async function callMcpTool(
 }
 
 /**
- * Drop the card and memory a test leaves behind, so each write test starts
- * clean.
+ * Drop the card and memory a test leaves behind, and the second user's draft
+ * of testuser/test-repo, so each write test starts clean.
  *
- * Both deletes are attempted before any throw — teardown must not skip the
- * second cleanup because the first one failed.
+ * All three deletes are attempted before any throw — teardown must not skip
+ * a cleanup because an earlier one failed.
  */
 async function removeRepositoryArtifacts(): Promise<void> {
   const service = createServiceRoleSupabaseClient()
