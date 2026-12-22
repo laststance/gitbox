@@ -7,6 +7,7 @@ import {
   Database,
   ArrowRightLeft,
   ListX,
+  Pencil,
   RefreshCw,
   Trash2,
 } from 'lucide-react'
@@ -48,10 +49,12 @@ interface OverflowMenuProps {
   onRefresh?: (id: RepoCardId) => void
   /** Callback when repository is removed from board */
   onRemove?: (id: RepoCardId) => void
-  /** V1 plan of the repository: only with one there is something to clear */
+  /** V1 plan of the repository: only with one there are v1 plan items */
   v1Plan?: V1Plan | null
-  /** A change of the v1 plan is on its way: Clear v1 Plan waits */
+  /** A change of the v1 plan is on its way: its items wait */
   isV1PlanPending?: boolean
+  /** Callback when "Edit v1 Plan" is chosen */
+  onEditV1Plan?: (id: RepoCardId) => void
   /**
    * Callback when the v1 plan is cleared. After the confirmation it gets the
    * plan the question was about as `shownPlan`
@@ -72,6 +75,7 @@ interface OverflowMenuProps {
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
  * - Move to Another Board - Keeps the note, links and comment
  * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
+ * - Edit v1 Plan - Only with a plan, in any state: a done plan has no other way to its text
  * - Clear v1 Plan - Only with a plan. Asks first: nothing brings it back
  *
  * Note: "Edit Project Info" was consolidated into NoteModal (Issue #37)
@@ -88,6 +92,7 @@ export const OverflowMenu = memo(function OverflowMenu({
   onRemove,
   v1Plan,
   isV1PlanPending = false,
+  onEditV1Plan,
   onV1PlanAction,
   open,
   onOpenChange,
@@ -268,22 +273,34 @@ export const OverflowMenu = memo(function OverflowMenu({
             </>
           )}
 
-          {/* Clear v1 Plan */}
-          {v1Plan && onV1PlanAction && (
+          {/* The v1 plan: edit it, whatever its state, or clear it */}
+          {v1Plan && (onEditV1Plan || onV1PlanAction) && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => {
-                  // A draft too: the owner may have written it by hand
-                  setPlanToClear(v1Plan)
-                  setIsAskingToClear(true)
-                }}
-                disabled={isV1PlanPending}
-                data-testid={`clear-v1-plan-${cardId}`}
-              >
-                <ListX className="mr-2 h-4 w-4" />
-                Clear v1 Plan
-              </DropdownMenuItem>
+              {onEditV1Plan && (
+                <DropdownMenuItem
+                  onClick={() => onEditV1Plan(cardId)}
+                  disabled={isV1PlanPending}
+                  data-testid={`edit-v1-plan-${cardId}`}
+                >
+                  <Pencil className="mr-2 h-4 w-4" />
+                  Edit v1 Plan
+                </DropdownMenuItem>
+              )}
+              {onV1PlanAction && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    // A draft too: the owner may have written it by hand
+                    setPlanToClear(v1Plan)
+                    setIsAskingToClear(true)
+                  }}
+                  disabled={isV1PlanPending}
+                  data-testid={`clear-v1-plan-${cardId}`}
+                >
+                  <ListX className="mr-2 h-4 w-4" />
+                  Clear v1 Plan
+                </DropdownMenuItem>
+              )}
             </>
           )}
         </DropdownMenuContent>

@@ -80,8 +80,8 @@ interface RepoCardProps {
     shownPlan?: V1Plan,
   ) => void
   /**
-   * Callback when "Add v1 Plan" or "Edit v1 Plan" is pressed. Without it the
-   * card offers neither
+   * Callback when "Add v1 Plan" or "Edit v1 Plan" is pressed, on the card or
+   * in its menu. Without it the card offers neither
    */
   onEditV1Plan?: (id: RepoCardId) => void
 }
@@ -298,6 +298,7 @@ const RepoCardView = memo(function RepoCardView({
                 onRemove={onRemove}
                 v1Plan={v1Plan}
                 isV1PlanPending={isV1PlanPending}
+                onEditV1Plan={onEditV1Plan}
                 onV1PlanAction={onV1PlanAction && handleV1PlanAction}
                 open={menuOpen}
                 onOpenChange={handleMenuOpenChange}

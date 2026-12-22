@@ -14,7 +14,11 @@ import type { V1Plan, V1PlanEdit, V1StateChoice } from '@/lib/models/domain'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
 import { toV1StateChoice } from '@/lib/utils/to-v1-state-choice'
-import { V1_STEPS_MAX, v1PlanEditSchema } from '@/lib/validations/project-info'
+import {
+  V1_STATE_CHOICES,
+  V1_STEPS_MAX,
+  v1PlanEditSchema,
+} from '@/lib/validations/project-info'
 
 /** The inputs of the dialog, as typed and chosen. */
 export interface V1PlanFields {
@@ -56,6 +60,8 @@ interface UseV1PlanFormReturn {
   editDefinition: (definition: string) => void
   editStep: (inputIndex: number, text: string) => void
   editProofUrl: (proofUrl: string) => void
+  /** Checks a radio button of the state, by its value. */
+  chooseState: (radioValue: string) => void
   /**
    * What the dialog holds, or `null` with the messages already on screen, so
    * the caller can move the focus to the first wrong input.
@@ -103,6 +109,11 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     setFields((previous) => ({ ...previous, proofUrl }))
   }
 
+  const chooseState = (radioValue: string): void => {
+    const state = V1_STATE_CHOICES.find((choice) => choice === radioValue)
+    if (state) setFields((previous) => ({ ...previous, state }))
+  }
+
   const readEdit = (): V1PlanEdit | null => {
     const checked = checkV1PlanFields(fields)
     // flushSync: the inputs are marked invalid once this returns
@@ -135,6 +146,7 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     editDefinition,
     editStep,
     editProofUrl,
+    chooseState,
     readEdit,
     sendEdit,
   }
@@ -197,7 +209,7 @@ function checkV1PlanFields(
       errors.definition ??= message
     } else if (field === 'proofUrl') {
       errors.proofUrl ??= message
-    } else {
+    } else if (field === 'steps') {
       // A message about the list (two steps share a text) names no step: it
       // goes under the first input that repeats an earlier one
       const wrongStep =

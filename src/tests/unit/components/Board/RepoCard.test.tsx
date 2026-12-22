@@ -719,7 +719,7 @@ describe('RepoCard', () => {
       },
     )
 
-    test('a plan that is done offers no way to add or edit it', () => {
+    test('a plan that is done has no button to add or edit it on the card', () => {
       // Act
       render(
         <RepoCard
