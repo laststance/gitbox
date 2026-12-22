@@ -762,6 +762,28 @@ describe('V1PlanDialog', () => {
     )
   })
 
+  test('names a plan an agent closed with a release while it was saved as v1 done here', async () => {
+    // Arrange: the agent was first, so the server refuses the save
+    const user = userEvent.setup()
+    const { showPlan } = renderDialog({
+      plan: READY,
+      onSave: async () => false,
+    })
+    await user.click(screen.getByRole('radio', { name: 'v1 done' }))
+    await user.click(saveButton())
+
+    // Act
+    showPlan({
+      ...DONE,
+      releaseUrl: 'https://github.com/laststance/gitbox/releases/tag/v1.0.0',
+    })
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'It is marked v1 done now. Save sets the state chosen below.',
+    )
+  })
+
   test('names an approval of the text this dialog sent, which is not its own save', async () => {
     // Arrange: a save of the unchanged draft without an answer
     const user = userEvent.setup()

@@ -12,8 +12,7 @@ import { flushSync } from 'react-dom'
 
 import type { V1Plan, V1PlanEdit, V1StateChoice } from '@/lib/models/domain'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
-import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
-import { toSavedV1Steps } from '@/lib/utils/to-saved-v1-steps'
+import { toSavedV1Plan } from '@/lib/utils/to-saved-v1-plan'
 import { toV1StateChoice } from '@/lib/utils/to-v1-state-choice'
 import {
   V1_STATE_CHOICES,
@@ -170,15 +169,18 @@ function toV1PlanFields(plan: V1Plan | null): V1PlanFields {
 }
 
 /**
- * Whether a plan is what a save of this dialog stored. The done flags count: a
- * step an agent ticked meanwhile is news, also when the text is the same.
+ * Whether a plan is what a save of this dialog stored. A step an agent ticked
+ * meanwhile and a release it closed the plan with are news, also when the text
+ * and the state are the same. The dates are the server's: they do not count.
  */
 function isStoredSave(plan: V1Plan, { edit, replacedPlan }: SentSave): boolean {
-  const savedSteps = toSavedV1Steps(replacedPlan, edit)
   return (
     toV1StateChoice(plan) === edit.state &&
-    isSameV1Text(plan, edit) &&
-    plan.steps.every((step, index) => step.done === savedSteps[index]?.done)
+    isSameV1Plan(plan, {
+      ...toSavedV1Plan(replacedPlan, edit),
+      approvedAt: plan.approvedAt,
+      doneAt: plan.doneAt,
+    })
   )
 }
 
