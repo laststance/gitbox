@@ -684,6 +684,28 @@ describe('a press on the card', () => {
     expect(database.memory?.v1_approved_at).toBe('2026-12-28T12:00:00.000Z')
   })
 
+  test('Approve keeps the steps that were done before the plan was edited', async () => {
+    // Arrange: an edit took the approval back and left the first step done
+    const edited = { ...APPROVED, v1_approved_at: null }
+    const { supabase, database } = createV1PlanDatabase({ memory: edited })
+
+    // Act
+    await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(edited),
+      { type: 'approve' },
+    )
+
+    // Assert
+    expect(database.memory?.v1_steps).toEqual([
+      { text: 'README.md shows the install command', done: true },
+      { text: 'pnpm test passes', done: false },
+    ])
+    expect(database.memory?.v1_approved_at).toBe('2026-12-28T12:00:00.000Z')
+  })
+
   test('a tick marks one step, and an untick opens it again', async () => {
     // Arrange
     const { supabase, database } = createV1PlanDatabase({ memory: APPROVED })

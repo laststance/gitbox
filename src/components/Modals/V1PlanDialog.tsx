@@ -67,6 +67,8 @@ interface V1PlanDialogProps {
    * card off the board while the dialog is open
    */
   repository: string
+  /** `false` once a fetch took the card off the board: Save may be refused */
+  isCardOnBoard: boolean
   /** The plan of the card as the board has it now, `null` without one */
   plan: V1Plan | null
   /** A save is on its way: every control waits, and the dialog stays open */
@@ -88,6 +90,7 @@ interface V1PlanDialogProps {
  *   <V1PlanDialog
  *     cardId={cardId}
  *     repository="laststance/gitbox"
+ *     isCardOnBoard
  *     plan={v1Plans[cardId] ?? null}
  *     isPending={pendingV1PlanCardIds.has(cardId)}
  *     onSave={(draft) => saveV1Draft(cardId, draft)}
@@ -98,6 +101,7 @@ interface V1PlanDialogProps {
 export const V1PlanDialog = memo(function V1PlanDialog({
   cardId,
   repository: repositoryAtOpening,
+  isCardOnBoard,
   plan,
   isPending,
   onSave,
@@ -116,7 +120,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
     readDraft,
     sendDraft,
   } = useV1PlanForm(plan)
-  const { handleCloseAutoFocus } = useCardDialogFocusReturn(cardId)
+  const { rememberCardMayLeave, handleCloseAutoFocus } =
+    useCardDialogFocusReturn(cardId)
   const formRef = useRef<HTMLFormElement>(null)
 
   /** Stops Escape and a press outside while closing would lose something. */
@@ -138,11 +143,26 @@ export const V1PlanDialog = memo(function V1PlanDialog({
       return
     }
 
+    // A refused save has the board fetched, which can take the card away
+    rememberCardMayLeave()
     // A save that failed leaves the dialog open with the text in it
     if (await sendDraft(draft, onSave)) onClose()
   }
 
   const definitionLength = fields.definition.length
+  const planToReplace = hasPlanChanged ? plan : openedPlan
+  // What happened to the card or its plan since the dialog opened
+  const news = !isCardOnBoard
+    ? [
+        'The card left this board while this dialog was open.',
+        'If Save is refused, copy your text and edit the plan on the board the card is on now.',
+      ]
+    : hasPlanChanged
+      ? [
+          'The v1 plan changed while this dialog was open. Save replaces it.',
+          ...describeNewPlan(openedPlan, plan),
+        ]
+      : []
 
   return (
     <Dialog
@@ -164,7 +184,7 @@ export const V1PlanDialog = memo(function V1PlanDialog({
           <DialogDescription>
             The v1 plan of{' '}
             <span className="text-foreground font-medium">{repository}</span>{' '}
-            {openedPlan?.approvedAt
+            {planToReplace?.approvedAt
               ? 'is approved. A change turns it back into a draft, and you approve it again.'
               : 'is saved as a draft. An agent works on it only after you approve it.'}
           </DialogDescription>
@@ -174,21 +194,11 @@ export const V1PlanDialog = memo(function V1PlanDialog({
             sr-only while it is empty: it takes no room in the dialog */}
         <div
           role="status"
-          className={hasPlanChanged ? 'text-warning text-sm' : 'sr-only'}
+          className={news.length > 0 ? 'text-warning text-sm' : 'sr-only'}
         >
-          {hasPlanChanged && (
-            <>
-              <p>
-                The v1 plan changed while this dialog was open. Save replaces
-                it.
-              </p>
-              <p>
-                {plan
-                  ? `Its v1 definition now says: “${plan.definition}”`
-                  : 'It was cleared.'}
-              </p>
-            </>
-          )}
+          {news.map((sentence) => (
+            <p key={sentence}>{sentence}</p>
+          ))}
         </div>
 
         <form
@@ -313,4 +323,50 @@ export const V1PlanDialog = memo(function V1PlanDialog({
 /** The ids of the texts that are read with an input; a missing one is left out. */
 function toDescribedBy(...ids: (string | false | undefined)[]): string {
   return ids.filter(Boolean).join(' ')
+}
+
+/**
+ * What is new about a plan that changed while the dialog was open, so the
+ * owner knows what Save replaces. The dialog shows the text it opened with,
+ * which says nothing of an agent's rewrite, an approval or a done date.
+ *
+ * @param openedPlan - The plan the dialog opened with, `null` without one.
+ * @param plan - The plan the card has now, `null` when it was cleared.
+ * @returns One sentence for each part that differs.
+ * @example
+ * describeNewPlan(draft, { ...draft, approvedAt: '2026-12-26T09:00:00+00:00' })
+ * // => ['It is approved now. A change takes the approval back.']
+ */
+function describeNewPlan(
+  openedPlan: V1Plan | null,
+  plan: V1Plan | null,
+): string[] {
+  if (!plan) return ['It was cleared.']
+
+  const sentences: string[] = []
+  if (plan.definition !== openedPlan?.definition) {
+    sentences.push(`Its v1 definition now says: “${plan.definition}”`)
+  }
+  const steps = listSteps(plan)
+  if (steps !== listSteps(openedPlan)) {
+    sentences.push(steps ? `Its steps now: ${steps}` : 'It has no steps now.')
+  }
+  if (plan.proofUrl !== (openedPlan?.proofUrl ?? null)) {
+    sentences.push('Its proof link is another one now.')
+  }
+  if (plan.doneAt !== null && !openedPlan?.doneAt) {
+    sentences.push(
+      'It is marked v1 done now. A change takes its approval, its done date and its release link away.',
+    )
+  } else if (plan.approvedAt !== null && !openedPlan?.approvedAt) {
+    sentences.push('It is approved now. A change takes the approval back.')
+  }
+  return sentences
+}
+
+/** The steps of a plan in one line, `''` without any. */
+function listSteps(plan: V1Plan | null): string {
+  return (plan?.steps ?? [])
+    .map(({ text, done }) => `“${text}”${done ? ' (done)' : ''}`)
+    .join(', ')
 }

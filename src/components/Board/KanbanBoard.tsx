@@ -169,6 +169,10 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     const closeV1PlanDialog = useCallback(() => {
       setV1PlanDialogCardId(null)
     }, [])
+    // Gone when a fetch took the card off this board while the dialog was open
+    const v1PlanDialogCard = cards.find(
+      (card) => card.id === v1PlanDialogCardId,
+    )
 
     // Undo hook: history stacks + Z-key shortcut (self-contained)
     const { pushCardHistory, pushColumnHistory } = useKanbanUndo({
@@ -288,10 +292,8 @@ export const KanbanBoard = memo<KanbanBoardProps>(
             <V1PlanDialog
               key={v1PlanDialogCardId}
               cardId={v1PlanDialogCardId}
-              repository={
-                cards.find((card) => card.id === v1PlanDialogCardId)?.title ??
-                ''
-              }
+              repository={v1PlanDialogCard?.title ?? ''}
+              isCardOnBoard={v1PlanDialogCard !== undefined}
               plan={v1Plans[v1PlanDialogCardId] ?? null}
               isPending={pendingV1PlanCardIds.has(v1PlanDialogCardId)}
               onSave={async (draft) => saveV1Draft(v1PlanDialogCardId, draft)}

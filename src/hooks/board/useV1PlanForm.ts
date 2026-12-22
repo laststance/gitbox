@@ -12,6 +12,7 @@ import { flushSync } from 'react-dom'
 
 import type { V1Draft, V1Plan } from '@/lib/models/domain'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
+import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
 import { V1_STEPS_MAX, v1DraftSchema } from '@/lib/validations/project-info'
 
 /** The inputs of the dialog, as typed. */
@@ -36,12 +37,17 @@ interface UseV1PlanFormReturn {
   /** The plan the dialog opened with; the inputs started from it. */
   openedPlan: V1Plan | null
   fields: V1PlanFields
+  /**
+   * What the last Save found wrong and still is. A message goes when its input
+   * is right again, and none comes before the next Save.
+   */
   errors: V1PlanFieldErrors
   /** The inputs differ from what the dialog opened with. */
   hasUnsavedText: boolean
   /**
    * The plan on the card is another one than the dialog opened with, and not
-   * because of a save of this dialog that is still on its way.
+   * the draft this dialog sent. That one can arrive while the dialog is still
+   * open: a save without an answer in time may be stored all the same.
    */
   hasPlanChanged: boolean
   editDefinition: (definition: string) => void
@@ -74,14 +80,11 @@ interface UseV1PlanFormReturn {
 export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
   const [openedPlan] = useState(plan)
   const [fields, setFields] = useState(() => toV1PlanFields(plan))
-  const [errors, setErrors] = useState(NO_ERRORS)
-  // From Save until a failure: the plan on the card changes because of this
-  // save then, just before the dialog closes
-  const [isSaveSent, setIsSaveSent] = useState(false)
+  const [errorsAtSave, setErrorsAtSave] = useState(NO_ERRORS)
+  const [sentDraft, setSentDraft] = useState<V1Draft | null>(null)
 
   const editDefinition = (definition: string): void => {
     setFields((previous) => ({ ...previous, definition }))
-    setErrors((previous) => ({ ...previous, definition: undefined }))
   }
 
   const editStep = (inputIndex: number, text: string): void => {
@@ -91,19 +94,18 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
         index === inputIndex ? text : step,
       ),
     }))
-    // Another step can end a repeat, and any step ends the need for a proof
-    setErrors((previous) => ({ ...previous, steps: [], proofUrl: undefined }))
   }
 
   const editProofUrl = (proofUrl: string): void => {
     setFields((previous) => ({ ...previous, proofUrl }))
-    setErrors((previous) => ({ ...previous, proofUrl: undefined }))
   }
 
   const readDraft = (): V1Draft | null => {
     const checked = checkV1PlanFields(fields)
     // flushSync: the inputs are marked invalid once this returns
-    flushSync(() => setErrors('errors' in checked ? checked.errors : NO_ERRORS))
+    flushSync(() =>
+      setErrorsAtSave('errors' in checked ? checked.errors : NO_ERRORS),
+    )
     return 'draft' in checked ? checked.draft : null
   }
 
@@ -111,18 +113,22 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     draft: V1Draft,
     save: (draft: V1Draft) => Promise<boolean>,
   ): Promise<boolean> => {
-    setIsSaveSent(true)
-    const isStored = await save(draft)
-    if (!isStored) setIsSaveSent(false)
-    return isStored
+    setSentDraft(draft)
+    return save(draft)
   }
+
+  const isOwnDraft =
+    plan !== null &&
+    sentDraft !== null &&
+    plan.approvedAt === null &&
+    isSameV1Text(plan, sentDraft)
 
   return {
     openedPlan,
     fields,
-    errors,
+    errors: keepStandingErrors(errorsAtSave, fields),
     hasUnsavedText: !isSameFields(fields, toV1PlanFields(openedPlan)),
-    hasPlanChanged: !isSaveSent && !isSameV1Plan(openedPlan, plan),
+    hasPlanChanged: !isOwnDraft && !isSameV1Plan(openedPlan, plan),
     editDefinition,
     editStep,
     editProofUrl,
@@ -199,4 +205,32 @@ function checkV1PlanFields(
     }
   }
   return { errors }
+}
+
+/**
+ * The messages of the last Save that are still true of the inputs. Another
+ * input can settle one: a changed step ends a repeat, and any step ends the
+ * need for a proof link.
+ */
+function keepStandingErrors(
+  errorsAtSave: V1PlanFieldErrors,
+  fields: V1PlanFields,
+): V1PlanFieldErrors {
+  // Before the first failed Save there is nothing to keep
+  if (errorsAtSave === NO_ERRORS) return NO_ERRORS
+  const checked = checkV1PlanFields(fields)
+  if ('draft' in checked) return NO_ERRORS
+  const { errors } = checked
+  const ifStanding = (
+    messageAtSave: string | undefined,
+    message: string | undefined,
+  ): string | undefined => (message === messageAtSave ? message : undefined)
+
+  return {
+    definition: ifStanding(errorsAtSave.definition, errors.definition),
+    steps: errorsAtSave.steps.map((messageAtSave, inputIndex) =>
+      ifStanding(messageAtSave, errors.steps[inputIndex]),
+    ),
+    proofUrl: ifStanding(errorsAtSave.proofUrl, errors.proofUrl),
+  }
 }

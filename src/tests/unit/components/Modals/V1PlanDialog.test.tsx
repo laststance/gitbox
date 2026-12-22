@@ -35,6 +35,7 @@ const APPROVED: V1Plan = { ...DRAFT, approvedAt: '2026-12-26T09:00:00+00:00' }
 interface DialogSettings {
   plan?: V1Plan | null
   isPending?: boolean
+  isCardOnBoard?: boolean
   onSave?: (draft: V1Draft) => Promise<boolean>
 }
 
@@ -42,27 +43,29 @@ interface DialogSettings {
 function renderDialog({
   plan = null,
   isPending = false,
+  isCardOnBoard = true,
   onSave = async () => true,
 }: DialogSettings = {}) {
   const save = vi.fn(onSave)
   const onClose = vi.fn()
-  const dialog = (currentPlan: V1Plan | null, isSaving: boolean) => (
+  const dialog = (currentPlan: V1Plan | null) => (
     <V1PlanDialog
       cardId={toRepoCardId('card-1')}
       repository="laststance/gitbox"
+      isCardOnBoard={isCardOnBoard}
       plan={currentPlan}
-      isPending={isSaving}
+      isPending={isPending}
       onSave={save}
       onClose={onClose}
     />
   )
-  const view = render(dialog(plan, isPending))
+  const view = render(dialog(plan))
   return {
     save,
     onClose,
-    /** The board has another plan, or a save has started or ended. */
-    showPlan: (currentPlan: V1Plan | null, isSaving = false): void =>
-      view.rerender(dialog(currentPlan, isSaving)),
+    /** The board has another plan. */
+    showPlan: (currentPlan: V1Plan | null): void =>
+      view.rerender(dialog(currentPlan)),
   }
 }
 
@@ -216,6 +219,75 @@ describe('V1PlanDialog', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  test('a message stays while its own input is wrong, whatever else is edited', async () => {
+    // Arrange: the first step is too long and the proof link is no https
+    const user = userEvent.setup()
+    renderDialog({ plan: { ...DRAFT, steps: [] } })
+    await user.click(stepInput(1))
+    await user.paste('a'.repeat(121))
+    await user.type(proofInput(), 'http://github.com/laststance/gitbox')
+    await user.click(saveButton())
+
+    // Act
+    await user.type(stepInput(2), 'pnpm test passes')
+
+    // Assert
+    expect(stepInput(1)).toHaveAccessibleDescription(
+      /A step must be 120 characters or less/,
+    )
+    expect(proofInput()).toHaveAccessibleDescription(
+      /The link must be an https:\/\/ address/,
+    )
+
+    // One character less is short enough
+    await user.type(stepInput(1), '{Backspace}')
+    expect(stepInput(1)).toHaveAttribute('aria-invalid', 'false')
+    expect(proofInput()).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('typing a step takes the message about the missing proof link away', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    renderDialog()
+    await user.click(saveButton())
+    expect(proofInput()).toHaveAttribute('aria-invalid', 'true')
+
+    // Act
+    await user.type(stepInput(1), 'README.md exists')
+
+    // Assert: the definition is still empty
+    expect(proofInput()).toHaveAttribute('aria-invalid', 'false')
+    expect(definitionInput()).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  test('changing the first of two equal steps takes the message off the second', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    renderDialog({ plan: DRAFT })
+    await user.type(stepInput(3), 'README.md exists')
+    await user.click(saveButton())
+    expect(stepInput(3)).toHaveAttribute('aria-invalid', 'true')
+
+    // Act
+    await user.type(stepInput(1), ' in English')
+
+    // Assert
+    expect(stepInput(3)).toHaveAttribute('aria-invalid', 'false')
+  })
+
+  test('typing names nothing wrong before Save was pressed', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    renderDialog()
+
+    // Act
+    await user.type(proofInput(), 'http')
+
+    // Assert
+    expect(proofInput()).toHaveAttribute('aria-invalid', 'false')
+    expect(definitionInput()).toHaveAttribute('aria-invalid', 'false')
+  })
+
   test('counts the characters of the v1 definition and cuts nothing off', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -355,31 +427,112 @@ describe('V1PlanDialog', () => {
     )
   })
 
-  test('does not call its own save a change made meanwhile', async () => {
-    // Arrange: the answer is held, as the board shows the stored plan before
-    // the dialog closes
+  test.each([
+    {
+      change: 'an agent wrote other steps',
+      opened: DRAFT,
+      now: {
+        ...DRAFT,
+        steps: [
+          { text: 'README.md exists', done: true },
+          { text: 'docs/sorting.md exists', done: false },
+        ],
+      },
+      sentence:
+        'Its steps now: “README.md exists” (done), “docs/sorting.md exists”',
+    },
+    {
+      change: 'the steps are gone and a proof link is there',
+      opened: DRAFT,
+      now: {
+        ...DRAFT,
+        steps: [],
+        proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+      },
+      sentence: 'It has no steps now.Its proof link is another one now.',
+    },
+    {
+      change: 'the draft was approved in another tab',
+      opened: DRAFT,
+      now: APPROVED,
+      sentence: 'It is approved now. A change takes the approval back.',
+    },
+    {
+      change: 'an agent marked the repository v1 done',
+      opened: APPROVED,
+      now: {
+        ...APPROVED,
+        doneAt: '2026-12-28T09:00:00+00:00',
+        releaseUrl: 'https://github.com/laststance/gitbox/releases/tag/1',
+      },
+      sentence:
+        'It is marked v1 done now. A change takes its approval, its done date and its release link away.',
+    },
+  ])('says what Save would replace: $change', ({ opened, now, sentence }) => {
+    // Arrange
+    const { showPlan } = renderDialog({ plan: opened })
+
+    // Act
+    showPlan(now)
+
+    // Assert: the definition is the same, so it is not repeated as news
+    expect(screen.getByRole('status').textContent).toBe(
+      `The v1 plan changed while this dialog was open. Save replaces it.${sentence}`,
+    )
+  })
+
+  test('a draft approved while the dialog is open is described as approved', () => {
+    // Arrange
+    const { showPlan } = renderDialog({ plan: DRAFT })
+
+    // Act
+    showPlan(APPROVED)
+
+    // Assert
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'The v1 plan of laststance/gitbox is approved. A change turns it back into a draft, and you approve it again.',
+    )
+  })
+
+  test('does not call its own late save a change made by someone else', async () => {
+    // Arrange: no answer came in time, so the dialog stays open
     const user = userEvent.setup()
-    let answer = (_isStored: boolean): void => undefined
     const { showPlan } = renderDialog({
-      plan: DRAFT,
-      onSave: async () =>
-        new Promise<boolean>((resolve) => {
-          answer = resolve
-        }),
+      plan: APPROVED,
+      onSave: async () => false,
     })
     await user.type(stepInput(3), 'docs/sharing.md exists')
     await user.click(saveButton())
 
-    // Act
-    showPlan({ ...DRAFT, definition: 'A user can sort projects.' })
+    // Act: the save was stored all the same, and a fetch brings it
+    const ownDraft: V1Plan = {
+      ...DRAFT,
+      steps: [
+        { text: 'README.md exists', done: true },
+        { text: 'pnpm test passes', done: false },
+        { text: 'docs/sharing.md exists', done: false },
+      ],
+    }
+    showPlan(ownDraft)
 
     // Assert
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
-    // Once the save has failed, the other plan is news
-    await act(async () => answer(false))
+    // An agent's rewrite of that draft is news
+    showPlan({ ...ownDraft, definition: 'A user can sort projects.' })
     expect(screen.getByRole('status')).toHaveTextContent(
       'The v1 plan changed while this dialog was open.',
+    )
+  })
+
+  test('says that Save may be refused once the card has left the board', () => {
+    // Act: with the card its plan is gone from the board too
+    const { showPlan } = renderDialog({ plan: DRAFT, isCardOnBoard: false })
+    showPlan(null)
+
+    // Assert
+    expect(screen.getByRole('status').textContent).toBe(
+      'The card left this board while this dialog was open.If Save is refused, copy your text and edit the plan on the board the card is on now.',
     )
   })
 
@@ -394,6 +547,7 @@ describe('V1PlanDialog', () => {
             <V1PlanDialog
               cardId={toRepoCardId('card-1')}
               repository="laststance/gitbox"
+              isCardOnBoard
               plan={null}
               isPending={false}
               onSave={async () => true}
@@ -413,6 +567,47 @@ describe('V1PlanDialog', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(document.activeElement).toBe(
       document.querySelector('[data-repo-card-id="card-1"]'),
+    )
+  })
+
+  test('gives the next card the focus when a refused save took its card off the board', async () => {
+    // Arrange: the save is refused, and the fetch after it brings a board
+    // without the card
+    const user = userEvent.setup()
+    const Board = memo(function Board() {
+      const [isOpen, setIsOpen] = useState(true)
+      const [isCardOnBoard, setIsCardOnBoard] = useState(true)
+      return (
+        <div data-status-column-id="column-1">
+          {isCardOnBoard && <div tabIndex={0} data-repo-card-id="card-1" />}
+          <div tabIndex={0} data-repo-card-id="card-2" />
+          {isOpen && (
+            <V1PlanDialog
+              cardId={toRepoCardId('card-1')}
+              repository="laststance/gitbox"
+              isCardOnBoard={isCardOnBoard}
+              plan={DRAFT}
+              isPending={false}
+              onSave={async () => {
+                setIsCardOnBoard(false)
+                return false
+              }}
+              onClose={() => setIsOpen(false)}
+            />
+          )}
+        </div>
+      )
+    })
+    render(<Board />)
+    await user.click(saveButton())
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    // Assert
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-repo-card-id="card-2"]'),
     )
   })
 })

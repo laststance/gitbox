@@ -31,6 +31,7 @@ const meta = {
   args: {
     cardId: toRepoCardId('card-1'),
     repository: 'laststance/md2pdf-cli',
+    isCardOnBoard: true,
     plan: null,
     isPending: false,
     onSave: fn(async () => true),

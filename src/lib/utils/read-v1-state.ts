@@ -6,7 +6,7 @@ import { countV1StepsLeft } from './count-v1-steps-left'
  * How far a repository is on the way to v1.
  *
  * - `none`: it has no v1 plan
- * - `draft`: an agent wrote a plan and the owner has not approved it
+ * - `draft`: a plan is written and the owner has not approved it
  * - `approved`: at least one step is left
  * - `ready`: approved and nothing is left, so it can be released
  * - `done`: marked v1 done

@@ -36,6 +36,7 @@ import type { V1Draft, V1Plan, V1PlanAction } from '@/lib/models/domain'
 import type { Database, TablesInsert } from '@/lib/supabase/types'
 import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
+import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
 import { readV1State } from '@/lib/utils/read-v1-state'
 import {
   drawnV1PlanSchema,
@@ -341,7 +342,7 @@ function toDrawnChangeResult(change: V1PlanChange): V1Plan | null {
 /** What the owner's text makes of the plan the card drew. */
 function rewritePlan(plan: V1Plan | null, draft: V1Draft): V1PlanVerdict {
   // Nothing was retyped: the plan stays as it is, its approval included
-  if (plan && hasSameText(plan, draft)) return { next: plan }
+  if (plan && isSameV1Text(plan, draft)) return { next: plan }
   const doneByText = new Map(
     plan?.steps.map((step) => [step.text, step.done]) ?? [],
   )
@@ -358,16 +359,6 @@ function rewritePlan(plan: V1Plan | null, draft: V1Draft): V1PlanVerdict {
       doneAt: null,
     },
   }
-}
-
-/** Whether a plan says what was typed: definition, steps in order, proof. */
-function hasSameText(plan: V1Plan, draft: V1Draft): boolean {
-  return (
-    plan.definition === draft.definition &&
-    plan.proofUrl === draft.proofUrl &&
-    plan.steps.length === draft.steps.length &&
-    plan.steps.every((step, index) => step.text === draft.steps[index])
-  )
 }
 
 /** What a press on the card makes of the plan the card drew. */
