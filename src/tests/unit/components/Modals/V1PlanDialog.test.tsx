@@ -245,6 +245,23 @@ describe('V1PlanDialog', () => {
     expect(proofInput()).toHaveAttribute('aria-invalid', 'true')
   })
 
+  test('an input stays marked while it is wrong for another reason', async () => {
+    // Arrange: without a step, a link that is not https
+    const user = userEvent.setup()
+    renderDialog({ plan: { ...DRAFT, steps: [] } })
+    await user.type(proofInput(), 'http://github.com/laststance/gitbox')
+    await user.click(saveButton())
+
+    // Act: now there is no link at all
+    await user.clear(proofInput())
+
+    // Assert
+    expect(proofInput()).toHaveAttribute('aria-invalid', 'true')
+    expect(proofInput()).toHaveAccessibleDescription(
+      /Without a step left, add the link to the CI run that shows it works/,
+    )
+  })
+
   test('typing a step takes the message about the missing proof link away', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -525,6 +542,24 @@ describe('V1PlanDialog', () => {
     )
   })
 
+  test('names an approval of the text this dialog sent, which is not its own save', async () => {
+    // Arrange: a save of the unchanged draft without an answer
+    const user = userEvent.setup()
+    const { showPlan } = renderDialog({
+      plan: DRAFT,
+      onSave: async () => false,
+    })
+    await user.click(saveButton())
+
+    // Act: approved in another tab
+    showPlan(APPROVED)
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'It is approved now. A change takes the approval back.',
+    )
+  })
+
   test('says that Save may be refused once the card has left the board', () => {
     // Act: with the card its plan is gone from the board too
     const { showPlan } = renderDialog({ plan: DRAFT, isCardOnBoard: false })
@@ -532,7 +567,18 @@ describe('V1PlanDialog', () => {
 
     // Assert
     expect(screen.getByRole('status').textContent).toBe(
-      'The card left this board while this dialog was open.If Save is refused, copy your text and edit the plan on the board the card is on now.',
+      'The card left this board while this dialog was open.Save may be refused. Copy your text before you close the dialog.',
+    )
+  })
+
+  test('an approved plan is still called approved once its card has left the board', () => {
+    // Act
+    const { showPlan } = renderDialog({ plan: APPROVED, isCardOnBoard: false })
+    showPlan(null)
+
+    // Assert
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'The v1 plan of laststance/gitbox is approved. A change turns it back into a draft, and you approve it again.',
     )
   })
 

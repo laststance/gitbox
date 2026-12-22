@@ -150,12 +150,13 @@ export const V1PlanDialog = memo(function V1PlanDialog({
   }
 
   const definitionLength = fields.definition.length
-  const planToReplace = hasPlanChanged ? plan : openedPlan
+  // A card that left took its plan off the board: that plan is not cleared
+  const planToReplace = isCardOnBoard && hasPlanChanged ? plan : openedPlan
   // What happened to the card or its plan since the dialog opened
   const news = !isCardOnBoard
     ? [
         'The card left this board while this dialog was open.',
-        'If Save is refused, copy your text and edit the plan on the board the card is on now.',
+        'Save may be refused. Copy your text before you close the dialog.',
       ]
     : hasPlanChanged
       ? [

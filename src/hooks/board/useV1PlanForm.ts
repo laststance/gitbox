@@ -38,8 +38,8 @@ interface UseV1PlanFormReturn {
   openedPlan: V1Plan | null
   fields: V1PlanFields
   /**
-   * What the last Save found wrong and still is. A message goes when its input
-   * is right again, and none comes before the next Save.
+   * What is wrong now with the inputs the last Save found wrong. An input that
+   * was right then is not named before the next Save.
    */
   errors: V1PlanFieldErrors
   /** The inputs differ from what the dialog opened with. */
@@ -126,7 +126,7 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
   return {
     openedPlan,
     fields,
-    errors: keepStandingErrors(errorsAtSave, fields),
+    errors: recheckWrongInputs(errorsAtSave, fields),
     hasUnsavedText: !isSameFields(fields, toV1PlanFields(openedPlan)),
     hasPlanChanged: !isOwnDraft && !isSameV1Plan(openedPlan, plan),
     editDefinition,
@@ -208,29 +208,25 @@ function checkV1PlanFields(
 }
 
 /**
- * The messages of the last Save that are still true of the inputs. Another
- * input can settle one: a changed step ends a repeat, and any step ends the
- * need for a proof link.
+ * Checks the inputs that were wrong at the last Save again, as they are now:
+ * each keeps a message until it is right. Another input can settle one: a
+ * changed step ends a repeat, and any step ends the need for a proof link.
  */
-function keepStandingErrors(
+function recheckWrongInputs(
   errorsAtSave: V1PlanFieldErrors,
   fields: V1PlanFields,
 ): V1PlanFieldErrors {
-  // Before the first failed Save there is nothing to keep
+  // Before the first failed Save no input is named
   if (errorsAtSave === NO_ERRORS) return NO_ERRORS
   const checked = checkV1PlanFields(fields)
   if ('draft' in checked) return NO_ERRORS
   const { errors } = checked
-  const ifStanding = (
-    messageAtSave: string | undefined,
-    message: string | undefined,
-  ): string | undefined => (message === messageAtSave ? message : undefined)
 
   return {
-    definition: ifStanding(errorsAtSave.definition, errors.definition),
-    steps: errorsAtSave.steps.map((messageAtSave, inputIndex) =>
-      ifStanding(messageAtSave, errors.steps[inputIndex]),
+    definition: errorsAtSave.definition && errors.definition,
+    steps: errorsAtSave.steps.map(
+      (messageAtSave, inputIndex) => messageAtSave && errors.steps[inputIndex],
     ),
-    proofUrl: ifStanding(errorsAtSave.proofUrl, errors.proofUrl),
+    proofUrl: errorsAtSave.proofUrl && errors.proofUrl,
   }
 }
