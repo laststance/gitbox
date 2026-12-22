@@ -67,6 +67,8 @@ interface StatusColumnProps {
     action: V1PlanAction,
     shownPlan?: V1Plan,
   ) => void
+  /** Callback when the v1 plan of a card is to be added or edited */
+  onEditV1Plan?: (cardId: RepoCardId) => void
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void
@@ -107,6 +109,7 @@ export const StatusColumn = memo<StatusColumnProps>(
     v1Plans,
     pendingV1PlanCardIds,
     onV1PlanAction,
+    onEditV1Plan,
     onEditStatus,
     onDeleteStatus,
     onAddCard,
@@ -216,6 +219,7 @@ export const StatusColumn = memo<StatusColumnProps>(
                   v1Plan: v1Plans?.[card.id],
                   isV1PlanPending: pendingV1PlanCardIds?.has(card.id),
                   onV1PlanAction,
+                  onEditV1Plan,
                 }
                 // No enter animation here: it reads reduced motion, which the
                 // server and the browser can disagree on

@@ -1,12 +1,13 @@
 'use client'
 
-import { Check } from 'lucide-react'
+import { Check, Pencil } from 'lucide-react'
 import { memo, type ReactNode } from 'react'
 
 import { LocalDate } from '@/components/LocalDate'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
+import { ICON_TRIGGER_CLASS } from '@/lib/constants/touch-target'
 import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import { cn } from '@/lib/utils'
 import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
@@ -21,28 +22,34 @@ interface V1BlockProps {
   isPending?: boolean
   /** Called with what was pressed */
   onAction: (action: V1PlanAction) => void
+  /** Opens the dialog that edits the plan. Left out, there is no button */
+  onEdit?: () => void
 }
 
 /**
  * What is left until a repository is v1, on its card.
  *
- * - Draft: the plan an agent wrote, with the button Approve and no tick boxes
+ * - Draft: the plan as it was written, with the button Approve and no tick
+ *   boxes. A step done before an edit is struck through
  * - Approved: the steps with tick boxes, and how many are left
  * - Ready: every step ticked, and the button Mark v1 Done
  * - Done: one line with the day and a link to the closing release
+ *
+ * A plan that is not done has a pencil button, "Edit v1 Plan".
  *
  * Rendered by {@link RepoCard} between the description and the comment, only
  * for a repository that has a plan. The card is draggable: a press on a
  * control never lifts it, because {@link mayStartDrag} knows buttons and links.
  *
  * @example
- * <V1Block repository={card.title} plan={v1Plan} onAction={handleAction} />
+ * <V1Block repository={card.title} plan={v1Plan} onAction={handleAction} onEdit={openDialog} />
  */
 export const V1Block = memo(function V1Block({
   repository,
   plan,
   isPending = false,
   onAction,
+  onEdit,
 }: V1BlockProps) {
   const state = readV1State(plan)
   const groupProps = {
@@ -98,6 +105,19 @@ export const V1Block = memo(function V1Block({
         </p>
         <div className="flex items-center gap-2">
           {plan.proofUrl && <PlanLink href={plan.proofUrl}>Proof</PlanLink>}
+          {/* gap-2 keeps the 44px a finger gets off Proof and Approve */}
+          {onEdit && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`hover:bg-accent ${ICON_TRIGGER_CLASS}`}
+              aria-label="Edit v1 Plan"
+              disabled={isPending}
+              onClick={onEdit}
+            >
+              <Pencil className="h-4 w-4" aria-hidden />
+            </Button>
+          )}
           {isDraft && (
             <Button
               variant="outline"
@@ -122,7 +142,14 @@ export const V1Block = memo(function V1Block({
       ) : isDraft ? (
         <ul className="list-disc space-y-1 pl-4">
           {plan.steps.map((step) => (
-            <li key={step.text} className="wrap-anywhere">
+            // Done already: a step an edit kept from an approved plan
+            <li
+              key={step.text}
+              className={cn(
+                'wrap-anywhere',
+                step.done && 'text-muted-foreground line-through',
+              )}
+            >
               {step.text}
             </li>
           ))}

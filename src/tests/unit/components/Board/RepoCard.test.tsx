@@ -655,6 +655,138 @@ describe('RepoCard', () => {
       )
     })
 
+    test.each([{ v1Plan: null }, { v1Plan: undefined }])(
+      'a card without a v1 plan offers Add v1 Plan, which opens the dialog for it',
+      async ({ v1Plan }) => {
+        // Arrange
+        const user = userEvent.setup()
+        const onEditV1Plan = vi.fn()
+        render(
+          <RepoCard
+            card={defaultCard}
+            v1Plan={v1Plan}
+            onEditV1Plan={onEditV1Plan}
+          />,
+        )
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Add v1 Plan' }))
+
+        // Assert
+        expect(onEditV1Plan).toHaveBeenCalledExactlyOnceWith('card-1')
+        expect(
+          screen.queryByRole('button', { name: 'Edit v1 Plan' }),
+        ).not.toBeInTheDocument()
+      },
+    )
+
+    test.each([
+      { state: 'a draft', plan: draft },
+      {
+        state: 'approved',
+        plan: { ...draft, approvedAt: '2026-12-26T09:00:00+00:00' },
+      },
+      {
+        state: 'ready',
+        plan: {
+          ...draft,
+          steps: [{ text: 'README.md exists', done: true }],
+          approvedAt: '2026-12-26T09:00:00+00:00',
+        },
+      },
+    ])(
+      'a plan that is $state offers Edit v1 Plan and no Add v1 Plan',
+      async ({ plan }) => {
+        // Arrange
+        const user = userEvent.setup()
+        const onEditV1Plan = vi.fn()
+        render(
+          <RepoCard
+            card={defaultCard}
+            v1Plan={plan}
+            onEditV1Plan={onEditV1Plan}
+          />,
+        )
+
+        // Act
+        await user.click(screen.getByRole('button', { name: 'Edit v1 Plan' }))
+
+        // Assert
+        expect(onEditV1Plan).toHaveBeenCalledExactlyOnceWith('card-1')
+        expect(
+          screen.queryByRole('button', { name: 'Add v1 Plan' }),
+        ).not.toBeInTheDocument()
+      },
+    )
+
+    test('a plan that is done offers no way to add or edit it', () => {
+      // Act
+      render(
+        <RepoCard
+          card={defaultCard}
+          v1Plan={{
+            ...draft,
+            steps: [],
+            proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+            approvedAt: '2026-12-26T09:00:00+00:00',
+            doneAt: '2026-12-28T09:00:00+00:00',
+          }}
+          onEditV1Plan={vi.fn()}
+        />,
+      )
+
+      // Assert
+      expect(screen.getByTestId('v1-block')).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: /v1 Plan$/ }),
+      ).not.toBeInTheDocument()
+    })
+
+    test('Edit v1 Plan waits while a change of the plan is on its way', () => {
+      // Act
+      render(
+        <RepoCard
+          card={defaultCard}
+          v1Plan={draft}
+          isV1PlanPending
+          onEditV1Plan={vi.fn()}
+        />,
+      )
+
+      // Assert
+      expect(
+        screen.getByRole('button', { name: 'Edit v1 Plan' }),
+      ).toBeDisabled()
+    })
+
+    test.each([
+      { button: 'Add v1 Plan', plan: null },
+      { button: 'Edit v1 Plan', plan: draft },
+    ])(
+      'Enter on $button opens the dialog and not the note of the card',
+      async ({ button, plan }) => {
+        // Arrange
+        const user = userEvent.setup()
+        const onEditV1Plan = vi.fn()
+        render(
+          <RepoCard
+            card={defaultCard}
+            v1Plan={plan}
+            onNote={mockOnNote}
+            onEditV1Plan={onEditV1Plan}
+          />,
+        )
+
+        // Act
+        screen.getByRole('button', { name: button }).focus()
+        await user.keyboard('{Enter}')
+
+        // Assert
+        expect(onEditV1Plan).toHaveBeenCalledTimes(1)
+        expect(mockOnNote).not.toHaveBeenCalled()
+      },
+    )
+
     test('Enter on Approve approves and does not open the note of the card', async () => {
       // Arrange
       const user = userEvent.setup()

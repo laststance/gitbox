@@ -2,10 +2,11 @@
  * V1 Plan E2E Tests
  *
  * A v1 plan says when a repository is finished. An agent writes it as a draft
- * while the board is open somewhere, and the owner approves it, ticks its
- * steps, marks the repository v1 done and clears the plan on the card. These
- * tests walk that path on a real board and a real database, and press Approve
- * on a card that is out of date.
+ * while the board is open somewhere, or the owner writes it in the dialog of
+ * the card. The owner approves it, ticks its steps, marks the repository v1
+ * done, edits and clears the plan on the card. These tests walk those paths on
+ * a real board and a real database, and press Approve on a card that is out of
+ * date.
  *
  * The agent's side is in `mcp-api.spec.ts`, the focus and the presses while an
  * answer is on its way in `V1Block.stories.tsx`.
@@ -140,9 +141,91 @@ test.describe('V1 plan on a card', () => {
     expect((await readV1PlanOfCard5()).v1_approved_at).not.toBeNull()
   })
 
-  test('a draft is cleared from the menu without a question', async ({
+  test('the owner writes a plan on a card that has none, and it is there after a reload', async ({
     page,
   }) => {
+    // Arrange: nothing is saved for the repository
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
+
+    // Act
+    await card.getByRole('button', { name: 'Add v1 Plan' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add v1 Plan' })
+    await dialog
+      .getByRole('textbox', { name: 'v1 definition' })
+      .fill('A React app keeps its state in the URL.')
+    await dialog
+      .getByRole('textbox', { name: 'Step 1' })
+      .fill('README.md shows the install command')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+
+    // Assert: the card shows the draft and has the focus
+    await expect(dialog).toHaveCount(0)
+    const block = card.getByTestId('v1-block')
+    await expect(block).toContainText('v1 · Draft')
+    await expect(
+      page.locator(`[data-repo-card-id="${CARD_IDS.card5}"]`),
+    ).toBeFocused()
+
+    await page.reload()
+    await expect(block).toContainText('A React app keeps its state in the URL.')
+    await expect(block).toContainText('README.md shows the install command')
+    expect(await readV1PlanOfCard5()).toEqual({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [{ text: 'README.md shows the install command', done: false }],
+      v1_proof_url: null,
+      v1_release_url: null,
+      v1_approved_at: null,
+      v1_done_at: null,
+    })
+  })
+
+  test('an approved plan that is edited is a draft again, with its ticked step kept', async ({
+    page,
+  }) => {
+    // Arrange
+    await saveV1PlanOfCard5({
+      v1_definition: 'A React app keeps its state in the URL.',
+      v1_steps: [
+        { text: 'README.md shows the install command', done: true },
+        { text: 'pnpm test passes', done: false },
+      ],
+      v1_approved_at: '2026-12-26T09:00:00+00:00',
+    })
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    const block = page
+      .getByTestId(`repo-card-${CARD_IDS.card5}`)
+      .getByTestId('v1-block')
+    await expect(block).toContainText('v1 · 1 left')
+
+    // Act: the open step is rewritten
+    await block.getByRole('button', { name: 'Edit v1 Plan' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Edit v1 Plan' })
+    await expect(dialog).toContainText(
+      'A change turns it back into a draft, and you approve it again.',
+    )
+    await dialog
+      .getByRole('textbox', { name: 'Step 2' })
+      .fill('docs/links.md exists')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+
+    // Assert
+    await expect(dialog).toHaveCount(0)
+    await expect(block).toContainText('v1 · Draft')
+    await expect(block.getByRole('checkbox')).toHaveCount(0)
+    await expect(
+      block.getByText('README.md shows the install command'),
+    ).toHaveCSS('text-decoration-line', 'line-through')
+    expect(await readV1PlanOfCard5()).toMatchObject({
+      v1_steps: [
+        { text: 'README.md shows the install command', done: true },
+        { text: 'docs/links.md exists', done: false },
+      ],
+      v1_approved_at: null,
+    })
+  })
+
+  test('Clear v1 Plan asks before it clears a draft', async ({ page }) => {
     // Arrange
     await saveV1PlanOfCard5({
       v1_definition: 'A React app keeps its state in the URL.',
@@ -156,9 +239,18 @@ test.describe('V1 plan on a card', () => {
     await card.getByTestId(`overflow-menu-trigger-${CARD_IDS.card5}`).click()
     await page.getByRole('menuitem', { name: 'Clear v1 Plan' }).click()
 
-    // Assert
+    // Assert: nothing is cleared until the question is answered
+    const confirmation = page.getByRole('alertdialog')
+    await expect(confirmation).toContainText(
+      'its definition and its steps. Its note, links and comment are kept.',
+    )
+    await expect(card.getByTestId('v1-block')).toBeVisible()
+
+    await confirmation.getByRole('button', { name: 'Clear v1 Plan' }).click()
     await expect(card.getByTestId('v1-block')).toHaveCount(0)
-    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(
+      card.getByRole('button', { name: 'Add v1 Plan' }),
+    ).toBeVisible()
     expect((await readV1PlanOfCard5()).v1_definition).toBeNull()
   })
 

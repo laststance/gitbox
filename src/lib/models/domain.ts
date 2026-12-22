@@ -180,8 +180,9 @@ export interface V1Step {
 /**
  * When a repository is finished: one sentence and what is left until then.
  * Kept in the `v1_*` columns of `projectinfo`, so it belongs to the
- * repository and stays when the card goes. An agent writes it through MCP,
- * the owner approves it. {@link readV1State} tells how far it is.
+ * repository and stays when the card goes. An agent writes it through MCP, or
+ * the owner writes it on the card, and the owner approves it.
+ * {@link readV1State} tells how far it is.
  *
  * @example
  * {
@@ -206,6 +207,28 @@ export interface V1Plan {
   approvedAt: ISOTimestamp | null
   /** When the repository was marked v1 done. */
   doneAt: ISOTimestamp | null
+}
+
+/**
+ * The part of a {@link V1Plan} that is written: the definition, the texts of
+ * the steps and the proof link. An agent sends one through MCP, and the v1
+ * plan dialog sends one for the owner. It has no done flags and no dates: the
+ * server derives those from the plan it finds.
+ *
+ * @example
+ * {
+ *   definition: 'A React app keeps its state in the URL.',
+ *   steps: ['README.md shows the install command'],
+ *   proofUrl: null,
+ * }
+ */
+export interface V1Draft {
+  /** The v1 definition: what a user can do when the repository is v1. */
+  definition: string
+  /** The texts of the steps left, three at most. */
+  steps: string[]
+  /** CI run that built and tested the default branch, `null` without one. */
+  proofUrl: string | null
 }
 
 /**

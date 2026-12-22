@@ -5,11 +5,20 @@
  * the block in each of its states. The stories under "on a board" run it on a
  * real board of one card, whose Server Actions answer when the story says so:
  * only a browser takes the keyboard focus away from a control that is
- * disabled while it waits.
+ * disabled while it waits. The last of them save the v1 plan dialog, which the
+ * card opens.
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, fn, mocked, userEvent, waitFor } from 'storybook/test'
+import {
+  expect,
+  fn,
+  mocked,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test'
 
 import { withAuthResultRateLimit } from '@/lib/actions/auth-guard'
 import type { ActionResult } from '@/lib/actions/types'
@@ -52,7 +61,12 @@ const DONE: V1Plan = { ...READY, doneAt: '2026-12-28T09:00:00+00:00' }
 const meta = {
   title: 'Board/V1Block',
   component: V1Block,
-  args: { repository: 'laststance/md2pdf-cli', plan: DRAFT, onAction: fn() },
+  args: {
+    repository: 'laststance/md2pdf-cli',
+    plan: DRAFT,
+    onAction: fn(),
+    onEdit: fn(),
+  },
   decorators: [
     (Story) => (
       <div className="bg-card w-[248px]">
@@ -93,6 +107,53 @@ export const DraftWithoutSteps: Story = {
       'https://github.com/laststance/md2pdf-cli/actions/runs/1',
     )
     await expect(proof).toHaveAttribute('target', '_blank')
+  },
+}
+
+/**
+ * An approved plan that was edited is a draft again. A step that was done and
+ * kept its text is struck through.
+ */
+export const DraftWithADoneStep: Story = {
+  args: { plan: { ...APPROVED, approvedAt: null } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('v1 · Draft')).toBeVisible()
+    await expect(
+      canvas.getByText('README.md has install and usage sections'),
+    ).toHaveStyle({ textDecorationLine: 'line-through' })
+    await expect(canvas.getByText('pnpm test passes in CI')).toHaveStyle({
+      textDecorationLine: 'none',
+    })
+  },
+}
+
+/**
+ * The pencil opens the dialog. A finger gets 44px around its 36px, which
+ * reaches 4px to each side: Proof and Approve stand further off.
+ */
+export const EditButtonStandsClearOfProofAndApprove: Story = {
+  args: {
+    plan: {
+      ...DRAFT,
+      proofUrl: 'https://github.com/laststance/md2pdf-cli/actions/runs/1',
+    },
+  },
+  play: async ({ canvas, args }) => {
+    const proof = canvas
+      .getByRole('link', { name: 'Proof' })
+      .getBoundingClientRect()
+    const editButton = canvas.getByRole('button', { name: 'Edit v1 Plan' })
+    const edit = editButton.getBoundingClientRect()
+    const approve = canvas
+      .getByRole('button', { name: 'Approve' })
+      .getBoundingClientRect()
+
+    await expect(edit.width).toBe(36)
+    await expect(edit.left - proof.right).toBeGreaterThanOrEqual(4)
+    await expect(approve.left - edit.right).toBeGreaterThanOrEqual(4)
+
+    await userEvent.click(editButton)
+    await expect(args.onEdit).toHaveBeenCalledTimes(1)
   },
 }
 
@@ -190,7 +251,7 @@ export const EachTickBoxAnswersForItself: Story = {
 const COLUMN_ID = toStatusListId('column-1')
 
 /** A board with the one card of laststance/md2pdf-cli, in the given state. */
-function onABoard(plan: V1Plan): Pick<Story, 'render'> {
+function onABoard(plan: V1Plan | null): Pick<Story, 'render'> {
   return {
     render: () => (
       <KanbanBoard
@@ -401,5 +462,150 @@ export const FocusStaysWhereTheUserWent: Story = {
     // Assert
     await expect(await canvas.findByText('v1 · Ready to release')).toBeVisible()
     await expect(openNote).toHaveFocus()
+  },
+}
+
+/** What the dialog types in the stories below, and the draft it stores. */
+const TYPED_DEFINITION = 'Turns a folder of .md files into one PDF.'
+const WRITTEN: V1Plan = {
+  definition: TYPED_DEFINITION,
+  steps: [{ text: 'docs/folders.md exists', done: false }],
+  proofUrl: null,
+  releaseUrl: null,
+  approvedAt: null,
+  doneAt: null,
+}
+
+/** Fills the empty v1 plan dialog with {@link WRITTEN}. */
+async function typeThePlan(dialog: HTMLElement): Promise<void> {
+  const fields = within(dialog)
+  await userEvent.type(
+    fields.getByRole('textbox', { name: 'v1 definition' }),
+    TYPED_DEFINITION,
+  )
+  await userEvent.type(
+    fields.getByRole('textbox', { name: 'Step 1' }),
+    'docs/folders.md exists',
+  )
+}
+
+/**
+ * Add v1 Plan, saved from the keyboard. Once it is stored the dialog closes,
+ * the card shows the draft and has the focus.
+ */
+export const SavingANewPlanHandsTheFocusToTheCard: Story = {
+  ...onABoard(null),
+  play: async ({ canvas }) => {
+    const answer = holdAnswer()
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Add v1 Plan' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Add v1 Plan' })
+    await typeThePlan(dialog)
+
+    // Act: Enter in a step input sends the form
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () =>
+      expect(
+        within(dialog).getByRole('button', { name: 'Saving…' }),
+      ).toBeDisabled(),
+    )
+    await letTheBrowserDraw()
+    await expect(document.activeElement).toBe(document.body)
+    answer({ success: true, data: WRITTEN })
+
+    // Assert
+    await waitFor(async () =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    await expect(await canvas.findByText('v1 · Draft')).toBeVisible()
+    await waitFor(async () =>
+      expect(document.activeElement?.getAttribute('data-repo-card-id')).toBe(
+        'card-1',
+      ),
+    )
+  },
+}
+
+/**
+ * A save the server refused leaves the dialog open with the text, and the
+ * pressed button has the focus again.
+ */
+export const RefusedSaveKeepsTheTextAndTheFocus: Story = {
+  ...onABoard(null),
+  play: async ({ canvas }) => {
+    const answer = holdAnswer()
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Add v1 Plan' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Add v1 Plan' })
+    await typeThePlan(dialog)
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+
+    // Act
+    save.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () => expect(save).toBeDisabled())
+    await letTheBrowserDraw()
+    await expect(document.activeElement).toBe(document.body)
+    answer({ success: false, error: 'The v1 plan could not be saved.' })
+
+    // Assert
+    await waitFor(async () => expect(save).toBeEnabled())
+    await expect(save).toHaveFocus()
+    await expect(
+      within(dialog).getByRole('textbox', { name: 'v1 definition' }),
+    ).toHaveValue(TYPED_DEFINITION)
+  },
+}
+
+/**
+ * The plan changed elsewhere while it was edited. The modal dialog is still
+ * open, so the focus stays in it: on the pressed button, not on the card.
+ */
+export const ChangedPlanKeepsTheFocusInTheDialog: Story = {
+  ...onABoard(DRAFT),
+  play: async ({ canvas }) => {
+    const answer = holdAnswer()
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Edit v1 Plan' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Edit v1 Plan' })
+    const save = within(dialog).getByRole('button', { name: 'Save' })
+
+    // Act
+    save.focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () => expect(save).toBeDisabled())
+    await letTheBrowserDraw()
+    answer(PLAN_CHANGED)
+
+    // Assert
+    await waitFor(async () => expect(save).toBeEnabled())
+    await expect(save).toHaveFocus()
+  },
+}
+
+/**
+ * Cancel closes the dialog and the card has the focus, also for a mouse:
+ * the button that opened the dialog is inside the card.
+ */
+export const CancelHandsTheFocusToTheCard: Story = {
+  ...onABoard(DRAFT),
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Edit v1 Plan' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Edit v1 Plan' })
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    )
+
+    await waitFor(async () =>
+      expect(document.activeElement?.getAttribute('data-repo-card-id')).toBe(
+        'card-1',
+      ),
+    )
   },
 }

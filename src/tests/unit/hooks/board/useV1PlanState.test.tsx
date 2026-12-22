@@ -1,10 +1,11 @@
 /**
- * Unit Tests: the changes the owner makes on a v1 plan, and what the card shows
+ * Unit Tests: the changes the owner makes to a v1 plan, and what the card shows
  *
  * A card can be out of date: an agent writes plans through MCP while the board
  * is open. The hook sends the plan the card showed, takes the plan the server
- * answers, and has the board fetched when the two no longer agree. Each test
- * holds the Server Action and answers it when "the server answers".
+ * answers, and has the board fetched when the two no longer agree. A press on
+ * the card and a save of the v1 plan dialog go the same way. Each test holds
+ * the Server Action and answers it when "the server answers".
  *
  * @see src/hooks/board/useV1PlanState.ts
  */
@@ -22,9 +23,10 @@ import {
   checkV1Step,
   clearV1Plan,
   markV1Done,
+  writeV1Plan,
 } from '@/lib/actions/project-info'
 import type { ActionResult } from '@/lib/actions/types'
-import type { V1Plan } from '@/lib/models/domain'
+import type { V1Draft, V1Plan } from '@/lib/models/domain'
 import boardSyncReducer from '@/lib/redux/slices/boardSyncSlice'
 
 vi.mock('@/lib/actions/project-info', () => ({
@@ -32,6 +34,7 @@ vi.mock('@/lib/actions/project-info', () => ({
   checkV1Step: vi.fn(),
   markV1Done: vi.fn(),
   clearV1Plan: vi.fn(),
+  writeV1Plan: vi.fn(),
 }))
 
 vi.mock('@sentry/nextjs', () => ({
@@ -70,7 +73,7 @@ type PlanAnswer = ActionResult<V1Plan | null>
 type PlansByCard = Record<string, V1Plan | null>
 
 /** Holds the next call of an action until the test answers it. */
-function holdAnswer(action: typeof approveV1Plan): {
+function holdAnswer(action: typeof approveV1Plan | typeof writeV1Plan): {
   answer: (result: PlanAnswer) => void
   breakOff: (error: Error) => void
 } {
@@ -350,5 +353,197 @@ describe('useV1PlanState', () => {
       }),
     )
     expect(current().pendingV1PlanCardIds.size).toBe(0)
+  })
+})
+
+/** What the owner typed in the dialog. */
+const TYPED: V1Draft = {
+  definition: 'A user can share a board.',
+  steps: ['docs/sharing.md exists'],
+  proofUrl: null,
+}
+
+/** That text as the server stores it. */
+const WRITTEN: V1Plan = {
+  definition: 'A user can share a board.',
+  steps: [{ text: 'docs/sharing.md exists', done: false }],
+  proofUrl: null,
+  releaseUrl: null,
+  approvedAt: null,
+  doneAt: null,
+}
+
+/**
+ * The card of the plan and a control that was pressed in a dialog, on the
+ * page, so a test can tell where the focus went.
+ */
+function putCardAndPressedControlOnThePage(): {
+  card: HTMLElement
+  pressedControl: HTMLButtonElement
+} {
+  const card = document.createElement('div')
+  card.tabIndex = 0
+  card.dataset['repoCardId'] = 'card-1'
+  const pressedControl = document.createElement('button')
+  document.body.append(card, pressedControl)
+  pressedControl.focus()
+  return { card, pressedControl }
+}
+
+describe('useV1PlanState, saving the v1 plan dialog', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    document.body.replaceChildren()
+  })
+
+  test.each([
+    { card: 'without a plan', plans: { 'card-1': null }, sentPlan: null },
+    {
+      card: 'with an approved plan',
+      plans: { 'card-1': APPROVED },
+      sentPlan: APPROVED,
+    },
+  ])(
+    'sends the plan a card $card shows, shows what was stored and answers true',
+    async ({ plans, sentPlan }) => {
+      // Arrange
+      const { current } = renderPlans(plans)
+      vi.mocked(writeV1Plan).mockResolvedValue({
+        success: true,
+        data: WRITTEN,
+      })
+
+      // Act
+      let isStored: boolean | undefined
+      await act(async () => {
+        isStored = await current().saveV1Draft('card-1', TYPED)
+      })
+
+      // Assert
+      expect(isStored).toBe(true)
+      expect(writeV1Plan).toHaveBeenCalledWith('card-1', sentPlan, TYPED)
+      expect(current().v1Plans['card-1']).toEqual(WRITTEN)
+      expect(current().pendingV1PlanCardIds.size).toBe(0)
+    },
+  )
+
+  test('answers false and gives the reason when the server refuses to save', async () => {
+    // Arrange
+    const { current } = renderPlans({ 'card-1': DRAFT })
+    vi.mocked(writeV1Plan).mockResolvedValue({
+      success: false,
+      error: 'Too many project info requests. Please try again later.',
+    })
+
+    // Act
+    let isStored: boolean | undefined
+    await act(async () => {
+      isStored = await current().saveV1Draft('card-1', TYPED)
+    })
+
+    // Assert
+    expect(isStored).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith('Failed to save the v1 plan', {
+      description: 'Too many project info requests. Please try again later.',
+    })
+    expect(current().v1Plans['card-1']).toEqual(DRAFT)
+  })
+
+  test('has the board fetched when the plan changed meanwhile, and leaves the focus in the dialog', async () => {
+    // Arrange
+    const { store, current } = renderPlans({ 'card-1': DRAFT })
+    const { card, pressedControl } = putCardAndPressedControlOnThePage()
+    vi.mocked(writeV1Plan).mockResolvedValue({
+      success: false,
+      error: 'The v1 plan has changed',
+      errorCode: 'V1_PLAN_CHANGED',
+    })
+
+    // Act
+    let isStored: boolean | undefined
+    await act(async () => {
+      isStored = await current().saveV1Draft('card-1', TYPED)
+    })
+
+    // Assert: the modal dialog is open, so the card behind it gets no focus
+    expect(isStored).toBe(false)
+    expect(store.getState().boardSync.isRefreshWanted).toBe(true)
+    expect(toast.warning).toHaveBeenCalledWith('The v1 plan has changed', {
+      description: 'Nothing was saved. The card loads the current plan.',
+    })
+    expect(document.activeElement).toBe(pressedControl)
+    expect(document.activeElement).not.toBe(card)
+  })
+
+  test('answers false after 15 seconds without an answer, without waiting for it', async () => {
+    // Arrange: the request never settles
+    vi.useFakeTimers()
+    const { current } = renderPlans({ 'card-1': DRAFT })
+    holdAnswer(writeV1Plan)
+    let isStored: boolean | undefined
+    act(() => {
+      void current()
+        .saveV1Draft('card-1', TYPED)
+        .then((answer) => {
+          isStored = answer
+        })
+    })
+
+    // Act
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+
+    // Assert
+    expect(isStored).toBe(false)
+    expect(current().pendingV1PlanCardIds.size).toBe(0)
+    expect(toast.warning).toHaveBeenCalledWith(
+      'Could not confirm that the change was saved',
+      expect.anything(),
+    )
+  })
+
+  test('answers false and has the board fetched when the request broke off', async () => {
+    // Arrange
+    const { store, current } = renderPlans({ 'card-1': DRAFT })
+    vi.mocked(writeV1Plan).mockRejectedValue(new TypeError('fetch failed'))
+
+    // Act
+    let isStored: boolean | undefined
+    await act(async () => {
+      isStored = await current().saveV1Draft('card-1', TYPED)
+    })
+
+    // Assert
+    expect(isStored).toBe(false)
+    expect(store.getState().boardSync.isRefreshWanted).toBe(true)
+    expect(toast.error).toHaveBeenCalledWith(
+      'Failed to save the v1 plan',
+      expect.objectContaining({
+        description: 'Reloading the board to show what was saved.',
+      }),
+    )
+  })
+
+  test('sends no save for a card whose plan has a change on its way', async () => {
+    // Arrange: Approve is on its way
+    const { current } = renderPlans({ 'card-1': DRAFT })
+    holdAnswer(approveV1Plan)
+    act(() => {
+      void current().handleV1PlanAction('card-1', { type: 'approve' })
+    })
+
+    // Act
+    let isStored: boolean | undefined
+    await act(async () => {
+      isStored = await current().saveV1Draft('card-1', TYPED)
+    })
+
+    // Assert
+    expect(isStored).toBe(false)
+    expect(writeV1Plan).not.toHaveBeenCalled()
   })
 })

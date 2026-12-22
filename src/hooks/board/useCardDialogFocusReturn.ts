@@ -2,9 +2,10 @@
  * useCardDialogFocusReturn Hook
  *
  * Decides where the keyboard focus goes when a dialog that was opened from a
- * card's menu closes. Radix hands the focus back to the element that opened a
- * dialog, but these dialogs are opened from a menu item that is gone by then,
- * so the focus would be left on the page itself.
+ * card closes. Radix hands the focus back to the element that opened a dialog,
+ * but these dialogs are opened from a menu item that is gone by then, or from
+ * a button that may be ("Add v1 Plan" goes once there is a plan), so the focus
+ * would be left on the page itself.
  */
 
 import { useCallback, useRef } from 'react'
@@ -18,8 +19,8 @@ import {
 /**
  * Keeps a keyboard user's place on the board when a card dialog closes: on the
  * card when it stays, on its neighbor when it was moved away or removed.
- * Called by {@link MoveToAnotherBoardDialog}, {@link NoteModal}, and by
- * {@link OverflowMenu} for the Remove from Board confirmation.
+ * Called by {@link MoveToAnotherBoardDialog}, {@link NoteModal},
+ * {@link V1PlanDialog}, and by {@link OverflowMenu} for its confirmations.
  *
  * @param cardId - Card the dialog was opened for.
  * @returns

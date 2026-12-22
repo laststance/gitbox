@@ -52,6 +52,8 @@ interface SortableColumnProps {
     action: V1PlanAction,
     shownPlan?: V1Plan,
   ) => void
+  /** Callback when the v1 plan of a card is to be added or edited */
+  onEditV1Plan?: (cardId: RepoCardId) => void
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void
@@ -95,6 +97,7 @@ export const SortableColumn = memo<SortableColumnProps>(
     v1Plans,
     pendingV1PlanCardIds,
     onV1PlanAction,
+    onEditV1Plan,
     onEditStatus,
     onDeleteStatus,
     onAddCard,
@@ -147,6 +150,7 @@ export const SortableColumn = memo<SortableColumnProps>(
             v1Plans={v1Plans}
             pendingV1PlanCardIds={pendingV1PlanCardIds}
             onV1PlanAction={onV1PlanAction}
+            onEditV1Plan={onEditV1Plan}
             onEditStatus={onEditStatus}
             onDeleteStatus={onDeleteStatus}
             onAddCard={onAddCard}

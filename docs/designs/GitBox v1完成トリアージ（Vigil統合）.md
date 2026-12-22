@@ -306,6 +306,7 @@ What the code does differently from the text above, and why:
 - **A repository added again brings its plan at once,** as it brings its comment: `addRepositoriesToBoard` returns the plan with the card.
 - **The done line is `text-xs`.** With the link `Release` it is one line on the narrowest card (238px).
 - **The open question on `service_role` is settled.** Production lets `service_role` execute `move_card_to_board` (`has_function_privilege`, asked on 2026-12-22), so no grant is needed.
+- **The owner writes a plan in a dialog of its own** ([#342](https://github.com/laststance/gitbox/issues/342), 2026-12-23), where the table above says "Not in this version". It is not a part of the note's dialog: that keeps the note's Save, Cancel and automatic local draft away from the plan, and "draft" keeps one meaning, a plan the owner has not approved.
 
 ## What I noticed about how you think
 

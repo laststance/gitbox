@@ -17,9 +17,10 @@ import {
   checkV1StepCore,
   clearV1DraftCore,
   markV1DoneCore,
+  writeDrawnV1PlanCore,
   writeV1DraftCore,
 } from '@/lib/actions/v1-plan-core'
-import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
+import type { V1Draft, V1Plan, V1PlanAction } from '@/lib/models/domain'
 
 import {
   createV1PlanDatabase,
@@ -683,6 +684,28 @@ describe('a press on the card', () => {
     expect(database.memory?.v1_approved_at).toBe('2026-12-28T12:00:00.000Z')
   })
 
+  test('Approve keeps the steps that were done before the plan was edited', async () => {
+    // Arrange: an edit took the approval back and left the first step done
+    const edited = { ...APPROVED, v1_approved_at: null }
+    const { supabase, database } = createV1PlanDatabase({ memory: edited })
+
+    // Act
+    await changeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(edited),
+      { type: 'approve' },
+    )
+
+    // Assert
+    expect(database.memory?.v1_steps).toEqual([
+      { text: 'README.md shows the install command', done: true },
+      { text: 'pnpm test passes', done: false },
+    ])
+    expect(database.memory?.v1_approved_at).toBe('2026-12-28T12:00:00.000Z')
+  })
+
   test('a tick marks one step, and an untick opens it again', async () => {
     // Arrange
     const { supabase, database } = createV1PlanDatabase({ memory: APPROVED })
@@ -936,5 +959,340 @@ describe('a press on the card', () => {
     await expect(pressing).rejects.toThrow(
       'The v1 plan could not be saved. Try again.',
     )
+  })
+})
+
+/** What the owner typed: one step of the stored plan, and one new one. */
+const TYPED: V1Draft = {
+  definition: 'A user can sort and share a board.',
+  steps: ['README.md shows the install command', 'docs/sharing.md exists'],
+  proofUrl: null,
+}
+
+/** The text of the stored plan, typed again without a change. */
+const RETYPED: V1Draft = {
+  definition: 'A user can sort repositories on a board.',
+  steps: ['README.md shows the install command', 'pnpm test passes'],
+  proofUrl: 'https://github.com/laststance/gitbox/actions/runs/1',
+}
+
+describe('the owner writing a plan', () => {
+  test.each([
+    { repository: 'nothing is saved for', memory: null },
+    { repository: 'with a note and no plan', memory: GITBOX_MEMORY },
+  ])(
+    'gives a repository $repository a draft with every step open',
+    async ({ memory }) => {
+      // Arrange
+      const { supabase, database } = createV1PlanDatabase({ memory })
+
+      // Act
+      const plan = await writeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        null,
+        TYPED,
+      )
+
+      // Assert
+      expect(plan).toEqual({
+        definition: 'A user can sort and share a board.',
+        steps: [
+          { text: 'README.md shows the install command', done: false },
+          { text: 'docs/sharing.md exists', done: false },
+        ],
+        proofUrl: null,
+        releaseUrl: null,
+        approvedAt: null,
+        doneAt: null,
+      })
+      expect(database.memory).toMatchObject({
+        user_id: 'user-1',
+        v1_definition: 'A user can sort and share a board.',
+        v1_approved_at: null,
+      })
+    },
+  )
+
+  test('keeps the note of the repository', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({
+      memory: GITBOX_MEMORY,
+    })
+
+    // Act
+    await writeDrawnV1PlanCore(supabase, 'user-1', 'card-1', null, TYPED)
+
+    // Assert
+    expect(database.memory?.note).toBe('the note that must survive')
+  })
+
+  test('stores the text trimmed', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    await writeDrawnV1PlanCore(supabase, 'user-1', 'card-1', null, {
+      definition: '  A user can sign in.\n',
+      steps: [' README.md exists '],
+      proofUrl: ' https://github.com/laststance/gitbox/actions/runs/2 ',
+    })
+
+    // Assert
+    expect(database.memory).toMatchObject({
+      v1_definition: 'A user can sign in.',
+      v1_steps: [{ text: 'README.md exists', done: false }],
+      v1_proof_url: 'https://github.com/laststance/gitbox/actions/runs/2',
+    })
+  })
+
+  test('rewrites a draft', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: DRAFT })
+
+    // Act
+    await writeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(DRAFT),
+      TYPED,
+    )
+
+    // Assert
+    expect(database.memory).toMatchObject({
+      v1_definition: 'A user can sort and share a board.',
+      v1_proof_url: null,
+      v1_approved_at: null,
+    })
+  })
+
+  test.each([
+    { state: 'approved', memory: APPROVED },
+    { state: 'ready', memory: READY },
+    { state: 'done', memory: DONE },
+  ])(
+    'turns a plan that is $state back into a draft when its text changes',
+    async ({ memory }) => {
+      // Arrange
+      const { supabase, database } = createV1PlanDatabase({ memory })
+
+      // Act
+      await writeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        drawnFrom(memory),
+        TYPED,
+      )
+
+      // Assert
+      expect(database.memory).toMatchObject({
+        v1_definition: 'A user can sort and share a board.',
+        v1_approved_at: null,
+        v1_done_at: null,
+        v1_release_url: null,
+      })
+    },
+  )
+
+  test('keeps a step that was done when its text stays, and opens a new one', async () => {
+    // Arrange: the first step of the approved plan is done, the second is not
+    const { supabase, database } = createV1PlanDatabase({ memory: APPROVED })
+
+    // Act: the steps change places, and one is retyped
+    await writeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(APPROVED),
+      {
+        ...TYPED,
+        steps: [
+          'docs/sharing.md exists',
+          'README.md shows the install command',
+        ],
+      },
+    )
+
+    // Assert
+    expect(database.memory?.v1_steps).toEqual([
+      { text: 'docs/sharing.md exists', done: false },
+      { text: 'README.md shows the install command', done: true },
+    ])
+  })
+
+  test.each([
+    { state: 'approved', memory: APPROVED },
+    { state: 'done', memory: DONE },
+  ])(
+    'writes nothing for the same text, so a plan that is $state stays as it is',
+    async ({ memory }) => {
+      // Arrange
+      const { supabase, database } = createV1PlanDatabase({ memory })
+
+      // Act
+      const plan = await writeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        drawnFrom(memory),
+        RETYPED,
+      )
+
+      // Assert
+      expect(plan).toEqual(drawnFrom(memory))
+      expect(database.writes).toBe(0)
+      expect(database.memory).toEqual(memory)
+    },
+  )
+
+  test('takes the same steps in another order as a change', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: APPROVED })
+
+    // Act
+    await writeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawnFrom(APPROVED),
+      {
+        ...RETYPED,
+        steps: ['pnpm test passes', 'README.md shows the install command'],
+      },
+    )
+
+    // Assert
+    expect(database.memory?.v1_approved_at).toBeNull()
+  })
+
+  test.each([
+    {
+      situation: 'the card shows the plan from before an agent rewrote it',
+      memory: { ...DRAFT, v1_definition: 'A user can sort projects.' },
+      drawn: drawnFrom(DRAFT),
+    },
+    {
+      situation: 'the card shows no plan and one is stored by now',
+      memory: APPROVED,
+      drawn: null,
+    },
+    {
+      situation: 'the card shows a plan that was cleared meanwhile',
+      memory: GITBOX_MEMORY,
+      drawn: drawnFrom(DRAFT),
+    },
+  ])('writes nothing when $situation', async ({ memory, drawn }) => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory })
+
+    // Act
+    const writing = writeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawn,
+      TYPED,
+    )
+
+    // Assert
+    await expect(writing).rejects.toMatchObject({
+      message: 'The v1 plan has changed',
+      errorCode: 'V1_PLAN_CHANGED',
+    })
+    expect(database.memory).toEqual(memory)
+  })
+
+  test('does not write over a plan an agent stored while the save was on its way', async () => {
+    // Arrange: nothing is saved when the plan is read
+    const { supabase, database } = createV1PlanDatabase({
+      memory: null,
+      beforeWrite: (current) => {
+        current.memory ??= DRAFT
+      },
+    })
+
+    // Act
+    const writing = writeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      null,
+      TYPED,
+    )
+
+    // Assert
+    await expect(writing).rejects.toMatchObject({
+      errorCode: 'V1_PLAN_CHANGED',
+    })
+    expect(database.memory).toEqual(DRAFT)
+  })
+
+  // The dialog sends none of these. A signed-in browser can.
+  test.each<{ call: string; drawn: V1Plan | null; draft: V1Draft }>([
+    {
+      call: 'a plan without steps and without a proof link',
+      drawn: null,
+      draft: { ...TYPED, steps: [] },
+    },
+    {
+      call: 'an empty definition',
+      drawn: null,
+      draft: { ...TYPED, definition: '   ' },
+    },
+    {
+      call: 'four steps',
+      drawn: null,
+      draft: { ...TYPED, steps: ['one', 'two', 'three', 'four'] },
+    },
+    {
+      call: 'a proof link that is not https',
+      drawn: null,
+      draft: { ...TYPED, proofUrl: 'javascript:alert(1)' },
+    },
+    {
+      call: 'a drawn plan that is no plan',
+      // Cast on purpose: a browser can send any shape
+      drawn: { definition: 'A user can sign in.' } as unknown as V1Plan,
+      draft: TYPED,
+    },
+  ])('refuses $call and writes nothing', async ({ drawn, draft }) => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    const writing = writeDrawnV1PlanCore(
+      supabase,
+      'user-1',
+      'card-1',
+      drawn,
+      draft,
+    )
+
+    // Assert
+    await expect(writing).rejects.toThrow()
+    expect(database.writes).toBe(0)
+  })
+
+  test('finds no card for another user', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: DRAFT })
+
+    // Act
+    const writing = writeDrawnV1PlanCore(
+      supabase,
+      'user-2',
+      'card-1',
+      drawnFrom(DRAFT),
+      TYPED,
+    )
+
+    // Assert
+    await expect(writing).rejects.toMatchObject({
+      errorCode: 'CARD_NOT_FOUND',
+    })
+    expect(database.memory).toEqual(DRAFT)
   })
 })

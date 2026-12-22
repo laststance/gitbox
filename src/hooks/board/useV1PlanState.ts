@@ -1,8 +1,9 @@
 /**
  * useV1PlanState Hook
  *
- * The v1 plans of the repositories on a board, and the four changes the owner
- * makes on a card: Approve, a tick, Mark v1 Done and Clear v1 Plan.
+ * The v1 plans of the repositories on a board, and what the owner changes
+ * about them: Approve, a tick, Mark v1 Done and Clear v1 Plan on a card, and
+ * the text written in the v1 plan dialog.
  *
  * The state lives with the board and not with the card, as the comments do: a
  * card that is dragged to another column is mounted anew, and would show the
@@ -24,9 +25,10 @@ import {
   checkV1Step,
   clearV1Plan,
   markV1Done,
+  writeV1Plan,
 } from '@/lib/actions/project-info'
 import type { ActionResult } from '@/lib/actions/types'
-import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
+import type { V1Draft, V1Plan, V1PlanAction } from '@/lib/models/domain'
 import {
   boardRefreshRequested,
   trackBoardWrite,
@@ -47,6 +49,19 @@ const FAILURE_TITLES: Record<V1PlanAction['type'], string> = {
   checkStep: 'Failed to save the step',
   markDone: 'Failed to mark v1 done',
   clear: 'Failed to clear the v1 plan',
+}
+
+/** One change of a card's v1 plan, ready to be sent. */
+interface V1PlanRequest {
+  cardId: string
+  /** What the failure reports call it: `v1Plan.<name>`. */
+  name: V1PlanAction['type'] | 'write'
+  /** First line of the toast when it was not saved. */
+  failureTitle: string
+  /** Calls the Server Action. */
+  send: () => Promise<ActionResult<V1Plan | null>>
+  /** Where the focus goes when the plan turns out to have changed. */
+  focusTargetWhenChanged: FocusTargetAfterAnswer
 }
 
 interface UseV1PlanStateParams {
@@ -74,17 +89,25 @@ interface UseV1PlanStateReturn {
     action: V1PlanAction,
     shownPlan?: V1Plan,
   ) => Promise<void>
+  /**
+   * Sends the text of the v1 plan dialog, with the plan the card shows.
+   * Resolves `true` when the server answered in time that the plan is stored;
+   * `false` otherwise, after a toast that says why.
+   */
+  saveV1Draft: (cardId: string, draft: V1Draft) => Promise<boolean>
 }
 
 /**
- * Holds the v1 plans of a board and sends the changes made on a card. Called
+ * Holds the v1 plans of a board and sends the changes made to them. Called
  * once by {@link KanbanBoard}.
  *
  * - One change per card at a time: a second press before the answer would
  *   carry a plan from before it.
  * - A plan that changed meanwhile is refused by the server. The board is
- *   fetched again, and the plan it brings is shown. The card takes the
- *   keyboard focus: that plan may not have the control that was pressed.
+ *   fetched again, and the plan it brings is shown. After a press on the card
+ *   the card takes the keyboard focus: that plan may not have the control
+ *   that was pressed. After a save of the dialog the pressed control takes it
+ *   back: the dialog is modal and still open.
  * - A confirmation (Clear v1 Plan) sends the plan it asked about, so a plan a
  *   fetch put on the card while the question was open is refused too.
  * - An answer that does not come within the time limit of
@@ -96,13 +119,14 @@ interface UseV1PlanStateReturn {
  *   or the card when that control is gone (Approve, once it is approved).
  *
  * @param params - See {@link UseV1PlanStateParams}.
- * @returns The plans, the cards that wait, and the handler of a press.
+ * @returns The plans, the cards that wait, the handler of a press and the
+ *   save of the dialog.
  * @example
- * const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction } = useV1PlanState({
- *   initialV1Plans, fetchedV1Plans,
- * })
+ * const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1Draft } =
+ *   useV1PlanState({ initialV1Plans, fetchedV1Plans })
  * await handleV1PlanAction('card-1', { type: 'approve' })
  * await handleV1PlanAction('card-1', { type: 'clear' }, planTheQuestionShowed)
+ * await saveV1Draft('card-2', { definition: 'A user can sign in.', steps: [], proofUrl }) // => true
  */
 export function useV1PlanState(
   params: UseV1PlanStateParams,
@@ -121,16 +145,12 @@ export function useV1PlanState(
     ReadonlySet<string>
   >(new Set())
 
-  const handleV1PlanAction = useCallback(
-    async (
-      cardId: string,
-      action: V1PlanAction,
-      shownPlan?: V1Plan,
-    ): Promise<void> => {
-      // A confirmation names the plan it asked about: a fetch may have put
-      // another one on the card while the question was open
-      const drawnPlan = shownPlan ?? v1Plans[cardId]
-      if (!drawnPlan || pendingV1PlanCardIds.has(cardId)) return
+  /** Sends one change and shows what came of it: `true` once it is stored. */
+  const sendV1PlanRequest = useCallback(
+    async (request: V1PlanRequest): Promise<boolean> => {
+      const { cardId, name } = request
+      // One change per card: a second one would carry a plan from before it
+      if (pendingV1PlanCardIds.has(cardId)) return false
 
       const pressedControl = document.activeElement
       let isOverdue = false
@@ -149,56 +169,101 @@ export function useV1PlanState(
         returnFocusAfterAnswer(cardId, pressedControl, focusTarget)
       }
 
-      setPendingV1PlanCardIds((previous) => new Set(previous).add(cardId))
-      try {
-        const result = await trackBoardWrite(
-          dispatch,
-          sendV1PlanAction(cardId, drawnPlan, action),
-          () => {
+      // The caller learns at the time limit that nothing is known. The request
+      // may never settle, so this does not wait for it
+      let resolveOverdue = (_isStored: boolean): void => undefined
+      const overdue = new Promise<boolean>((resolve) => {
+        resolveOverdue = resolve
+      })
+
+      const readAnswer = async (): Promise<boolean> => {
+        try {
+          const result = await trackBoardWrite(dispatch, request.send(), () => {
             isOverdue = true
             giveControlsBack('pressed control')
-            reportUnconfirmedBoardSave(`v1Plan.${action.type}`)
-          },
-        )
-        // Too late to show: the owner may have pressed something else since,
-        // and trackBoardWrite fetches the board once more
-        if (isOverdue) return
-
-        if (result.success) {
-          giveControlsBack('pressed control', () =>
-            setV1Plan(cardId, () => result.data),
-          )
-          return
-        }
-        if (result.errorCode === 'V1_PLAN_CHANGED') {
-          // The fetch below draws the block anew and may take the pressed
-          // control away
-          giveControlsBack('card')
-          // The plan on the card is known to be old, whatever the last copy
-          // from the server was
-          forgetServerCopy(cardId)
-          dispatch(boardRefreshRequested())
-          toast.warning(result.error, {
-            description: 'Nothing was saved. The card loads the current plan.',
+            reportUnconfirmedBoardSave(`v1Plan.${name}`)
+            resolveOverdue(false)
           })
-          return
+          // Too late to show: the owner may have pressed something else since,
+          // and trackBoardWrite fetches the board once more
+          if (isOverdue) return false
+
+          if (result.success) {
+            giveControlsBack('pressed control', () =>
+              setV1Plan(cardId, () => result.data),
+            )
+            return true
+          }
+          if (result.errorCode === 'V1_PLAN_CHANGED') {
+            giveControlsBack(request.focusTargetWhenChanged)
+            // The plan on the card is known to be old, whatever the last copy
+            // from the server was
+            forgetServerCopy(cardId)
+            dispatch(boardRefreshRequested())
+            toast.warning(result.error, {
+              description:
+                'Nothing was saved. The card loads the current plan.',
+            })
+            return false
+          }
+          giveControlsBack('pressed control')
+          toast.error(request.failureTitle, { description: result.error })
+          return false
+        } catch (error) {
+          Sentry.captureException(error, {
+            tags: { action: `v1Plan.${name}` },
+          })
+          if (isOverdue) return false
+          giveControlsBack('pressed control')
+          // The request broke off, so the change may be stored all the same
+          reportThrownBoardSave(dispatch, request.failureTitle, 'restored')
+          return false
         }
-        giveControlsBack('pressed control')
-        toast.error(FAILURE_TITLES[action.type], { description: result.error })
-      } catch (error) {
-        Sentry.captureException(error, {
-          tags: { action: `v1Plan.${action.type}` },
-        })
-        if (isOverdue) return
-        giveControlsBack('pressed control')
-        // The request broke off, so the change may be stored all the same
-        reportThrownBoardSave(dispatch, FAILURE_TITLES[action.type], 'restored')
       }
+
+      setPendingV1PlanCardIds((previous) => new Set(previous).add(cardId))
+      return Promise.race([readAnswer(), overdue])
     },
-    [v1Plans, pendingV1PlanCardIds, dispatch, setV1Plan, forgetServerCopy],
+    [pendingV1PlanCardIds, dispatch, setV1Plan, forgetServerCopy],
   )
 
-  return { v1Plans, pendingV1PlanCardIds, handleV1PlanAction }
+  const handleV1PlanAction = useCallback(
+    async (
+      cardId: string,
+      action: V1PlanAction,
+      shownPlan?: V1Plan,
+    ): Promise<void> => {
+      // A confirmation names the plan it asked about: a fetch may have put
+      // another one on the card while the question was open
+      const drawnPlan = shownPlan ?? v1Plans[cardId]
+      if (!drawnPlan) return
+
+      await sendV1PlanRequest({
+        cardId,
+        name: action.type,
+        failureTitle: FAILURE_TITLES[action.type],
+        send: async () => sendV1PlanAction(cardId, drawnPlan, action),
+        // The fetch that follows draws the block anew and may take the
+        // pressed control away
+        focusTargetWhenChanged: 'card',
+      })
+    },
+    [v1Plans, sendV1PlanRequest],
+  )
+
+  const saveV1Draft = useCallback(
+    async (cardId: string, draft: V1Draft): Promise<boolean> =>
+      sendV1PlanRequest({
+        cardId,
+        name: 'write',
+        failureTitle: 'Failed to save the v1 plan',
+        send: async () => writeV1Plan(cardId, v1Plans[cardId] ?? null, draft),
+        focusTargetWhenChanged: 'pressed control',
+      }),
+    [v1Plans, sendV1PlanRequest],
+  )
+
+  return { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1Draft }
 }
 
 /**
@@ -222,6 +287,7 @@ type FocusTargetAfterAnswer = 'pressed control' | 'card'
  * @example
  * returnFocusAfterAnswer('card-1', approveButton, 'pressed control') // focuses Approve, or the card once Approve is gone
  * returnFocusAfterAnswer('card-1', approveButton, 'card') // focuses the card
+ * returnFocusAfterAnswer('card-1', dialogSaveButton, 'pressed control') // focuses Save again
  */
 function returnFocusAfterAnswer(
   cardId: string,

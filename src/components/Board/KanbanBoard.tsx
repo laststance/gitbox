@@ -3,9 +3,10 @@
 import { DndContext } from '@dnd-kit/core'
 import { restrictToWindowEdges } from '@dnd-kit/modifiers'
 import { LazyMotion, domAnimation } from 'framer-motion'
-import { memo, useMemo } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 
 import { KanbanSkeleton } from '@/components/Board/KanbanSkeleton'
+import { V1PlanDialog } from '@/components/Modals/V1PlanDialog'
 import { useCommentState } from '@/hooks/board/useCommentState'
 import {
   forgivingCollisionDetection,
@@ -151,12 +152,27 @@ export const KanbanBoard = memo<KanbanBoardProps>(
       fetchedComments,
     })
 
-    // V1 plans: what the owner approves, ticks, closes and clears on a card
-    const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction } =
+    // V1 plans: what the owner writes, and what is approved, ticked, closed
+    // and cleared on a card
+    const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1Draft } =
       useV1PlanState({
         initialV1Plans: initialV1Plans ?? NO_V1_PLANS,
         fetchedV1Plans,
       })
+
+    // Card whose v1 plan is being written in the dialog, `null` while closed
+    const [v1PlanDialogCardId, setV1PlanDialogCardId] =
+      useState<RepoCardId | null>(null)
+    const openV1PlanDialog = useCallback((cardId: RepoCardId) => {
+      setV1PlanDialogCardId(cardId)
+    }, [])
+    const closeV1PlanDialog = useCallback(() => {
+      setV1PlanDialogCardId(null)
+    }, [])
+    // Gone when a fetch took the card off this board while the dialog was open
+    const v1PlanDialogCard = cards.find(
+      (card) => card.id === v1PlanDialogCardId,
+    )
 
     // Undo hook: history stacks + Z-key shortcut (self-contained)
     const { pushCardHistory, pushColumnHistory } = useKanbanUndo({
@@ -209,6 +225,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
         v1Plans,
         pendingV1PlanCardIds,
         onV1PlanAction: handleV1PlanAction,
+        onEditV1Plan: openV1PlanDialog,
         onEditStatus,
         onDeleteStatus,
         onAddCard,
@@ -269,6 +286,20 @@ export const KanbanBoard = memo<KanbanBoardProps>(
               {columns}
             </KanbanDragChrome>
           </DndContext>
+          {/* Outside the DndContext: no press or key of the dialog reaches a
+              card. Mounted per opening */}
+          {v1PlanDialogCardId && (
+            <V1PlanDialog
+              key={v1PlanDialogCardId}
+              cardId={v1PlanDialogCardId}
+              repository={v1PlanDialogCard?.title ?? ''}
+              isCardOnBoard={v1PlanDialogCard !== undefined}
+              plan={v1Plans[v1PlanDialogCardId] ?? null}
+              isPending={pendingV1PlanCardIds.has(v1PlanDialogCardId)}
+              onSave={async (draft) => saveV1Draft(v1PlanDialogCardId, draft)}
+              onClose={closeV1PlanDialog}
+            />
+          )}
         </div>
       </LazyMotion>
     )

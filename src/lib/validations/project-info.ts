@@ -197,7 +197,7 @@ export const v1DefinitionSchema = z
   )
 
 /**
- * Schema for the texts of the steps an agent writes, stored trimmed. More
+ * Schema for the texts of the steps that are written, stored trimmed. More
  * than three steps means the v1 definition is too big. A step is addressed by
  * its text, so two steps cannot share one.
  *
@@ -269,6 +269,29 @@ export const v1LinkSchema = z
   )
   .refine((link) => /^https:\/\/./.test(link) && URL.canParse(link), {
     message: 'The link must be an https:// address',
+  })
+
+/**
+ * Schema for the plan the owner writes in the v1 plan dialog: a
+ * {@link V1Draft}, stored trimmed. The dialog checks it before it sends
+ * anything, and {@link writeDrawnV1PlanCore} checks it again, because a
+ * signed-in browser can send anything. A plan without steps needs a proof
+ * link, which the table also insists on (`projectinfo_v1_no_steps_has_proof`).
+ *
+ * @example
+ * v1DraftSchema.safeParse({ definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null }) // => { success: true }
+ * v1DraftSchema.safeParse({ definition: 'A user can sign in.', steps: [], proofUrl: null }) // => { success: false }
+ */
+export const v1DraftSchema = z
+  .object({
+    definition: v1DefinitionSchema,
+    steps: v1StepTextsSchema,
+    proofUrl: v1LinkSchema.nullable(),
+  })
+  .refine((draft) => draft.steps.length > 0 || draft.proofUrl !== null, {
+    message:
+      'Without a step left, add the link to the CI run that shows it works',
+    path: ['proofUrl'],
   })
 
 // ========================================

@@ -31,7 +31,7 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - Rich text project notes (Plate.js editor)
 - Project info links (55 built-in types + custom presets)
 - Inline comments on repo cards with color customization
-- V1 plans on repo cards: approve the draft an AI agent wrote through the MCP endpoint (`/api/mcp`), tick its steps and mark the repository v1 done
+- V1 plans on repo cards: write a plan, or approve the draft an AI agent wrote through the MCP endpoint (`/api/mcp`), tick its steps and mark the repository v1 done
 - Inline editable board title and subtitle
 - Private boards: a board opens only for the account that owns it
 - 14 themes (7 light + 7 dark) + system preference

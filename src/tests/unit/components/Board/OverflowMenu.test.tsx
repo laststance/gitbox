@@ -659,7 +659,7 @@ describe('OverflowMenu', () => {
       expect(screen.queryByText('Clear v1 Plan')).not.toBeInTheDocument()
     })
 
-    test('clears a draft without asking: an agent can write it again', async () => {
+    test('asks before it clears a draft too: the owner may have written it by hand', async () => {
       // Arrange
       const user = userEvent.setup()
       const onV1PlanAction = vi.fn()
@@ -667,13 +667,21 @@ describe('OverflowMenu', () => {
         <ColumnWithCardMenu v1Plan={DRAFT} onV1PlanAction={onV1PlanAction} />,
       )
       await user.click(screen.getByTestId('overflow-menu-trigger-card-1'))
-
-      // Act
       await user.click(await screen.findByText('Clear v1 Plan'))
 
+      // Assert: nothing is cleared yet, and a draft has no approval to lose
+      const confirmation = await screen.findByRole('alertdialog')
+      expect(confirmation).toHaveTextContent(
+        'This deletes the v1 plan of laststance/gitbox: its definition and its steps. Its note, links and comment are kept.',
+      )
+      expect(onV1PlanAction).not.toHaveBeenCalled()
+
+      // Act
+      await user.click(screen.getByTestId('confirm-clear-v1-plan-card-1'))
+
       // Assert
-      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' })
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+      expect(onV1PlanAction).toHaveBeenCalledTimes(1)
+      expect(onV1PlanAction).toHaveBeenCalledWith({ type: 'clear' }, DRAFT)
     })
 
     test('asks before it clears a plan the owner approved, and says what goes and what stays', async () => {

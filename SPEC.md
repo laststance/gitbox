@@ -131,15 +131,16 @@
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Card**: repo name, quick note, optional meta (Stars/Updated/Visibility/Language/Topics)
-- **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one looks as it did before
-  - **Draft** (dashed border): `v1 · Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left"
+- **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **Add v1 Plan** beside its Note button
+  - **Draft** (dashed border): `v1 · Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was edited, is struck through
   - **Approved**: `v1 · 2 left`, the steps with tick boxes. A done step stays, struck through
   - **Ready**: `v1 · Ready to release` and **Mark v1 Done**, which needs no release: pressing it is the owner's own word. Unticking a step brings the plan back to approved
   - **Done**: one line, `✓ v1 done · Dec 28, 2026`, always with the year, and the link **Release** when an agent saved one
-  - The link **Proof** opens the CI run in the first three states
-  - A press sends the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed, the board is fetched again and the card has the keyboard focus: the owner never approves or clears a plan the card did not show
-  - One press at a time: the controls of the block and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A press without an answer by then gets the notice of a save without an answer (below)
-  - A plan an agent writes shows when the board is loaded the next time. Writing or editing one by hand in the app is not possible yet ([#342](https://github.com/laststance/gitbox/issues/342))
+  - The link **Proof** opens the CI run in the first three states, and in the same three a pencil button, **Edit v1 Plan**, opens the dialog below
+  - **The dialog** (Add v1 Plan, Edit v1 Plan): the v1 definition with a character counter, three inputs for the steps (an empty one is no step) and the proof link. **Save** stores a draft: a changed text takes the approval of an approved plan back, a step keeps its done mark while its text stays, and the same text changes nothing. What is wrong stands under its input until it is right, and the first wrong input has the focus. While an input differs from what the dialog opened with, Escape and a press outside leave it open; Cancel and Close close it. When the plan changes while the dialog is open, it says what is new (the definition, the steps, the proof link, an approval, a done date), and Save replaces that plan. When the card has left the board, it says that Save may be refused
+  - A press and a save send the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed and the board is fetched again: the owner never approves, replaces or clears a plan the card did not show. After a press the card has the keyboard focus; after a save the dialog stays open and Save has it
+  - One change at a time: the controls of the block, of the dialog and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A change without an answer by then gets the notice of a save without an answer (below)
+  - A plan an agent writes shows when the board is loaded the next time
 - **⋯ (Overflow menu)**: external links, Move to Another Board, Remove from Board and Clear v1 Plan (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
@@ -531,7 +532,8 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 - **Approving is the owner's act.** No tool sets `v1_approved_at`, and no tool rewrites or clears a plan past `draft`, so an agent that drafts again never undoes an approval or a done date.
 - **`set_v1_definition`** replaces the whole draft: every step starts not done, and a call without `proofUrl` removes the stored link. A plan without steps needs `proofUrl`, the CI run that built and tested the default branch. `definition: null` clears the draft and takes nothing else.
 - **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
-- **The owner's changes on a card** (3.2) go through the same rules. The four Server Actions `approveV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`.
+- **The owner's changes on a card** (3.2) go through the same rules. The five Server Actions `approveV1Plan`, `writeV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`.
+- **`writeV1Plan`** stores what the owner typed, over a plan in any state. A changed text makes the plan a draft: the approval, the done date and the release link go, and a step keeps its done flag when its text stays. The same text writes nothing. An agent may rewrite that draft like any other until the owner approves it.
 - **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`updateMemoryIfUnchanged`), up to three times. Then it answers `CONFLICT`.
 - **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
 
@@ -566,7 +568,7 @@ Open Tracking dashboard
 Open Supabase dashboard
 Move to Another Board   // Dialog with board selector; keeps the note, links, comment and v1 plan
 Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links, comment and v1 plan for when it is added again
-Clear v1 Plan           // Only when the repository has a v1 plan; a draft goes at once, a plan the owner approved after a confirmation dialog
+Clear v1 Plan           // Only when the repository has a v1 plan; destructive, confirmation dialog in every state
 ```
 
 ### 4.2 Shortcuts (Unified)
@@ -1431,7 +1433,7 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)          |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                |
 | Links      | `project-info-links.spec.ts`               | Project info links                    |
-| V1 plan    | `v1-plan.spec.ts`                          | Approve, tick, done and clear         |
+| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, tick, clear     |
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan   |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route    |
 | Settings   | `settings.spec.ts`                         | Settings page                         |

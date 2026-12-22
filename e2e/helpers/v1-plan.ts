@@ -1,10 +1,10 @@
 /**
  * V1 Plan Helpers for E2E Tests
  *
- * An agent writes the v1 plan of a repository through MCP, so on the board a
- * plan is something that is already there. These helpers put one in the
- * database for laststance/use-app-state (card 5 of the test user on the Test
- * Board), which has no project info in the seed, and take it away again.
+ * Most tests of a v1 plan start from one that is already there, as after an
+ * agent wrote it through MCP. These helpers put one in the database for
+ * laststance/use-app-state (card 5 of the test user on the Test Board), which
+ * has no project info in the seed, read it back and take it away again.
  */
 
 import { TEST_USER_ID, createServiceRoleSupabaseClient } from './db-query'

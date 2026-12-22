@@ -11,12 +11,13 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit'
-import { render, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { KanbanBoard } from '@/components/Board/KanbanBoard'
-import boardSlice from '@/lib/redux/slices/boardSlice'
+import boardSlice, { removeRepoCard } from '@/lib/redux/slices/boardSlice'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
 // Mock the board DnD action functions (board data is fetched by the
@@ -1427,5 +1428,64 @@ describe('Grid Dimension Calculation', () => {
 
     expect(numRows).toBe(3)
     expect(numCols).toBe(3)
+  })
+})
+
+describe('KanbanBoard v1 plan dialog', () => {
+  test('keeps the dialog and its repository name when a fetch takes the card off the board, and says so', async () => {
+    // Arrange: the dialog of the first of two cards is open
+    const user = userEvent.setup()
+    const boardId = toBoardId('board-1')
+    const card = (repoName: string, order: number) => ({
+      id: toRepoCardId(`card-${repoName}`),
+      title: `laststance/${repoName}`,
+      statusId: toStatusListId('status-1'),
+      boardId,
+      repoOwner: 'laststance',
+      repoName,
+      order,
+      meta: {},
+      createdAt: '2026-12-22T00:00:00Z',
+      updatedAt: '2026-12-22T00:00:00Z',
+    })
+    const store = configureStore({
+      reducer: { board: boardSlice },
+      preloadedState: {
+        board: {
+          statusLists: createMockStore().getState().board.statusLists,
+          repoCards: [card('gitbox', 0), card('md2pdf-cli', 1)],
+        },
+      },
+    })
+    render(
+      <Provider store={store}>
+        <KanbanBoard boardId="board-1" initialComments={{}} />
+      </Provider>,
+    )
+    await user.click(
+      within(await screen.findByTestId('repo-card-card-gitbox')).getByRole(
+        'button',
+        { name: 'Add v1 Plan' },
+      ),
+    )
+    await user.type(
+      screen.getByRole('textbox', { name: 'v1 definition' }),
+      'A user can sign in.',
+    )
+
+    // Act
+    act(() => {
+      store.dispatch(removeRepoCard(toRepoCardId('card-gitbox')))
+    })
+
+    // Assert
+    const dialog = screen.getByRole('dialog', { name: 'Add v1 Plan' })
+    expect(dialog).toHaveAccessibleDescription(/laststance\/gitbox/)
+    expect(within(dialog).getByRole('status')).toHaveTextContent(
+      'The card left this board while this dialog was open.',
+    )
+    expect(
+      within(dialog).getByRole('textbox', { name: 'v1 definition' }),
+    ).toHaveValue('A user can sign in.')
   })
 })
