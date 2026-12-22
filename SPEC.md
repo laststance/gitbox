@@ -829,6 +829,7 @@ projectinfo {
   note text,  -- Rich text (Plate Editor, max 20,000 chars)
   comment text,  -- Inline comment (max 2,000 chars)
   comment_color text DEFAULT 'primary',  -- CHECK IN ('primary','blue','green','amber','purple','rose','cyan','neutral')
+  show_comment boolean,  -- Whether a card shows the comment. NULL: as the board setting Inline Comment
   -- The v1 plan of the repository. The table refuses a bad plan whoever writes it (checks projectinfo_v1_*).
   v1_definition text,  -- What a user can do when the repository is v1, one sentence (max 280 chars, stored trimmed). NULL: no plan
   v1_steps jsonb NOT NULL DEFAULT '[]',  -- {text, done}[] - at most 3, text max 120 chars and stored trimmed, no two with the same text
