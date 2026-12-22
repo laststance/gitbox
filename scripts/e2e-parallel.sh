@@ -87,6 +87,14 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+# ─── Step 0: Verify Bun ───────────────────────────────────────
+# Before the reset below: the shards would fail one by one after it, and say
+# so in their logs only.
+if ! command -v bunx > /dev/null 2>&1; then
+  echo "❌ The E2E tests run on Bun, and bunx is not on PATH. See README.md, Prerequisites."
+  exit 1
+fi
+
 # ─── Step 1: Verify Supabase ──────────────────────────────────
 echo "🔍 Checking Supabase..."
 if curl -sf "${LOCAL_SUPABASE_URL}/rest/v1/" -H "apikey: ${LOCAL_SUPABASE_ANON_KEY}" > /dev/null 2>&1; then
