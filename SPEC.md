@@ -138,7 +138,7 @@
   - **Done**: one line, `✓ v1 done · Dec 28, 2026`, always with the year, and the link **Release** when an agent saved one
   - The link **Proof** opens the CI run in the first three states
   - A press sends the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed, the board is fetched again and the card has the keyboard focus: the owner never approves or clears a plan the card did not show
-  - One press at a time: the controls of the block and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone
+  - One press at a time: the controls of the block and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A press without an answer by then gets the notice of a save without an answer (below)
   - A plan an agent writes shows when the board is loaded the next time. Writing or editing one by hand in the app is not possible yet ([#342](https://github.com/laststance/gitbox/issues/342))
 - **⋯ (Overflow menu)**: external links, Move to Another Board, Remove from Board and Clear v1 Plan (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
@@ -150,17 +150,17 @@
 - **Board Settings**: 3-tab dialog (General, Cards, Danger Zone). On a phone, where the dialog is as wide as the screen, tabs that do not fit in one row take a second row, so the dialog does not scroll sideways
   - **General**: Rename board, subtitle edit form, "Show Subtitle" visibility toggle
   - **Cards**: Card display settings (description, comment, font size/weight)
-  - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links and comments of their repositories are kept (see Repository memory in 3.1)
+  - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links, comments and v1 plans of their repositories are kept (see Repository memory in 3.1)
 - **Copy Link** (board header): Copies the board's own address (`/board/<id>`, without a query), with a note that only the account that owns the board can open it
-- **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links and comment
+- **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links, comment and v1 plan
   - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there has one column, "Repositories"
   - The dialog opens on the board the last move from this board went to, when that board is still offered (remembered in this browser). Without one it opens on the newest board
   - The columns of the destination are listed in the order its board shows them, and the first one (the left-most of the first row) is selected until another is picked
   - While the move or a board creation waits for the server the dialog stays open and its controls are disabled. After 15 seconds without an answer it says that the outcome could not be confirmed and can be closed again. After every move that was not confirmed the board is fetched again, and the same move can be sent a second time without harm. That fetch waits until the request has settled, so the dialog offers **Reload page** next to the message of a move with an unknown outcome. A move the server itself could not confirm (the database gave it no answer) is shown the same way
   - A board creation that could not be confirmed is not sent a second time from the dialog, because the board may exist: **Reload boards** loads the list again and shows it. When the creation got no answer in 15 seconds its request is still running and that load would wait behind it, so **Reload page** takes the place of Reload boards
   - The keyboard focus is on the Board select once the boards are loaded, and after a request that did not go through on the control needed next (Move, the name field, Reload boards, Reload page)
-- **Remove from Board**: Deletes the card after a confirmation. Its note, links and comment are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
-- **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links and comments of their repositories are kept
+- **Remove from Board**: Deletes the card after a confirmation. Its note, links, comment and v1 plan are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
+- **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links, comments and v1 plans of their repositories are kept
 - **Board D&D Reorder**: Drag & drop board cards on `/boards` page to reorder (position persisted to DB)
   - GripVertical drag handle (visible on hover)
   - Optimistic UI with `useOptimistic` + `useState` dual pattern
@@ -174,7 +174,7 @@
 - Favorites toggle reflects immediately
 - Columns don't expand to fill available space (constrained to max width)
 - Board card order persists after page reload (DB-backed position)
-- A card moved to another board keeps its note, links and comment
+- A card moved to another board keeps its note, links, comment and v1 plan
 - A card dragged to another column shows the v1 plan as it was changed on this page
 
 ### 3.3 Project Note (Rich Text Notes)
@@ -466,10 +466,14 @@ type ActionResult<T> =
   | { success: false; error: string; errorCode?: ActionErrorCode }
 
 type ActionErrorCode =
-  'GITHUB_TOKEN_MISSING' | 'BOARD_CREATION_UNCONFIRMED' | 'MOVE_UNCONFIRMED'
+  | 'GITHUB_TOKEN_MISSING'
+  | 'BOARD_CREATION_UNCONFIRMED'
+  | 'MOVE_UNCONFIRMED'
+  | 'CARD_NOT_FOUND'
+  | 'V1_PLAN_CHANGED'
 ```
 
-`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`).
+`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`).
 
 #### Auth Guard Wrappers (`src/lib/actions/auth-guard.ts`)
 
@@ -559,8 +563,8 @@ Open on GitHub
 Open Production URL
 Open Tracking dashboard
 Open Supabase dashboard
-Move to Another Board   // Dialog with board selector; keeps the note, links and comment
-Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links and comment for when it is added again
+Move to Another Board   // Dialog with board selector; keeps the note, links, comment and v1 plan
+Remove from Board       // Destructive, confirmation dialog; deletes the card, keeps its note, links, comment and v1 plan for when it is added again
 Clear v1 Plan           // Only when the repository has a v1 plan; a draft goes at once, a plan the owner approved after a confirmation dialog
 ```
 
