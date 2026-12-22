@@ -7,6 +7,8 @@ import {
   Database,
   ArrowRightLeft,
   ListX,
+  MessageSquare,
+  MessageSquareOff,
   Pencil,
   RefreshCw,
   Trash2,
@@ -47,6 +49,13 @@ interface OverflowMenuProps {
   onMoveToAnotherBoard?: (id: RepoCardId) => void
   /** Read this card's repository from GitHub and rewrite its snapshot. */
   onRefresh?: (id: RepoCardId) => void
+  /**
+   * Whether the card shows its comment section now: the item then says Hide
+   * Comment, and Show Comment otherwise
+   */
+  isCommentShown?: boolean
+  /** Callback when "Hide Comment" or "Show Comment" is chosen */
+  onToggleComment?: (id: RepoCardId) => void
   /** Callback when repository is removed from board */
   onRemove?: (id: RepoCardId) => void
   /** V1 plan of the repository: only with one there are v1 plan items */
@@ -74,6 +83,7 @@ interface OverflowMenuProps {
  * - Open Supabase dashboard
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
  * - Move to Another Board - Keeps the note, links and comment
+ * - Hide Comment / Show Comment - For this repository only. Keeps the text
  * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
  * - Edit v1 Plan - Only with a plan, in any state: a done plan has no other way to its text
  * - Clear v1 Plan - Only with a plan. Asks first: nothing brings it back
@@ -89,6 +99,8 @@ export const OverflowMenu = memo(function OverflowMenu({
   supabaseUrl,
   onMoveToAnotherBoard,
   onRefresh,
+  isCommentShown = true,
+  onToggleComment,
   onRemove,
   v1Plan,
   isV1PlanPending = false,
@@ -233,9 +245,10 @@ export const OverflowMenu = memo(function OverflowMenu({
 
           {/* Separator before actions */}
           {(githubUrl || productionUrl || trackingUrl || supabaseUrl) &&
-            (onRefresh || onMoveToAnotherBoard || onRemove) && (
-              <DropdownMenuSeparator />
-            )}
+            (onRefresh ||
+              onMoveToAnotherBoard ||
+              onToggleComment ||
+              onRemove) && <DropdownMenuSeparator />}
 
           {onRefresh && (
             <DropdownMenuItem
@@ -255,6 +268,21 @@ export const OverflowMenu = memo(function OverflowMenu({
             >
               <ArrowRightLeft className="mr-2 h-4 w-4" />
               Move to Another Board
+            </DropdownMenuItem>
+          )}
+
+          {/* The comment of this card only. Hiding keeps its text */}
+          {onToggleComment && (
+            <DropdownMenuItem
+              onClick={() => onToggleComment(cardId)}
+              data-testid={`toggle-comment-${cardId}`}
+            >
+              {isCommentShown ? (
+                <MessageSquareOff className="mr-2 h-4 w-4" />
+              ) : (
+                <MessageSquare className="mr-2 h-4 w-4" />
+              )}
+              {isCommentShown ? 'Hide Comment' : 'Show Comment'}
             </DropdownMenuItem>
           )}
 

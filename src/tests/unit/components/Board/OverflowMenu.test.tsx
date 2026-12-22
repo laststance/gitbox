@@ -482,6 +482,37 @@ describe('OverflowMenu', () => {
     })
   })
 
+  describe('comment item', () => {
+    test.each([
+      { isCommentShown: true, item: 'Hide Comment', other: 'Show Comment' },
+      { isCommentShown: false, item: 'Show Comment', other: 'Hide Comment' },
+    ])(
+      'offers $item when the comment shown is $isCommentShown',
+      async ({ isCommentShown, item, other }) => {
+        // Arrange
+        const user = userEvent.setup()
+        const onToggleComment = vi.fn()
+        render(
+          <OverflowMenu
+            {...defaultProps}
+            open={true}
+            isCommentShown={isCommentShown}
+            onToggleComment={onToggleComment}
+          />,
+        )
+        expect(
+          screen.queryByRole('menuitem', { name: other }),
+        ).not.toBeInTheDocument()
+
+        // Act
+        await user.click(screen.getByRole('menuitem', { name: item }))
+
+        // Assert
+        expect(onToggleComment).toHaveBeenCalledExactlyOnceWith('card-1')
+      },
+    )
+  })
+
   describe('v1 plan items', () => {
     test.each([
       { state: 'a draft', v1Plan: DRAFT },

@@ -147,6 +147,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
       handleCommentChange,
       handleCommentColorChange,
       handleCommentDelete,
+      handleCommentVisibilityChange,
     } = useCommentState({
       initialComments: initialComments ?? NO_COMMENTS,
       fetchedComments,
@@ -226,6 +227,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
         onCommentChange: handleCommentChange,
         onCommentColorChange: handleCommentColorChange,
         onCommentDelete: handleCommentDelete,
+        onCommentVisibilityChange: handleCommentVisibilityChange,
         v1Plans,
         pendingV1PlanCardIds,
         onV1PlanAction: handleV1PlanAction,

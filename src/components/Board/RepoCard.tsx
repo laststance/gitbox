@@ -15,6 +15,7 @@ import type { CommentColor } from '@/lib/supabase/types'
 import type { CommentTextSettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
 import type { Priority } from '@/lib/types/domain-primitives'
+import { showCommentAfterPress } from '@/lib/utils/show-comment-after-press'
 
 import { type CommentSaveOptions } from './CommentInlineEdit'
 import { CommentSection } from './CommentSection'
@@ -48,8 +49,19 @@ interface RepoCardProps {
   commentData?: CommentData
   /** Text style settings for comment display (font size/weight from board settings) */
   commentText?: CommentTextSettings
-  /** Whether to show the comment section */
+  /**
+   * The board setting Inline Comment: whether to show the comment section,
+   * unless the card chose for itself (`commentData.showComment`)
+   */
   showComment?: boolean
+  /**
+   * Callback when "Hide Comment" or "Show Comment" is chosen, with what to
+   * store: `null` follows the board. Without it the menu offers neither
+   */
+  onCommentVisibilityChange?: (
+    id: RepoCardId,
+    showComment: boolean | null,
+  ) => void
   /** Callback when card is moved to another board */
   onMoveToBoard?: (id: RepoCardId) => void
   /** Callback when Note button is clicked (opens unified NoteModal with notes + links) */
@@ -113,6 +125,7 @@ const RepoCardView = memo(function RepoCardView({
   commentData,
   commentText,
   showComment = true,
+  onCommentVisibilityChange,
   onMoveToBoard,
   onNote,
   onRefresh,
@@ -129,6 +142,12 @@ const RepoCardView = memo(function RepoCardView({
 }: RepoCardProps & { sortable?: CardDrag }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [isEditingComment, setIsEditingComment] = useState(false)
+  // The card's own choice, else the board setting Inline Comment
+  const isCommentShown = commentData?.showComment ?? showComment
+
+  // A hidden comment leaves its editor, so showing it again brings back the
+  // comment and not the editor
+  if (!isCommentShown && isEditingComment) setIsEditingComment(false)
 
   /**
    * Handle menu open state changes from OverflowMenu dropdown.
@@ -190,6 +209,14 @@ const RepoCardView = memo(function RepoCardView({
   const handleCommentDelete = useCallback(() => {
     onCommentDelete?.(card.id)
   }, [card.id, onCommentDelete])
+
+  /** Hide Comment or Show Comment was chosen in the menu */
+  const handleToggleComment = useCallback(() => {
+    onCommentVisibilityChange?.(
+      card.id,
+      showCommentAfterPress(isCommentShown, showComment),
+    )
+  }, [card.id, isCommentShown, showComment, onCommentVisibilityChange])
 
   /**
    * Hand a press on the v1 block, or Clear v1 Plan of the menu, to the board.
@@ -295,6 +322,10 @@ const RepoCardView = memo(function RepoCardView({
                   onMoveToBoard ? (): void => onMoveToBoard(card.id) : undefined
                 }
                 onRefresh={onRefresh}
+                isCommentShown={isCommentShown}
+                onToggleComment={
+                  onCommentVisibilityChange && handleToggleComment
+                }
                 onRemove={onRemove}
                 v1Plan={v1Plan}
                 isV1PlanPending={isV1PlanPending}
@@ -333,7 +364,7 @@ const RepoCardView = memo(function RepoCardView({
             )}
 
             {/* Inline Comment (Card-in-Card style) */}
-            {showComment && (
+            {isCommentShown && (
               <CommentSection
                 comment={commentData?.comment}
                 color={commentData?.color}
