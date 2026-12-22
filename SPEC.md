@@ -823,8 +823,8 @@ projectinfo {
   comment text,  -- Inline comment (max 2,000 chars)
   comment_color text DEFAULT 'primary',  -- CHECK IN ('primary','blue','green','amber','purple','rose','cyan','neutral')
   -- The v1 plan of the repository. The table refuses a bad plan whoever writes it (checks projectinfo_v1_*).
-  v1_definition text,  -- What a user can do when the repository is v1, one sentence (max 280 chars). NULL: no plan
-  v1_steps jsonb NOT NULL DEFAULT '[]',  -- {text, done}[] - at most 3, text max 120 chars, no two with the same text
+  v1_definition text,  -- What a user can do when the repository is v1, one sentence (max 280 chars, stored trimmed). NULL: no plan
+  v1_steps jsonb NOT NULL DEFAULT '[]',  -- {text, done}[] - at most 3, text max 120 chars and stored trimmed, no two with the same text
   v1_proof_url text,  -- https link to the CI run that built and tested the default branch (required without steps)
   v1_release_url text,  -- https link to the closing release
   v1_approved_at timestamptz,  -- NULL: the plan is a draft
