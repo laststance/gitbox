@@ -1,0 +1,418 @@
+/**
+ * Unit Tests: the v1 plan dialog
+ *
+ * The owner writes or edits a plan in it. These tests pin what it refuses and
+ * where it says so, when it closes and when it keeps the typed text, and what
+ * it says when the plan changed while it was open. What only a browser does
+ * with a disabled control is in `V1PlanDialog.stories.tsx`.
+ *
+ * @see src/components/Modals/V1PlanDialog.tsx
+ */
+
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { memo, useState } from 'react'
+import { describe, expect, test, vi } from 'vitest'
+
+import { V1PlanDialog } from '@/components/Modals/V1PlanDialog'
+import type { V1Draft, V1Plan } from '@/lib/models/domain'
+import { toRepoCardId } from '@/lib/types/brands'
+
+const DRAFT: V1Plan = {
+  definition: 'A user can sort repositories on a board.',
+  steps: [
+    { text: 'README.md exists', done: false },
+    { text: 'pnpm test passes', done: false },
+  ],
+  proofUrl: null,
+  releaseUrl: null,
+  approvedAt: null,
+  doneAt: null,
+}
+
+const APPROVED: V1Plan = { ...DRAFT, approvedAt: '2026-12-26T09:00:00+00:00' }
+
+interface DialogSettings {
+  plan?: V1Plan | null
+  isPending?: boolean
+  onSave?: (draft: V1Draft) => Promise<boolean>
+}
+
+/** The dialog of card 1, with the plan and the save the test gives it. */
+function renderDialog({
+  plan = null,
+  isPending = false,
+  onSave = async () => true,
+}: DialogSettings = {}) {
+  const save = vi.fn(onSave)
+  const onClose = vi.fn()
+  const dialog = (currentPlan: V1Plan | null, isSaving: boolean) => (
+    <V1PlanDialog
+      cardId={toRepoCardId('card-1')}
+      repository="laststance/gitbox"
+      plan={currentPlan}
+      isPending={isSaving}
+      onSave={save}
+      onClose={onClose}
+    />
+  )
+  const view = render(dialog(plan, isPending))
+  return {
+    save,
+    onClose,
+    /** The board has another plan, or a save has started or ended. */
+    showPlan: (currentPlan: V1Plan | null, isSaving = false): void =>
+      view.rerender(dialog(currentPlan, isSaving)),
+  }
+}
+
+const definitionInput = (): HTMLElement =>
+  screen.getByRole('textbox', { name: 'v1 definition' })
+const stepInput = (stepNumber: number): HTMLElement =>
+  screen.getByRole('textbox', { name: `Step ${stepNumber}` })
+const proofInput = (): HTMLElement =>
+  screen.getByRole('textbox', { name: 'Proof link' })
+const saveButton = (): HTMLElement =>
+  screen.getByRole('button', { name: 'Save' })
+
+/** A press on the dimmed page around the dialog. */
+async function pressOutside(
+  user: ReturnType<typeof userEvent.setup>,
+): Promise<void> {
+  // Radix starts to listen for it in a timeout of its own
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  const overlay = document.querySelector('.fixed.inset-0')
+  if (!overlay) throw new Error('The dialog has no overlay')
+  await user.click(overlay)
+}
+
+describe('V1PlanDialog', () => {
+  test('offers empty inputs for a repository without a plan, and says it is saved as a draft', () => {
+    // Act
+    renderDialog()
+
+    // Assert
+    expect(screen.getByRole('dialog', { name: 'Add v1 Plan' })).toBeVisible()
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'The v1 plan of laststance/gitbox is saved as a draft. An agent works on it only after you approve it.',
+    )
+    expect(definitionInput()).toHaveValue('')
+    expect(stepInput(1)).toHaveValue('')
+    expect(stepInput(2)).toHaveValue('')
+    expect(stepInput(3)).toHaveValue('')
+    expect(proofInput()).toHaveValue('')
+  })
+
+  test('fills the inputs from an approved plan, and says a change turns it back into a draft', () => {
+    // Act
+    renderDialog({ plan: APPROVED })
+
+    // Assert
+    expect(screen.getByRole('dialog', { name: 'Edit v1 Plan' })).toBeVisible()
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      'The v1 plan of laststance/gitbox is approved. A change turns it back into a draft, and you approve it again.',
+    )
+    expect(definitionInput()).toHaveValue(
+      'A user can sort repositories on a board.',
+    )
+    expect(stepInput(1)).toHaveValue('README.md exists')
+    expect(stepInput(2)).toHaveValue('pnpm test passes')
+    expect(stepInput(3)).toHaveValue('')
+  })
+
+  test('Save sends the typed plan without the empty steps and closes once it is stored', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { save, onClose } = renderDialog()
+
+    // Act: the second input is left empty
+    await user.type(definitionInput(), '  A user can share a board. ')
+    await user.type(stepInput(1), 'docs/sharing.md exists')
+    await user.type(stepInput(3), 'pnpm test passes')
+    await user.click(saveButton())
+
+    // Assert
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      definition: 'A user can share a board.',
+      steps: ['docs/sharing.md exists', 'pnpm test passes'],
+      proofUrl: null,
+    })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('Save without any text names each missing thing under its input, focuses the first and sends nothing', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { save } = renderDialog()
+
+    // Act
+    await user.click(saveButton())
+
+    // Assert
+    expect(definitionInput()).toHaveAttribute('aria-invalid', 'true')
+    expect(definitionInput()).toHaveAccessibleDescription(
+      /The v1 definition is empty/,
+    )
+    expect(proofInput()).toHaveAttribute('aria-invalid', 'true')
+    expect(proofInput()).toHaveAccessibleDescription(
+      /Without a step left, add the link to the CI run that shows it works/,
+    )
+    expect(stepInput(1)).toHaveAttribute('aria-invalid', 'false')
+    expect(definitionInput()).toHaveFocus()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  test('a message about a long step stands under the input it was typed in', async () => {
+    // Arrange: the first input is empty, so this is the first step sent
+    const user = userEvent.setup()
+    const { save } = renderDialog({ plan: { ...DRAFT, steps: [] } })
+    await user.click(stepInput(2))
+    await user.paste('a'.repeat(121))
+
+    // Act
+    await user.click(saveButton())
+
+    // Assert
+    expect(stepInput(2)).toHaveAccessibleDescription(
+      /A step must be 120 characters or less/,
+    )
+    expect(stepInput(2)).toHaveFocus()
+    expect(stepInput(1)).toHaveAttribute('aria-invalid', 'false')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  test('a step typed twice is named under its second input', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { save } = renderDialog({ plan: DRAFT })
+    await user.type(stepInput(3), 'README.md exists')
+
+    // Act
+    await user.click(saveButton())
+
+    // Assert
+    expect(stepInput(3)).toHaveAccessibleDescription(
+      /Two steps have the same text/,
+    )
+    expect(stepInput(3)).toHaveFocus()
+    expect(stepInput(1)).toHaveAttribute('aria-invalid', 'false')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  test('a proof link that is not https is named under its input', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { save } = renderDialog({ plan: DRAFT })
+    await user.type(proofInput(), 'http://github.com/laststance/gitbox')
+
+    // Act
+    await user.click(saveButton())
+
+    // Assert
+    expect(proofInput()).toHaveAccessibleDescription(
+      /The link must be an https:\/\/ address/,
+    )
+    expect(proofInput()).toHaveFocus()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  test('counts the characters of the v1 definition and cuts nothing off', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    renderDialog()
+
+    // Act
+    await user.click(definitionInput())
+    await user.paste('a'.repeat(281))
+
+    // Assert
+    expect(definitionInput()).toHaveValue('a'.repeat(281))
+    expect(screen.getByText('281/280')).toBeVisible()
+  })
+
+  test('stays open with the typed text when the plan was not stored', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { onClose } = renderDialog({
+      plan: DRAFT,
+      onSave: async () => false,
+    })
+    await user.type(stepInput(3), 'docs/sharing.md exists')
+
+    // Act
+    await user.click(saveButton())
+
+    // Assert
+    expect(onClose).not.toHaveBeenCalled()
+    expect(stepInput(3)).toHaveValue('docs/sharing.md exists')
+  })
+
+  test('Escape closes a dialog nothing was changed in', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { onClose } = renderDialog({ plan: DRAFT })
+
+    // Act
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('a press outside closes a dialog nothing was changed in', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { onClose } = renderDialog({ plan: DRAFT })
+
+    // Act
+    await pressOutside(user)
+
+    // Assert
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('Escape and a press outside leave typed text on screen', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { onClose } = renderDialog()
+    await user.type(definitionInput(), 'A user can')
+
+    // Act
+    await user.keyboard('{Escape}')
+    await pressOutside(user)
+
+    // Assert
+    expect(onClose).not.toHaveBeenCalled()
+    expect(definitionInput()).toHaveValue('A user can')
+  })
+
+  test.each([{ button: 'Cancel' }, { button: 'Close' }])(
+    '$button closes the dialog with typed text',
+    async ({ button }) => {
+      // Arrange
+      const user = userEvent.setup()
+      const { onClose, save } = renderDialog()
+      await user.type(definitionInput(), 'A user can')
+
+      // Act
+      await user.click(screen.getByRole('button', { name: button }))
+
+      // Assert
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(save).not.toHaveBeenCalled()
+    },
+  )
+
+  test('while a save runs every control waits and nothing closes the dialog', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { onClose } = renderDialog({ plan: DRAFT, isPending: true })
+
+    // Act
+    await user.keyboard('{Escape}')
+    await pressOutside(user)
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    expect(definitionInput()).toBeDisabled()
+    expect(stepInput(1)).toBeDisabled()
+    expect(stepInput(2)).toBeDisabled()
+    expect(stepInput(3)).toBeDisabled()
+    expect(proofInput()).toBeDisabled()
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  test('says that the plan changed while it was open, and what its definition says now', () => {
+    // Arrange
+    const { showPlan } = renderDialog({ plan: DRAFT })
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    // Act
+    showPlan({ ...DRAFT, definition: 'A user can sort projects.' })
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The v1 plan changed while this dialog was open. Save replaces it.Its v1 definition now says: “A user can sort projects.”',
+    )
+    // The inputs keep what they had: Save is what replaces the plan
+    expect(definitionInput()).toHaveValue(
+      'A user can sort repositories on a board.',
+    )
+  })
+
+  test('says that the plan was cleared while it was open', () => {
+    // Arrange
+    const { showPlan } = renderDialog({ plan: DRAFT })
+
+    // Act
+    showPlan(null)
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The v1 plan changed while this dialog was open. Save replaces it.It was cleared.',
+    )
+  })
+
+  test('does not call its own save a change made meanwhile', async () => {
+    // Arrange: the answer is held, as the board shows the stored plan before
+    // the dialog closes
+    const user = userEvent.setup()
+    let answer = (_isStored: boolean): void => undefined
+    const { showPlan } = renderDialog({
+      plan: DRAFT,
+      onSave: async () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve
+        }),
+    })
+    await user.type(stepInput(3), 'docs/sharing.md exists')
+    await user.click(saveButton())
+
+    // Act
+    showPlan({ ...DRAFT, definition: 'A user can sort projects.' })
+
+    // Assert
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+
+    // Once the save has failed, the other plan is news
+    await act(async () => answer(false))
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'The v1 plan changed while this dialog was open.',
+    )
+  })
+
+  test('gives the card it was opened from the focus when it closes', async () => {
+    // Arrange: a card on the page, and a board that removes the dialog
+    const Board = memo(function Board() {
+      const [isOpen, setIsOpen] = useState(true)
+      return (
+        <>
+          <div tabIndex={0} data-repo-card-id="card-1" aria-label="card" />
+          {isOpen && (
+            <V1PlanDialog
+              cardId={toRepoCardId('card-1')}
+              repository="laststance/gitbox"
+              plan={null}
+              isPending={false}
+              onSave={async () => true}
+              onClose={() => setIsOpen(false)}
+            />
+          )}
+        </>
+      )
+    })
+    render(<Board />)
+
+    // Act
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    // Assert
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(
+      document.querySelector('[data-repo-card-id="card-1"]'),
+    )
+  })
+})

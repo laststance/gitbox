@@ -2,7 +2,7 @@
 
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { Calendar, Paperclip, StickyNote } from 'lucide-react'
+import { Calendar, ListPlus, Paperclip, StickyNote } from 'lucide-react'
 import type React from 'react'
 import { memo, useCallback, useState } from 'react'
 
@@ -79,6 +79,11 @@ interface RepoCardProps {
     action: V1PlanAction,
     shownPlan?: V1Plan,
   ) => void
+  /**
+   * Callback when "Add v1 Plan" or "Edit v1 Plan" is pressed. Without it the
+   * card offers neither
+   */
+  onEditV1Plan?: (id: RepoCardId) => void
 }
 
 /**
@@ -86,7 +91,8 @@ interface RepoCardProps {
  *
  * A draggable card representing a GitHub repository in the Kanban board.
  * - Displays repository info (title, description, tags, assignee, metadata)
- * - Shows what is left until v1 when the repository has a v1 plan
+ * - Shows what is left until v1 when the repository has a v1 plan, and offers
+ *   "Add v1 Plan" when it has none
  * - Drag-and-drop support via @dnd-kit/sortable
  * - Keyboard navigation for accessibility
  * - Overflow menu for card actions
@@ -118,6 +124,7 @@ const RepoCardView = memo(function RepoCardView({
   v1Plan,
   isV1PlanPending = false,
   onV1PlanAction,
+  onEditV1Plan,
   sortable,
 }: RepoCardProps & { sortable?: CardDrag }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -194,6 +201,11 @@ const RepoCardView = memo(function RepoCardView({
     },
     [card.id, onV1PlanAction],
   )
+
+  /** Open the v1 plan dialog for this card */
+  const handleEditV1Plan = useCallback(() => {
+    onEditV1Plan?.(card.id)
+  }, [card.id, onEditV1Plan])
 
   const style: React.CSSProperties | undefined = sortable
     ? {
@@ -315,6 +327,7 @@ const RepoCardView = memo(function RepoCardView({
                 plan={v1Plan}
                 isPending={isV1PlanPending}
                 onAction={handleV1PlanAction}
+                onEdit={onEditV1Plan && handleEditV1Plan}
               />
             )}
 
@@ -333,8 +346,10 @@ const RepoCardView = memo(function RepoCardView({
               />
             )}
 
-            <div className="flex items-center justify-between pt-2">
-              <div className="text-muted-foreground flex items-center gap-3">
+            <div className="flex items-center justify-between gap-2 pt-2">
+              {/* flex-wrap: on the narrowest card a due date, Note and "Add
+                  v1 Plan" do not fit on one line */}
+              <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
                 {card.dueDate && (
                   <div className="flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
@@ -363,6 +378,16 @@ const RepoCardView = memo(function RepoCardView({
                   <StickyNote className="h-4 w-4" />
                   <span className="text-sm font-medium">Note</span>
                 </button>
+                {!v1Plan && onEditV1Plan && (
+                  <button
+                    type="button"
+                    onClick={() => onEditV1Plan(card.id)}
+                    className="hover:text-foreground flex items-center gap-1 whitespace-nowrap transition-colors"
+                  >
+                    <ListPlus className="h-4 w-4" aria-hidden />
+                    <span className="text-sm font-medium">Add v1 Plan</span>
+                  </button>
+                )}
               </div>
 
               {card.assignee && (
