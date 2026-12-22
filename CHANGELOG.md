@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.24.0] - 2026-12-22
+
+### Added
+
+- AI agents can now work your repositories toward v1 through the MCP endpoint. An agent drafts a repository's v1 plan (one sentence of what v1 does, at most three steps left), rewrites or clears its draft, ticks the steps of a plan you approved, and marks the repository v1 done with the link to its closing release. It can also list which repositories are closest to v1 and move a card to another column or board. No tool can approve a plan, so approving stays with you. The card in the app does not show the plan yet.
+
 ## [0.7.23.0] - 2026-11-22
 
 ### Added
