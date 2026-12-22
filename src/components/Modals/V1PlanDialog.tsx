@@ -2,7 +2,7 @@
  * V1 Plan Dialog
  *
  * The owner writes or edits the v1 plan of a repository: its v1 definition,
- * the steps left and the proof link. A card opens it with "Add v1 Plan" or
+ * its steps and the proof link. A card opens it with "Add v1 Plan" or
  * "Edit v1 Plan". What it saves is a draft, which the owner approves on the
  * card.
  *
@@ -238,9 +238,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
 
           {/* min-w-0: a fieldset is otherwise as wide as its longest word */}
           <fieldset className="min-w-0 space-y-2">
-            <legend className="text-sm leading-none font-medium">
-              Steps left
-            </legend>
+            {/* Not "Steps left": an edited plan lists its done steps too */}
+            <legend className="text-sm leading-none font-medium">Steps</legend>
             <p id={STEPS_HINT_ID} className="text-muted-foreground text-xs">
               What is left until v1, three at most. Each names a command that
               passes or a file that exists.
