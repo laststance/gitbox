@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.27.0] - 2026-12-23
+
+### Added
+
+- You can now read, edit and reopen a v1 plan after you approved it, also when the repository is marked v1 done. **Edit v1 Plan** stands in the card's menu for every plan, and its dialog has a **State**: Draft, Approved or v1 done. Correcting the text of a done plan keeps its date and its release link.
+- **Hide Comment** and **Show Comment** in a card's menu decide for that repository alone whether its card shows the comment, the empty "Add comment" box included. It works on a board that shows comments and on one that hides them, and it stays with the repository when the card is removed.
+
+### Changed
+
+- Saving an approved plan with another text keeps it approved, unless you choose Draft. Before, every change turned it back into a draft.
+- **Remove from Board** is the last item of a card's menu.
+- The end-to-end tests run on the Bun test runner. The app they test still runs on Node.
+
+### Fixed
+
+- Leaving a comment editor no longer saves an older text over one that another tab wrote meanwhile.
+- When a comment, its color or its visibility could not be saved, only that part goes back to what it was.
+
 ## [0.7.26.0] - 2026-12-23
 
 ### Added
