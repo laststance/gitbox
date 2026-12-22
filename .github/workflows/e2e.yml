@@ -38,6 +38,12 @@ jobs:
           # Disable package-manager caching to avoid restoring poisoned pnpm cache entries.
           package-manager-cache: false
 
+      # Only the Playwright test runner runs on Bun. The build, the server it
+      # tests and `merge-reports` stay on Node, as in production.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
       # Install Supabase CLI
       - uses: supabase/setup-cli@df56b21da46c98abb12a9804e4fb1f657773e333 # v2.0.0
         with:
@@ -93,7 +99,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ env.LOCAL_SUPABASE_SERVICE_ROLE_KEY }}
 
       - name: Run E2E tests (shard ${{ matrix.shardIndex }}/${{ matrix.shardTotal }})
-        run: pnpm exec playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
+        run: bunx --bun playwright test --shard=${{ matrix.shardIndex }}/${{ matrix.shardTotal }}
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.LOCAL_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.LOCAL_SUPABASE_ANON_KEY }}
