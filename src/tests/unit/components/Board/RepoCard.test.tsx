@@ -268,7 +268,7 @@ describe('RepoCard', () => {
     test('should hide comment when showComment is false', () => {
       render(<RepoCard card={defaultCard} showComment={false} />)
 
-      expect(screen.queryByTestId('comment-display')).not.toBeInTheDocument()
+      expect(screen.getByTestId('comment-display')).not.toBeVisible()
     })
 
     test('should pass comment data to CommentDisplay', () => {

@@ -95,18 +95,23 @@ export function useCommentState(
   const applyOptimisticUpdate = useCallback(
     async (
       cardId: string,
-      optimistic: (prev: CommentData | undefined) => CommentData,
+      change: Partial<CommentData>,
       persist: () => Promise<{ success: boolean }>,
       errorMessage: string,
       successMessage?: string,
     ) => {
-      const previous = comments[cardId]
-      setComment(cardId, optimistic)
+      const previous = comments[cardId] ?? DEFAULT_COMMENT
+      setComment(cardId, (current = DEFAULT_COMMENT) => ({
+        ...current,
+        ...change,
+      }))
 
       // Rollback helper — used both on `{success:false}` and thrown errors so
       // a network rejection doesn't leave the UI showing un-persisted state.
       const rollback = (): void => {
-        setComment(cardId, () => previous ?? DEFAULT_COMMENT)
+        setComment(cardId, (current = DEFAULT_COMMENT) =>
+          undoChange(current, change, previous),
+        )
         toast.error(errorMessage)
       }
 
@@ -131,7 +136,7 @@ export function useCommentState(
     async (cardId: string, newComment: string) =>
       applyOptimisticUpdate(
         cardId,
-        (prev) => ({ ...(prev ?? DEFAULT_COMMENT), comment: newComment }),
+        { comment: newComment },
         async () => updateComment(cardId, newComment),
         'Failed to save comment',
       ),
@@ -142,7 +147,7 @@ export function useCommentState(
     async (cardId: string, color: CommentColor) =>
       applyOptimisticUpdate(
         cardId,
-        (prev) => ({ ...(prev ?? DEFAULT_COMMENT), color }),
+        { color },
         async () => updateCommentColor(cardId, color),
         'Failed to update comment color',
       ),
@@ -154,10 +159,7 @@ export function useCommentState(
       applyOptimisticUpdate(
         cardId,
         // Whether the card shows its comment is not part of the comment
-        (prev) => ({
-          ...DEFAULT_COMMENT,
-          showComment: prev?.showComment ?? null,
-        }),
+        { comment: DEFAULT_COMMENT.comment, color: DEFAULT_COMMENT.color },
         async () => deleteComment(cardId),
         'Failed to delete comment',
         'Comment deleted',
@@ -169,7 +171,7 @@ export function useCommentState(
     async (cardId: string, showComment: boolean | null) =>
       applyOptimisticUpdate(
         cardId,
-        (prev) => ({ ...(prev ?? DEFAULT_COMMENT), showComment }),
+        { showComment },
         async () => updateCommentVisibility(cardId, showComment),
         'Failed to update comment visibility',
       ),
@@ -182,6 +184,43 @@ export function useCommentState(
     handleCommentColorChange,
     handleCommentDelete,
     handleCommentVisibilityChange,
+  }
+}
+
+/**
+ * Takes one change of a comment back after the server refused it.
+ *
+ * The text, the color and the visibility are saved by separate requests that
+ * can overlap: an edit is saved when the user leaves the editor for Hide
+ * Comment. A refused one takes back its own fields only, and only while the
+ * card still shows what it put there. Called by {@link useCommentState}.
+ *
+ * @param current - The comment on screen now.
+ * @param change - What the refused request had changed.
+ * @param previous - The comment from before that change.
+ * @returns The comment without that change.
+ * @example
+ * undoChange(
+ *   { comment: 'edited', color: 'blue', showComment: false },
+ *   { comment: 'edited' },
+ *   { comment: 'old', color: 'blue', showComment: null },
+ * ) // => { comment: 'old', color: 'blue', showComment: false }
+ */
+function undoChange(
+  current: CommentData,
+  change: Partial<CommentData>,
+  previous: CommentData,
+): CommentData {
+  const readField = <Field extends keyof CommentData>(
+    field: Field,
+  ): CommentData[Field] =>
+    field in change && current[field] === change[field]
+      ? previous[field]
+      : current[field]
+  return {
+    comment: readField('comment'),
+    color: readField('color'),
+    showComment: readField('showComment'),
   }
 }
 

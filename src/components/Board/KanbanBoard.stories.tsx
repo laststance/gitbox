@@ -416,13 +416,14 @@ async function chooseFromCardMenu(
   await userEvent.click(await screen.findByRole('menuitem', { name: item }))
 }
 
-/** The text of the comment a card shows, `null` without a comment section. */
+/** The text of the comment a card shows, `null` while it is hidden. */
 function shownCommentText(
   canvas: ReturnType<typeof within>,
   repoName: 'gitbox' | 'corelive',
 ): string | null {
   const card = canvas.getByTestId(`repo-card-card-${repoName}`)
-  return within(card).queryByTestId('comment-text')?.textContent ?? null
+  const comment = within(card).queryByTestId('comment-text')
+  return comment?.checkVisibility() ? comment.textContent : null
 }
 
 /** Hide Comment takes the comment off one card and leaves the other. */

@@ -58,13 +58,13 @@ test.describe('Comment of one card', () => {
     await page.getByRole('menuitem', { name: 'Hide Comment' }).click()
 
     // Assert
-    await expect(card1.getByTestId('comment-display')).toHaveCount(0)
+    await expect(card1.getByTestId('comment-display')).toBeHidden()
     await expect(card2.getByTestId('comment-display')).toBeVisible()
     await expect.poll(readShowCommentOfCard1).toBe(false)
 
     await page.reload()
     await expect(card2.getByTestId('comment-display')).toBeVisible()
-    await expect(card1.getByTestId('comment-display')).toHaveCount(0)
+    await expect(card1.getByTestId('comment-display')).toBeHidden()
 
     // Shown again, with the text it had. The card follows the board once more
     await card1.getByTestId(`overflow-menu-trigger-${CARD_IDS.card1}`).click()
@@ -92,8 +92,12 @@ test.describe('Comment of one card', () => {
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
     const card1 = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
     const card2 = page.getByTestId(`repo-card-${CARD_IDS.card2}`)
+    // A hidden comment stays on the page
+    const visibleComments = page
+      .getByTestId('comment-display')
+      .filter({ visible: true })
     await expect(card2.getByTestId('repo-name')).toBeVisible()
-    await expect(page.getByTestId('comment-display')).toHaveCount(0)
+    await expect(visibleComments).toHaveCount(0)
 
     // Act
     await card1.getByTestId(`overflow-menu-trigger-${CARD_IDS.card1}`).click()
@@ -103,11 +107,11 @@ test.describe('Comment of one card', () => {
     await expect(card1.getByTestId('comment-display')).toContainText(
       'npmリリース完了、当分は機能追加予定なし',
     )
-    await expect(page.getByTestId('comment-display')).toHaveCount(1)
+    await expect(visibleComments).toHaveCount(1)
     await expect.poll(readShowCommentOfCard1).toBe(true)
 
     await page.reload()
     await expect(card1.getByTestId('comment-display')).toBeVisible()
-    await expect(page.getByTestId('comment-display')).toHaveCount(1)
+    await expect(visibleComments).toHaveCount(1)
   })
 })

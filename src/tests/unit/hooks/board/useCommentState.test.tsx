@@ -105,6 +105,85 @@ describe('useCommentState', () => {
     )
   })
 
+  test.each([
+    {
+      refused: 'the edit',
+      kept: 'the comment hidden',
+      failing: updateComment,
+      expected: { comment: 'from the page', color: 'blue', showComment: false },
+    },
+    {
+      refused: 'Hide Comment',
+      kept: 'the edited text',
+      failing: updateCommentVisibility,
+      expected: { comment: 'edited', color: 'blue', showComment: null },
+    },
+  ])(
+    'keeps $kept when the server refuses $refused',
+    async ({ failing, expected }) => {
+      // Arrange: the server refuses one of the two, after both were pressed
+      let refuse = (): void => undefined
+      vi.mocked(failing).mockImplementationOnce(
+        async () =>
+          new Promise((resolve) => {
+            refuse = (): void =>
+              resolve({ success: false, error: 'Not saved.' })
+          }),
+      )
+      const firstComments: Record<string, CommentData> = {
+        'card-1': {
+          comment: 'from the page',
+          color: 'blue',
+          showComment: null,
+        },
+      }
+      const { result } = renderHook(() =>
+        useCommentState({ initialComments: firstComments }),
+      )
+
+      // Act: an edit, and Hide Comment before its answer
+      act(() => {
+        void result.current.handleCommentChange('card-1', 'edited')
+      })
+      act(() => {
+        void result.current.handleCommentVisibilityChange('card-1', false)
+      })
+      await act(async () => refuse())
+
+      // Assert
+      expect(result.current.comments['card-1']).toEqual(expected)
+    },
+  )
+
+  test('a comment that is not saved does not take back the text typed after it', async () => {
+    // Arrange: the first of two edits is refused after the second was sent
+    let refuse = (): void => undefined
+    vi.mocked(updateComment).mockImplementationOnce(
+      async () =>
+        new Promise((resolve) => {
+          refuse = (): void => resolve({ success: false, error: 'Not saved.' })
+        }),
+    )
+    const firstComments: Record<string, CommentData> = {
+      'card-1': { comment: 'from the page', color: 'blue', showComment: null },
+    }
+    const { result } = renderHook(() =>
+      useCommentState({ initialComments: firstComments }),
+    )
+
+    // Act
+    act(() => {
+      void result.current.handleCommentChange('card-1', 'first edit')
+    })
+    act(() => {
+      void result.current.handleCommentChange('card-1', 'second edit')
+    })
+    await act(async () => refuse())
+
+    // Assert
+    expect(result.current.comments['card-1']?.comment).toBe('second edit')
+  })
+
   interface CommentProps {
     initialComments: Record<string, CommentData>
     fetchedComments: Record<string, CommentData> | null

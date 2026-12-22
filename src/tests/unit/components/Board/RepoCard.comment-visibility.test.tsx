@@ -8,7 +8,7 @@
  * @see src/components/Board/RepoCard.tsx
  */
 
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { memo, useState } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -65,11 +65,10 @@ const CardOfABoard = memo(function CardOfABoard({
 })
 
 /**
- * The comment as the card shows it, `null` when the card has no comment
- * section. The editor beside it holds the same text, so no query by text.
+ * The comment of the card. A hidden one stays on the page, so look at whether
+ * it is visible. The editor beside it holds the same text, so no query by text.
  */
-const shownComment = (): HTMLElement | null =>
-  screen.queryByTestId('comment-display')
+const commentOfCard = (): HTMLElement => screen.getByTestId('comment-display')
 
 /** Opens the menu of the card and chooses an item of it. */
 async function chooseFromMenu(
@@ -111,7 +110,8 @@ describe('the comment of one card', () => {
       )
 
       // Assert
-      expect(shownComment() !== null).toBe(isShown)
+      if (isShown) expect(commentOfCard()).toBeVisible()
+      else expect(commentOfCard()).not.toBeVisible()
     },
   )
 
@@ -124,13 +124,13 @@ describe('the comment of one card', () => {
     await chooseFromMenu(user, 'Hide Comment')
 
     // Assert: hidden for this repository, on a board that shows comments
-    expect(shownComment()).not.toBeInTheDocument()
+    expect(commentOfCard()).not.toBeVisible()
     expect(updateCommentVisibility).toHaveBeenLastCalledWith('card-1', false)
 
     // Shown again, the card follows the board: nothing of its own is stored
     await chooseFromMenu(user, 'Show Comment')
-    expect(shownComment()).toBeVisible()
-    expect(shownComment()).toHaveTextContent('ship it on Friday')
+    expect(commentOfCard()).toBeVisible()
+    expect(commentOfCard()).toHaveTextContent('ship it on Friday')
     expect(updateCommentVisibility).toHaveBeenLastCalledWith('card-1', null)
     expect(updateComment).not.toHaveBeenCalled()
   })
@@ -144,15 +144,15 @@ describe('the comment of one card', () => {
     await chooseFromMenu(user, 'Show Comment')
 
     // Assert
-    expect(shownComment()).toBeVisible()
+    expect(commentOfCard()).toBeVisible()
     expect(updateCommentVisibility).toHaveBeenLastCalledWith('card-1', true)
 
     await chooseFromMenu(user, 'Hide Comment')
-    expect(shownComment()).not.toBeInTheDocument()
+    expect(commentOfCard()).not.toBeVisible()
     expect(updateCommentVisibility).toHaveBeenLastCalledWith('card-1', null)
   })
 
-  test('a comment hidden while it is edited keeps the typed text and does not come back in the editor', async () => {
+  test('a comment hidden while it is edited is saved, and comes back in the editor it was in', async () => {
     // Arrange: the editor is open with a change in it
     const user = userEvent.setup()
     render(<CardOfABoard isShownByBoard cardChoice={null} />)
@@ -168,9 +168,34 @@ describe('the comment of one card', () => {
       'card-1',
       'ship it on Friday, after lunch',
     )
-    await waitFor(() => expect(shownComment()).toBeVisible())
-    expect(shownComment()).toHaveTextContent('ship it on Friday, after lunch')
-    expect(screen.getByTestId('comment-textarea')).not.toBeVisible()
+    await waitFor(() =>
+      expect(screen.getByTestId('comment-textarea')).toBeVisible(),
+    )
+    expect(screen.getByTestId('comment-textarea')).toHaveValue(
+      'ship it on Friday, after lunch',
+    )
+  })
+
+  test('Hide Comment does not lose a text that is too long to be saved', async () => {
+    // Arrange: 2,001 characters, one more than a comment may have
+    const user = userEvent.setup()
+    render(<CardOfABoard isShownByBoard cardChoice={null} />)
+    await user.click(screen.getByTestId('comment-display'))
+    const tooLongText = 'x'.repeat(2001)
+    fireEvent.change(screen.getByTestId('comment-textarea'), {
+      target: { value: tooLongText },
+    })
+
+    // Act
+    await chooseFromMenu(user, 'Hide Comment')
+    await chooseFromMenu(user, 'Show Comment')
+
+    // Assert
+    expect(updateComment).not.toHaveBeenCalled()
+    await waitFor(() =>
+      expect(screen.getByTestId('comment-textarea')).toBeVisible(),
+    )
+    expect(screen.getByTestId('comment-textarea')).toHaveValue(tooLongText)
   })
 
   test('a card nothing can save the choice of has no menu item for its comment', async () => {

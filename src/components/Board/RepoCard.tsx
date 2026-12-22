@@ -4,7 +4,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Calendar, ListPlus, Paperclip, StickyNote } from 'lucide-react'
 import type React from 'react'
-import { memo, useCallback, useState } from 'react'
+import { Activity, memo, useCallback, useState } from 'react'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -144,10 +144,6 @@ const RepoCardView = memo(function RepoCardView({
   const [isEditingComment, setIsEditingComment] = useState(false)
   // The card's own choice, else the board setting Inline Comment
   const isCommentShown = commentData?.showComment ?? showComment
-
-  // A hidden comment leaves its editor, so showing it again brings back the
-  // comment and not the editor
-  if (!isCommentShown && isEditingComment) setIsEditingComment(false)
 
   /**
    * Handle menu open state changes from OverflowMenu dropdown.
@@ -363,8 +359,9 @@ const RepoCardView = memo(function RepoCardView({
               />
             )}
 
-            {/* Inline Comment (Card-in-Card style) */}
-            {isCommentShown && (
+            {/* Inline Comment (Card-in-Card style). Hidden and not taken off
+                the page: its editor may hold a text that is not saved */}
+            <Activity mode={isCommentShown ? 'visible' : 'hidden'}>
               <CommentSection
                 comment={commentData?.comment}
                 color={commentData?.color}
@@ -376,7 +373,7 @@ const RepoCardView = memo(function RepoCardView({
                 onDelete={handleCommentDelete}
                 style={commentText}
               />
-            )}
+            </Activity>
 
             <div className="flex items-center justify-between gap-2 pt-2">
               {/* flex-wrap: on the narrowest card a due date, Note and "Add
