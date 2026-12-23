@@ -57,6 +57,7 @@ const MOCK_GITHUB_OAUTH_URL =
 function buildSupabaseMock(
   overrides: {
     getUser?: () => Promise<{ data: { user: unknown }; error: unknown }>
+    claims?: Record<string, unknown>
     signInWithOAuth?: () => Promise<{ data: unknown; error: unknown }>
   } = {},
 ) {
@@ -68,6 +69,10 @@ function buildSupabaseMock(
           data: { user: { id: MOCK_USER_ID } },
           error: null,
         })),
+      getClaims: async () => ({
+        data: { claims: overrides.claims ?? { sub: MOCK_USER_ID } },
+        error: null,
+      }),
       signInWithOAuth:
         overrides.signInWithOAuth ??
         (async () => ({
@@ -286,6 +291,28 @@ describe('GET /api/auth/github/refresh', () => {
     expect(logSecurityEvent).not.toHaveBeenCalledWith(
       'login_success',
       expect.anything(),
+    )
+  })
+
+  // Value: protects=an AI agent cannot start a GitHub sign-in with its token;
+  //   fails_when=the route accepts a session with a client_id; why_new=the
+  //   route asks getUser itself, not getCachedClaims; seam=none;
+  //   no_claim=none beyond protects
+  test('redirects to /login?next=... for the token of an AI agent', async () => {
+    vi.mocked(createRouteHandlerClient).mockResolvedValue(
+      buildSupabaseMock({
+        claims: {
+          sub: MOCK_USER_ID,
+          client_id: '8ffec7f0-3d75-4153-b24a-7ef4d6bca987',
+        },
+      }) as never,
+    )
+    const { GET } = await import('@/app/api/auth/github/refresh/route')
+
+    const response = await GET(buildRequest('?next=%2Fboard%2Fabc'))
+
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:3008/login?next=%2Fboard%2Fabc',
     )
   })
 

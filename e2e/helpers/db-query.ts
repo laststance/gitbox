@@ -141,6 +141,33 @@ export function createServiceRoleSupabaseClient(): SupabaseClient {
 }
 
 /**
+ * The tables and views the REST API exposes, asked from its own description.
+ *
+ * For a spec that has to look at every one of them: the list comes from the
+ * database, so a table that is added shows up without anybody naming it.
+ *
+ * @returns The names in alphabetical order.
+ * @throws When the REST API does not describe itself.
+ * @example
+ * await listRestRelations() // => ['board', 'projectinfo', ...]
+ */
+export async function listRestRelations(): Promise<string[]> {
+  const response = await fetch(`${LOCAL_SUPABASE_URL}/rest/v1/`, {
+    headers: {
+      apikey: LOCAL_SUPABASE_SERVICE_ROLE_KEY,
+      authorization: `Bearer ${LOCAL_SUPABASE_SERVICE_ROLE_KEY}`,
+    },
+  })
+  if (!response.ok) {
+    throw new Error(`listRestRelations failed: HTTP ${response.status}`)
+  }
+  const description = (await response.json()) as {
+    definitions: Record<string, unknown>
+  }
+  return Object.keys(description.definitions).toSorted()
+}
+
+/**
  * Query Supabase table with optional filters.
  *
  * @param table - Table name to query

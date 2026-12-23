@@ -11,6 +11,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { isAgentSession } from '@/lib/auth/is-agent-session'
 import { SENTRY_TUNNEL_ROUTE } from '@/lib/constants/routes'
 import {
   SENTRY_ENVELOPE_URL,
@@ -153,7 +154,9 @@ export async function proxy(request: NextRequest) {
     !claimsError &&
     !!claims &&
     typeof claims.exp === 'number' &&
-    nowInSeconds <= claims.exp
+    nowInSeconds <= claims.exp &&
+    // The token of an AI agent, set as the cookie: it opens /api/mcp only
+    !isAgentSession(claims)
 
   // Allow public paths without authentication
   if (publicPaths.includes(pathname)) {

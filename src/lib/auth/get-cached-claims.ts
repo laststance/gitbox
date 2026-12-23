@@ -2,6 +2,8 @@ import { cache } from 'react'
 
 import { createClient } from '@/lib/supabase/server'
 
+import { isAgentSession } from './is-agent-session'
+
 /**
  * Standard JWT claims returned by `supabase.auth.getClaims()`.
  *
@@ -20,6 +22,8 @@ export interface SupabaseClaims {
   phone?: string
   session_id?: string
   is_anonymous?: boolean
+  /** Set on the token of an AI agent only, see {@link isAgentSession}. */
+  client_id?: string
   app_metadata?: Record<string, unknown>
   user_metadata?: Record<string, unknown>
 }
@@ -38,8 +42,13 @@ export interface SupabaseClaims {
  * `Date.now() / 1000 > claims.exp` guard protects against clock skew and
  * any edge case where the SDK validation is bypassed.
  *
+ * The token of an AI agent counts as no session: it is meant for `/api/mcp`,
+ * and as a cookie it would open every page and Server Action, account
+ * deletion included.
+ *
  * @returns A `{ supabase, claims }` tuple when the JWT is present and valid,
- *   or `null` when the request is unauthenticated or the token has expired.
+ *   or `null` when the request is unauthenticated, the token has expired or
+ *   it was issued to an agent.
  *
  * @example
  * ```ts
@@ -62,6 +71,9 @@ export const getCachedClaims = cache(async () => {
   // missing, non-numeric, or already past (handles clock skew + malformed JWT).
   const nowInSeconds = Math.floor(Date.now() / 1000)
   if (typeof claims.exp !== 'number' || nowInSeconds > claims.exp) return null
+
+  // An agent's token opens the MCP server only
+  if (isAgentSession(claims)) return null
 
   return { supabase, claims }
 })

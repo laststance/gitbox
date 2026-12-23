@@ -1132,6 +1132,8 @@ The workflow (`.github/workflows/supabase-production.yml`) installs a pinned Sup
 
 All tables have RLS enabled. Users can only access their own data via `user_id` match.
 
+A token with the claim `client_id` was issued to an OAuth client (an AI agent) and not to a browser. It opens no table: each one has the restrictive policy `<table>_refuses_oauth_clients`, which is added to the other policies with AND. The web app treats such a token as no session (`isAgentSession` in `src/lib/auth/is-agent-session.ts`), in `src/proxy.ts`, in `getCachedClaims` and in `GET /api/auth/github/refresh`. The MCP server is the one place meant for it; it works with the service role, which policies do not apply to. `supabase/config.toml` keeps the OAuth server of Supabase Auth switched off, so no such token exists yet.
+
 ---
 
 ## 11) Drag & Drop Specification
