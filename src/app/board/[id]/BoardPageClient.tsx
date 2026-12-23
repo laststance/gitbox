@@ -467,6 +467,7 @@ export const BoardPageClient = memo(function BoardPageClient({
                 variant="outline"
                 size="sm"
                 onClick={statusListDialog.openCreate}
+                className="max-sm:px-2"
               >
                 <Plus className="h-4 w-4" />
                 Add Column
