@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Connect your own AI agent.** The MCP server now works for every GitBox user, each on their own boards. Add it to Claude Code with one command, choose **Authenticate**, sign in and press **Allow**. No token to create or copy. The guide in the sidebar has the steps.
+- **Connect your own AI agent.** The MCP server now works for every GitBox user, each on their own boards. Add it to Claude Code with one command, sign in with a second one and press **Allow**. There is no token to create or copy. The guide in the sidebar has the steps.
 - **Connected Agents** on your account page lists the agents you allowed. **Disconnect** takes effect at the agent's next call.
 
 ### Changed
