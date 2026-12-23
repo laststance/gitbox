@@ -459,6 +459,9 @@ test.describe('Names without a place to break', () => {
 
     // Act
     await page.goto('/boards')
+    // React streams the page into <div hidden id="S:0"> and moves it into
+    // place later. Until then the title can be in the document twice.
+    await expect(page.locator('[hidden][id^="S:"]')).toHaveCount(0)
 
     // Assert
     const title = page.getByTestId('boards-page-title')
