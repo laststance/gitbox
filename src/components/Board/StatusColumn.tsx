@@ -182,7 +182,10 @@ export const StatusColumn = memo<StatusColumnProps>(
               </span>
             </span>
           </div>
-          <div className="flex items-center gap-1">
+          {/* -mr-2.5: the three dots end at the right edge of the cards, as the
+              color begins at their left edge. The button reaches 10px into
+              the padding of the column. */}
+          <div className="-mr-2.5 flex items-center gap-1">
             {/* Column Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

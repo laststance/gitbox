@@ -280,8 +280,15 @@ test.describe('Names without a place to break', () => {
     await expect(column.getByRole('heading', { level: 2 })).toHaveText(
       'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
     )
+    // The lane, whose padding the button reaches into: its dots end where the
+    // cards end
     expect(
-      await measureControl(column, '[aria-label="Column options"]'),
+      await measureControl(
+        page
+          .getByRole('main')
+          .getByTestId(`sortable-column-${STATUS_IDS.pending}`),
+        '[aria-label="Column options"]',
+      ),
     ).toEqual({ beyondRightEdgePx: 0, isReachedByAPress: true })
     // The dot stands right before the title
     expect(

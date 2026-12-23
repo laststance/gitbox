@@ -61,7 +61,8 @@ test.describe('Board surfaces', () => {
     const board = page.getByTestId(`board-card-${BOARD_IDS.testBoard}`)
 
     // Assert
-    await expect(board.getByText(/^5 repositories · Updated /)).toBeVisible()
+    await expect(board.getByText('5 repositories')).toBeVisible()
+    await expect(board.getByText(/^Updated /)).toBeVisible()
     await expect(
       board
         .getByRole('list', { name: 'Repositories in each column' })
@@ -104,6 +105,34 @@ test.describe('Board surfaces', () => {
     // Assert
     expect(dotsEndPx).toBe(textEndPx)
     expect(Math.abs(dotsMiddlePx - ownerMiddlePx)).toBeLessThanOrEqual(1)
+  })
+
+  // Value: protects=a column's color and its menu stand over the edges of its cards; fails_when=the header of the column is inset on one side only, as it was; why_new=the eye sees 7px between two menus, and no test measured them; seam=none; no_claim=none beyond protects
+  test('the header of a column begins and ends where its cards do', async ({
+    page,
+  }) => {
+    // Arrange
+    await openTestBoard(page)
+
+    // Act
+    const edges = await page
+      .getByTestId(`status-column-${STATUS_IDS.pending}`)
+      .evaluate((column) => {
+        const rectOf = (selector: string): DOMRect =>
+          column.querySelector(selector)!.getBoundingClientRect()
+        const card = rectOf('[data-repo-card-id]')
+        const color = column
+          .querySelector('h2')!
+          .previousElementSibling!.getBoundingClientRect()
+        const menu = rectOf('[aria-label="Column options"] svg')
+        return {
+          colorBeforeCardPx: Math.round(color.left - card.left),
+          menuAfterCardPx: Math.round(menu.right - card.right),
+        }
+      })
+
+    // Assert
+    expect(edges).toEqual({ colorBeforeCardPx: 0, menuAfterCardPx: 0 })
   })
 
   // Value: protects=the name of a column stays in sight while its cards scroll, for a column without cards too; fails_when=the header scrolls away, or only as far as its own cards reach; why_new=a column of sixty cards is seventeen screens high; seam=none; no_claim=a second row of columns
