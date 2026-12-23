@@ -168,7 +168,7 @@ export const CHECK_PROBLEMS: readonly GuideRow[] = [
       '`GITBOX_MCP_OWNER_ID` is not an id. Copy the id, not the email.',
   },
   {
-    term: '"boards":[]',
+    term: '"boards": []',
     description:
       '`GITBOX_MCP_OWNER_ID` is not your current user id. Look it up again.',
   },
