@@ -5,7 +5,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 /**
  * Loading skeleton for account page.
  * Built from the parts {@link AccountClient} is built from, section by
- * section (header, Profile, Account Data, Danger Zone, actions), so every
+ * section (header, Profile, Account Data, Connected Agents, Danger Zone,
+ * actions), so every
  * block stands where the loaded one will: nothing moves when the data
  * arrives. A change to the layout of AccountClient belongs here too.
  */
@@ -56,6 +57,15 @@ const Loading = memo(function Loading() {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* Connected Agents: one line, as for a user without an agent */}
+        <section className="space-y-4">
+          <div className="space-y-1.5">
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-5 w-80 max-w-full" />
+          </div>
+          <Skeleton className="h-5 w-40" />
         </section>
 
         <section className="border-destructive space-y-4 border-t pt-6">

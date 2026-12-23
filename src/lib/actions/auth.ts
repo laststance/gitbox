@@ -24,13 +24,20 @@ import {
   createAdminClient,
 } from '@/lib/supabase/server'
 import { getForwardedClientIp } from '@/lib/utils/get-client-ip'
+import { sanitizeNextPath } from '@/lib/utils/sanitize-next'
 
 /**
  * Sign in with GitHub OAuth
  *
+ * The form action of the login page. The page passes on where the visitor
+ * was going in the field `next`: the consent page of an agent, which cannot
+ * be found again from the boards.
+ *
+ * @param formData - The submitted form. `next` is a path of this app; anything
+ *   else is dropped, and the visitor lands on the boards.
  * @returns Redirect URL to GitHub authentication screen
  */
-export async function signInWithGitHub(): Promise<void> {
+export async function signInWithGitHub(formData: FormData): Promise<void> {
   // Rate limit by IP (user not yet authenticated)
   const headerStore = await headers()
   const forwarded = getForwardedClientIp(headerStore)
@@ -53,11 +60,18 @@ export async function signInWithGitHub(): Promise<void> {
 
   const supabase = await createServerActionClient()
   const origin = headerStore.get('origin') ?? process.env.NEXT_PUBLIC_SITE_URL
+  const submittedNext = formData.get('next')
+  const next = sanitizeNextPath(
+    typeof submittedNext === 'string' ? submittedNext : null,
+    '',
+  )
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'github',
     options: {
-      redirectTo: `${origin}/auth/callback`,
+      redirectTo: next
+        ? `${origin}/auth/callback?next=${encodeURIComponent(next)}`
+        : `${origin}/auth/callback`,
       scopes: GITHUB_OAUTH_SCOPES,
     },
   })
@@ -81,8 +95,11 @@ export async function signInWithGitHub(): Promise<void> {
 /**
  * Sign out
  *
- * Terminates the user session by:
- * - Deleting the Supabase session
+ * Ends the session of this browser and of no other: Supabase Auth would end
+ * every session of the user by default, the ones of their AI agents included.
+ * An agent has Disconnect on the account page.
+ *
+ * - Deleting the Supabase session of this browser
  * - Deleting the GitHub provider token cookie
  * - Redirecting to the landing page
  *
@@ -91,7 +108,7 @@ export async function signInWithGitHub(): Promise<void> {
 export async function signOut(): Promise<void> {
   const supabase = await createServerActionClient()
 
-  const { error } = await supabase.auth.signOut()
+  const { error } = await supabase.auth.signOut({ scope: 'local' })
 
   if (error) {
     Sentry.captureException(error, { extra: { context: 'Sign out' } })

@@ -4,6 +4,7 @@
  * Client component for account management UI
  * - Profile section (avatar, username, linked since)
  * - Account Data section (boards, cards counts)
+ * - Connected Agents section (AI agents, Disconnect)
  * - Danger Zone section (account deletion)
  */
 
@@ -23,16 +24,21 @@ import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-b
 import { store } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 
+import { ConnectedAgents } from './ConnectedAgents'
+import type { ConnectedAgent } from './load-connected-agents'
 import type { AccountData, UserProfile } from './page'
 
 interface AccountClientProps {
   userProfile: UserProfile
   accountData: AccountData
+  /** `null` when the list could not be read. */
+  connectedAgents: ConnectedAgent[] | null
 }
 
 export const AccountClient = memo(function AccountClient({
   userProfile,
   accountData,
+  connectedAgents,
 }: AccountClientProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [isSigningOut, startSignOutTransition] = useTransition()
@@ -139,6 +145,8 @@ export const AccountClient = memo(function AccountClient({
             </div>
           </div>
         </section>
+
+        <ConnectedAgents agents={connectedAgents} />
 
         <section className="border-destructive space-y-4 border-t pt-6">
           <div className="space-y-1.5">

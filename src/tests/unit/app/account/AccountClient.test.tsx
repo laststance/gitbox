@@ -37,7 +37,11 @@ describe('AccountClient data summary', () => {
 
     // Act
     render(
-      <AccountClient userProfile={userProfile} accountData={accountData} />,
+      <AccountClient
+        userProfile={userProfile}
+        accountData={accountData}
+        connectedAgents={[]}
+      />,
     )
 
     // Assert
@@ -55,7 +59,11 @@ describe('AccountClient data summary', () => {
 
     // Act
     render(
-      <AccountClient userProfile={userProfile} accountData={accountData} />,
+      <AccountClient
+        userProfile={userProfile}
+        accountData={accountData}
+        connectedAgents={[]}
+      />,
     )
 
     // Assert
@@ -71,7 +79,11 @@ describe('AccountClient data summary', () => {
 
     // Act
     render(
-      <AccountClient userProfile={userProfile} accountData={accountData} />,
+      <AccountClient
+        userProfile={userProfile}
+        accountData={accountData}
+        connectedAgents={[]}
+      />,
     )
 
     // Assert
@@ -89,7 +101,11 @@ describe('AccountClient data summary', () => {
     // Act
     const { container: skeleton } = render(<AccountLoading />)
     const { container: page } = render(
-      <AccountClient userProfile={userProfile} accountData={accountData} />,
+      <AccountClient
+        userProfile={userProfile}
+        accountData={accountData}
+        connectedAgents={[]}
+      />,
     )
 
     // Assert: the classes that set the width and the padding of the column

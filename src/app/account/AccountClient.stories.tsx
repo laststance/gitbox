@@ -42,6 +42,7 @@ export const Default: Story = {
       boardsCount: 2,
       cardsCount: 5,
     },
+    connectedAgents: [],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -88,6 +89,7 @@ export const NoAvatar: Story = {
       boardsCount: 1,
       cardsCount: 3,
     },
+    connectedAgents: [],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -120,6 +122,7 @@ export const EmptyStats: Story = {
       boardsCount: 0,
       cardsCount: 0,
     },
+    connectedAgents: [],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -152,6 +155,7 @@ export const HighStats: Story = {
       boardsCount: 42,
       cardsCount: 1234,
     },
+    connectedAgents: [],
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)

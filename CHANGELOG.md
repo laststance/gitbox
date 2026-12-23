@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.29.0] - 2026-12-23
+
+### Added
+
+- **Connect your own AI agent.** The MCP server now works for every GitBox user, each on their own boards. Add it to Claude Code with one command, choose **Authenticate**, sign in and press **Allow**. No token to create or copy. The guide in the sidebar has the steps.
+- **Connected Agents** on your account page lists the agents you allowed. **Disconnect** takes effect at the agent's next call.
+
+### Changed
+
+- **Sign Out** signs out this browser only. Your other browsers and your agents stay signed in.
+- An AI agent adds public repositories only. Add a private one in GitBox; your agent can work on its card from then on.
+- If you run your own GitBox: agents sign in through Supabase Auth, so `GITBOX_MCP_TOKEN` and `GITBOX_MCP_OWNER_ID` are gone. Switch on the OAuth server of your project, and let `GITBOX_MCP_GITHUB_TOKEN` see public repositories only. The guide says how.
+
 ## [0.7.28.2] - 2026-12-23
 
 ### Security

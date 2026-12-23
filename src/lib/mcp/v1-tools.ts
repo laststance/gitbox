@@ -9,7 +9,7 @@
  *
  * The rules live in `v1-plan-core.ts`. This file reads the arguments, words
  * the refusals and registers the tools. Like `tools.ts` it runs as the
- * configured owner on the service-role client, so every query names the owner.
+ * user of the agent on the service-role client, so every query names that user.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server'

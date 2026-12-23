@@ -71,7 +71,7 @@ const APPROVED: StoredMemory = {
 }
 
 function contextWith(supabase: SupabaseClient<Database>): McpToolContext {
-  return { supabase, ownerId: 'user-1' }
+  return { supabase, ownerId: 'user-1', clientId: 'agent-1' }
 }
 
 beforeEach(() => {

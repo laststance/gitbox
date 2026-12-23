@@ -9,13 +9,14 @@
  * sentences are kept by hand.
  */
 
+import { AGENT_REQUEST_GONE_MESSAGE } from '@/lib/constants/agent-connections'
 import { REPOSITORY_UNCONFIRMED_MESSAGE } from '@/lib/constants/repository-identity'
 import type { McpErrorCode } from '@/lib/mcp/errors'
 import { RATE_LIMIT_CONFIG } from '@/lib/rate-limit/config'
 
 /** One row of the guide: a name in code, and a sentence about it. */
 export interface GuideRow {
-  /** Tool, variable or answer, shown in the code font. */
+  /** Tool, setting or answer, shown in the code font. */
   term: string
   /**
    * What it does, where its value comes from, or what to do about it. Text
@@ -26,53 +27,46 @@ export interface GuideRow {
   link?: { label: string; href: string }
 }
 
-/** The `.env` lines of step 1. The values are placeholders to replace. */
-export const ENV_LINES = `GITBOX_MCP_TOKEN=<output of openssl rand -hex 32>
-GITBOX_MCP_OWNER_ID=<your user id>
-GITBOX_MCP_GITHUB_TOKEN=<your GitHub token>`
-
-/** Where the value of each variable comes from. */
-export const ENV_VARIABLES: readonly GuideRow[] = [
-  {
-    term: 'GITBOX_MCP_TOKEN',
-    description:
-      'The output of `openssl rand -hex 32`. Keep it secret: whoever has it can read and change your boards.',
-  },
-  {
-    term: 'GITBOX_MCP_OWNER_ID',
-    description:
-      'Your user id. Sign in to your GitBox once, then run `select id, email from auth.users;` in the SQL editor of Supabase Studio. Copy the id, not the email. A reset of the local database (`pnpm db:reset`, `pnpm e2e`, `pnpm e2e:parallel`) removes your user: sign in again and copy the new id.',
-  },
-  {
-    term: 'GITBOX_MCP_GITHUB_TOKEN',
-    description:
-      'A fine-grained personal access token. GitBox confirms each repository with it. Choose as Resource owner the account or organization whose private repositories you want to add; public ones work with any token. The only permission it needs is Metadata, read-only. Create a new token when it expires.',
-    link: {
-      label: 'Create the token on GitHub',
-      // GitHub fills the form from the address: name and permission
-      href: 'https://github.com/settings/personal-access-tokens/new?name=GitBox+MCP+Server&metadata=read',
-    },
-  },
-]
-
-/** Step 2: one call that needs all three variables and lists the boards. */
-export const CHECK_COMMAND = `curl -i -X POST http://localhost:3008/api/mcp \\
-  -H "Authorization: Bearer <GITBOX_MCP_TOKEN>" \\
-  -H "Accept: application/json, text/event-stream" \\
-  -H "Content-Type: application/json" \\
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_boards","arguments":{}}}'`
-
 /**
- * Step 3: registers the server in Claude Code.
+ * Registers the server in Claude Code. It needs no token: Claude Code asks
+ * for the sign-in itself.
  *
  * @see https://code.claude.com/docs/en/mcp
  */
 export const CONNECT_COMMAND = `claude mcp add --transport http --scope user gitbox \\
-  http://localhost:3008/api/mcp \\
-  --header "Authorization: Bearer <GITBOX_MCP_TOKEN>"`
+  https://gitbox-laststance.vercel.app/api/mcp`
+
+/** Opens the browser for the sign-in and waits for the answer. */
+export const SIGN_IN_COMMAND = 'claude mcp login gitbox'
+
+/** The address alone, for an agent that is not Claude Code. */
+export const SERVER_ADDRESS = 'https://gitbox-laststance.vercel.app/api/mcp'
+
+/** What a GitBox of one's own needs before an agent can sign in to it. */
+export const OWN_SERVER_STEPS: readonly GuideRow[] = [
+  {
+    term: 'OAuth Server',
+    description:
+      'Agents sign in through Supabase Auth, version 2.198.0 or newer. The local Supabase of `pnpm db:start` is set up for it. For a hosted project, open Authentication > OAuth Server in the Supabase dashboard, switch it on, set the authorization path to `/oauth/consent` and allow dynamic client registration.',
+  },
+  {
+    term: 'GITBOX_MCP_GITHUB_TOKEN',
+    description:
+      'A fine-grained personal access token with Repository access set to Public repositories. GitBox confirms with it that a repository exists. Put it in `.env` and restart GitBox, or set it at your host and deploy again. Create a new token when it expires.',
+    link: {
+      label: 'Create the token on GitHub',
+      href: 'https://github.com/settings/personal-access-tokens/new?name=GitBox+MCP+Server',
+    },
+  },
+  {
+    term: 'Address',
+    description:
+      'Use the address of your GitBox in the command, for example `http://localhost:3008/api/mcp`.',
+  },
+]
 
 /**
- * Requests that work as written, in this order, on a new GitBox: the first
+ * Requests that work as written, in this order, for a new user: the first
  * sign-in creates "First Board" with a column "Planning"
  * (`createFirstBoardIfNeeded`), and laststance/gitbox is public.
  */
@@ -112,7 +106,7 @@ export const READING_TOOLS: readonly GuideRow[] = [
 export const WRITING_TOOLS: readonly GuideRow[] = [
   {
     term: 'add_repository_to_board',
-    description: 'Checks a repository with GitHub and adds its card.',
+    description: 'Checks a public repository with GitHub and adds its card.',
   },
   {
     term: 'move_card',
@@ -140,49 +134,33 @@ export const WRITING_TOOLS: readonly GuideRow[] = [
 /** Error codes the guide explains. A code that is renamed fails the typecheck. */
 const EXPLAINED_CODE = {
   disabled: 'MCP_DISABLED',
-  unauthorized: 'UNAUTHORIZED',
-  internal: 'INTERNAL',
   rateLimited: 'RATE_LIMITED',
 } as const satisfies Record<string, McpErrorCode>
 
-/** Answers of the check in step 2 that are not a list of boards. */
-export const CHECK_PROBLEMS: readonly GuideRow[] = [
+/** What a reader or their agent meets when something is in the way. */
+export const PROBLEMS: readonly GuideRow[] = [
   {
-    term: 'Failed to connect',
+    term: AGENT_REQUEST_GONE_MESSAGE,
     description:
-      'GitBox does not run at that address. Start it with `pnpm dev` and check the port.',
+      'The request was used, has expired, or was opened with another GitBox account first. Sign in from your agent again.',
+  },
+  {
+    term: 'Needs authentication',
+    description:
+      'Your agent is not signed in, or you disconnected it. Sign in from your agent again.',
+  },
+  {
+    term: REPOSITORY_UNCONFIRMED_MESSAGE,
+    description:
+      'Check the spelling. An agent adds public repositories only: add a private one in GitBox, and your agent can work on its card from then on.',
+  },
+  {
+    term: EXPLAINED_CODE.rateLimited,
+    description: `Wait a minute. Your agents can make ${RATE_LIMIT_CONFIG.mcpCall.maxRequests} calls a minute together. Of these, ${RATE_LIMIT_CONFIG.addReposToBoard.maxRequests} may add a repository, ${RATE_LIMIT_CONFIG.boardCrud.maxRequests} may move a card and ${RATE_LIMIT_CONFIG.projectInfo.maxRequests} may change links and v1 plans.`,
   },
   {
     term: `503 ${EXPLAINED_CODE.disabled}`,
     description:
-      'A variable is missing. Set all three, then restart GitBox or deploy it again.',
-  },
-  {
-    term: `401 ${EXPLAINED_CODE.unauthorized}`,
-    description:
-      'The token in the command is not the `GITBOX_MCP_TOKEN` of the server.',
-  },
-  {
-    term: `${EXPLAINED_CODE.internal}: Failed to list boards`,
-    description:
-      '`GITBOX_MCP_OWNER_ID` is not an id. Copy the id, not the email.',
-  },
-  {
-    term: '"boards": []',
-    description:
-      '`GITBOX_MCP_OWNER_ID` is not your current user id. Look it up again.',
-  },
-]
-
-/** What an agent reports when a tool refuses. */
-export const AGENT_PROBLEMS: readonly GuideRow[] = [
-  {
-    term: REPOSITORY_UNCONFIRMED_MESSAGE,
-    description:
-      'For one repository: check its spelling, and whether your GitHub token can read it. For every repository: the token has expired or was revoked, or GitHub does not answer.',
-  },
-  {
-    term: EXPLAINED_CODE.rateLimited,
-    description: `Wait a minute. An agent can add ${RATE_LIMIT_CONFIG.addReposToBoard.maxRequests} repositories, move ${RATE_LIMIT_CONFIG.boardCrud.maxRequests} cards and save ${RATE_LIMIT_CONFIG.projectInfo.maxRequests} changes to links and v1 plans a minute.`,
+      'Only on a GitBox of your own: `GITBOX_MCP_GITHUB_TOKEN` is not set.',
   },
 ]

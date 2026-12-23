@@ -446,6 +446,32 @@ export const mockGitHubRepos = [
 ]
 
 /**
+ * A public repository of somebody else: GitHub knows it by name, and the
+ * picker does not list it, because it is in no account or organization of the
+ * mock user. It sits on no board of the seed. An AI agent may add it.
+ */
+export const mockPublicRepoOfAnotherUser = {
+  id: 6,
+  node_id: 'R_kgDOGq0qNC',
+  name: 'hello-world',
+  full_name: 'octocat/hello-world',
+  owner: {
+    login: 'octocat',
+    avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4',
+  },
+  description: 'My first repository on GitHub!',
+  html_url: 'https://github.com/octocat/hello-world',
+  homepage: null,
+  stargazers_count: 2500,
+  watchers_count: 2500,
+  language: null,
+  topics: [],
+  visibility: 'public' as const,
+  updated_at: '2024-01-12T00:00:00.000Z',
+  created_at: '2022-01-26T00:00:00.000Z',
+}
+
+/**
  * Mock GitHub organizations
  */
 export const mockGitHubOrgs = [

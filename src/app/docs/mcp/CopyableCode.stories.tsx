@@ -18,7 +18,7 @@ const meta = {
   tags: ['autodocs'],
   args: {
     title: 'Check command',
-    code: 'curl -i -X POST http://localhost:3008/api/mcp \\\n  -H "Authorization: Bearer <GITBOX_MCP_TOKEN>"',
+    code: 'curl -i -X POST http://localhost:3008/api/mcp \\\n  -H "Accept: application/json, text/event-stream"',
   },
   decorators: [
     (Story) => (

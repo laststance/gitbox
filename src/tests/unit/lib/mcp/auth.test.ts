@@ -1,89 +1,166 @@
 /**
- * Unit Tests: GitBox MCP bearer gate
+ * Unit Tests: verifyAgentToken()
  *
- * `/api/mcp` runs as the configured owner on the service-role client, so the
- * bearer check must refuse cleanly before any MCP work: 503 when the endpoint
- * is not configured, 401 on a missing or wrong bearer.
+ * Whom the MCP server lets in. Everything behind this check runs on the
+ * service-role client as the user it names, so a wrong answer here opens a
+ * stranger's boards. Supabase Auth is a stand-in: that it really refuses the
+ * token of a disconnected agent is tested in
+ * `e2e/logged-in/agent-connection.spec.ts`.
  *
  * @see src/lib/mcp/auth.ts
  */
 
-import { describe, expect, test } from 'vitest'
+import { OAuthError } from '@modelcontextprotocol/server'
+import {
+  AuthApiError,
+  AuthInvalidJwtError,
+  AuthRetryableFetchError,
+} from '@supabase/supabase-js'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { checkMcpAuth } from '@/lib/mcp/auth'
+import { verifyAgentToken } from '@/lib/mcp/auth'
 
-const CONFIGURED_TOKEN = 'test-mcp-token'
+const { getClaims, getUser } = vi.hoisted(() => ({
+  getClaims: vi.fn(),
+  getUser: vi.fn(),
+}))
 
-function requestWithBearer(bearer?: string): Request {
-  return new Request('http://localhost:3008/api/mcp', {
-    method: 'POST',
-    headers: bearer ? { authorization: `Bearer ${bearer}` } : {},
+vi.mock('@/lib/supabase/server', () => ({
+  createAgentAuthClient: () => ({ auth: { getClaims, getUser } }),
+}))
+
+const USER_ID = '00000000-0000-0000-0000-000000000001'
+const CLIENT_ID = '8ffec7f0-3d75-4153-b24a-7ef4d6bca987'
+const EXPIRY_SECONDS = 1_983_812_996
+
+/** Supabase Auth finds the signature good and the connection standing. */
+function acceptToken(claims: Record<string, unknown>): void {
+  getClaims.mockResolvedValue({
+    data: { claims: { sub: USER_ID, exp: EXPIRY_SECONDS, ...claims } },
+    error: null,
   })
+  getUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null })
 }
 
-describe('checkMcpAuth', () => {
-  // Value: protects=a deploy without GITBOX_MCP_TOKEN does not expose an open endpoint; fails_when=the missing token is treated as authorized; why_new=the auth gate is new; seam=none; no_claim=the route wiring (route.ts is thin)
-  test('answers 503 when no token is configured', () => {
-    // Arrange
-    const request = requestWithBearer('whatever')
-
-    // Act
-    const denied = checkMcpAuth(request, undefined)
-
-    // Assert
-    expect(denied?.status).toBe(503)
+describe('verifyAgentToken()', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
   })
 
-  // Value: protects=an empty configured token cannot be matched by any bearer; fails_when='' authorizes the empty-string bearer; why_new=emptyStringAsUndefined makes '' plausible config; seam=none; no_claim=env plumbing
-  test('answers 503 when the configured token is empty', () => {
+  test('names the user and the agent of a token that stands', async () => {
     // Arrange
-    const request = requestWithBearer('')
+    acceptToken({ client_id: CLIENT_ID })
 
     // Act
-    const denied = checkMcpAuth(request, '')
+    const agent = await verifyAgentToken('fake-agent-token')
 
     // Assert
-    expect(denied?.status).toBe(503)
+    expect(agent).toEqual({
+      token: 'fake-agent-token',
+      clientId: '8ffec7f0-3d75-4153-b24a-7ef4d6bca987',
+      scopes: [],
+      expiresAt: 1_983_812_996,
+      extra: { userId: '00000000-0000-0000-0000-000000000001' },
+    })
   })
 
-  // Value: protects=a missing Authorization header never reaches the MCP handler, and the refusal names the scheme the client should retry with; fails_when=a request without a bearer is let through, or the 401 lacks WWW-Authenticate (RFC 9110); why_new=the auth gate is new; seam=none; no_claim=handler behavior after auth
-  test('answers 401 with WWW-Authenticate: Bearer when the request carries no bearer', () => {
-    // Arrange
-    const request = requestWithBearer()
-
+  test('asks nobody when no token was sent', async () => {
     // Act
-    const denied = checkMcpAuth(request, CONFIGURED_TOKEN)
+    const agent = await verifyAgentToken(undefined)
 
     // Assert
-    expect(denied?.status).toBe(401)
-    expect(denied?.headers.get('www-authenticate')).toBe('Bearer')
-    expect(denied?.headers.get('cache-control')).toBe('no-store')
+    expect(agent).toBeUndefined()
+    expect(getClaims).not.toHaveBeenCalled()
   })
 
-  // Value: protects=a wrong bearer never reaches the MCP handler; fails_when=a mismatching token is accepted (or timingSafeEqual throws on the length difference, which would surface as a 500, not a 401); why_new=the SHA-256 pre-hash exists for this case; seam=none; no_claim=timing side channel coverage
-  test('answers 401 — not a crash — when the bearer is wrong', async () => {
+  // Value: protects=a made-up token never reaches Supabase Auth or a tool;
+  //   fails_when=a refused signature is let in; why_new=the server had one
+  //   shared token; seam=none; no_claim=the signature check of the library
+  test('refuses a token whose signature is wrong, without asking Supabase Auth', async () => {
     // Arrange
-    const request = requestWithBearer('definitely-not-the-token')
+    getClaims.mockResolvedValue({
+      data: null,
+      error: new AuthInvalidJwtError('Invalid JWT signature'),
+    })
 
     // Act
-    const denied = checkMcpAuth(request, CONFIGURED_TOKEN)
+    const agent = await verifyAgentToken('fake-token')
 
     // Assert
-    expect(denied?.status).toBe(401)
-    expect(denied?.headers.get('www-authenticate')).toBe('Bearer')
-    const body = (await denied?.json()) as { code: string }
-    expect(body.code).toBe('UNAUTHORIZED')
+    expect(agent).toBeUndefined()
+    expect(getUser).not.toHaveBeenCalled()
   })
 
-  // Value: protects=the configured bearer opens the endpoint; fails_when=the matching token is refused; why_new=the auth gate is new; seam=none; no_claim=handler behavior after auth
-  test('lets the request through when the bearer matches', () => {
+  // Value: protects=a token taken from a browser is no key to the tools, which
+  //   skip row level security; fails_when=claims without client_id are let in;
+  //   why_new=the server had one shared token; seam=none; no_claim=none beyond
+  //   protects
+  test('refuses the session of a browser', async () => {
     // Arrange
-    const request = requestWithBearer(CONFIGURED_TOKEN)
+    acceptToken({})
 
     // Act
-    const denied = checkMcpAuth(request, CONFIGURED_TOKEN)
+    const agent = await verifyAgentToken('fake-browser-token')
 
     // Assert
-    expect(denied).toBeNull()
+    expect(agent).toBeUndefined()
+  })
+
+  test('refuses an agent the user has disconnected', async () => {
+    // Arrange: the signature is good for up to an hour after that
+    acceptToken({ client_id: CLIENT_ID })
+    getUser.mockResolvedValue({
+      data: { user: null },
+      error: new AuthApiError(
+        'Session from session_id claim in JWT does not exist',
+        403,
+        'session_not_found',
+      ),
+    })
+
+    // Act
+    const agent = await verifyAgentToken('fake-agent-token')
+
+    // Assert
+    expect(agent).toBeUndefined()
+  })
+
+  test('refuses a token when its two checks name two users', async () => {
+    // Arrange
+    acceptToken({ client_id: CLIENT_ID })
+    getUser.mockResolvedValue({
+      data: { user: { id: '00000000-0000-0000-0000-000000000002' } },
+      error: null,
+    })
+
+    // Act
+    const agent = await verifyAgentToken('fake-agent-token')
+
+    // Assert
+    expect(agent).toBeUndefined()
+  })
+
+  // Value: protects=an outage of Supabase Auth does not sign every agent out;
+  //   fails_when=no answer is told as "sign in"; why_new=the shared token
+  //   asked nobody; seam=none; no_claim=what an agent does with a 500
+  test.each([
+    ['is down', new AuthRetryableFetchError('Bad gateway', 502)],
+    ['does not answer', new AuthRetryableFetchError('fetch failed', 0)],
+    ['breaks', new AuthApiError('Unexpected failure', 500, undefined)],
+    [
+      'is over its limit',
+      new AuthApiError('Too many requests', 429, undefined),
+    ],
+  ])('reports a server error when Supabase Auth %s', async (_what, error) => {
+    // Arrange
+    acceptToken({ client_id: CLIENT_ID })
+    getUser.mockResolvedValue({ data: { user: null }, error })
+
+    // Act
+    const attempt = verifyAgentToken('fake-agent-token')
+
+    // Assert
+    await expect(attempt).rejects.toBeInstanceOf(OAuthError)
+    await expect(attempt).rejects.toMatchObject({ code: 'server_error' })
   })
 })

@@ -14,10 +14,11 @@
 - **Command Palette (⌘K)**
 - **Settings** — Display/Typography
 - **Shortcuts (?)**
-- **Account** — Profile, statistics, account deletion
+- **Account** — Profile, statistics, connected AI agents, account deletion
 - **Privacy Policy** (`/privacy`) — GDPR-compliant privacy policy
 - **Terms of Use** (`/terms`) — Terms of service
 - **MCP Server** (`/docs/mcp`) — Guide to the MCP server (§3.13), readable without an account
+- **Connect an Agent** (`/oauth/consent`) — Where a user allows or denies an AI agent (§3.13)
 
 ### Tech Stack
 
@@ -348,6 +349,8 @@ interface BoardSettings {
 
 - **Profile display**: GitHub avatar, username, email
 - **Statistics display**: Board count, card count
+- **Connected agents**: the AI agents the user let use the MCP server (§3.13), newest first, with the day and a **Disconnect** button for each. Supabase Auth keeps the list. A disconnected agent is refused at its next call. The section says so when the list cannot be read; the rest of the page stays
+- **Sign Out**: ends the session of this browser only. Other browsers and connected agents stay signed in
 - **Account deletion**: Confirmation flow with "DELETE" input for complete account deletion
 
 #### Acceptance Criteria
@@ -393,18 +396,20 @@ interface BoardSettings {
 
 #### Rate Limit Configuration
 
-| Key                | Max Requests | Window | Scope                 |
-| ------------------ | ------------ | ------ | --------------------- |
-| `auth/callback`    | 10           | 1 min  | OAuth callback (edge) |
-| `signInWithGitHub` | 10           | 1 hour | GitHub OAuth login    |
-| `deleteAccount`    | 3            | 1 hour | Account deletion      |
-| `githubApi`        | 30           | 1 min  | GitHub API proxy      |
-| `addReposToBoard`  | 10           | 1 min  | Add repository        |
-| `batchDnD`         | 60           | 1 min  | D&D batch operations  |
-| `boardCrud`        | 20           | 1 min  | Board CRUD            |
-| `projectInfo`      | 60           | 1 min  | Project info          |
-| `userSettings`     | 20           | 1 min  | User settings         |
-| `sentryTunnel`     | 120          | 1 min  | Error reports (edge)  |
+| Key                | Max Requests | Window | Scope                   |
+| ------------------ | ------------ | ------ | ----------------------- |
+| `auth/callback`    | 10           | 1 min  | OAuth callback (edge)   |
+| `signInWithGitHub` | 10           | 1 hour | GitHub OAuth login      |
+| `deleteAccount`    | 3            | 1 hour | Account deletion        |
+| `githubApi`        | 30           | 1 min  | GitHub API proxy        |
+| `addReposToBoard`  | 10           | 1 min  | Add repository          |
+| `batchDnD`         | 60           | 1 min  | D&D batch operations    |
+| `boardCrud`        | 20           | 1 min  | Board CRUD              |
+| `projectInfo`      | 60           | 1 min  | Project info            |
+| `mcpCall`          | 120          | 1 min  | Every MCP tool call     |
+| `agentConnection`  | 20           | 1 min  | Allow, Deny, Disconnect |
+| `userSettings`     | 20           | 1 min  | User settings           |
+| `sentryTunnel`     | 120          | 1 min  | Error reports (edge)    |
 
 #### Integration
 
@@ -498,28 +503,43 @@ type ActionErrorCode =
 #### Transport & Authentication
 
 - **Endpoint**: `POST /api/mcp` — streamable-HTTP JSON-RPC (`tools/call`, `tools/list`, `initialize`). Stateless: every POST opens a fresh transport. GET/DELETE answer 405, matching the canonical stateless serving.
-- **Auth**: `Authorization: Bearer $GITBOX_MCP_TOKEN`, compared via SHA-256 + `timingSafeEqual` before MCP initialization. 401 (with `WWW-Authenticate: Bearer`) on a missing/wrong bearer, 503 when `GITBOX_MCP_TOKEN` is unset — or when `GITBOX_MCP_OWNER_ID` / `GITBOX_MCP_GITHUB_TOKEN` is unset: a partially configured endpoint is disabled outright. Responses carry `Cache-Control: no-store`.
+- **Who**: every GitBox user, each on their own boards. An agent signs in through the OAuth 2.1 server of Supabase Auth (authorization code with PKCE, dynamic client registration) and sends the access token it got as `Authorization: Bearer`.
+- **Check**: `verifyAgentToken` (`src/lib/mcp/auth.ts`) looks at the token before MCP initialization, on every request. `getClaims` checks signature and expiry without asking Auth, and refuses a token without `client_id`, which is a browser's. `getUser` asks Auth whether the connection still stands, so Disconnect works at once and not when the token expires after an hour.
+- **Refusals**: 401 with `WWW-Authenticate: Bearer … resource_metadata="…"` when the caller has to sign in. 500 when Auth does not answer within 5 seconds: a 401 would make the agent drop its sign-in and ask its user again. 503 `MCP_DISABLED` when `GITBOX_MCP_GITHUB_TOKEN` is unset. Responses carry `Cache-Control: no-store`.
+- **Metadata**: `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728) names Supabase Auth as the place to sign in. Readable without a session and from other origins.
 - **Client**: every call sends `Accept: application/json, text/event-stream`; the response frames the JSON-RPC result as SSE `data:`.
-- **Identity**: all operations run as `GITBOX_MCP_OWNER_ID` on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). GitHub verification uses `GITBOX_MCP_GITHUB_TOKEN` (a PAT), never the cookie token — the endpoint refuses to serve without it, so the cookie-token fallback in the verification cores can never run on this path.
-- **Rate limiting**: the write tools reuse the action limiters: `addReposToBoard` (add a repository), `projectInfo` (links and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
-- **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `ok`) as a Sentry log. A tool that throws also raises a Sentry issue, tagged `action: mcp.<tool>`.
+- **Identity**: all operations run as the user of the token on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). The token opens nothing else: tables, pages and Server Actions refuse it (§10, Row Level Security).
+- **GitHub**: repositories are verified with `GITBOX_MCP_GITHUB_TOKEN` (a PAT of the server, shared by all users), never the cookie token. An agent adds **public repositories only**. A private one is refused in the words of one that does not exist, unless the user has a card of it already. Private repositories are added in the app; the other tools work on their cards. An add by an agent asks GitHub about that one repository and does not backfill missing ids of other cards.
+- **Rate limiting**: `mcpCall` counts every tool call of a user over all agents. The write tools have the limits of the actions besides: `addReposToBoard` (add a repository), `projectInfo` (links and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
+- **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `userId`, `clientId`, `ok`) as a Sentry log. A tool that throws also raises a Sentry issue, tagged `action: mcp.<tool>`.
+
+#### Connecting an Agent
+
+1. The agent calls `/api/mcp`, gets the 401, reads the metadata, registers with Supabase Auth and opens its sign-in in the browser.
+2. Supabase Auth sends the browser to `/oauth/consent?authorization_id=…`. A signed-out visitor goes to `/login?next=…` first and comes back after GitHub.
+3. The page shows the account, the name the agent gave itself (nobody checks it, and the page says so), where the answer goes, and what the tools can and cannot do. **Allow** and **Deny** are Server Actions; the browser then goes to the address of the agent. An agent that was allowed before is let in without a question.
+4. A request that was used, has expired or was opened by another account first gets one sentence and no buttons.
+
+The id of a request goes into a path at Supabase Auth, and the client library does not encode it, so `authorizationIdSchema` lets only letters, digits, `_` and `-` through. An address with a scheme that can run script is not opened.
+
+**Settings.** `supabase/config.toml` (`[auth.oauth_server]`) for the local stack; for production **Authentication > OAuth Server** in the dashboard: switched on, path `/oauth/consent`, dynamic registration allowed. Supabase Auth has to be v2.198.0 or newer: since that version it refuses an agent's token at every endpoint that changes the account. Before it, an agent could set a password and sign in as the user.
 
 #### Tools
 
-| Tool                      | Purpose                                                                       |
-| ------------------------- | ----------------------------------------------------------------------------- |
-| `list_boards`             | Every board of the owner, in display order.                                   |
-| `list_columns`            | Status columns of one board (`board` = name or id).                           |
-| `list_repo_placements`    | Which board holds each repository card.                                       |
-| `list_link_presets`       | Built-in link types + user-defined presets.                                   |
-| `add_repository_to_board` | Verify via GitHub, then insert through `addRepositoriesToBoardCore`.          |
-| `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved). |
-| `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.        |
-| `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.  |
-| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.   |
-| `set_v1_definition`       | Write or clear the draft of a v1 plan.                                        |
-| `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                 |
-| `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.   |
+| Tool                      | Purpose                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------- |
+| `list_boards`             | Every board of the user, in display order.                                               |
+| `list_columns`            | Status columns of one board (`board` = name or id).                                      |
+| `list_repo_placements`    | Which board holds each repository card.                                                  |
+| `list_link_presets`       | Built-in link types + user-defined presets.                                              |
+| `add_repository_to_board` | Verify a public repository via GitHub, then insert through `addRepositoriesToBoardCore`. |
+| `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved).            |
+| `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.                   |
+| `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.             |
+| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.              |
+| `set_v1_definition`       | Write or clear the draft of a v1 plan.                                                   |
+| `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                            |
+| `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.              |
 
 `move_card` leaves a card that already is in the column where it is (`moved: false`), so a repeated call does not undo the order the owner gave the column.
 
@@ -551,15 +571,13 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 #### Guide
 
-`/docs/mcp` tells a reader how to connect an AI agent: the three variables, a command that checks the server, the command that registers it in Claude Code, requests to try, every tool, and what to do about each refusal. It opens without an account and is linked from the landing page's navigation and footer, and from the sidebar, where it opens in a new tab: the page has no sidebar, and its link back leads to the landing page. It says first that the reader needs a GitBox of their own, because the MCP server works for `GITBOX_MCP_OWNER_ID` alone. A tool that is registered and not listed there fails a unit test.
+`/docs/mcp` tells a reader how to connect an AI agent: the command that registers the server in Claude Code, signing in from the agent, Allow, requests to try, every tool, how to disconnect, what to do when something is refused, and what a GitBox of one's own needs. It opens without an account and is linked from the landing page's navigation and footer, from the account page, and from the sidebar, where it opens in a new tab: the page has no sidebar, and its link back leads to the landing page. A tool that is registered and not listed there fails a unit test.
 
 #### Environment Variables
 
-| Variable                  | Purpose                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------- |
-| `GITBOX_MCP_TOKEN`        | Bearer the agent presents (`openssl rand -hex 32`).                                         |
-| `GITBOX_MCP_OWNER_ID`     | `auth.users.id` every operation runs as.                                                    |
-| `GITBOX_MCP_GITHUB_TOKEN` | Fine-grained PAT for repository verification (Metadata: Read on the relevant repositories). |
+| Variable                  | Purpose                                                                                                                      |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GITBOX_MCP_GITHUB_TOKEN` | Fine-grained PAT for repository verification, with Repository access "Public repositories". Unset: the endpoint answers 503. |
 
 ---
 
@@ -1132,7 +1150,7 @@ The workflow (`.github/workflows/supabase-production.yml`) installs a pinned Sup
 
 All tables have RLS enabled. Users can only access their own data via `user_id` match.
 
-A token with the claim `client_id` was issued to an OAuth client (an AI agent) and not to a browser. It opens no table: each one has the restrictive policy `<table>_refuses_oauth_clients`, which is added to the other policies with AND. The web app treats such a token as no session (`isAgentSession` in `src/lib/auth/is-agent-session.ts`), in `src/proxy.ts`, in `getCachedClaims` and in `GET /api/auth/github/refresh`. The MCP server is the one place meant for it; it works with the service role, which policies do not apply to. `supabase/config.toml` keeps the OAuth server of Supabase Auth switched off, so no such token exists yet.
+A token with the claim `client_id` was issued to an OAuth client (an AI agent) and not to a browser. It opens no table: each one has the restrictive policy `<table>_refuses_oauth_clients`, which is added to the other policies with AND. The web app treats such a token as no session (`isAgentSession` in `src/lib/auth/is-agent-session.ts`), in `src/proxy.ts`, in `getCachedClaims` and in `GET /api/auth/github/refresh`. The MCP server is the one place meant for it; it works with the service role, which policies do not apply to.
 
 ---
 
@@ -1416,62 +1434,63 @@ export async function cdpBoardDragAndDrop(
 
 ### 12.4 E2E Test Spec Files
 
-| Category   | File                                       | Description                           |
-| ---------- | ------------------------------------------ | ------------------------------------- |
-| Kanban D&D | `kanban-dnd/card-dnd.spec.ts`              | Card drag & drop                      |
-| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column drag & drop                    |
-| Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag |
-| Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations               |
-| Kanban     | `kanban-scroll.spec.ts`                    | Scroll behavior                       |
-| Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                    |
-| Kanban     | `kanban-column-width.spec.ts`              | Column width constraint               |
-| Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                |
-| Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                |
-| Board      | `board-settings.spec.ts`                   | Board settings dialog                 |
-| Board      | `board-settings-card-display.spec.ts`      | Card display settings                 |
-| Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility            |
-| Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone       |
-| Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header          |
-| Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit               |
-| Board      | `create-board.spec.ts`                     | Board creation                        |
-| Board      | `boards.spec.ts`                           | Board list                            |
-| Board      | `favorites.spec.ts`                        | Favorites feature                     |
-| Account    | `account-deletion.spec.ts`                 | Account deletion flow                 |
-| Repo       | `add-repository-combobox.spec.ts`          | Add repository combobox               |
-| Repo       | `add-repository-pagination.spec.ts`        | Repository pagination                 |
-| Repo       | `repo-card-display.spec.ts`                | Card display                          |
-| Repo       | `repo-card-description.spec.ts`            | Card description                      |
-| Repo       | `remove-from-board.spec.ts`                | Remove card from board                |
-| Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)              |
-| Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)      |
-| Repo       | `move-to-another-board.spec.ts`            | Move card between boards              |
-| Comment    | `comment-display.spec.ts`                  | Comment display                       |
-| Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                |
-| Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence              |
-| Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)          |
-| Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card   |
-| Note       | `note-modal.spec.ts`                       | Note modal (rich text)                |
-| Links      | `project-info-links.spec.ts`               | Project info links                    |
-| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear   |
-| V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan   |
-| MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route    |
-| Settings   | `settings.spec.ts`                         | Settings page                         |
-| Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                          |
-| Theme      | `theme-persistence.spec.ts`                | Theme persistence                     |
-| Theme      | `theme-visual-application.spec.ts`         | Theme visual application              |
-| Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                      |
-| Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                   |
-| Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words         |
-| SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                 |
-| Page       | `page-titles.spec.ts`                      | Page titles                           |
-| Unauth     | `landing.spec.ts`                          | Landing page                          |
-| Unauth     | `login.spec.ts`                            | Login page                            |
-| Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it    |
-| Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles           |
-| Unauth     | `board-data-access.spec.ts`                | Board database access                 |
-| Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                |
-| Security   | `xss-smoke.spec.ts`                        | XSS injection prevention              |
-| Coverage   | `shipped-todo-coverage.spec.ts`            | Playwright for shipped TODO fixes     |
+| Category   | File                                       | Description                                  |
+| ---------- | ------------------------------------------ | -------------------------------------------- |
+| Kanban D&D | `kanban-dnd/card-dnd.spec.ts`              | Card drag & drop                             |
+| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column drag & drop                           |
+| Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag        |
+| Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations                      |
+| Kanban     | `kanban-scroll.spec.ts`                    | Scroll behavior                              |
+| Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                           |
+| Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
+| Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
+| Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
+| Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
+| Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
+| Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |
+| Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone              |
+| Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                 |
+| Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                      |
+| Board      | `create-board.spec.ts`                     | Board creation                               |
+| Board      | `boards.spec.ts`                           | Board list                                   |
+| Board      | `favorites.spec.ts`                        | Favorites feature                            |
+| Account    | `account-deletion.spec.ts`                 | Account deletion flow                        |
+| MCP        | `agent-connection.spec.ts`                 | Sign-in, Allow, Deny, Disconnect of an agent |
+| Repo       | `add-repository-combobox.spec.ts`          | Add repository combobox                      |
+| Repo       | `add-repository-pagination.spec.ts`        | Repository pagination                        |
+| Repo       | `repo-card-display.spec.ts`                | Card display                                 |
+| Repo       | `repo-card-description.spec.ts`            | Card description                             |
+| Repo       | `remove-from-board.spec.ts`                | Remove card from board                       |
+| Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)                     |
+| Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)             |
+| Repo       | `move-to-another-board.spec.ts`            | Move card between boards                     |
+| Comment    | `comment-display.spec.ts`                  | Comment display                              |
+| Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                       |
+| Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |
+| Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)                 |
+| Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card          |
+| Note       | `note-modal.spec.ts`                       | Note modal (rich text)                       |
+| Links      | `project-info-links.spec.ts`               | Project info links                           |
+| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |
+| V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
+| MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
+| Settings   | `settings.spec.ts`                         | Settings page                                |
+| Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
+| Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
+| Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
+| Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
+| Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
+| Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
+| SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
+| Page       | `page-titles.spec.ts`                      | Page titles                                  |
+| Unauth     | `landing.spec.ts`                          | Landing page                                 |
+| Unauth     | `login.spec.ts`                            | Login page                                   |
+| Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it           |
+| Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles                  |
+| Unauth     | `board-data-access.spec.ts`                | Board database access                        |
+| Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                       |
+| Security   | `xss-smoke.spec.ts`                        | XSS injection prevention                     |
+| Coverage   | `shipped-todo-coverage.spec.ts`            | Playwright for shipped TODO fixes            |
 
 ---
 

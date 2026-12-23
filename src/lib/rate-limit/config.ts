@@ -85,6 +85,22 @@ export const RATE_LIMIT_CONFIG = {
     description: 'board refresh',
   },
 
+  // --- AI agents ---
+  // Every call of an MCP tool, reads included, over all agents of a user. An
+  // agent that works through a board of a hundred cards stays under it. The
+  // tools that write are held by the limits above as well.
+  mcpCall: {
+    maxRequests: 120,
+    windowMs: 60_000,
+    description: 'agent',
+  },
+  // Allow, Deny and Disconnect: a person presses them a few times a day
+  agentConnection: {
+    maxRequests: 20,
+    windowMs: 60_000,
+    description: 'agent connection',
+  },
+
   // --- Low: User settings ---
   userSettings: {
     maxRequests: 20,
