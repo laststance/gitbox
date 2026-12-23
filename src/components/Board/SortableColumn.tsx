@@ -147,6 +147,8 @@ export const SortableColumn = memo<SortableColumnProps>(
         style={style}
         className={`${COLUMN_SURFACE_CLASS} transition-[transform,opacity,box-shadow] duration-200 ${isDragging ? 'z-50 scale-[1.02] opacity-50 shadow-2xl' : ''} ${isOver && !isDragging ? 'ring-primary ring-2 ring-offset-2' : ''} `}
         data-testid={`sortable-column-${status.id}`}
+        // Read by measureDraggable
+        data-column-lane
       >
         {/* StatusColumn renders the column content with draggable header */}
         <div className="compact:p-3 flex flex-1 flex-col p-4">

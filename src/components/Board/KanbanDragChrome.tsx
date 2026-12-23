@@ -109,7 +109,7 @@ function KanbanDragViewComponent({
         )}
         {subject?.kind === 'card' && activeCard && (
           <Card className="w-70 max-w-full rotate-3 cursor-grabbing opacity-90 shadow-2xl">
-            <CardContent className="p-4">
+            <CardContent className="compact:p-3 p-4">
               <RepoCardTitle
                 title={activeCard.title}
                 repoOwner={activeCard.repoOwner}

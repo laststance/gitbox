@@ -19,7 +19,11 @@
  * </DndContext>
  */
 
-import type { CollisionDetection, DragEndEvent } from '@dnd-kit/core'
+import type {
+  CollisionDetection,
+  DragEndEvent,
+  DroppableContainer,
+} from '@dnd-kit/core'
 import {
   closestCenter,
   pointerWithin,
@@ -65,15 +69,42 @@ import { rollbackIfPositionWriteFailed } from '@/lib/utils/rollback-if-position-
  * - pointerWithin: Triggers when pointer is INSIDE a droppable (very forgiving)
  * - closestCenter: Falls back to center-distance calculation when pointer is outside all droppables
  *
+ * A dragged column only meets what a column can be dropped on. The cards of a
+ * column, and the list that holds them, lie inside it and under its name,
+ * which stays at the top while the board scrolls: one of them was found
+ * first, and a column dropped there went nowhere.
+ *
  * @param args - Collision detection arguments from @dnd-kit
  * @returns Array of collision results, prioritizing pointer-based collisions
  */
 export const forgivingCollisionDetection: CollisionDetection = (args) => {
-  const pointerCollisions = pointerWithin(args)
+  const targets =
+    args.active.data.current?.type === COLUMN_DRAG_TYPE
+      ? {
+          ...args,
+          droppableContainers:
+            args.droppableContainers.filter(isColumnDropTarget),
+        }
+      : args
+  const pointerCollisions = pointerWithin(targets)
   if (pointerCollisions.length > 0) {
     return pointerCollisions
   }
-  return closestCenter(args)
+  return closestCenter(targets)
+}
+
+/**
+ * Whether a column can be dropped on this: another column, a free cell or a
+ * new row. The list of cards in a column has the type of a column too, for
+ * the cards that are dropped on it, but no `status`.
+ */
+function isColumnDropTarget({ data }: DroppableContainer): boolean {
+  const type: unknown = data.current?.type
+  return (
+    type === NEW_ROW_DROP_TYPE ||
+    type === COLUMN_INSERT_DROP_TYPE ||
+    (type === COLUMN_DRAG_TYPE && data.current?.status !== undefined)
+  )
 }
 
 /** First line of the toast shown when a card drag was not saved. */

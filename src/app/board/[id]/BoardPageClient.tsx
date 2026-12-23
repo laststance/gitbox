@@ -372,16 +372,15 @@ export const BoardPageClient = memo(function BoardPageClient({
       <div className="flex h-screen flex-col">
         {/* Header */}
         <header className="border-border bg-background border-b px-6 py-4">
-          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* sm:max-w: in the row the title gives way down to its longest
-                word and no further, so a name without a space (50 characters
-                are allowed) pushed the buttons off the screen. The cap
-                leaves 10rem, the width of the widest button, and the least
-                width of the title is the smaller of the two. wrap-break-word
-                on the title and the subtitle breaks the word that is wider
-                than that; the least width of an ordinary name stays as it
-                was. */}
-            <div className="flex flex-col gap-1 max-sm:pr-12 sm:max-w-[calc(100%-10rem)]">
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            {/* basis-64: the title shares the row with the buttons while it
+                has 16rem there. Else the buttons go below it, all of them:
+                without a least width a long name took their room and left
+                the last one alone on a second line. min-w-0 and
+                wrap-break-word on the title and the subtitle break a word
+                that is wider than the block (50 characters without a space
+                are allowed), which pushed the buttons off the screen. */}
+            <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 max-sm:basis-full max-sm:pr-12">
               {/* Board Title - inline editable */}
               <InlineEditableText
                 value={boardSettings.displayName}
@@ -427,7 +426,7 @@ export const BoardPageClient = memo(function BoardPageClient({
             </div>
 
             {/* Board operation buttons */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {/* Add Repositories - PRD 3.1 */}
               <AddRepositoryCombobox
                 boardId={boardId}
@@ -467,7 +466,7 @@ export const BoardPageClient = memo(function BoardPageClient({
                 variant="outline"
                 size="sm"
                 onClick={statusListDialog.openCreate}
-                className="max-sm:px-2"
+                className="max-sm:px-2 pointer-coarse:h-11"
               >
                 <Plus className="h-4 w-4" />
                 Add Column
@@ -497,7 +496,13 @@ export const BoardPageClient = memo(function BoardPageClient({
         </header>
 
         {/* Kanban Board - horizontal scroll enabled for 6+ columns */}
-        <div className="bg-background flex-1 overflow-x-auto overflow-y-auto">
+        {/* scroll-pt-24: what the keyboard scrolls to stops below the names of
+            the columns, which stay at the top (56px, 80px for a name on three
+            lines). data-board-scroller: measureDraggable asks where it begins */}
+        <div
+          className="bg-background flex-1 scroll-pt-24 overflow-x-auto overflow-y-auto"
+          data-board-scroller
+        >
           <KanbanBoard
             boardId={boardId}
             initialComments={boardComments}

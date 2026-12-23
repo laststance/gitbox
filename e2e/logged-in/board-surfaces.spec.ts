@@ -162,6 +162,45 @@ test.describe('Board surfaces', () => {
     await expect(lastColumnName).toBeInViewport({ ratio: 1 })
   })
 
+  // Value: protects=the keyboard never lands on a control nobody can see; fails_when=the browser scrolls a control only as far as the top edge, where the name of the column covers it; why_new=the name did not stay there before; seam=none; no_claim=a name on more than three lines
+  test('going back with Shift+Tab, no control hides behind the name of its column', async ({
+    page,
+  }) => {
+    // Arrange: scrolled to the end of a window lower than the cards
+    await page.setViewportSize({ width: 1800, height: 360 })
+    await openTestBoard(page)
+    const planning = page.getByTestId(`status-column-${STATUS_IDS.planning}`)
+    await planning.locator('[data-column-add-repo]').focus()
+
+    // Act: through all the cards of the column
+    const covered: string[] = []
+    let stops = 0
+    for (let press = 0; press < 20; press += 1) {
+      await page.keyboard.press('Shift+Tab')
+      const stop = await page.evaluate(() => {
+        const control = document.activeElement
+        const column = control?.closest('[data-testid^="status-column-"]')
+        if (!control?.closest('[data-testid="column-cards"]') || !column) {
+          return null
+        }
+        const name = column.querySelector('[aria-label^="Drag to reorder"]')!
+        return {
+          label: control.getAttribute('aria-label') ?? control.textContent,
+          isCovered:
+            control.getBoundingClientRect().top + 1 <
+            name.getBoundingClientRect().bottom,
+        }
+      })
+      if (stop === null) break
+      stops += 1
+      if (stop.isCovered) covered.push(stop.label ?? '')
+    }
+
+    // Assert
+    expect(stops).toBeGreaterThan(5)
+    expect(covered).toEqual([])
+  })
+
   // Value: protects=Compact Mode shows more cards, at once and after a reload; fails_when=the switch is stored and nothing reads it, as it was; why_new=settings.spec.ts looks for the switch only; seam=none; no_claim=how much more
   test('Compact Mode makes the cards lower, also after a reload', async ({
     page,
