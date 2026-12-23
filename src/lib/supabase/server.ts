@@ -310,8 +310,8 @@ const MOCK_USER_FOR_E2E = {
  * This client bypasses Row Level Security (RLS) and should only be used
  * for administrative operations like user deletion. The GitBox MCP
  * endpoint (`src/app/api/mcp/route.ts`) is the other sanctioned use: it
- * authenticates the caller itself with `GITBOX_MCP_TOKEN` and re-applies
- * the owner filter (`GITBOX_MCP_OWNER_ID`) that RLS would have applied.
+ * checks the token of the calling agent itself ({@link verifyAgentToken}) and
+ * re-applies the owner filter that RLS would have applied.
  *
  * @warning NEVER use this client for regular operations - only for admin tasks
  * @returns Supabase client with admin privileges
@@ -342,4 +342,39 @@ export function createAdminClient() {
       persistSession: false,
     },
   })
+}
+
+/** How long one question to Supabase Auth about an agent may take. */
+export const AGENT_AUTH_TIME_LIMIT_MS = 5_000
+
+/**
+ * Create the client that checks the signature of an AI agent's access token.
+ *
+ * It carries no session and no rights: the token under test is an argument
+ * of each call. Called by {@link verifyAgentToken} for every request of the
+ * MCP server. The public keys of Supabase Auth are cached by the library for
+ * the whole process, so a client for each request costs nothing.
+ *
+ * @returns A Supabase client with the anon key, whose requests end after
+ *   {@link AGENT_AUTH_TIME_LIMIT_MS}.
+ * @example
+ * const { data, error } = await createAgentAuthClient().auth.getClaims(token)
+ */
+export function createAgentAuthClient() {
+  return createSupabaseClient<Database>(
+    getSupabaseUrl(),
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: {
+        // A silent Auth must not use up the time of the request. The library
+        // asks for a function of this shape, so axios does not fit here.
+        fetch: async (input, init) =>
+          globalThis.fetch(input, {
+            ...init,
+            signal: AbortSignal.timeout(AGENT_AUTH_TIME_LIMIT_MS),
+          }),
+      },
+    },
+  )
 }

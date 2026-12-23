@@ -290,10 +290,12 @@ src/app/
 ├── boards/new/page.tsx      # New board creation
 ├── board/[id]/page.tsx      # Kanban board
 ├── settings/                # Display settings (Compact Mode, Card Metadata)
-├── account/                 # Profile, stats, account deletion
+├── account/                 # Profile, stats, connected AI agents, account deletion
 ├── privacy/                 # Privacy policy
 ├── terms/                   # Terms of use
 ├── docs/mcp/                # MCP Server guide, public
+├── oauth/consent/           # Allow or deny an AI agent
+├── .well-known/             # Where an agent signs in for /api/mcp, public
 └── login/                   # Login redirect
 ```
 
@@ -314,6 +316,7 @@ A board is created together with its columns by `create_board_with_status_lists(
 src/lib/actions/
 ├── types.ts                   # ActionResult<T> discriminated union
 ├── auth-guard.ts              # withAuthResult, withAuthResultRateLimit, withAuthRateLimit wrappers (not 'use server')
+├── agent-connections.ts       # Allow, Deny and Disconnect of an AI agent
 ├── board.ts, board-data.ts    # Board CRUD + D&D reorder
 ├── board-creation.ts          # Board creation, first board at sign-in, default columns: called by server code only (not 'use server')
 ├── repo-cards.ts              # RepoCard CRUD + D&D
@@ -351,9 +354,15 @@ Stored in the httpOnly cookie named by `getGitHubTokenCookieName()` in `src/lib/
 
 ### MCP server for AI agents
 
-`POST /api/mcp` is a stateless MCP (Model Context Protocol) endpoint that lets an AI agent run first-party board operations — add a repository to a board, move its card, merge dashboard links into project memory, read the memory back, draft and finish its v1 plan — through the same cores the Server Actions use (`addRepositoriesToBoardCore`, `moveCardToBoardCore`), never raw SQL. Every request must carry `Authorization: Bearer $GITBOX_MCP_TOKEN`, checked by `checkMcpAuth` before MCP dispatch; operations run as `GITBOX_MCP_OWNER_ID` on the service-role client (RLS does not apply, so the tools re-apply the owner filter per query), and GitHub verification uses the `GITBOX_MCP_GITHUB_TOKEN` PAT because no cookie store exists on this path. The tools for boards, cards and project memory are in `src/lib/mcp/tools.ts`, those for the v1 plan in `src/lib/mcp/v1-tools.ts`; the route registers both. Failures answer `{ ok: false, code, error, hints? }` so the agent self-corrects. Setup: `GITBOX_MCP_TOKEN` (`openssl rand -hex 32`), `GITBOX_MCP_OWNER_ID` (your `auth.users.id`), `GITBOX_MCP_GITHUB_TOKEN` (fine-grained PAT, Metadata: Read) go in `.env` for dev and in the Vercel project env for production — see `.env.local.example` and SPEC.md §3.13.
+`POST /api/mcp` is a stateless MCP (Model Context Protocol) endpoint that lets an AI agent run first-party board operations — add a repository to a board, move its card, merge dashboard links into project memory, read the memory back, draft and finish its v1 plan — through the same cores the Server Actions use (`addRepositoriesToBoardCore`, `moveCardToBoardCore`), never raw SQL. Every GitBox user connects agents of their own. An agent signs in through the OAuth server of Supabase Auth, its user allows it on `/oauth/consent`, and `verifyAgentToken` (`src/lib/mcp/auth.ts`) turns the access token of each request into that user: `getClaims` first (signature, and `client_id`, which a browser session lacks), then `GET /oauth/userinfo` (the connection still stands). Do not go back to `getUser()` there: it reads `GET /user`, which Supabase Auth lets an agent's token do for the time being only, and says so in its source. Operations run as that user on the service-role client (RLS does not apply, so the tools re-apply the owner filter per query). The handler is built for each request, because the tools take their context when they are registered. The tools for boards, cards and project memory are in `src/lib/mcp/tools.ts`, those for the v1 plan in `src/lib/mcp/v1-tools.ts`; the route registers both, and every one runs inside `runTool` (limit, audit). Failures answer `{ ok: false, code, error, hints? }` so the agent self-corrects.
 
-The guide for people who run their own GitBox is `/docs/mcp`; its text is in `src/app/docs/mcp/mcp-guide-content.ts`. Add a new tool there too: `src/tests/unit/app/docs/mcp-guide.test.tsx` fails for a registered tool the guide does not list. The test compares names, so read the sentence beside a tool when its behavior changes. The page's copy buttons are `CopyableCode`, not the `CopyButton` of the note editor, which says "copied" also when the browser refused.
+GitHub verification uses `GITBOX_MCP_GITHUB_TOKEN`, one token for all users, because no cookie store exists on this path. `isPublicOnly` of `addRepositoriesToBoardCore` keeps it from telling one user about another's private repositories: anything GitHub does not call public is refused in the words of a missing repository. Do not hand that token to a new code path without the same rule.
+
+Supabase Auth keeps the connections, and GitBox stores none. Three things follow. `supabase.auth.signOut()` ends every session of the user by default, agents included, so `signOut` asks for `scope: 'local'`; keep it. An outage of Auth is a 500 and never a 401, which would make every agent drop its sign-in (`didAuthRefuse`). And the client library writes the `authorization_id` of the consent page into a path at Auth without encoding it, so it passes `authorizationIdSchema` first. SPEC.md §3.13 has the settings of the OAuth server, which production keeps in the Supabase dashboard and the local stack in `supabase/config.toml`.
+
+A spec that needs an agent calls `connectAgent` (`e2e/helpers/connect-agent.ts`), which runs the real sign-in, and passes `REAL_AUTH`: a token that a test mints itself is refused by Auth. `mintAgentToken` is for PostgREST only.
+
+The guide is `/docs/mcp`; its text is in `src/app/docs/mcp/mcp-guide-content.ts`. Add a new tool there too: `src/tests/unit/app/docs/mcp-guide.test.tsx` fails for a registered tool the guide does not list. The test compares names, so read the sentence beside a tool when its behavior changes, and the list on the consent page (`AgentConsent.tsx`), which tells the user what an agent will be able to do. The page's copy buttons are `CopyableCode`, not the `CopyButton` of the note editor, which says "copied" also when the browser refused.
 
 ### V1 plan of a repository
 
@@ -417,7 +426,7 @@ The OAuth server of Supabase Auth can issue a token to an AI agent. It is the us
 
 ### Signed-out access
 
-Without a session `src/proxy.ts` lets through `publicPaths` (`/`, `/login`, `/auth/callback`, `/privacy`, `/terms`, `/docs/mcp`), the manifest and preview-image routes in `sessionlessMetadataPaths`, and a `POST` to the Sentry tunnel (any other method there gets 404). Every other path the proxy matches redirects to `/login`. Paths its matcher skips never reach the proxy and have to check the session themselves: anything starting with `/_next`, `/api`, `/icons` or `/favicon.ico`, and anything ending in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.ico`. E2E test mode skips the session check, so this is tested in `src/tests/unit/proxy-signed-out-access.test.ts` and, for the Sentry tunnel, in `src/tests/unit/middleware.test.ts`, not in Playwright. A unit test that needs a cookie on the request sets it with `request.cookies.set(...)` after building the request: happy-dom drops a `Cookie` header passed to the `Request` constructor.
+Without a session `src/proxy.ts` lets through `publicPaths` (`/`, `/login`, `/auth/callback`, `/privacy`, `/terms`, `/docs/mcp`, and `MCP_RESOURCE_METADATA_PATH`), the manifest and preview-image routes in `sessionlessMetadataPaths`, and a `POST` to the Sentry tunnel (any other method there gets 404). Every other path the proxy matches redirects to `/login`. The consent page of an agent goes along as `next`, which the login form hands to `signInWithGitHub`: its address holds the id of a request that waits, and the visitor could not find it again. Paths its matcher skips never reach the proxy and have to check the session themselves: anything starting with `/_next`, `/api`, `/icons` or `/favicon.ico`, and anything ending in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.ico`. E2E test mode skips the session check, so this is tested in `src/tests/unit/proxy-signed-out-access.test.ts` and, for the Sentry tunnel, in `src/tests/unit/middleware.test.ts`, not in Playwright. A unit test that needs a cookie on the request sets it with `request.cookies.set(...)` after building the request: happy-dom drops a `Cookie` header passed to the `Request` constructor.
 
 ### Sentry tunnel
 

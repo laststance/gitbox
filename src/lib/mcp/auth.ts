@@ -1,82 +1,126 @@
 /**
- * GitBox MCP bearer gate
+ * Who is calling the MCP server
  *
- * `/api/mcp` runs as the configured owner on the service-role client, so the
- * `Authorization: Bearer` check happens before the MCP handler ever sees the
- * request — before MCP initialization, before tool dispatch.
- *
- * The comparison hashes both inputs to SHA-256 first: `timingSafeEqual`
- * throws on buffers of different lengths, and the presented token is
- * attacker-controlled, so raw strings cannot be compared directly.
+ * `/api/mcp` works on the service-role client, so nothing behind this check
+ * asks again whose boards they are. It turns the bearer of a request into the
+ * user who let that agent connect, or into a refusal, before MCP
+ * initialization and before any tool.
  */
 
-import { createHash, timingSafeEqual } from 'node:crypto'
+import {
+  OAuthError,
+  OAuthErrorCode,
+  type AuthInfo,
+} from '@modelcontextprotocol/server'
+import axios, { isAxiosError } from 'axios'
 
-import { mcpError } from './errors'
+import { isAgentSession } from '@/lib/auth/is-agent-session'
+import { env } from '@/lib/env'
+import {
+  AGENT_AUTH_TIME_LIMIT_MS,
+  createAgentAuthClient,
+} from '@/lib/supabase/server'
+import { didAuthRefuse } from '@/lib/utils/did-auth-refuse'
 
-function sha256(input: string): Buffer {
-  return createHash('sha256').update(input, 'utf8').digest()
-}
+/**
+ * Verify the access token an agent sent with a request.
+ *
+ * Given to `withMcpAuth` in `src/app/api/mcp/route.ts`, which calls it for
+ * every request. Two checks, in this order:
+ *
+ * 1. `getClaims` checks the signature and the expiry against the public keys
+ *    of Supabase Auth, without asking Auth. A made-up token stops here, and
+ *    so does the session of a browser, which has no `client_id`.
+ * 2. {@link askWhoseConnection} asks Auth whether the connection still stands.
+ *    The signature stays valid for up to an hour after the user pressed
+ *    Disconnect.
+ *
+ * @param bearerToken - What stood after `Bearer`, if anything did.
+ * @returns
+ * - The agent's `clientId`, with the user's id in `extra.userId`
+ * - `undefined` when the caller has to sign in; `withMcpAuth` answers 401
+ * @throws {@link OAuthError} with `server_error` when Auth gave no answer:
+ *   `withMcpAuth` answers 500, and the agent keeps its sign-in.
+ * @example
+ * withMcpAuth(serveAgent, (_request, bearer) => verifyAgentToken(bearer), { required: true })
+ */
+export async function verifyAgentToken(
+  bearerToken: string | undefined,
+): Promise<AuthInfo | undefined> {
+  if (!bearerToken) return undefined
 
-function deny(
-  status: number,
-  code: 'MCP_DISABLED' | 'UNAUTHORIZED',
-  error: string,
-): Response {
-  return Response.json(mcpError(code, error), {
-    status,
-    headers: {
-      // Auth material went through this response — never let a cache hold it
-      'cache-control': 'no-store',
-      // RFC 9110: a 401 must name the scheme that would authorize the retry.
-      ...(status === 401 ? { 'www-authenticate': 'Bearer' } : {}),
-    },
-  })
+  const { data: verified, error } =
+    await createAgentAuthClient().auth.getClaims(bearerToken)
+  if (error) return refuseOrThrow(error)
+  if (!verified) return undefined
+  const { claims } = verified
+  // A browser session is no agent, and its token must not work here
+  if (!isAgentSession(claims) || typeof claims.client_id !== 'string') {
+    return undefined
+  }
+
+  const userId = await askWhoseConnection(bearerToken)
+  // Both answers are about one token, so they name one user
+  if (!userId || userId !== claims.sub) return undefined
+
+  return {
+    token: bearerToken,
+    clientId: claims.client_id,
+    // The scopes of Supabase Auth say which claims a token carries. What an
+    // agent may do is the list of tools.
+    scopes: [],
+    expiresAt: claims.exp,
+    extra: { userId },
+  }
 }
 
 /**
- * Authorize one request to the MCP endpoint.
+ * Ask Supabase Auth for the user of an agent's token.
  *
- * Called by `src/app/api/mcp/route.ts` ahead of the MCP handler, for every
- * method. A returned `Response` is the refusal; `null` means the request
- * may proceed.
+ * `GET /oauth/userinfo` is the endpoint Auth has for OAuth clients. Not
+ * `supabase.auth.getUser()`: it reads `GET /user`, which takes an agent's
+ * token for the time being only ("this will be revisited soon to reject OAuth
+ * client tokens on /user entirely", internal/api/api.go of Auth v2.200.0). On
+ * the day it stops, every agent of every user would be told to sign in again.
  *
- * @param request - The incoming request.
- * @param expectedToken - `GITBOX_MCP_TOKEN` as configured; absent or empty
- *   means the endpoint is disabled.
- * @returns `null` when the bearer matches, else the HTTP refusal
- *   (503 when the endpoint is not configured, 401 on a missing or wrong
- *   bearer — carrying `WWW-Authenticate: Bearer`).
- * @example
- * const denied = checkMcpAuth(request, env.GITBOX_MCP_TOKEN)
- * if (denied) return denied
+ * @param bearerToken - An agent's token whose signature was checked.
+ * @returns The id of the user, or `undefined` when the connection is gone.
+ * @throws {@link OAuthError} with `server_error` when Auth gave no answer.
  */
-export function checkMcpAuth(
-  request: Request,
-  expectedToken: string | undefined,
-): Response | null {
-  // Never default-accept: an unconfigured endpoint is disabled outright
-  if (!expectedToken) {
-    return deny(
-      503,
-      'MCP_DISABLED',
-      'The GitBox MCP endpoint is not configured (GITBOX_MCP_TOKEN is unset)',
+async function askWhoseConnection(
+  bearerToken: string,
+): Promise<string | undefined> {
+  try {
+    const { data } = await axios.get<{ sub?: unknown }>(
+      `${env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/oauth/userinfo`,
+      {
+        headers: {
+          Authorization: `Bearer ${bearerToken}`,
+          apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        },
+        timeout: AGENT_AUTH_TIME_LIMIT_MS,
+      },
     )
+    return typeof data.sub === 'string' ? data.sub : undefined
+  } catch (error) {
+    // Without a response there is no status, which counts as no answer
+    return refuseOrThrow({
+      status: isAxiosError(error) ? error.response?.status : undefined,
+    })
   }
+}
 
-  const authorization = request.headers.get('authorization') ?? ''
-  const presented = authorization.toLowerCase().startsWith('bearer ')
-    ? authorization.slice('bearer '.length).trim()
-    : ''
-  if (!presented) {
-    return deny(401, 'UNAUTHORIZED', 'Missing bearer token')
-  }
-
-  // Hash both sides to equal-length digests before the constant-time
-  // compare — timingSafeEqual throws on different lengths.
-  if (!timingSafeEqual(sha256(presented), sha256(expectedToken))) {
-    return deny(401, 'UNAUTHORIZED', 'Invalid bearer token')
-  }
-
-  return null
+/**
+ * Tells a token Auth refused from an Auth that did not answer.
+ *
+ * @param error - What one of the two checks ended with.
+ * @returns `undefined`, the "sign in" answer of {@link verifyAgentToken}.
+ * @throws {@link OAuthError} with `server_error` when there was no answer.
+ */
+function refuseOrThrow(error: { status?: number }): undefined {
+  if (didAuthRefuse(error)) return undefined
+  throw new OAuthError(
+    OAuthErrorCode.ServerError,
+    'GitBox could not check the sign-in. Try again.',
+  )
 }

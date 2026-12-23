@@ -77,6 +77,43 @@ describe('proxy() for a signed-out visitor', () => {
     expect(response.headers.get('location')).toBeNull()
   })
 
+  // Value: protects=an agent without a token finds out where to sign in;
+  //   fails_when=the metadata path leaves publicPaths; why_new=E2E test mode
+  //   bypasses the sign-in check; seam=none; no_claim=what the route answers
+  test('lets an agent read where to sign in for the MCP server', async () => {
+    // Arrange
+    const metadataRequest = new NextRequest(
+      'https://gitbox.example/.well-known/oauth-protected-resource/api/mcp',
+    )
+
+    // Act
+    const response = await proxy(metadataRequest)
+
+    // Assert
+    expect(response.status).toBe(200)
+    expect(response.headers.get('location')).toBeNull()
+  })
+
+  // Value: protects=a visitor who has to sign in first comes back to the
+  //   request of their agent; fails_when=the login address loses the page or
+  //   the id; why_new=the proxy kept no address before; seam=none;
+  //   no_claim=the rest of the way, see sign-in-redirect.test.ts
+  test('remembers the request of an agent on the way to the login page', async () => {
+    // Arrange
+    const consentRequest = new NextRequest(
+      'https://gitbox.example/oauth/consent?authorization_id=abc123',
+    )
+
+    // Act
+    const response = await proxy(consentRequest)
+
+    // Assert
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://gitbox.example/login?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc123',
+    )
+  })
+
   test('drops the silent-refresh count on the login page the cap redirects to', async () => {
     // Arrange
     const loginRequest = new NextRequest(

@@ -50,6 +50,8 @@ interface SecurityEventContext {
   retried?: boolean
   /** MCP tool name, for `mcp_tool_call` events */
   tool?: string
+  /** The agent that called the tool, for `mcp_tool_call` events */
+  clientId?: string
   /** Whether the tool answered `ok`, for `mcp_tool_call` events */
   ok?: boolean
 }

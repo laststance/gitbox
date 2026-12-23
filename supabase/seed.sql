@@ -36,7 +36,12 @@ INSERT INTO auth.users (
   raw_user_meta_data,
   is_super_admin,
   role,
-  aud
+  aud,
+  -- Supabase Auth reads these as text and answers 500 for a NULL
+  confirmation_token,
+  recovery_token,
+  email_change,
+  email_change_token_new
 )
 VALUES (
   '00000000-0000-0000-0000-000000000001'::uuid,
@@ -55,7 +60,11 @@ VALUES (
   }'::jsonb,
   false,
   'authenticated',
-  'authenticated'
+  'authenticated',
+  '',
+  '',
+  '',
+  ''
 )
 ON CONFLICT (id) DO NOTHING;
 
@@ -407,7 +416,12 @@ INSERT INTO auth.users (
   raw_user_meta_data,
   is_super_admin,
   role,
-  aud
+  aud,
+  -- Supabase Auth reads these as text and answers 500 for a NULL
+  confirmation_token,
+  recovery_token,
+  email_change,
+  email_change_token_new
 )
 VALUES (
   '00000000-0000-0000-0000-000000000002'::uuid,
@@ -426,7 +440,11 @@ VALUES (
   }'::jsonb,
   false,
   'authenticated',
-  'authenticated'
+  'authenticated',
+  '',
+  '',
+  '',
+  ''
 )
 ON CONFLICT (id) DO NOTHING;
 

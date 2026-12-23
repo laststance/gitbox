@@ -29,7 +29,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            Last updated: January 7, 2026
+            Last updated: December 23, 2026
           </p>
         </header>
 
@@ -81,6 +81,11 @@ export default function PrivacyPage() {
             <p className="mt-4 text-gray-600 dark:text-gray-300">
               We do <strong>not</strong> sell your data, use it for advertising,
               or share it with third parties for marketing purposes.
+            </p>
+            <p className="mt-4 text-gray-600 dark:text-gray-300">
+              If you connect an AI agent, it can read and change your boards,
+              notes, links and plans until you disconnect it on your account
+              page. What the agent does with this data is up to its provider.
             </p>
           </section>
 

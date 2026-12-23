@@ -73,7 +73,7 @@ test.describe('MCP Server guide', () => {
   }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await page.goto('/docs/mcp')
-    const command = page.getByRole('region', { name: 'Check command' })
+    const command = page.getByRole('region', { name: 'Connect command' })
     await expect(command).toBeVisible()
 
     const commandOverflow = await command.evaluate(

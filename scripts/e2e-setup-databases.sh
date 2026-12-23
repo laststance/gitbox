@@ -91,6 +91,11 @@ http {
       default_type application/json;
       return 200 '{"id":"00000000-0000-0000-0000-000000000001","email":"test@gitbox.dev"}';
     }
+    # The account page lists the AI agents of the user: none here
+    location = /auth/v1/user/oauth/grants {
+      default_type application/json;
+      return 200 '[]';
+    }
     # The admin API needs the real Supabase Auth, which only the main stack has.
     # A spec that reaches it here is missing REAL_AUTH (e2e/helpers/db-query.ts).
     location /auth/v1/admin/ {

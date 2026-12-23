@@ -16,6 +16,7 @@ const harness = vi.hoisted(() => ({
     throw new Error(`NEXT_REDIRECT:${url}`)
   }),
   signInWithOAuth: vi.fn(),
+  signOut: vi.fn(),
 }))
 
 vi.mock('next/navigation', () => ({
@@ -31,18 +32,25 @@ vi.mock('@sentry/nextjs', () => ({
   captureMessage: harness.captureMessage,
 }))
 
+vi.mock('@/lib/constants/cookies', () => ({
+  deleteGitHubTokenCookie: vi.fn(),
+}))
+
 vi.mock('@/lib/rate-limit/check', () => ({
   checkRateLimit: harness.checkRateLimit,
 }))
 
 vi.mock('@/lib/supabase/server', () => ({
   createServerActionClient: async () => ({
-    auth: { signInWithOAuth: harness.signInWithOAuth },
+    auth: {
+      signInWithOAuth: harness.signInWithOAuth,
+      signOut: harness.signOut,
+    },
   }),
   createAdminClient: vi.fn(),
 }))
 
-import { signInWithGitHub } from '@/lib/actions/auth'
+import { signInWithGitHub, signOut } from '@/lib/actions/auth'
 import { LOGIN_ERROR } from '@/lib/constants/login-errors'
 
 const RATE_LIMIT_SENTENCE = 'Too many sign-in requests. Please try again later.'
@@ -95,7 +103,7 @@ describe('signInWithGitHub login redirects', () => {
     })
 
     // Act
-    const attempt = signInWithGitHub()
+    const attempt = signInWithGitHub(new FormData())
 
     // Assert
     await expect(attempt).rejects.toThrow(
@@ -116,7 +124,7 @@ describe('signInWithGitHub login redirects', () => {
     })
 
     // Act
-    const attempt = signInWithGitHub()
+    const attempt = signInWithGitHub(new FormData())
 
     // Assert
     await expect(attempt).rejects.toThrow(
@@ -135,7 +143,7 @@ describe('signInWithGitHub login redirects', () => {
     })
 
     // Act
-    const attempt = signInWithGitHub()
+    const attempt = signInWithGitHub(new FormData())
 
     // Assert
     await expect(attempt).rejects.toThrow(
@@ -144,5 +152,72 @@ describe('signInWithGitHub login redirects', () => {
     expect(harness.redirect.mock.calls.flat().join(' ')).not.toContain(
       'No redirect URL',
     )
+  })
+})
+
+describe('the way back after signing in with GitHub', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    harness.headerGet.mockImplementation((name: string) =>
+      name === 'origin' ? 'https://gitbox.example' : '203.0.113.9',
+    )
+    harness.checkRateLimit.mockReturnValue({ allowed: true })
+    harness.signInWithOAuth.mockResolvedValue({
+      data: { url: 'https://github.example/login' },
+      error: null,
+    })
+  })
+
+  /** Submit the login form and return the address GitHub sends back to. */
+  async function returnAddressFor(next: string | null): Promise<string> {
+    const formData = new FormData()
+    if (next !== null) formData.set('next', next)
+    await expect(signInWithGitHub(formData)).rejects.toThrow('NEXT_REDIRECT')
+    return harness.signInWithOAuth.mock.calls[0]?.[0].options.redirectTo
+  }
+
+  // Value: protects=a visitor who signs in for an agent comes back to its
+  //   request; fails_when=the form's next is lost on the way to the callback;
+  //   why_new=the login form carried nothing; seam=none; no_claim=GitHub's and
+  //   Supabase Auth's own redirects
+  test('leads back to the request of an agent', async () => {
+    expect(
+      await returnAddressFor('/oauth/consent?authorization_id=abc123'),
+    ).toBe(
+      'https://gitbox.example/auth/callback?next=%2Foauth%2Fconsent%3Fauthorization_id%3Dabc123',
+    )
+  })
+
+  test('leads to the boards when nobody was going anywhere', async () => {
+    expect(await returnAddressFor(null)).toBe(
+      'https://gitbox.example/auth/callback',
+    )
+  })
+
+  test.each(['https://evil.example/', '//evil.example', '/\\evil.example'])(
+    'drops %s, which leads to another site',
+    async (next) => {
+      expect(await returnAddressFor(next)).toBe(
+        'https://gitbox.example/auth/callback',
+      )
+    },
+  )
+})
+
+describe('Sign Out', () => {
+  // Value: protects=signing out of GitBox leaves the user's agents connected;
+  //   fails_when=signOut asks for every session, the library's default;
+  //   why_new=no session but a browser's existed before; seam=none;
+  //   no_claim=that Supabase Auth keeps the others (seen on v2.200.0)
+  test('ends the session of this browser only', async () => {
+    // Arrange
+    harness.signOut.mockResolvedValue({ error: null })
+
+    // Act
+    const attempt = signOut()
+
+    // Assert
+    await expect(attempt).rejects.toThrow('NEXT_REDIRECT:/')
+    expect(harness.signOut).toHaveBeenCalledWith({ scope: 'local' })
   })
 })

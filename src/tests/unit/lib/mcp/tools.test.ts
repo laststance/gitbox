@@ -10,6 +10,7 @@
  * @see src/lib/mcp/tools.ts
  */
 
+import * as Sentry from '@sentry/nextjs'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -26,6 +27,7 @@ import {
   getProjectInfo,
   moveCard,
   resolveBoard,
+  runTool,
   type McpToolContext,
 } from '@/lib/mcp/tools'
 import { checkRateLimit } from '@/lib/rate-limit/check'
@@ -155,6 +157,7 @@ function ctxWith(from: ReturnType<typeof vi.fn>): McpToolContext {
   return {
     supabase: { from } as unknown as SupabaseClient<Database>,
     ownerId: 'user-1',
+    clientId: 'agent-1',
   }
 }
 
@@ -490,7 +493,17 @@ describe('add_repository_to_board error envelope', () => {
       ok: false,
       code: 'OPERATION_FAILED',
       error: 'Could not confirm the repository with GitHub. Try again.',
+      hints: {
+        hint: 'check the spelling, and try once more in case GitHub was busy; only public repositories can be added here, so the user adds a private one in GitBox, and the other tools work on its card then',
+      },
     })
+    expect(addRepositoriesToBoardCore).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'user-1',
+        isPublicOnly: true,
+        maxBackfillMs: 5_000,
+      }),
+    )
   })
 })
 
@@ -1392,6 +1405,62 @@ describe('move_card', () => {
       ok: false,
       code: 'OPERATION_FAILED',
       error: 'Failed to move the card',
+    })
+  })
+})
+
+describe('every call of a tool', () => {
+  const ctx = ctxWith(
+    supabaseStub({
+      boards: { data: [], error: null },
+      repocard: { data: [], error: null },
+    }).from,
+  )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(checkRateLimit).mockReturnValue({ allowed: true })
+  })
+
+  test('is recorded with the user, the agent and how it ended', async () => {
+    // Act
+    await runTool(ctx, 'list_boards', async () => ({ ok: true, boards: [] }))
+
+    // Assert
+    expect(Sentry.logger.info).toHaveBeenCalledWith(
+      'security: mcp_tool_call',
+      expect.objectContaining({
+        tool: 'list_boards',
+        userId: 'user-1',
+        clientId: 'agent-1',
+        ok: true,
+      }),
+    )
+  })
+
+  // Value: protects=an agent in a loop does not run the server for everybody;
+  //   fails_when=a tool runs over the limit, or the limit is not the user's;
+  //   why_new=reads had no limit while one owner called them; seam=none;
+  //   no_claim=the count itself (rate-limit tests), and one server instance
+  test('is refused over the limit of the user, before the tool runs', async () => {
+    // Arrange
+    vi.mocked(checkRateLimit).mockReturnValue({
+      allowed: false,
+      error: 'Too many agent requests. Please try again later.',
+    })
+    const run = vi.fn()
+
+    // Act
+    const result = await runTool(ctx, 'list_boards', run)
+
+    // Assert
+    expect(checkRateLimit).toHaveBeenCalledWith('mcpCall', 'user-1')
+    expect(run).not.toHaveBeenCalled()
+    expect(result.isError).toBe(true)
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      ok: false,
+      code: 'RATE_LIMITED',
+      error: 'Too many agent requests. Please try again later.',
     })
   })
 })

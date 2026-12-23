@@ -139,6 +139,13 @@ describe('dates the server renders and the browser hydrates', () => {
           linkedSince: '2024-01-01T00:00:00.000Z',
         }}
         accountData={{ boardsCount: 2, cardsCount: 5 }}
+        connectedAgents={[
+          {
+            clientId: 'agent-1',
+            name: 'Claude Code',
+            connectedAt: '2024-01-01T00:00:00.000Z',
+          },
+        ]}
       />
     )
 
@@ -150,6 +157,7 @@ describe('dates the server renders and the browser hydrates', () => {
     expect(serverHtml).toContain('January 1, 2024')
     expect(hydrationErrors).toEqual([])
     expect(container.textContent).toContain('Linked since December 31, 2023')
+    expect(container.textContent).toContain('Connected Dec 31, 2023')
   })
 
   test('the day a repository was marked v1 done hydrates without a mismatch and always shows the year', async () => {

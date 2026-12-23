@@ -2,7 +2,7 @@
  * GitBox MCP tools
  *
  * The tools of `/api/mcp` for boards, cards and project memory, run as the
- * configured owner (`GITBOX_MCP_OWNER_ID`) on the service-role client. RLS
+ * user who let the agent connect, on the service-role client. RLS
  * does not apply to that client, so every query re-applies the owner filter
  * in code — the same invariants the server actions enforce. The tools for the
  * v1 plan of a repository are in `v1-tools.ts`.
@@ -43,6 +43,7 @@ import {
 } from '@/lib/constants/board-bundle'
 import { LINK_TYPE_PRESETS } from '@/lib/constants/link-presets'
 import { GITHUB_NAME_SEGMENT } from '@/lib/constants/regex'
+import { REPOSITORY_UNCONFIRMED_MESSAGE } from '@/lib/constants/repository-identity'
 import type { V1Plan } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 import { logSecurityEvent } from '@/lib/security-events'
@@ -61,8 +62,10 @@ import { mcpError, type McpErrorEnvelope } from './errors'
 export interface McpToolContext {
   /** Service-role client — the owner filter below is applied in code. */
   supabase: SupabaseClient<Database>
-  /** `GITBOX_MCP_OWNER_ID`: the user every read and write is scoped to. */
+  /** The user who let the agent connect: every read and write is theirs. */
   ownerId: string
+  /** The agent, as Supabase Auth registered it. For the audit trail. */
+  clientId: string
   /**
    * `GITBOX_MCP_GITHUB_TOKEN`: bearer for GitHub verification calls.
    * Always set when the context comes from the route — the endpoint
@@ -333,7 +336,7 @@ async function readCardProjectInfo(
 // ========================================
 
 /**
- * `list_boards` — every board of the configured owner.
+ * `list_boards` — every board of the user.
  *
  * @param ctx - Per-request MCP context.
  * @returns `{ ok: true, boards }`.
@@ -634,11 +637,14 @@ export async function addRepositoryToBoard(
       userId: ctx.ownerId,
       githubToken: ctx.githubToken,
       boardId: board.id,
-      // The route's maxDuration is 30s — stop dispatching backfill GitHub
-      // calls past this budget (in-flight ones finish; the rest sort first
-      // on the next call): 5s dispatching + up to 10s for one in-flight
-      // fetch + up to 10s for the GitHub confirm + ~2s of placement reads
-      // and the insert ≈ 27s.
+      // One GitHub token serves every user of this server, and it sees
+      // public repositories only
+      isPublicOnly: true,
+      // Stop dispatching backfill GitHub calls past this budget (in-flight
+      // ones finish; the rest sort first on the next call): 5s dispatching +
+      // up to 10s for one in-flight fetch + up to 10s for the GitHub confirm
+      // + ~2s of placement reads and the insert ≈ 27s, and up to 10s before
+      // that for the check of the token. `maxDuration` of the route has room.
       maxBackfillMs: 5_000,
       ...(args.statusId ? { statusId: args.statusId } : {}),
       // Only owner and name are sent: the schema's `id` is optional and the
@@ -662,7 +668,13 @@ export async function addRepositoryToBoard(
     // A refusal the core wrote for the caller (GitHub could not confirm,
     // lost add race, board without columns) — message is safe to show.
     if (error instanceof ActionUserError) {
-      return mcpError('OPERATION_FAILED', error.message)
+      // The hint is the same for a private repository and for one that does
+      // not exist, so the answer never tells which it is
+      return error.message === REPOSITORY_UNCONFIRMED_MESSAGE
+        ? mcpError('OPERATION_FAILED', error.message, {
+            hint: 'check the spelling, and try once more in case GitHub was busy; only public repositories can be added here, so the user adds a private one in GitBox, and the other tools work on its card then',
+          })
+        : mcpError('OPERATION_FAILED', error.message)
     }
     // Anything else is an internal failure (a raw DB error would leak
     // schema detail); the core already logged the original error.
@@ -939,7 +951,18 @@ export const addRepositoryToBoardInputSchema = z.object({
   statusId: z.string().min(1).optional(),
 })
 
-/** Audit every invocation, then shape the CallToolResult. */
+/**
+ * Run a tool for an agent: limit, audit, and the shape MCP expects.
+ *
+ * Every registered tool goes through here. The limit counts all calls of a
+ * user, whichever agent makes them; the tools that write have a lower one of
+ * their own besides.
+ *
+ * @param ctx - Per-request MCP context.
+ * @param tool - The registered name, for the audit trail.
+ * @param run - The tool itself.
+ * @returns The CallToolResult with the tool's envelope as text.
+ */
 export async function runTool(
   ctx: McpToolContext,
   tool: string,
@@ -948,7 +971,10 @@ export async function runTool(
   let result: McpToolResult
   let thrownMessage: string | undefined
   try {
-    result = await run()
+    const rateLimit = checkRateLimit('mcpCall', ctx.ownerId)
+    result = rateLimit.allowed
+      ? await run()
+      : mcpError('RATE_LIMITED', rateLimit.error ?? 'Too many agent requests')
   } catch (error) {
     // A tool that threw instead of refusing: answer the generic envelope —
     // a raw error message could leak schema detail to the agent. Nobody but
@@ -960,6 +986,7 @@ export async function runTool(
   logSecurityEvent('mcp_tool_call', {
     tool,
     userId: ctx.ownerId,
+    clientId: ctx.clientId,
     ok: result.ok,
     // The thrown detail stays in the audit trail (Sentry), never in the reply.
     ...(thrownMessage !== undefined ? { error: thrownMessage } : {}),
@@ -983,7 +1010,7 @@ export async function runTool(
  * @param ctx - Per-request MCP context (owner-scoped service client).
  * @example
  * // inside the createMcpHandler server factory (src/app/api/mcp/route.ts)
- * registerGitboxTools(server, mcpContext())
+ * registerGitboxTools(server, ctx)
  */
 export function registerGitboxTools(
   server: McpServer,
@@ -994,7 +1021,7 @@ export function registerGitboxTools(
     {
       title: 'List boards',
       description:
-        'List every board of the GitBox owner, in display order. Use the name or id in add_repository_to_board and list_columns.',
+        'List every board of the user, in display order. Use the name or id in add_repository_to_board and list_columns.',
       inputSchema: z.object({}),
     },
     async () => runTool(ctx, 'list_boards', async () => listBoards(ctx)),

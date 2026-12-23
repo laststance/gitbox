@@ -350,12 +350,13 @@ enabled = false
 
 # OAuth server configuration
 [auth.oauth_server]
-# Enable OAuth server functionality
-enabled = false
+# AI agents sign in here for the MCP server (/api/mcp). Production has the same
+# three settings in the dashboard, under Authentication > OAuth Server.
+enabled = true
 # Path for OAuth consent flow UI
 authorization_url_path = "/oauth/consent"
-# Allow dynamic client registration
-allow_dynamic_registration = false
+# An agent registers itself: nobody creates a client for it by hand
+allow_dynamic_registration = true
 
 [edge_runtime]
 enabled = true

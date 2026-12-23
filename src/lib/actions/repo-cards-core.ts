@@ -5,8 +5,8 @@
  * {@link moveCardToBoard} with the client, the user and the GitHub token
  * injected instead of read from the request: the server action calls it with
  * the signed-in user's cookie context, and the MCP endpoint
- * (`src/app/api/mcp/route.ts`) calls it with the service-role client and
- * `GITBOX_MCP_*` credentials. Steps are identical either way. An add: board
+ * (`src/app/api/mcp/route.ts`) calls it with the service-role client, the
+ * user of the agent and `GITBOX_MCP_GITHUB_TOKEN`. An add: board
  * ownership check, payload validation, placement split, GitHub identity
  * confirmation, rename release, order computation, batch insert. A move:
  * three ownership checks, then the database function.
@@ -346,9 +346,10 @@ async function readColumnOnBoard(
  *
  * {@link addRepositoriesToBoard} wraps this in the auth guard + rate limit and
  * passes the cookie-bound context; the MCP route passes the service-role
- * client, `GITBOX_MCP_OWNER_ID` and `GITBOX_MCP_GITHUB_TOKEN`. The work is the
- * same: reject malformed payloads, check the board is the user's, backfill
- * unconfirmed ids, ask GitHub who each repository is, skip the ones already
+ * client, the user of the agent and `GITBOX_MCP_GITHUB_TOKEN`. The work is the
+ * same but for `isPublicOnly`: reject malformed payloads, check
+ * the board is the user's, backfill unconfirmed ids, ask GitHub who each
+ * repository is, skip the ones already
  * placed, free names held by renamed repositories, then append the cards at
  * the end of the column. `meta` and `github_repo_id` are built from GitHub's
  * own answer, never from what the caller claimed.
@@ -356,7 +357,7 @@ async function readColumnOnBoard(
  * @param params.supabase - Client already scoped to the caller (session or
  *   service role). Ownership is re-checked here either way.
  * @param params.userId - The user the board must belong to (`claims.sub`, or
- *   `GITBOX_MCP_OWNER_ID` for the MCP route).
+ *   the user who let the agent connect).
  * @param params.githubToken - Bearer for GitHub verification calls. When
  *   absent the cookie token path runs (UI + E2E mock token).
  * @param params.boardId - Target board id.
@@ -364,10 +365,16 @@ async function readColumnOnBoard(
  * @param params.statusId - Target column. Defaults to the board's first
  *   column by (grid_row, grid_col), mirroring the picker. An explicit
  *   column must belong to the board — a mismatch refuses the add.
+ * @param params.isPublicOnly - Set by the MCP route, whose GitHub token
+ *   belongs to the server and not to the user. A repository that GitHub does
+ *   not call public is refused in the words of one that does not exist, so
+ *   nobody learns that it does.
  * @param params.maxBackfillMs - Optional budget for the unconfirmed-id
  *   backfill: past it, no new GitHub fetch is dispatched (the skipped cards
  *   sort first next call). Unset means unbounded — the UI path; the MCP
- *   route passes 5s so the call fits its `maxDuration`.
+ *   route passes 5s so the call fits its `maxDuration`. The backfill spends
+ *   the shared token of the MCP route on cards from before 2026-10-16 only:
+ *   every card since has its id.
  * @returns `{ addedCount, cards, skipped }` — repositories already placed are
  *   not an error; each comes back in `skipped` with its sentence.
  * @throws {@link ActionUserError} for refusals the caller may show (GitHub
@@ -385,6 +392,7 @@ export async function addRepositoriesToBoardCore(params: {
   boardId: string
   repos: AddRepositoriesInput
   statusId?: string
+  isPublicOnly?: boolean
   maxBackfillMs?: number
 }): Promise<{
   addedCount: number
@@ -485,9 +493,40 @@ export async function addRepositoriesToBoardCore(params: {
     githubToken,
   )
   const confirmed: typeof requested = []
+  const alreadyPlaced: SkippedRepository[] = []
   for (const [index, repository] of namedAddable.entries()) {
     const confirmation = confirmations[index]
-    if (!confirmation || confirmation.outcome !== 'confirmed') {
+    if (
+      !confirmation ||
+      confirmation.outcome !== 'confirmed' ||
+      (params.isPublicOnly && confirmation.repository.visibility !== 'public')
+    ) {
+      // The user has a card of it, so they know the repository, and an agent
+      // may hear where it is. GitHub has to have answered: while it is
+      // silent, the name may belong to another repository by now.
+      const isHiddenFromAgents =
+        params.isPublicOnly &&
+        confirmation !== undefined &&
+        confirmation.outcome !== 'unavailable'
+      const { skipped: ownCards } = isHiddenFromAgents
+        ? splitRequestedRepos(
+            [
+              {
+                ...repository,
+                id:
+                  confirmation.outcome === 'confirmed'
+                    ? confirmation.repository.id
+                    : undefined,
+              },
+            ],
+            placements,
+            boardId,
+          )
+        : { skipped: [] }
+      if (ownCards.length > 0) {
+        alreadyPlaced.push(...ownCards)
+        continue
+      }
       throw new ActionUserError(REPOSITORY_UNCONFIRMED_MESSAGE)
     }
     const verified = confirmation.repository
@@ -512,7 +551,7 @@ export async function addRepositoriesToBoardCore(params: {
     placements,
     boardId,
   )
-  const skipped = [...namedSkipped, ...confirmedSkipped]
+  const skipped = [...namedSkipped, ...alreadyPlaced, ...confirmedSkipped]
 
   // Everything is already placed: not an error, the caller explains why
   if (newRepos.length === 0) {
@@ -622,8 +661,8 @@ export async function addRepositoriesToBoardCore(params: {
  * with the client and the owner injected.
  *
  * {@link moveCardToBoard} wraps it in the auth guard and the rate limit; the
- * MCP tool `move_card` passes the service-role client and
- * `GITBOX_MCP_OWNER_ID`. Row level security does not apply to that client and
+ * MCP tool `move_card` passes the service-role client and the user of the
+ * agent. Row level security does not apply to that client and
  * the database function checks no ownership itself, so the three checks here
  * are what keeps a move inside the boards of one user.
  *

@@ -22,6 +22,7 @@ import {
   addRepositoriesToBoard,
   moveCardToBoard,
 } from '@/lib/actions/repo-cards'
+import { addRepositoriesToBoardCore } from '@/lib/actions/repo-cards-core'
 import { getCachedClaims } from '@/lib/auth/get-cached-claims'
 import {
   backfillVerifiedRepositoryIds,
@@ -1148,6 +1149,197 @@ describe('addRepositoriesToBoard', () => {
       error:
         'Nothing was added. One of the selected repositories was just placed on a board. The list is refreshing.',
     })
+  })
+})
+
+// The MCP server adds for an agent, with a GitHub token that belongs to the
+// server and not to the user
+describe('addRepositoriesToBoardCore for an agent', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  /** Add one repository the way the MCP tool does. */
+  async function addAsAgent(
+    from: ReturnType<typeof signInWithSupabaseStub>['from'],
+    name: string,
+  ) {
+    return addRepositoriesToBoardCore({
+      supabase: { from } as never,
+      userId: 'user-1',
+      githubToken: 'fake-server-token',
+      boardId: 'board-1',
+      repos: [{ owner: { login: 'octocat' }, name }],
+      isPublicOnly: true,
+      maxBackfillMs: 5_000,
+    })
+  }
+
+  // Value: protects=nobody learns through an agent that a private repository
+  //   exists; fails_when=the two refusals differ, or the private one is added;
+  //   why_new=the server had one user, whose repositories these were;
+  //   seam=none; no_claim=what GitHub answers for a repository its token
+  //   cannot see
+  test('refuses a private repository in the words of one that does not exist', async () => {
+    // Arrange
+    const { from, insert } = signInWithSupabaseStub({
+      repocard: { data: [], error: null },
+    })
+    const hidden = confirmedRepository('octocat', 'secret-plans')
+    vi.mocked(verifyRepositoryIdentities)
+      .mockResolvedValueOnce([
+        {
+          ...hidden,
+          repository: { ...hidden.repository, visibility: 'private' },
+        },
+      ])
+      .mockResolvedValueOnce([{ outcome: 'gone' }])
+
+    // Act
+    const privateAdd = addAsAgent(from, 'secret-plans')
+    await expect(privateAdd).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    const missingAdd = addAsAgent(from, 'no-such-repository')
+
+    // Assert
+    await expect(missingAdd).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  test('refuses an internal repository, and one whose visibility GitHub does not name', async () => {
+    // Arrange
+    const { from, insert } = signInWithSupabaseStub({
+      repocard: { data: [], error: null },
+    })
+    const { outcome, repository } = confirmedRepository('octocat', 'plans')
+    vi.mocked(verifyRepositoryIdentities)
+      .mockResolvedValueOnce([
+        { outcome, repository: { ...repository, visibility: 'internal' } },
+      ])
+      .mockResolvedValueOnce([
+        { outcome, repository: { ...repository, visibility: undefined } },
+      ])
+
+    // Act and assert
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  test('says where a private repository already is when the user has a card of it', async () => {
+    // Arrange: the card was added in the app, GitHub confirmed its id then
+    const { from, insert } = signInWithSupabaseStub({
+      repocard: {
+        data: [
+          {
+            id: 'card-1',
+            board_id: 'board-1',
+            repo_owner: 'octocat',
+            repo_name: 'secret-plans',
+            github_repo_id: 77,
+            board: { id: 'board-1', name: 'Work' },
+          },
+        ],
+        error: null,
+      },
+    })
+    vi.mocked(verifyRepositoryIdentities).mockResolvedValueOnce([
+      { outcome: 'gone' },
+    ])
+
+    // Act
+    const result = await addAsAgent(from, 'secret-plans')
+
+    // Assert
+    expect(result.addedCount).toBe(0)
+    expect(result.skipped).toMatchObject([
+      { fullName: 'octocat/secret-plans', reason: 'this-board' },
+    ])
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  /** One card of the user, "octocat/plans", whose confirmed id is 77. */
+  const CARD_NAMED_PLANS = {
+    repocard: {
+      data: [
+        {
+          id: 'card-1',
+          board_id: 'board-1',
+          repo_owner: 'octocat',
+          repo_name: 'plans',
+          github_repo_id: 77,
+          board: { id: 'board-1', name: 'Work' },
+        },
+      ],
+      error: null,
+    },
+  }
+
+  // Value: protects=links of one repository are not saved on the card of
+  //   another; fails_when=a card is matched by its name while GitHub is
+  //   silent, or against the id GitHub gave; why_new=an agent hears where a
+  //   repository is when the add is refused; seam=none; no_claim=none beyond
+  //   protects
+  test('does not take the card of an older repository for the one asked about', async () => {
+    // Arrange: GitHub gives no answer, then names another repository, private
+    const { from, insert } = signInWithSupabaseStub(CARD_NAMED_PLANS)
+    const other = confirmedRepository('octocat', 'plans')
+    vi.mocked(verifyRepositoryIdentities)
+      .mockResolvedValueOnce([{ outcome: 'unavailable' }])
+      .mockResolvedValueOnce([
+        {
+          ...other,
+          repository: { ...other.repository, id: 88, visibility: 'private' },
+        },
+      ])
+
+    // Act and assert
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=a repository that was renamed does not get a second card
+  //   through an agent; fails_when=the old cards without an id are left
+  //   unconfirmed, or without a time limit; why_new=an agent's add skipped
+  //   them; seam=none; no_claim=how the backfill finds the renamed card
+  test('confirms the older cards of the user first, within a time limit', async () => {
+    // Arrange
+    const { from } = signInWithSupabaseStub({
+      repocard: { data: [], error: null },
+      repocardMaybeSingle: { data: null, error: null },
+    })
+    vi.mocked(verifyRepositoryIdentities).mockResolvedValueOnce([
+      confirmedRepository('octocat', 'open-plans'),
+    ])
+
+    // Act
+    await addAsAgent(from, 'open-plans')
+
+    // Assert
+    expect(backfillVerifiedRepositoryIds).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      'user-1',
+      'fake-server-token',
+      5_000,
+    )
   })
 })
 

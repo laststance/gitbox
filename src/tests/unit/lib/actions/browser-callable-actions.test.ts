@@ -38,6 +38,7 @@ describe('what a browser can call in src/lib/actions', () => {
 
     // Assert
     expect(endpointsByFile).toEqual({
+      'agent-connections.ts': ['allowAgent', 'denyAgent', 'disconnectAgent'],
       'auth.ts': ['signInWithGitHub', 'signOut', 'deleteAccount'],
       'board-data.ts': [
         'getUserRepoPlacements',

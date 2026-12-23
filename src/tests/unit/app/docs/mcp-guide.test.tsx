@@ -56,29 +56,51 @@ describe('MCP Server guide', () => {
     expect(listedNames.toSorted()).toEqual(registeredToolNames().toSorted())
   })
 
-  test('tells a reader first that they need a GitBox of their own', () => {
+  // Value: protects=a reader is not sent to run a GitBox of their own first;
+  //   fails_when=the guide asks for a token or a setup before the command;
+  //   why_new=until now it had to; seam=none; no_claim=that the command works
+  test('starts with one command for the hosted GitBox, which needs no token', () => {
     // Arrange
     render(<McpGuidePage />)
 
     // Assert
-    const note = screen.getByRole('note')
-    expect(note).toHaveTextContent('You need your own GitBox')
+    const setUp = screen.getByRole('region', { name: 'Set up' })
     expect(
-      within(note).getByRole('link', { name: 'Getting Started' }),
+      within(setUp).getByRole('region', { name: 'Connect command' }),
+    ).toHaveTextContent(
+      'claude mcp add --transport http --scope user gitbox \\ https://gitbox-laststance.vercel.app/api/mcp',
+    )
+    expect(setUp.textContent).not.toMatch(/token|header|GITBOX_/i)
+  })
+
+  test('says how to take the permission back', () => {
+    // Arrange
+    render(<McpGuidePage />)
+
+    // Assert
+    const disconnect = screen.getByRole('region', {
+      name: 'Disconnect an agent',
+    })
+    expect(
+      within(disconnect).getByRole('link', { name: 'account page' }),
+    ).toHaveAttribute('href', '/account')
+  })
+
+  test("names what a GitBox of one's own needs", () => {
+    // Arrange
+    render(<McpGuidePage />)
+
+    // Assert
+    const ownGitBox = screen.getByRole('region', {
+      name: 'A GitBox of your own',
+    })
+    expect(ownGitBox).toHaveTextContent('GITBOX_MCP_GITHUB_TOKEN')
+    expect(ownGitBox).toHaveTextContent('/oauth/consent')
+    expect(
+      within(ownGitBox).getByRole('link', { name: 'Getting Started' }),
     ).toHaveAttribute(
       'href',
       'https://github.com/laststance/gitbox#getting-started',
     )
-  })
-
-  test('names the three variables the MCP server refuses to run without', () => {
-    // Arrange
-    render(<McpGuidePage />)
-
-    // Assert
-    const envLines = screen.getByRole('region', { name: '.env lines' })
-    expect(envLines).toHaveTextContent('GITBOX_MCP_TOKEN=')
-    expect(envLines).toHaveTextContent('GITBOX_MCP_OWNER_ID=')
-    expect(envLines).toHaveTextContent('GITBOX_MCP_GITHUB_TOKEN=')
   })
 })

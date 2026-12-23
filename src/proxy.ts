@@ -12,7 +12,11 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 import { isAgentSession } from '@/lib/auth/is-agent-session'
-import { SENTRY_TUNNEL_ROUTE } from '@/lib/constants/routes'
+import {
+  MCP_RESOURCE_METADATA_PATH,
+  ROUTES,
+  SENTRY_TUNNEL_ROUTE,
+} from '@/lib/constants/routes'
 import {
   SENTRY_ENVELOPE_URL,
   SENTRY_TUNNEL_MAX_BODY_BYTES,
@@ -40,6 +44,8 @@ export const publicPaths = [
   '/privacy',
   '/terms',
   '/docs/mcp',
+  // An agent that is not signed in reads here where to do it
+  MCP_RESOURCE_METADATA_PATH,
 ]
 
 /**
@@ -167,6 +173,11 @@ export async function proxy(request: NextRequest) {
   if (!hasValidClaims) {
     logSecurityEvent('unauthorized_access', { path: pathname })
     const loginUrl = new URL('/login', request.url)
+    // An agent opened this page and waits for the answer: the sign-in has to
+    // lead back to it, with the id of the request
+    if (pathname === ROUTES.OAUTH_CONSENT) {
+      loginUrl.searchParams.set('next', `${pathname}${request.nextUrl.search}`)
+    }
     // Copy cookies to redirect response
     const redirectResponse = NextResponse.redirect(loginUrl)
     supabaseResponse.cookies.getAll().forEach((cookie) => {

@@ -58,7 +58,7 @@ test.describe('Account Profile Page (Authenticated)', () => {
     }
   })
 
-  test('shows Profile, Account Data and Danger Zone as page sections', async ({
+  test('shows Profile, Account Data, Connected Agents and Danger Zone as page sections', async ({
     page,
   }) => {
     // Arrange
@@ -68,13 +68,17 @@ test.describe('Account Profile Page (Authenticated)', () => {
     ).toBeVisible({ timeout: 10000 })
 
     // Assert
-    await expect(main.locator('section')).toHaveCount(3)
+    await expect(main.locator('section')).toHaveCount(4)
     await expect(
       main.getByRole('heading', { name: 'Profile', level: 2 }),
     ).toBeVisible()
     await expect(
       main.getByRole('heading', { name: 'Account Data', level: 2 }),
     ).toBeVisible()
+    await expect(
+      main.getByRole('heading', { name: 'Connected Agents', level: 2 }),
+    ).toBeVisible()
+    await expect(main.getByText('No agent is connected.')).toBeVisible()
     await expect(
       main.getByRole('heading', { name: 'Danger Zone', level: 2 }),
     ).toBeVisible()

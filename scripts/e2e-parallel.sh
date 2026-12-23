@@ -8,7 +8,8 @@
 # MSW mocks GitHub API only. All Supabase/PostgREST calls hit real databases.
 # The shard proxies answer /auth/v1 with fixtures, so specs tagged @real-auth
 # (REAL_AUTH in e2e/helpers/db-query.ts) skip the shards and run once against
-# the main stack after them.
+# the main stack after them. Those that open a page or call the MCP server get
+# a server of their own, which talks to the main stack too.
 #
 # The test runner runs on Bun (`bunx --bun`). The build, the servers and
 # `merge-reports` run on Node, as in production and CI.
@@ -37,11 +38,8 @@ LOCAL_SUPABASE_SERVICE_ROLE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOi
 # This app on the first shard. A shell variable wins over .env.production.
 LOCAL_SITE_URL="http://localhost:3008"
 
-# Test-only credentials for the GitBox MCP endpoint (/api/mcp). The shard
-# servers authorize with the token, the specs send it; the owner id is the
-# seeded E2E user.
-E2E_MCP_TOKEN="9f8e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3c2b1a"
-E2E_MCP_OWNER_ID="00000000-0000-0000-0000-000000000001"
+# What the MCP endpoint (/api/mcp) confirms repositories with, at the mock
+# GitHub. Not a real secret.
 E2E_MCP_GITHUB_TOKEN="mock-github-provider-token-for-testing"
 
 # ─── Parse arguments ───────────────────────────────────────────
@@ -93,6 +91,23 @@ trap cleanup EXIT INT TERM
 if ! command -v bunx > /dev/null 2>&1; then
   echo "❌ The E2E tests run on Bun, and bunx is not on PATH. See README.md, Prerequisites."
   exit 1
+fi
+
+# With --grep, a shard may hold no spec the pattern names, and that is no
+# failure. A pattern that names no spec at all is one, and it is told here,
+# before the reset and the build.
+PW_COMMON_ARGS=()
+if [ -n "$GREP_PATTERN" ]; then
+  PW_COMMON_ARGS+=(--grep "$GREP_PATTERN")
+fi
+PW_COMMON_ARGS+=(${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"})
+if [ -n "$GREP_PATTERN" ]; then
+  if ! LISTED=$(E2E_PARALLEL_MODE=1 bunx --bun playwright test --list "${PW_COMMON_ARGS[@]}" 2>&1); then
+    echo "❌ No spec to run for --grep \"${GREP_PATTERN}\":"
+    echo "$LISTED" | tail -5
+    exit 1
+  fi
+  PW_COMMON_ARGS+=(--pass-with-no-tests)
 fi
 
 # ─── Step 1: Verify Supabase ──────────────────────────────────
@@ -161,30 +176,34 @@ rm -rf blob-report playwright-report
 mkdir -p blob-report
 
 # ─── Step 6: Start Next.js servers ────────────────────────────
-echo "🚀 Starting ${SHARD_COUNT} Next.js servers (ports ${BASE_PORT}-$((BASE_PORT + SHARD_COUNT - 1)))..."
+# One for each shard, and one for the @real-auth specs, on the next free port.
+REAL_AUTH_PORT=$((BASE_PORT + SHARD_COUNT))
+echo "🚀 Starting ${SHARD_COUNT} Next.js servers (ports ${BASE_PORT}-$((REAL_AUTH_PORT - 1))) and one for ${REAL_AUTH_TAG} (port ${REAL_AUTH_PORT})..."
 
-for i in $(seq 0 $((SHARD_COUNT - 1))); do
-  port=$((BASE_PORT + i))
-  postgrest_port=$((POSTGREST_BASE_PORT + i))
+# start_server <port> <Supabase URL>
+start_server() {
   APP_ENV=test \
   NEXT_PUBLIC_ENABLE_MSW_MOCK=true \
-  NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:${postgrest_port}" \
-  SUPABASE_URL="http://127.0.0.1:${postgrest_port}" \
+  NEXT_PUBLIC_SUPABASE_URL="$2" \
+  SUPABASE_URL="$2" \
   NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
   SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
   NEXT_PUBLIC_SITE_URL="${LOCAL_SITE_URL}" \
-  GITBOX_MCP_TOKEN="${E2E_MCP_TOKEN}" \
-  GITBOX_MCP_OWNER_ID="${E2E_MCP_OWNER_ID}" \
   GITBOX_MCP_GITHUB_TOKEN="${E2E_MCP_GITHUB_TOKEN}" \
   SENTRY_AUTH_TOKEN="" \
-    pnpm exec next start -p "$port" > "/tmp/e2e-server-${port}.log" 2>&1 &
+    pnpm exec next start -p "$1" > "/tmp/e2e-server-$1.log" 2>&1 &
   SERVER_PIDS+=($!)
+}
+
+for i in $(seq 0 $((SHARD_COUNT - 1))); do
+  start_server "$((BASE_PORT + i))" "http://127.0.0.1:$((POSTGREST_BASE_PORT + i))"
 done
+start_server "$REAL_AUTH_PORT" "$LOCAL_SUPABASE_URL"
 
 # ─── Step 7: Wait for all servers to be ready ─────────────────
 echo "⏳ Waiting for servers to be ready..."
 MAX_WAIT=60
-for i in $(seq 0 $((SHARD_COUNT - 1))); do
+for i in $(seq 0 "$SHARD_COUNT"); do
   port=$((BASE_PORT + i))
   elapsed=0
   while ! curl -sf "http://localhost:${port}" > /dev/null 2>&1; do
@@ -198,22 +217,13 @@ for i in $(seq 0 $((SHARD_COUNT - 1))); do
     fi
   done
 done
-echo "✅ All ${SHARD_COUNT} servers ready"
+echo "✅ All $((SHARD_COUNT + 1)) servers ready"
 
 # ─── Step 8: Run shards in parallel ──────────────────────────
 echo ""
 echo "🧪 Running ${SHARD_COUNT} E2E shards in parallel..."
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 START_TIME=$(date +%s)
-
-# Build common Playwright args
-PW_COMMON_ARGS=()
-if [ -n "$GREP_PATTERN" ]; then
-  PW_COMMON_ARGS+=(--grep "$GREP_PATTERN")
-fi
-for arg in ${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"}; do
-  PW_COMMON_ARGS+=("$arg")
-done
 
 for i in $(seq 1 "$SHARD_COUNT"); do
   port=$((BASE_PORT + i - 1))
@@ -227,7 +237,6 @@ for i in $(seq 1 "$SHARD_COUNT"); do
   NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:${postgrest_port}" \
   NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
   SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
-  GITBOX_MCP_TOKEN="${E2E_MCP_TOKEN}" \
     bunx --bun playwright test \
       --shard="${i}/${SHARD_COUNT}" \
       --grep-invert "$REAL_AUTH_TAG" \
@@ -257,27 +266,25 @@ done
 
 # ─── Step 9b: Specs that need the real Supabase Auth ─────────
 # They run against the main stack, which the shards were cloned from and never
-# write to. These specs talk to the database only, so no server is needed.
-REAL_AUTH_RESULT="skipped"
-if [ -z "$GREP_PATTERN" ]; then
-  echo "🔑 Running ${REAL_AUTH_TAG} specs against the main stack..."
-  if E2E_PARALLEL_MODE=1 \
-    E2E_SHARD_PORT="$BASE_PORT" \
-    SHARD_INDEX=real-auth \
-    APP_ENV=test \
-    NEXT_PUBLIC_ENABLE_MSW_MOCK=true \
-    NEXT_PUBLIC_SUPABASE_URL="${LOCAL_SUPABASE_URL}" \
-    NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
-    SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
-    bunx --bun playwright test \
-      --grep "$REAL_AUTH_TAG" \
-      --no-deps \
-      ${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"} \
-      > /tmp/e2e-real-auth.log 2>&1; then
-    REAL_AUTH_RESULT="pass"
-  else
-    REAL_AUTH_RESULT="fail"
-  fi
+# write to. E2E_REAL_AUTH_ONLY picks them in playwright.config.ts, so that
+# --grep can narrow them down as it does the specs of the shards.
+echo "🔑 Running ${REAL_AUTH_TAG} specs against the main stack..."
+if E2E_PARALLEL_MODE=1 \
+  E2E_SHARD_PORT="$REAL_AUTH_PORT" \
+  E2E_REAL_AUTH_ONLY=1 \
+  SHARD_INDEX=real-auth \
+  APP_ENV=test \
+  NEXT_PUBLIC_ENABLE_MSW_MOCK=true \
+  NEXT_PUBLIC_SUPABASE_URL="${LOCAL_SUPABASE_URL}" \
+  NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
+  SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
+  bunx --bun playwright test \
+    --project=logged-in \
+    ${PW_COMMON_ARGS[@]+"${PW_COMMON_ARGS[@]}"} \
+    > /tmp/e2e-real-auth.log 2>&1; then
+  REAL_AUTH_RESULT="pass"
+else
+  REAL_AUTH_RESULT="fail"
 fi
 
 END_TIME=$(date +%s)
@@ -331,7 +338,6 @@ case "$REAL_AUTH_RESULT" in
       echo "     This stack runs PostgREST $(cat supabase/.temp/rest-version 2>/dev/null || echo '(CLI default)'), set by supabase/.temp/rest-version."
     fi
     ;;
-  *) echo "  ⏭️  ${REAL_AUTH_TAG} skipped (--grep run)" ;;
 esac
 
 echo ""

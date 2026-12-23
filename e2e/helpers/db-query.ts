@@ -37,10 +37,11 @@ const LOCAL_SUPABASE_ANON_KEY =
  * Test details for a spec that needs the real Supabase Auth service.
  *
  * The shard proxies of `pnpm e2e:parallel` answer `/auth/v1` with fixtures,
- * so a spec that creates or deletes users through the admin API, or signs a
- * user in with a password, passes this as the second argument of `test()`.
- * `scripts/e2e-parallel.sh` leaves `@real-auth` out of the shards and runs it
- * once against the main local stack; `pnpm e2e` and CI run it like any spec.
+ * so a spec that creates or deletes users through the admin API, signs a user
+ * in with a password or connects an AI agent passes this as the second
+ * argument of `test()` or `test.describe()`. `scripts/e2e-parallel.sh` leaves
+ * `@real-auth` out of the shards and runs it once against the main local
+ * stack, with a server of its own; `pnpm e2e` and CI run it like any spec.
  *
  * @example
  * test('a new account gets one First Board', REAL_AUTH, async () => {

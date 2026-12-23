@@ -4,6 +4,7 @@
  * User account management page
  * - Profile information
  * - Account data summary (boards, cards)
+ * - Connected AI agents
  * - Danger zone (account deletion)
  */
 
@@ -15,6 +16,7 @@ import { toUserId, type UserId } from '@/lib/types/brands'
 import type { ISOTimestamp } from '@/lib/types/domain-primitives'
 
 import { AccountClient } from './AccountClient'
+import { loadConnectedAgents } from './load-connected-agents'
 
 export const metadata: Metadata = {
   title: 'Account',
@@ -36,8 +38,8 @@ export interface UserProfile {
 export default async function AccountPage() {
   const { supabase, user } = await requireUser()
 
-  // Fetch account data counts in parallel
-  const [boardsResult, cardsResult] = await Promise.all([
+  // Fetch account data counts and the agents in parallel
+  const [boardsResult, cardsResult, connectedAgents] = await Promise.all([
     supabase
       .from('board')
       .select('id', { count: 'exact', head: true })
@@ -49,6 +51,7 @@ export default async function AccountPage() {
         head: true,
       })
       .eq('board.user_id', user.id),
+    loadConnectedAgents(supabase),
   ])
 
   const accountData: AccountData = {
@@ -67,5 +70,11 @@ export default async function AccountPage() {
     linkedSince: user.created_at,
   }
 
-  return <AccountClient userProfile={userProfile} accountData={accountData} />
+  return (
+    <AccountClient
+      userProfile={userProfile}
+      accountData={accountData}
+      connectedAgents={connectedAgents}
+    />
+  )
 }

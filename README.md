@@ -136,11 +136,9 @@ injected into development or local E2E commands. Keep production secrets out of 
 | `APP_ENV`                       | ❌       | Environment mode (`development`, `test`, `production`) |
 | `NEXT_PUBLIC_ENABLE_MSW_MOCK`   | ❌       | Enable MSW mocking for tests                           |
 | `BOARD_TIMING_LOG`              | ❌       | Opt-in `/board/[id]` server-side timing logs (off)     |
-| `GITBOX_MCP_TOKEN`              | ❌       | MCP server: the bearer token an AI agent sends         |
-| `GITBOX_MCP_OWNER_ID`           | ❌       | MCP server: the id of the user it works for            |
 | `GITBOX_MCP_GITHUB_TOKEN`       | ❌       | MCP server: GitHub token that confirms repositories    |
 
-The MCP server runs only when all three `GITBOX_MCP_*` variables are set. `/docs/mcp` says where each value comes from.
+The MCP server runs only when `GITBOX_MCP_GITHUB_TOKEN` is set. `/docs/mcp` says how to create it. AI agents sign in through the OAuth server of Supabase Auth: `supabase/config.toml` switches it on for the local stack, and a hosted project needs the same three settings in the dashboard under **Authentication > OAuth Server**.
 
 **Vercel Environment Variables:**
 
