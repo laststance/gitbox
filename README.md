@@ -31,7 +31,8 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - Rich text project notes (Plate.js editor)
 - Project info links (55 built-in types + custom presets)
 - Inline comments on repo cards with color customization
-- V1 plans on repo cards: write a plan, or approve the draft an AI agent wrote through the MCP endpoint (`/api/mcp`), tick its steps and mark the repository v1 done
+- V1 plans on repo cards: write a plan, or approve the draft an AI agent wrote through the MCP server, tick its steps and mark the repository v1 done
+- MCP server for AI agents: add repositories, move cards and keep project links by asking ([guide](https://gitbox-laststance.vercel.app/docs/mcp)). It works for one account, so you need your own GitBox
 - Inline editable board title and subtitle
 - Private boards: a board opens only for the account that owns it
 - 14 themes (7 light + 7 dark) + system preference
@@ -135,6 +136,11 @@ injected into development or local E2E commands. Keep production secrets out of 
 | `APP_ENV`                       | ❌       | Environment mode (`development`, `test`, `production`) |
 | `NEXT_PUBLIC_ENABLE_MSW_MOCK`   | ❌       | Enable MSW mocking for tests                           |
 | `BOARD_TIMING_LOG`              | ❌       | Opt-in `/board/[id]` server-side timing logs (off)     |
+| `GITBOX_MCP_TOKEN`              | ❌       | MCP server: the bearer token an AI agent sends         |
+| `GITBOX_MCP_OWNER_ID`           | ❌       | MCP server: the id of the user it works for            |
+| `GITBOX_MCP_GITHUB_TOKEN`       | ❌       | MCP server: GitHub token that confirms repositories    |
+
+The MCP server runs only when all three `GITBOX_MCP_*` variables are set. `/docs/mcp` says where each value comes from.
 
 **Vercel Environment Variables:**
 

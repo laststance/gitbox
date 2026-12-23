@@ -38,6 +38,7 @@ export const publicPaths = [
   '/auth/callback',
   '/privacy',
   '/terms',
+  '/docs/mcp',
 ]
 
 /**

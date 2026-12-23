@@ -60,6 +60,23 @@ describe('proxy() for a signed-out visitor', () => {
     )
   })
 
+  // Value: protects=the MCP Server guide is readable without an account;
+  //   fails_when=/docs/mcp leaves publicPaths in the proxy; why_new=E2E test
+  //   mode bypasses the sign-in check, so the E2E spec of the page passes even
+  //   when production sends every reader to login; seam=none; no_claim=what
+  //   the page says
+  test('opens the MCP Server guide without sending the reader to login', async () => {
+    // Arrange
+    const guideRequest = new NextRequest('https://gitbox.example/docs/mcp')
+
+    // Act
+    const response = await proxy(guideRequest)
+
+    // Assert
+    expect(response.status).toBe(200)
+    expect(response.headers.get('location')).toBeNull()
+  })
+
   test('drops the silent-refresh count on the login page the cap redirects to', async () => {
     // Arrange
     const loginRequest = new NextRequest(

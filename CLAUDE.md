@@ -293,6 +293,7 @@ src/app/
 ├── account/                 # Profile, stats, account deletion
 ├── privacy/                 # Privacy policy
 ├── terms/                   # Terms of use
+├── docs/mcp/                # MCP Server guide, public
 └── login/                   # Login redirect
 ```
 
@@ -350,7 +351,9 @@ Stored in the httpOnly cookie named by `getGitHubTokenCookieName()` in `src/lib/
 
 ### MCP server for AI agents
 
-`POST /api/mcp` is a stateless MCP (Model Context Protocol) endpoint that lets an AI agent run first-party board operations — add a repository to a board, move its card, merge dashboard links into project memory, read the memory back, draft and finish its v1 plan — through the same cores the Server Actions use (`addRepositoriesToBoardCore`, `moveCardToBoardCore`), never raw SQL. Every request must carry `Authorization: Bearer $GITBOX_MCP_TOKEN`, checked by `checkMcpAuth` before MCP dispatch; operations run as `GITBOX_MCP_OWNER_ID` on the service-role client (RLS does not apply, so the tools re-apply the owner filter per query), and GitHub verification uses the `GITBOX_MCP_GITHUB_TOKEN` PAT because no cookie store exists on this path. The tools for boards, cards and project memory are in `src/lib/mcp/tools.ts`, those for the v1 plan in `src/lib/mcp/v1-tools.ts`; the route registers both. Failures answer `{ ok: false, code, error, hints? }` so the agent self-corrects. Setup: `GITBOX_MCP_TOKEN` (`openssl rand -hex 32`), `GITBOX_MCP_OWNER_ID` (your `auth.users.id`), `GITBOX_MCP_GITHUB_TOKEN` (fine-grained PAT, Contents: Read) go in `.env.local` for dev and in the Vercel project env for production — see `.env.local.example` and SPEC.md §3.13.
+`POST /api/mcp` is a stateless MCP (Model Context Protocol) endpoint that lets an AI agent run first-party board operations — add a repository to a board, move its card, merge dashboard links into project memory, read the memory back, draft and finish its v1 plan — through the same cores the Server Actions use (`addRepositoriesToBoardCore`, `moveCardToBoardCore`), never raw SQL. Every request must carry `Authorization: Bearer $GITBOX_MCP_TOKEN`, checked by `checkMcpAuth` before MCP dispatch; operations run as `GITBOX_MCP_OWNER_ID` on the service-role client (RLS does not apply, so the tools re-apply the owner filter per query), and GitHub verification uses the `GITBOX_MCP_GITHUB_TOKEN` PAT because no cookie store exists on this path. The tools for boards, cards and project memory are in `src/lib/mcp/tools.ts`, those for the v1 plan in `src/lib/mcp/v1-tools.ts`; the route registers both. Failures answer `{ ok: false, code, error, hints? }` so the agent self-corrects. Setup: `GITBOX_MCP_TOKEN` (`openssl rand -hex 32`), `GITBOX_MCP_OWNER_ID` (your `auth.users.id`), `GITBOX_MCP_GITHUB_TOKEN` (fine-grained PAT, Metadata: Read) go in `.env` for dev and in the Vercel project env for production — see `.env.local.example` and SPEC.md §3.13.
+
+The guide for people who run their own GitBox is `/docs/mcp`; its text is in `src/app/docs/mcp/mcp-guide-content.ts`. Add a new tool there too: `src/tests/unit/app/docs/mcp-guide.test.tsx` fails for a registered tool the guide does not list. The test compares names, so read the sentence beside a tool when its behavior changes. The page's copy buttons are `CopyableCode`, not the `CopyButton` of the note editor, which says "copied" also when the browser refused.
 
 ### V1 plan of a repository
 
@@ -410,7 +413,7 @@ With MSW on, which both E2E commands set, the server's HTML holds the page insid
 
 ### Signed-out access
 
-Without a session `src/proxy.ts` lets through `publicPaths` (`/`, `/login`, `/auth/callback`, `/privacy`, `/terms`), the manifest and preview-image routes in `sessionlessMetadataPaths`, and a `POST` to the Sentry tunnel (any other method there gets 404). Every other path the proxy matches redirects to `/login`. Paths its matcher skips never reach the proxy and have to check the session themselves: anything starting with `/_next`, `/api`, `/icons` or `/favicon.ico`, and anything ending in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.ico`. E2E test mode skips the session check, so this is tested in `src/tests/unit/proxy-signed-out-access.test.ts` and, for the Sentry tunnel, in `src/tests/unit/middleware.test.ts`, not in Playwright. A unit test that needs a cookie on the request sets it with `request.cookies.set(...)` after building the request: happy-dom drops a `Cookie` header passed to the `Request` constructor.
+Without a session `src/proxy.ts` lets through `publicPaths` (`/`, `/login`, `/auth/callback`, `/privacy`, `/terms`, `/docs/mcp`), the manifest and preview-image routes in `sessionlessMetadataPaths`, and a `POST` to the Sentry tunnel (any other method there gets 404). Every other path the proxy matches redirects to `/login`. Paths its matcher skips never reach the proxy and have to check the session themselves: anything starting with `/_next`, `/api`, `/icons` or `/favicon.ico`, and anything ending in `.svg`, `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp` or `.ico`. E2E test mode skips the session check, so this is tested in `src/tests/unit/proxy-signed-out-access.test.ts` and, for the Sentry tunnel, in `src/tests/unit/middleware.test.ts`, not in Playwright. A unit test that needs a cookie on the request sets it with `request.cookies.set(...)` after building the request: happy-dom drops a `Cookie` header passed to the `Request` constructor.
 
 ### Sentry tunnel
 

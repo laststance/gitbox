@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.28.0] - 2026-12-23
+
+### Added
+
+- **MCP Server** guide at `/docs/mcp`, readable without an account and linked from the landing page. It shows how to connect an AI agent to your own GitBox: the three variables, a command that checks the server, the command for Claude Code, requests to try, every tool, and what to do when something is refused.
+
+### Changed
+
+- The GitHub token of the MCP server needs only the permission Metadata: Read. The docs asked for Contents: Read, which also opens the files of your private repositories.
+- Between 768px and 1023px the links of the landing page's navigation stand between the logo and the sign-in button.
+
 ## [0.7.27.0] - 2026-12-23
 
 ### Added

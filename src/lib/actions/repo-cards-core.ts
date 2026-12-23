@@ -19,6 +19,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 
 import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
 import { MOVE_UNCONFIRMED_MESSAGE } from '@/lib/constants/card-move'
+import { REPOSITORY_UNCONFIRMED_MESSAGE } from '@/lib/constants/repository-identity'
 import {
   backfillVerifiedRepositoryIds,
   lookupRepositoryByGitHubId,
@@ -118,9 +119,7 @@ async function releaseNamesHeldByAnotherRepository(
       ? await lookupRepositoryByGitHubId(held.githubRepoId, githubToken)
       : await lookupRepositoryByGitHubId(held.githubRepoId)
     if (current.outcome !== 'confirmed') {
-      throw new ActionUserError(
-        'Could not confirm the repository with GitHub. Try again.',
-      )
+      throw new ActionUserError(REPOSITORY_UNCONFIRMED_MESSAGE)
     }
     const currentIdentifier = toRepoIdentifier(
       current.repository.owner,
@@ -128,9 +127,7 @@ async function releaseNamesHeldByAnotherRepository(
     )
     // GitHub still gives this name to the card's id, so it is not free
     if (currentIdentifier === identifier) {
-      throw new ActionUserError(
-        'Could not confirm the repository with GitHub. Try again.',
-      )
+      throw new ActionUserError(REPOSITORY_UNCONFIRMED_MESSAGE)
     }
 
     // The memory row moves first: a failed memory update leaves the card
@@ -491,9 +488,7 @@ export async function addRepositoriesToBoardCore(params: {
   for (const [index, repository] of namedAddable.entries()) {
     const confirmation = confirmations[index]
     if (!confirmation || confirmation.outcome !== 'confirmed') {
-      throw new ActionUserError(
-        'Could not confirm the repository with GitHub. Try again.',
-      )
+      throw new ActionUserError(REPOSITORY_UNCONFIRMED_MESSAGE)
     }
     const verified = confirmation.repository
     // Identity and display fields come from GitHub's own answer — the id,
