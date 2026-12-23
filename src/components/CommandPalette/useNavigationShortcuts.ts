@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
 import { ROUTES } from '@/lib/constants/routes'
+import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
 import { isOverlayOpen } from '@/lib/utils/is-overlay-open'
 import { isTypingTarget } from '@/lib/utils/is-typing-target'
 
@@ -15,12 +16,6 @@ const DESTINATION_AFTER_G: Readonly<Record<string, string>> = {
   b: ROUTES.BOARDS,
   s: ROUTES.SETTINGS,
 }
-
-/**
- * The pages of a signed-in user. On the landing page and the documents a
- * letter must not lead away.
- */
-const PATHS_WITH_SHORTCUTS = ['/board', ROUTES.SETTINGS, ROUTES.ACCOUNT]
 
 /**
  * The shortcuts the command palette names beside its commands: G then B opens
@@ -38,9 +33,7 @@ const PATHS_WITH_SHORTCUTS = ['/board', ROUTES.SETTINGS, ROUTES.ACCOUNT]
 export function useNavigationShortcuts(): void {
   const router = useRouter()
   const pathname = usePathname()
-  const hasShortcuts = PATHS_WITH_SHORTCUTS.some((path) =>
-    pathname?.startsWith(path),
-  )
+  const hasShortcuts = hasNavigationShortcuts(pathname)
 
   useEffect(() => {
     if (!hasShortcuts) return
@@ -54,15 +47,21 @@ export function useNavigationShortcuts(): void {
       const isAfterG =
         pressedGAt !== null &&
         event.timeStamp - pressedGAt <= SECOND_KEY_TIME_LIMIT_MS
-      pressedGAt = key === 'g' ? event.timeStamp : null
+      pressedGAt = null
 
       const destination = isAfterG
         ? DESTINATION_AFTER_G[key]
         : key === 'n'
           ? ROUTES.BOARDS_NEW
           : undefined
-      // Asked last: it searches the document
-      if (destination === undefined || isOverlayOpen()) return
+      if (destination === undefined && key !== 'g') return
+      // Asked last: it searches the document. For G as well, or a G typed in
+      // a menu would begin a shortcut that ends after the menu is closed
+      if (isOverlayOpen()) return
+      if (destination === undefined) {
+        pressedGAt = event.timeStamp
+        return
+      }
       event.preventDefault()
       router.push(destination)
     }

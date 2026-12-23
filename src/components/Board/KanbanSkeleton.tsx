@@ -18,10 +18,7 @@ export const KanbanSkeleton = memo(() => {
   return (
     <div className="grid grid-cols-1 gap-4 pb-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {[...Array(5)].map((_, colIndex) => (
-        <div
-          key={colIndex}
-          className="bg-background/50 border-border rounded-xl border p-4 backdrop-blur-sm"
-        >
+        <div key={colIndex} className="bg-column rounded-xl p-4">
           <div className="mb-4 flex items-center justify-between">
             <Skeleton className="h-6 w-24" />
             <Skeleton className="h-5 w-12" />

@@ -270,7 +270,8 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
           // The text keeps its color over the limit: the destructive red
           // drops to 3.0:1 on the tinted box (Dark). The counter says it.
           className={cn(
-            'min-h-[60px] w-full resize-none border-0 bg-transparent p-0',
+            // text-foreground: a textarea takes the color of what it stands in
+            'text-foreground min-h-[60px] w-full resize-none border-0 bg-transparent p-0',
             'focus-visible:ring-0 focus-visible:ring-offset-0',
             'text-sm leading-relaxed',
           )}

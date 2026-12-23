@@ -15,6 +15,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
 import { memo } from 'react'
 
+import { COARSE_HIT_TARGET_AFTER_CLASS } from '@/lib/constants/touch-target'
 import type { Tables } from '@/lib/supabase/types'
 
 import { BoardCard } from './BoardCard'
@@ -80,7 +81,7 @@ export const SortableBoardCard = memo(function SortableBoardCard({
           always shows: it covers a part of the link below it. */}
       <button
         type="button"
-        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring compact:w-4 absolute top-1/2 left-0 z-20 flex h-8 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md opacity-0 transition-opacity group-hover/sortable:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing pointer-coarse:opacity-100"
+        className={`${COARSE_HIT_TARGET_AFTER_CLASS} text-muted-foreground hover:text-foreground focus-visible:ring-ring compact:w-4 absolute top-1/2 left-0 z-20 flex h-8 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md opacity-0 transition-opacity group-hover/sortable:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing pointer-coarse:opacity-100`}
         aria-label={`Drag to reorder ${board.name}`}
         data-testid={`drag-handle-${board.id}`}
         {...attributes}

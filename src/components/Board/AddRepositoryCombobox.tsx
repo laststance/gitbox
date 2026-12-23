@@ -541,7 +541,7 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
         type="button"
         size="sm"
         // max-sm: beside Add Column on one line of a 375px screen
-        className="max-sm:px-2"
+        className="max-sm:px-2 pointer-coarse:h-11"
         onClick={handleToggleOpen}
         aria-haspopup="listbox"
         aria-expanded={isOpen}

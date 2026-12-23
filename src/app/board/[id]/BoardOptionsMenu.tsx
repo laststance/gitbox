@@ -16,7 +16,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { COARSE_HIT_TARGET_CLASS } from '@/lib/constants/touch-target'
 
 interface BoardOptionsMenuProps {
   /** Opens the Board Settings dialog */
@@ -75,7 +74,7 @@ export const BoardOptionsMenu = memo(function BoardOptionsMenu({
           ref={triggerRef}
           variant="outline"
           size="icon"
-          className={`size-8 ${COARSE_HIT_TARGET_CLASS}`}
+          className="size-8 pointer-coarse:size-11"
           aria-label="Board options"
           aria-busy={isRefreshing}
         >

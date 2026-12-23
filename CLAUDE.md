@@ -602,7 +602,7 @@ A board name, a column name and the title of the boards page may have 50 charact
 In a row that gets tight, a box with `wrap-anywhere` is squeezed below an ordinary word and breaks it: a board name of eleven letters lost its last two to a second line in a board card of 216px, and a title of ten letters broke beside "Create Board" on a phone (both seen on the boards of the real account). There the word keeps its width up to a limit and breaks beyond it, with `wrap-break-word`, which does not lower the least width of the box:
 
 - The name of a board card may run on under the card's buttons, as far as the card's padding: `max-w-[calc(100%+4rem)]` on the box of the name, `min-w-0` on the name.
-- The title block of a board's header keeps the least width of an ordinary name and is capped at the row less 10rem (`sm:max-w-[calc(100%-10rem)]`).
+- The title block of a board's header shares the row with the buttons while it has 16rem there (`flex-1 basis-64 min-w-0`). Else the group of buttons goes below it as a whole (`shrink-0`): with a cap on the title instead, a long name left the last button alone on a second line.
 - The header of the boards page is a column below 640px, with "Create Board" under the texts, as the header of a board is. From 640px on its text block gives way (`min-w-0`) in a row that leaves it 320px at least.
 
 `e2e/logged-in/names-that-cannot-break.spec.ts` measures each place with a name of one long word, and holds a board name of fifteen letters and a title of ten on one line. A new place that shows a name beside a control gets one of the two classes and a test there, for the long word and for an ordinary one; the places that are left are in TODOS.md.
@@ -632,7 +632,9 @@ A board is three surfaces: the page (`bg-background`), a column (`bg-column`) an
 
 One filled button for each header: the main action (Add Repositories, Create Board). What is needed now and then goes into a "…" menu. An icon is 8px from its word: `Button` and `DropdownMenuItem` have `gap-2`, so an icon in them has no margin of its own (`mr-2` on top of it made 16px). The three small buttons at the foot of a card share `CARD_ACTION_CLASS` (6px, or they do not fit on one line of a 280px column). An icon trigger that is no `Button` needs `inline-flex items-center justify-center`: without it the icon falls to the left edge of its 36px box, as the menu of every card did.
 
-The name of a column is `sticky` inside its lane. Its negative margins reach over the padding of the lane, and `StatusColumn` is as high as the lane (`flex-1`), or the name of a short column would leave with its last card.
+The name of a column is `sticky` inside its lane. Its negative margins reach over the padding of the lane, and `StatusColumn` is as high as the lane (`flex-1`), or the name of a short column would leave with its last card. Three things follow from a name that stays: the board scrolls with `scroll-pt-24`, or Shift+Tab puts the focus behind the name; a dragged column only collides with what a column can be dropped on (`forgivingCollisionDetection`), or the card under the name is found first; and its copy is measured from where the column is in sight (`measureDraggable`), or it hangs at the top edge, away from the pointer.
+
+Hover and drop fills inside a column are `bg-foreground/10` and `/5`, not `bg-accent`: in the system light theme the accent is the fill of the column.
 
 Compact Mode is `data-density="compact"` on `<html>`: the script in the root layout sets it before the first paint, `useCompactMode` (called by `ThemeApplicator`) keeps it, and the variant `compact:` (globals.css) reads it. Give a new card or lane its `compact:` padding there; no component asks the store. `e2e/logged-in/board-surfaces.spec.ts` measures all of this in a browser.
 

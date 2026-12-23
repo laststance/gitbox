@@ -17,7 +17,7 @@ import {
   Keyboard,
   FolderGit2,
 } from 'lucide-react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
 import {
   useEffect,
@@ -35,6 +35,7 @@ import { openShortcutsHelp } from '@/lib/events'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
 import { store } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
+import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
 import { linkedCardHref } from '@/lib/utils/linked-card'
 
 import { useNavigationShortcuts } from './useNavigationShortcuts'
@@ -94,6 +95,9 @@ export const CommandPalette = memo(function CommandPalette() {
   const [placements, setPlacements] = useState<BoardPlacement[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  // What had the focus when the palette opened: the help dialog hands it back
+  const openerRef = useRef<Element | null>(null)
+  const areKeysShown = hasNavigationShortcuts(usePathname())
   useNavigationShortcuts()
 
   const commands: Command[] = useMemo(
@@ -103,7 +107,7 @@ export const CommandPalette = memo(function CommandPalette() {
         id: 'home',
         label: 'Go to Boards',
         icon: <Home className="h-4 w-4" />,
-        shortcut: 'G B',
+        shortcut: areKeysShown ? 'G B' : undefined,
         action: (): void => router.push('/boards'),
         category: 'navigation',
       },
@@ -111,7 +115,7 @@ export const CommandPalette = memo(function CommandPalette() {
         id: 'settings',
         label: 'Go to Settings',
         icon: <Settings className="h-4 w-4" />,
-        shortcut: 'G S',
+        shortcut: areKeysShown ? 'G S' : undefined,
         action: (): void => router.push('/settings'),
         category: 'navigation',
       },
@@ -120,7 +124,7 @@ export const CommandPalette = memo(function CommandPalette() {
         id: 'new-board',
         label: 'Create New Board',
         icon: <PlusCircle className="h-4 w-4" />,
-        shortcut: 'N',
+        shortcut: areKeysShown ? 'N' : undefined,
         action: (): void => router.push('/boards/new'),
         category: 'actions',
       },
@@ -132,6 +136,10 @@ export const CommandPalette = memo(function CommandPalette() {
         shortcut: '?',
         action: (): void => {
           setIsOpen(false)
+          // The dialog remembers what has the focus as it opens, and the
+          // search field of the palette is about to go
+          if (openerRef.current instanceof HTMLElement)
+            openerRef.current.focus()
           openShortcutsHelp()
         },
         category: 'settings',
@@ -157,7 +165,7 @@ export const CommandPalette = memo(function CommandPalette() {
         category: 'settings',
       },
     ],
-    [router],
+    [router, areKeysShown],
   )
 
   // Where each repository sits. Loaded when the palette opens. The previous
@@ -307,6 +315,10 @@ export const CommandPalette = memo(function CommandPalette() {
     const handleKeyDown = (e: KeyboardEvent): void => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
         e.preventDefault()
+        // Its own search field has the focus while the palette is open
+        if (document.activeElement !== inputRef.current) {
+          openerRef.current = document.activeElement
+        }
         setIsOpen((prev) => !prev)
         setSearch('')
         setSelectedIndex(0)

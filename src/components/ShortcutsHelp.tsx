@@ -11,6 +11,7 @@ import {
   Plus,
   Settings,
 } from 'lucide-react'
+import { usePathname } from 'next/navigation'
 import type React from 'react'
 import { useEffect, useState, memo } from 'react'
 
@@ -23,12 +24,15 @@ import {
 } from '@/components/ui/dialog'
 import { OPEN_SHORTCUTS_HELP } from '@/lib/events'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
+import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
 
 interface ShortcutItem {
   key: string
   description: string
   icon: React.ReactNode
   category: string
+  /** Works on the pages of a signed-in user only: named nowhere else */
+  isForSignedInPages?: boolean
 }
 
 /**
@@ -77,34 +81,44 @@ const shortcuts: ShortcutItem[] = [
     description: 'Go to Boards',
     icon: <LayoutGrid className="h-4 w-4" />,
     category: 'Navigation',
+    isForSignedInPages: true,
   },
   {
     key: 'G S',
     description: 'Go to Settings',
     icon: <Settings className="h-4 w-4" />,
     category: 'Navigation',
+    isForSignedInPages: true,
   },
   {
     key: 'N',
     description: 'Create a new board',
     icon: <Plus className="h-4 w-4" />,
     category: 'Actions',
+    isForSignedInPages: true,
   },
 ]
 
 /**
  * Group shortcuts by category
- * Pre-computed at module scope since shortcuts is static
+ *
+ * @param items - The shortcuts to list.
+ * @returns The same shortcuts by category, in the order of the list.
+ * @example
+ * groupByCategory(shortcuts).Help // => [{ key: '?', … }]
  */
-const groupedShortcuts = shortcuts.reduce(
-  (acc, shortcut) => {
-    if (!acc[shortcut.category]) {
-      acc[shortcut.category] = []
-    }
-    acc[shortcut.category]!.push(shortcut)
-    return acc
-  },
-  {} as Record<string, ShortcutItem[]>,
+const groupByCategory = (
+  items: readonly ShortcutItem[],
+): Record<string, ShortcutItem[]> =>
+  items.reduce<Record<string, ShortcutItem[]>>((groups, shortcut) => {
+    ;(groups[shortcut.category] ??= []).push(shortcut)
+    return groups
+  }, {})
+
+/** Grouped once at module scope: the list is static. */
+const ALL_SHORTCUTS = groupByCategory(shortcuts)
+const SHORTCUTS_OF_EVERY_PAGE = groupByCategory(
+  shortcuts.filter(({ isForSignedInPages }) => !isForSignedInPages),
 )
 
 interface ShortcutsHelpProps {
@@ -125,6 +139,9 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
   defaultOpen = false,
 }: ShortcutsHelpProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
+  const shownShortcuts = hasNavigationShortcuts(usePathname())
+    ? ALL_SHORTCUTS
+    : SHORTCUTS_OF_EVERY_PAGE
 
   /**
    * Handle dialog open state changes.
@@ -198,7 +215,7 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
         </DialogHeader>
 
         <div className="mt-6 space-y-6">
-          {Object.entries(groupedShortcuts).map(([category, items]) => (
+          {Object.entries(shownShortcuts).map(([category, items]) => (
             <div key={category} className="space-y-3">
               <h3 className="text-foreground text-sm font-semibold tracking-wider uppercase">
                 {category}

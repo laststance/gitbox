@@ -686,6 +686,38 @@ describe('CommandPalette', () => {
       expect(mockPush).not.toHaveBeenCalled()
     })
 
+    // Value: protects=closing a menu and pressing B does not lead away; fails_when=a G typed in a layer begins a shortcut; why_new=the layer was asked about at the second key only; seam=none; no_claim=none beyond protects
+    test('a G typed in a dialog begins nothing, also when the dialog closes before B', () => {
+      // Arrange
+      const { rerender } = render(
+        <>
+          <CommandPalette />
+          <div role="dialog" aria-label="Move to Another Board" />
+        </>,
+      )
+
+      // Act
+      fireEvent.keyDown(window, { key: 'g' })
+      rerender(<CommandPalette />)
+      fireEvent.keyDown(window, { key: 'b' })
+
+      // Assert
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    test('names no key on a page where it does nothing', () => {
+      // Arrange
+      currentPath = '/docs/mcp'
+      render(<CommandPalette />)
+
+      // Act
+      openPalette()
+
+      // Assert
+      expect(screen.getByText('Go to Boards')).toBeVisible()
+      expect(screen.queryByText('G B')).toBeNull()
+    })
+
     test('⌘N is left to the browser', () => {
       // Arrange
       render(<CommandPalette />)

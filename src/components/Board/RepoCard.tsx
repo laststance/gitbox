@@ -295,9 +295,7 @@ const RepoCardView = memo(function RepoCardView({
       className={sortable ? 'cursor-grab active:cursor-grabbing' : undefined}
     >
       <Card
-        // scroll-mt: a card that Tab scrolls to stops below the name of its
-        // column, which stays at the top of the board
-        className="bg-card focus-within:ring-ring scroll-mt-16 border transition-shadow duration-200 focus-within:ring-2 focus-within:ring-offset-2 hover:shadow-md dark:hover:shadow-lg"
+        className="bg-card focus-within:ring-ring border transition-shadow duration-200 focus-within:ring-2 focus-within:ring-offset-2 hover:shadow-md dark:hover:shadow-lg"
         tabIndex={0}
         onKeyDown={handleKeyDown}
         // Read by card-focus-target.ts: where the focus goes around this card
@@ -371,7 +369,7 @@ const RepoCardView = memo(function RepoCardView({
               {/* flex-wrap: a comment, or its editor, takes a line of its own
                   above the buttons. A card without one has the button
                   "Comment" in the row instead (CommentSection). */}
-              <div className="text-muted-foreground compact:gap-y-1 flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+              <div className="compact:gap-y-1 flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
                 {/* Hidden and not taken off the page: the editor may hold a
                     text that is not saved */}
                 <Activity mode={isCommentShown ? 'visible' : 'hidden'}>
@@ -388,7 +386,7 @@ const RepoCardView = memo(function RepoCardView({
                   />
                 </Activity>
                 {card.dueDate && (
-                  <div className="flex items-center gap-1">
+                  <div className="text-muted-foreground flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
                     <span className="text-xs font-medium">
                       {new Date(card.dueDate).toLocaleDateString('en-US', {
@@ -399,7 +397,7 @@ const RepoCardView = memo(function RepoCardView({
                   </div>
                 )}
                 {card.attachments && (
-                  <div className="flex items-center gap-1">
+                  <div className="text-muted-foreground flex items-center gap-1">
                     <Paperclip className="h-4 w-4" />
                     <span className="text-xs font-medium">
                       {card.attachments}

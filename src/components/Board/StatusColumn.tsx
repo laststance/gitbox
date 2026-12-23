@@ -152,8 +152,8 @@ export const StatusColumn = memo<StatusColumnProps>(
           // name has to stay in sight. The negative margins reach over the
           // padding of the column (SortableColumn), so that no card shows
           // around the name while it scrolls by.
-          className="bg-column compact:-mx-3 compact:-mt-3 compact:px-3 compact:pt-2 compact:pb-1 sticky top-0 z-10 -mx-4 -mt-4 flex cursor-grab touch-none items-center justify-between rounded-t-xl px-4 pt-3 pb-2 active:cursor-grabbing"
-          aria-label={`Drag to reorder ${status.title} column. Use arrow keys to move in any direction.`}
+          className="bg-column compact:-mx-3 compact:-mt-3 compact:px-3 compact:pt-2 compact:pb-1 sticky top-0 z-10 -mx-4 -mt-4 flex cursor-grab touch-manipulation items-center justify-between rounded-t-xl px-4 pt-3 pb-2 active:cursor-grabbing"
+          aria-label={`Drag to reorder ${status.title} column, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}. Use arrow keys to move in any direction.`}
         >
           <div className="flex min-w-0 items-center gap-2">
             {status.color && (
@@ -192,7 +192,7 @@ export const StatusColumn = memo<StatusColumnProps>(
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={`hover:bg-accent ${ICON_TRIGGER_CLASS}`}
+                  className={`hover:bg-foreground/10 ${ICON_TRIGGER_CLASS}`}
                   aria-label="Column options"
                   data-testid="column-options-trigger"
                 >
@@ -227,7 +227,7 @@ export const StatusColumn = memo<StatusColumnProps>(
             data-testid="column-cards"
             // -mx-1: the padding is for the ring of a drop, and the cards still
             // begin where the name of the column begins
-            className={`compact:space-y-2 -mx-1 space-y-3 rounded-lg p-1 transition-colors duration-200 ${isOver ? 'bg-accent/50 ring-primary/20 ring-2' : ''} `}
+            className={`compact:space-y-2 -mx-1 space-y-3 rounded-lg p-1 transition-colors duration-200 ${isOver ? 'bg-foreground/5 ring-primary/20 ring-2' : ''} `}
           >
             <AnimatePresence>
               {cards.map((card) => {
@@ -301,7 +301,7 @@ export const StatusColumn = memo<StatusColumnProps>(
             onClick={(event): void => {
               onAddCard(status.id, event.currentTarget)
             }}
-            className="text-muted-foreground hover:text-foreground hover:bg-accent mt-3 w-full justify-start"
+            className="text-muted-foreground hover:text-foreground hover:bg-foreground/10 mt-3 w-full justify-start"
             data-testid="add-repo-button"
             // Read by card-focus-target.ts: takes the focus when the column empties
             data-column-add-repo
