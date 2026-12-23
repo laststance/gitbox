@@ -16,6 +16,7 @@ interface GuideRowsProps {
  * stands under its name and nothing scrolls sideways. Rendered by `/docs/mcp`.
  *
  * @param props.rows - Rows in the order they are read.
+ * @returns A description list with one entry per row.
  * @example
  * <GuideRows rows={READING_TOOLS} />
  */

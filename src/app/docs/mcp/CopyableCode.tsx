@@ -28,6 +28,7 @@ interface CopyableCodeProps {
  *
  * @param props.code - Text shown and copied.
  * @param props.title - Caption of the block and end of the button's name.
+ * @returns The caption with the button, above the code in a box that scrolls.
  * @example
  * <CopyableCode title="Check command" code="curl -i http://localhost:3008" />
  */
@@ -52,6 +53,8 @@ export const CopyableCode = memo(function CopyableCode({
       await navigator.clipboard.writeText(code)
       setIsCopied(true)
     } catch {
+      // An earlier copy may still say "Copied" beside the notice
+      setIsCopied(false)
       toast.error('Failed to copy', {
         description: 'Select the text and copy it by hand.',
       })

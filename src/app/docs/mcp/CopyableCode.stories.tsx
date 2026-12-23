@@ -99,6 +99,36 @@ export const SaysThatTheBrowserRefused: Story = {
   },
 }
 
+/** A copy that fails right after one that worked takes "Copied" back. */
+export const TakesCopiedBackWhenTheNextCopyFails: Story = {
+  beforeEach: () =>
+    replaceClipboard({
+      writeText: fn(async (): Promise<void> => {
+        throw new DOMException('Write permission denied.', 'NotAllowedError')
+      }).mockImplementationOnce(async () => {}),
+    }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Copy Check command' }),
+    )
+
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'Copied Check command' }),
+    )
+
+    // At once: the label goes back by itself after two seconds
+    await waitFor(
+      async () =>
+        expect(
+          canvas.getByRole('button', { name: 'Copy Check command' }),
+        ).toBeVisible(),
+      { timeout: 1000 },
+    )
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement()
+  },
+}
+
 /** A GitBox served over plain http has no clipboard at all. */
 export const SaysThatThereIsNoClipboard: Story = {
   beforeEach: () => replaceClipboard(undefined),
