@@ -1,3 +1,9 @@
+/** The claims {@link isAgentSession} looks at. Any decoded JWT fits. */
+interface TokenClaims {
+  sub?: string
+  client_id?: unknown
+}
+
 /**
  * Whether a set of JWT claims belongs to an AI agent and not to a browser.
  *
@@ -17,9 +23,6 @@
  * isAgentSession({ sub: 'user-1', client_id: '8ffec7f0-…' }) // => true
  * isAgentSession({ sub: 'user-1' })                          // => false
  */
-export function isAgentSession(claims: {
-  sub?: string
-  client_id?: unknown
-}): boolean {
+export function isAgentSession(claims: TokenClaims): boolean {
   return claims.client_id !== undefined && claims.client_id !== null
 }
