@@ -212,28 +212,38 @@ test.describe('Agent token data access', () => {
   })
 
   test('an agent changes and deletes nothing', async () => {
+    // Arrange: a board of its own, so that a policy that fails costs no row of
+    // the seed
+    const serviceRole = createServiceRoleSupabaseClient()
+    const board = await serviceRole.from('board').insert({
+      id: SPEC_BOARD_ID,
+      user_id: TEST_USER_ID,
+      name: 'Agent token: board',
+    })
+    expect(board.error).toBeNull()
+
     // Act
     const agent = createAgentSupabaseClient()
     const renamed = await agent
       .from('board')
       .update({ name: 'Renamed by an agent' })
-      .eq('id', BOARD_IDS.workProjects)
+      .eq('id', SPEC_BOARD_ID)
       .select('id')
     const deleted = await agent
       .from('board')
       .delete()
-      .eq('id', BOARD_IDS.workProjects)
+      .eq('id', SPEC_BOARD_ID)
       .select('id')
 
-    // Assert: both matched no row, and the board is as the seed made it
+    // Assert: both matched no row, and the board is as it was
     expect(renamed.data).toEqual([])
     expect(deleted.data).toEqual([])
-    const { data: stored } = await createServiceRoleSupabaseClient()
+    const { data: stored } = await serviceRole
       .from('board')
       .select('name')
-      .eq('id', BOARD_IDS.workProjects)
+      .eq('id', SPEC_BOARD_ID)
       .single()
-    expect(stored).toEqual({ name: 'Work Projects' })
+    expect(stored).toEqual({ name: 'Agent token: board' })
   })
 
   test('an agent cannot create a board through a database function', async () => {
