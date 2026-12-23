@@ -36,6 +36,7 @@
 import * as Sentry from '@sentry/nextjs'
 import { NextResponse } from 'next/server'
 
+import { isAgentSession } from '@/lib/auth/is-agent-session'
 import { GITHUB_OAUTH_SCOPES } from '@/lib/constants/github'
 import { LOGIN_ERROR } from '@/lib/constants/login-errors'
 import { createModuleLogger } from '@/lib/logger'
@@ -136,13 +137,17 @@ export async function GET(request: Request) {
     // The Supabase session must still be valid. If the user logged out, the
     // session expired, or cookies were cleared, refresh is meaningless —
     // bounce them to /login with `next` preserved so they end up where they
-    // intended after a fresh sign-in.
+    // intended after a fresh sign-in. The token of an AI agent is no browser
+    // session: `getUser` answers for it too, so the claims are asked as well.
     const {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser()
+    const { data: claimsData } = await supabase.auth.getClaims()
+    const claims = claimsData?.claims
+    const isBrowserSession = claims !== undefined && !isAgentSession(claims)
 
-    if (userError || !user) {
+    if (userError || !user || !isBrowserSession) {
       log.info({ next }, 'No Supabase session — redirecting to login')
       logSecurityEvent('login_failure', {
         error: 'no_session',

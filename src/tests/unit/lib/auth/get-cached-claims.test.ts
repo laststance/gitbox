@@ -9,6 +9,7 @@
  *  C. Missing claims — returns null
  *  D. Defensive expiry check — exp in the past returns null
  *  E. Defensive expiry check — exp omitted/non-number returns null (fail closed)
+ *  F. Token of an AI agent (`client_id`) — returns null
  */
 
 import { describe, test, expect, vi, beforeEach } from 'vitest'
@@ -153,6 +154,35 @@ describe('getCachedClaims()', () => {
     const result = await getCachedClaims()
 
     // Assert — fail closed: missing exp = unauthenticated
+    expect(result).toBeNull()
+  })
+
+  // Value: protects=an agent's token set as the cookie opens no page and no
+  //   Server Action; fails_when=claims with a client_id come back as a
+  //   session; why_new=no such token existed before; seam=none; no_claim=that
+  //   Supabase Auth puts client_id into every agent token
+  test('returns null for the token of an AI agent', async () => {
+    // Arrange: a valid token of the user, issued to an OAuth client
+    const agentClaims = {
+      iss: 'supabase-demo',
+      sub: MOCK_USER_UUID,
+      aud: 'authenticated',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      iat: Math.floor(Date.now() / 1000),
+      role: 'authenticated',
+      client_id: '8ffec7f0-3d75-4153-b24a-7ef4d6bca987',
+    }
+    const supabaseMock = buildSupabaseMock({
+      data: { claims: agentClaims },
+      error: null,
+    })
+    vi.mocked(createClient).mockResolvedValue(supabaseMock as never)
+
+    // Act
+    const { getCachedClaims } = await importFreshHelper()
+    const result = await getCachedClaims()
+
+    // Assert
     expect(result).toBeNull()
   })
 })
