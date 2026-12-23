@@ -400,14 +400,14 @@ test.describe('Names without a place to break', () => {
     })
   })
 
-  // Value: protects=a board whose name is one ordinary word of fifteen letters shows it in one piece on a tablet; fails_when=the name of a board card may shrink to the room beside the star and the menu, 126px in a card of 240px, so the word loses its last letters to a second line; why_new=the long-name tests use a word no card can hold, and no test looked at a word that fits the card but not that room; seam=none; no_claim=a name of several words, which breaks between them as before, and a font in which this word is wider than 190px
+  // Value: protects=a board whose name is one ordinary word of fifteen letters shows it in one piece on a tablet; fails_when=the name of a board card may shrink to the room beside the star and the menu, 114px in a card of 228px, so the word loses its last letters to a second line; why_new=the long-name tests use a word no card can hold, and no test looked at a word that fits the card but not that room; seam=none; no_claim=a name of several words, which breaks between them as before, and a font in which this word is wider than 178px
   test('keeps "Experimentation" on one line in its board card on a 768px screen, where the word is wider than the room beside the buttons of the card', async ({
     page,
   }) => {
     // Arrange: the whole width of the card is there for the word. The app
     // uses the system font, and the word is
-    // wider than the room (126px) and narrower than the card's inside
-    // (190px) on macOS and on Linux alike: about 150px in the system font of
+    // wider than the room (114px) and narrower than the card's inside
+    // (178px) on macOS and on Linux alike: about 150px in the system font of
     // macOS, 157px in Arial bold, whose metrics the font of Linux has
     await writeRow('board', BOARD_IDS.workProjects, { name: 'Experimentation' })
     await page.setViewportSize({ width: 768, height: 1024 })
@@ -445,8 +445,8 @@ test.describe('Names without a place to break', () => {
         ),
       ),
     }).toEqual({
-      cardWidthPx: 240,
-      roomBesideTheButtonsPx: 126,
+      cardWidthPx: 228,
+      roomBesideTheButtonsPx: 114,
       isNameWiderThanThatRoom: true,
       nameLines: 1,
       nameBeyondItsCardPx: 0,

@@ -215,7 +215,7 @@ export const BoardCard = memo(function BoardCard({
         {/* Card content. pr-16 keeps the name clear of the buttons above: a
             name of several words breaks between them. One word that is
             wider than that room stays whole and runs on under the buttons,
-            as it always did (fifteen letters in a card of 240px). The inner
+            as it always did (fifteen letters in a card of 228px). The inner
             box of the name may reach as far as the card's own padding
             (max-w is the room plus the 4rem of pr-16), and only a word that
             is wider than that breaks (min-w-0 and wrap-break-word). Without

@@ -744,6 +744,27 @@ describe('CommandPalette', () => {
       },
     )
 
+    // Value: protects=after the help closes, the keyboard goes on where it was before the palette; fails_when=the help opens while the search field of the palette has the focus, which is gone when the help closes; why_new=the help was a notice; seam=none; no_claim=the hand-back itself, which the dialog does
+    test('Keyboard Shortcuts gives the focus back to what had it before the palette', () => {
+      // Arrange
+      render(
+        <>
+          <button type="button">Add Column</button>
+          <CommandPalette />
+        </>,
+      )
+      const button = screen.getByRole('button', { name: 'Add Column' })
+      button.focus()
+      openPalette()
+      expect(button).not.toHaveFocus()
+
+      // Act
+      fireEvent.click(screen.getByText('Keyboard Shortcuts'))
+
+      // Assert
+      expect(button).toHaveFocus()
+    })
+
     // Value: protects=Keyboard Shortcuts of the palette opens the same help as ? and the sidebar; fails_when=it answers with a list of its own, which had keys the help did not; why_new=it was a toast; seam=none; no_claim=the help itself
     test('Keyboard Shortcuts asks for the help dialog', () => {
       // Arrange
