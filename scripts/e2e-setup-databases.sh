@@ -199,7 +199,10 @@ setup() {
     " > /dev/null
 
     # Start PostgREST container (internal only, no port mapping). Its row cap
-    # is max_rows of supabase/config.toml, as on the main stack.
+    # is max_rows of supabase/config.toml, as on the main stack. Its pool is
+    # half of PostgREST's default of 10: one worker drives one shard, and
+    # twelve full pools would take more connections than the database has
+    # (100), which the specs on the main stack then miss (PGRST000).
     docker run -d --name "e2e-postgrest-${i}" \
       --network "$DOCKER_NETWORK" \
       -e PGRST_DB_URI="postgres://${PG_USER}:${PG_PASS}@${DB_CONTAINER}:5432/${DB_NAME}" \
@@ -207,6 +210,7 @@ setup() {
       -e PGRST_DB_ANON_ROLE="anon" \
       -e PGRST_JWT_SECRET="${JWT_SECRET}" \
       -e PGRST_DB_MAX_ROWS=1000 \
+      -e PGRST_DB_POOL=5 \
       "$POSTGREST_IMAGE" > /dev/null
 
     # Generate nginx config and start proxy container

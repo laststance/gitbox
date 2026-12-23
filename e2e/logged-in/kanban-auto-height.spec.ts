@@ -115,8 +115,8 @@ test.describe('Kanban Board Column Auto-Height', () => {
     await page.goto(BOARD_URL)
     await page.waitForLoadState('networkidle')
 
-    // Find the card container inside a column (space-y-3 flex-1)
-    const cardContainer = page.locator('.space-y-3.flex-1').first()
+    // Find the card container inside a column
+    const cardContainer = page.getByTestId('column-cards').first()
     await expect(cardContainer).toBeVisible({ timeout: 10000 })
 
     // Verify it does NOT have overflow-y-auto (cards should expand, not scroll)
@@ -129,14 +129,14 @@ test.describe('Kanban Board Column Auto-Height', () => {
     await page.waitForLoadState('networkidle')
 
     // Wait for hydration - cards render after isMounted is true
-    await expect(page.locator('.space-y-3.flex-1').first()).toBeVisible({
+    await expect(page.getByTestId('column-cards').first()).toBeVisible({
       timeout: 10000,
     })
 
     // Verify columns expand to fit content (no hidden cards)
     const columnInfo = await page.evaluate(() => {
       const cardContainers = Array.from(
-        document.querySelectorAll('.space-y-3.flex-1'),
+        document.querySelectorAll('[data-testid="column-cards"]'),
       )
 
       const results: Array<{
@@ -198,14 +198,14 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
     await page.waitForLoadState('networkidle')
 
     // Wait for hydration - card containers render after isMounted is true
-    await expect(page.locator('.space-y-3.flex-1').first()).toBeVisible({
+    await expect(page.getByTestId('column-cards').first()).toBeVisible({
       timeout: 10000,
     })
 
     // Verify no card container has internal overflow (scrollHeight === clientHeight)
     const overflowCheck = await page.evaluate(() => {
       const cardContainers = Array.from(
-        document.querySelectorAll('.space-y-3.flex-1'),
+        document.querySelectorAll('[data-testid="column-cards"]'),
       )
 
       const results: Array<{
@@ -237,13 +237,15 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
     await page.waitForLoadState('networkidle')
 
     // Wait for hydration - card containers render after isMounted is true
-    await expect(page.locator('.space-y-3.flex-1').first()).toBeVisible({
+    await expect(page.getByTestId('column-cards').first()).toBeVisible({
       timeout: 10000,
     })
 
     // Count total cards in all columns
     const cardCountResult = await page.evaluate(() => {
-      const cardContainers = document.querySelectorAll('.space-y-3.flex-1')
+      const cardContainers = document.querySelectorAll(
+        '[data-testid="column-cards"]',
+      )
 
       let totalCards = 0
       let visibleCards = 0
@@ -306,20 +308,20 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
       if (!statusColumn) return { error: 'StatusColumn not found' }
 
       // Find the card container
-      const cardContainer = document.querySelector('.space-y-3.flex-1')
+      const cardContainer = document.querySelector(
+        '[data-testid="column-cards"]',
+      )
       if (!cardContainer) return { error: 'Card container not found' }
 
       const cardClasses = cardContainer.className
       // Auto-height: should NOT have overflow-y-auto
       const cardHasNoOverflow = !cardClasses.includes('overflow-y-auto')
-      const cardHasFlex1 = cardClasses.includes('flex-1')
 
       return {
         grid: { noHeightConstraint: gridHasNoHeightConstraint },
         sortableColumn: { noHeightConstraint: sortableHasNoHeightConstraint },
         cardContainer: {
           noOverflow: cardHasNoOverflow,
-          hasFlex1: cardHasFlex1,
         },
         hierarchyComplete: true,
       }
@@ -330,7 +332,6 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
     expect(hierarchyCheck.grid?.noHeightConstraint).toBe(true)
     expect(hierarchyCheck.sortableColumn?.noHeightConstraint).toBe(true)
     expect(hierarchyCheck.cardContainer?.noOverflow).toBe(true)
-    expect(hierarchyCheck.cardContainer?.hasFlex1).toBe(true)
     expect(hierarchyCheck.hierarchyComplete).toBe(true)
   })
 
@@ -364,10 +365,8 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
 
       sortableColumns.forEach((column) => {
         const columnRect = column.getBoundingClientRect()
-        // Find the card container by looking for an element with both space-y-3 and flex-1 classes
-        // Note: Classes might be in different order or have additional classes
         const cardContainer = column.querySelector(
-          '[class*="space-y-3"][class*="flex-1"]',
+          '[data-testid="column-cards"]',
         )
 
         if (cardContainer) {

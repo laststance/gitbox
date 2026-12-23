@@ -221,6 +221,7 @@ export const StatusColumn = memo<StatusColumnProps>(
         <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
           <div
             ref={setNodeRef}
+            data-testid="column-cards"
             // -mx-1: the padding is for the ring of a drop, and the cards still
             // begin where the name of the column begins
             className={`compact:space-y-2 -mx-1 space-y-3 rounded-lg p-1 transition-colors duration-200 ${isOver ? 'bg-accent/50 ring-primary/20 ring-2' : ''} `}

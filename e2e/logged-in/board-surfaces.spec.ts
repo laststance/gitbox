@@ -110,8 +110,8 @@ test.describe('Board surfaces', () => {
   test('the names of the columns stay at the top while the board scrolls', async ({
     page,
   }) => {
-    // Arrange: a window lower than the cards
-    await page.setViewportSize({ width: 1280, height: 320 })
+    // Arrange: a window lower than the cards, and wide enough for all columns
+    await page.setViewportSize({ width: 1800, height: 320 })
     await openTestBoard(page)
     const pendingName = page
       .getByTestId(`status-column-${STATUS_IDS.pending}`)
@@ -130,7 +130,7 @@ test.describe('Board surfaces', () => {
 
     // Assert
     await expect(pendingName).toBeInViewport({ ratio: 1 })
-    await expect(lastColumnName).toBeInViewport()
+    await expect(lastColumnName).toBeInViewport({ ratio: 1 })
   })
 
   // Value: protects=Compact Mode shows more cards, at once and after a reload; fails_when=the switch is stored and nothing reads it, as it was; why_new=settings.spec.ts looks for the switch only; seam=none; no_claim=how much more

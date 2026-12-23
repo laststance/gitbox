@@ -393,16 +393,16 @@ test.describe('Names without a place to break', () => {
     })
   })
 
-  // Value: protects=a board whose name is one ordinary word of eleven letters, as the board has that #213 makes for the repositories set aside, shows it in one piece on a tablet; fails_when=the name of a board card may shrink to the room beside the star and the menu, 102px in a card of 216px, so the word loses its last letters to a second line; why_new=the long-name tests use a word no card can hold, and no test looked at a word that fits the card but not that room; seam=none; no_claim=a name of several words, which breaks between them as before, and a font in which this word is wider than 166px
-  test('keeps "Experiments" on one line in its board card on a 768px screen, where the word is wider than the room beside the buttons of the card', async ({
+  // Value: protects=a board whose name is one ordinary word of fifteen letters shows it in one piece on a tablet; fails_when=the name of a board card may shrink to the room beside the star and the menu, 126px in a card of 240px, so the word loses its last letters to a second line; why_new=the long-name tests use a word no card can hold, and no test looked at a word that fits the card but not that room; seam=none; no_claim=a name of several words, which breaks between them as before, and a font in which this word is wider than 190px
+  test('keeps "Experimentation" on one line in its board card on a 768px screen, where the word is wider than the room beside the buttons of the card', async ({
     page,
   }) => {
     // Arrange: the whole width of the card is there for the word. The app
     // uses the system font, and the word is
-    // wider than the room (102px) and narrower than the card's inside
-    // (166px) on macOS and on Linux alike: 115px in the system font of
-    // macOS, 120px in Arial bold, whose metrics the font of Linux has
-    await writeRow('board', BOARD_IDS.workProjects, { name: 'Experiments' })
+    // wider than the room (126px) and narrower than the card's inside
+    // (190px) on macOS and on Linux alike: about 150px in the system font of
+    // macOS, 157px in Arial bold, whose metrics the font of Linux has
+    await writeRow('board', BOARD_IDS.workProjects, { name: 'Experimentation' })
     await page.setViewportSize({ width: 768, height: 1024 })
 
     // Act
@@ -410,7 +410,10 @@ test.describe('Names without a place to break', () => {
 
     // Assert
     const card = page.getByTestId(`board-card-${BOARD_IDS.workProjects}`)
-    const name = card.getByRole('heading', { level: 2, name: 'Experiments' })
+    const name = card.getByRole('heading', {
+      level: 2,
+      name: 'Experimentation',
+    })
     await expect(name).toBeVisible()
     const cardBox = await card.boundingBox()
     const nameBox = await name.boundingBox()
@@ -435,8 +438,8 @@ test.describe('Names without a place to break', () => {
         ),
       ),
     }).toEqual({
-      cardWidthPx: 216,
-      roomBesideTheButtonsPx: 102,
+      cardWidthPx: 240,
+      roomBesideTheButtonsPx: 126,
       isNameWiderThanThatRoom: true,
       nameLines: 1,
       nameBeyondItsCardPx: 0,

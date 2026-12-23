@@ -15,6 +15,10 @@ import {
   GRID_ROW_NON_NEGATIVE,
 } from '@/lib/constants/grid-position'
 import { HEX_COLOR_CODE } from '@/lib/constants/regex'
+import type {
+  CardDisplaySettings,
+  CommentTextSettings,
+} from '@/lib/types/board-settings'
 
 import { uuidSchema } from './common'
 
@@ -168,23 +172,30 @@ export const boardIdSchema = uuidSchema
 // ========================================
 
 /**
- * Schema for card display settings within board settings.
+ * Schema for card display settings within board settings: the fields of
+ * {@link CardDisplaySettings}, each of them optional.
+ *
+ * `satisfies` holds the two together. A field the schema does not know is
+ * dropped without a word, and Save answers that it worked: the switches and
+ * the text choices of the Cards tab were lost that way at every reload.
  */
 const cardDisplaySettingsSchema = z.object({
+  showGitHubDescription: z.boolean().optional(),
+  showComment: z.boolean().optional(),
   commentText: z
     .object({
-      enabled: z.boolean().optional(),
-      maxLength: z.number().int().positive().optional(),
-    })
+      fontSize: z.enum(['sm', 'base', 'lg']).optional(),
+      fontWeight: z.enum(['normal', 'medium', 'semibold']).optional(),
+    } satisfies Record<keyof CommentTextSettings, z.ZodType>)
     .optional(),
-})
+} satisfies Record<keyof CardDisplaySettings, z.ZodType>)
 
 /**
  * Schema for validating board settings.
  * Unknown properties are stripped for security (prevents arbitrary JSON injection).
  *
  * @example
- * boardSettingsSchema.safeParse({ cardDisplay: { commentText: { enabled: true } } })
+ * boardSettingsSchema.safeParse({ cardDisplay: { showComment: false } })
  * // => { success: true }
  */
 export const boardSettingsSchema = z.object({

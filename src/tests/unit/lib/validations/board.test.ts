@@ -69,16 +69,29 @@ describe('boardIdSchema', () => {
 })
 
 describe('boardSettingsSchema', () => {
-  test('accepts valid settings with cardDisplay', () => {
-    const result = boardSettingsSchema.safeParse({
+  // Value: protects=what the Cards tab of Board Settings saves is what the database gets; fails_when=the schema drops a field it does not know, and Save says it worked; why_new=the test here before used two fields the app never had; seam=none; no_claim=the write itself (board-settings-card-display.spec.ts)
+  test('keeps every setting of the Cards tab', () => {
+    // Arrange
+    const settings = {
       cardDisplay: {
-        commentText: {
-          enabled: true,
-          maxLength: 100,
-        },
+        showGitHubDescription: false,
+        showComment: false,
+        commentText: { fontSize: 'lg', fontWeight: 'semibold' },
       },
+    }
+
+    // Act
+    const result = boardSettingsSchema.safeParse(settings)
+
+    // Assert
+    expect(result.data).toEqual(settings)
+  })
+
+  test('refuses a font size there is no class for', () => {
+    const result = boardSettingsSchema.safeParse({
+      cardDisplay: { commentText: { fontSize: 'huge' } },
     })
-    expect(result.success).toBe(true)
+    expect(result.success).toBe(false)
   })
 
   test('accepts empty object', () => {
@@ -89,9 +102,7 @@ describe('boardSettingsSchema', () => {
   test('accepts partial cardDisplay settings', () => {
     const result = boardSettingsSchema.safeParse({
       cardDisplay: {
-        commentText: {
-          enabled: true,
-        },
+        commentText: { fontSize: 'sm' },
       },
     })
     expect(result.success).toBe(true)
@@ -157,10 +168,7 @@ describe('updateSettingsFormSchema', () => {
   test('accepts valid JSON settings string', () => {
     const settings = JSON.stringify({
       cardDisplay: {
-        commentText: {
-          enabled: true,
-          maxLength: 100,
-        },
+        commentText: { fontSize: 'lg', fontWeight: 'medium' },
       },
     })
 
@@ -173,10 +181,7 @@ describe('updateSettingsFormSchema', () => {
     if (result.success) {
       expect(result.data.settings).toEqual({
         cardDisplay: {
-          commentText: {
-            enabled: true,
-            maxLength: 100,
-          },
+          commentText: { fontSize: 'lg', fontWeight: 'medium' },
         },
       })
     }
@@ -205,9 +210,7 @@ describe('updateSettingsFormSchema', () => {
     // Create settings with invalid cardDisplay structure
     const settings = JSON.stringify({
       cardDisplay: {
-        commentText: {
-          maxLength: -1, // Invalid: should be positive
-        },
+        commentText: { fontSize: 'huge' }, // Invalid: no such size
       },
     })
 

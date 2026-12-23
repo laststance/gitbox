@@ -595,7 +595,7 @@ A command that names a thing of the app is in Title Case: Create Board, Add Colu
 
 ### Names that cannot break
 
-A board name, a column name and the title of the boards page may have 50 characters, a subtitle 100 and a repository name 100, and none of them needs a space or a hyphen. Left to itself a flex item does not get narrower than its longest word (its automatic minimum width), so a name of one word pushed the control beside it out of reach: the menu of a card, "Column options", "Create Board", the four buttons of a board's header. Two classes break such a word, and they differ in what they do to an ordinary one.
+A board name, a column name and the title of the boards page may have 50 characters, a subtitle 100 and a repository name 100, and none of them needs a space or a hyphen. Left to itself a flex item does not get narrower than its longest word (its automatic minimum width), so a name of one word pushed the control beside it out of reach: the menu of a card, "Column options", "Create Board", the buttons of a board's header. Two classes break such a word, and they differ in what they do to an ordinary one.
 
 `wrap-anywhere` breaks the word where the line ends and lets the box get narrower than the word. The title of a card (a repository name) and the title of a column have it, and so do the definition and the steps of a card's v1 plan (`V1Block`), which an agent may write as one long word. A mark of a fixed size beside it (a color dot) needs `shrink-0`, or it gives way with the name: the dot of a column was 3px wide. `DialogContent` and `AlertDialogContent` carry the class for what is drawn inside the dialog's own element, which scrolled sideways on a phone. A list that Radix draws in a portal does not inherit it: `SelectContent` carries the class itself and ends where the screen does (`max-w-(--radix-select-content-available-width)`). The select of a dialog shows one line of the chosen name and cuts the rest (`line-clamp-1`).
 
@@ -605,7 +605,7 @@ In a row that gets tight, a box with `wrap-anywhere` is squeezed below an ordina
 - The title block of a board's header keeps the least width of an ordinary name and is capped at the row less 10rem (`sm:max-w-[calc(100%-10rem)]`).
 - The header of the boards page is a column below 640px, with "Create Board" under the texts, as the header of a board is. From 640px on its text block gives way (`min-w-0`) in a row that leaves it 320px at least.
 
-`e2e/logged-in/names-that-cannot-break.spec.ts` measures each place with a name of one long word, and holds a board name of eleven letters and a title of ten on one line. A new place that shows a name beside a control gets one of the two classes and a test there, for the long word and for an ordinary one; the places that are left are in TODOS.md.
+`e2e/logged-in/names-that-cannot-break.spec.ts` measures each place with a name of one long word, and holds a board name of fifteen letters and a title of ten on one line. A new place that shows a name beside a control gets one of the two classes and a test there, for the long word and for an ordinary one; the places that are left are in TODOS.md.
 
 ### Redux Storage Middleware
 

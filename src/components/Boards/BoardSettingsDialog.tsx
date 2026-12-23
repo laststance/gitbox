@@ -342,8 +342,10 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
         description: settingsState.error,
       })
     }
+    // The whole answer, not its fields: a second save answers with the same
+    // `success: true`, and the board and the dialog have to hear of it too
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cardDisplay accessed via closure is intentional
-  }, [settingsState.success, settingsState.error])
+  }, [settingsState])
 
   // Handle delete success - navigate away
   // Uses refs to avoid callbacks in deps (prevents infinite loops)

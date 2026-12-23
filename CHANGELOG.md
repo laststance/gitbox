@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **GitHub Description** in Board Settings hides the descriptions. The switch had no effect.
+- **The Cards tab of Board Settings keeps what you choose.** GitHub Description had no effect at all, and Inline Comment, the font size and the font weight were gone after a reload. A second save on the same visit works too.
 - **Keyboard Shortcuts** in the command palette opens the help, not a notice with a list of its own.
 
 ### Removed
