@@ -119,7 +119,7 @@ export const AgentConsent = memo(function AgentConsent({
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row">
         <Button
-          className="sm:flex-1"
+          className="text-foreground sm:flex-1"
           variant="outline"
           onClick={handleDeny}
           disabled={isPending}
