@@ -621,6 +621,11 @@ export const EditingADonePlanFromTheMenu: Story = {
       'Turns one .md file into a PDF with one command.',
     )
     await waitFor(async () => expect(definition).toHaveFocus())
+    // The menu hands the focus to its button when its closing animation ends.
+    // On a slow machine that came after Cancel
+    await waitFor(async () =>
+      expect(document.querySelector('[role="menu"]')).not.toBeInTheDocument(),
+    )
     await expect(
       within(dialog).getByRole('radio', { name: 'v1 done' }),
     ).toBeChecked()
