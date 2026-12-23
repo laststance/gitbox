@@ -225,7 +225,12 @@ async function measureCreateBoardOnTheBoardsHeader(page: Page): Promise<{
 }
 
 test.describe('Names without a place to break', () => {
-  test.use({ storageState: 'e2e/.auth/user.json' })
+  // For up to 300 ms after a load React keeps the streamed copy of the page in
+  // a hidden element, beside the page it has drawn already
+  test.use({
+    storageState: 'e2e/.auth/user.json',
+    locateOnlyVisible: true,
+  })
 
   test.afterEach(async () => {
     await resetBoardNames()
