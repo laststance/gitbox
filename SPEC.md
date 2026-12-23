@@ -17,6 +17,7 @@
 - **Account** — Profile, statistics, account deletion
 - **Privacy Policy** (`/privacy`) — GDPR-compliant privacy policy
 - **Terms of Use** (`/terms`) — Terms of service
+- **MCP Server** (`/docs/mcp`) — Guide to the MCP server (§3.13), readable without an account
 
 ### Tech Stack
 
@@ -548,13 +549,17 @@ Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so
 
 The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUIRED`, `V1_NO_PLAN`, `V1_NOT_APPROVED`, `V1_PLAN_APPROVED`, `V1_PLAN_CHANGED` and `V1_ALREADY_DONE` (the last four with the stored plan in `v1`), `V1_STEP_NOT_FOUND` (with the `steps`) and `V1_STEPS_LEFT` (with the `steps` that are left).
 
+#### Guide
+
+`/docs/mcp` tells a reader how to connect an AI agent: the three variables, a command that checks the server, the command that registers it in Claude Code, requests to try, every tool, and what to do about each refusal. It opens without an account and is linked from the landing page's navigation and footer. It says first that the reader needs a GitBox of their own, because the MCP server works for `GITBOX_MCP_OWNER_ID` alone. Nothing inside the app links to it: most people who sign in on the hosted site cannot use it. A tool that is registered and not listed there fails a unit test.
+
 #### Environment Variables
 
 | Variable                  | Purpose                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------- |
 | `GITBOX_MCP_TOKEN`        | Bearer the agent presents (`openssl rand -hex 32`).                                         |
 | `GITBOX_MCP_OWNER_ID`     | `auth.users.id` every operation runs as.                                                    |
-| `GITBOX_MCP_GITHUB_TOKEN` | Fine-grained PAT for repository verification (Contents: Read on the relevant repositories). |
+| `GITBOX_MCP_GITHUB_TOKEN` | Fine-grained PAT for repository verification (Metadata: Read on the relevant repositories). |
 
 ---
 
@@ -1457,6 +1462,7 @@ export async function cdpBoardDragAndDrop(
 | Page       | `page-titles.spec.ts`                      | Page titles                           |
 | Unauth     | `landing.spec.ts`                          | Landing page                          |
 | Unauth     | `login.spec.ts`                            | Login page                            |
+| Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it    |
 | Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles           |
 | Unauth     | `board-data-access.spec.ts`                | Board database access                 |
 | Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                |
