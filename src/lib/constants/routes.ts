@@ -12,6 +12,7 @@ export const ROUTES = {
   SETTINGS: '/settings',
   TERMS: '/terms',
   PRIVACY: '/privacy',
+  DOCS_MCP: '/docs/mcp',
 } as const
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES]

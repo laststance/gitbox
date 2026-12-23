@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { memo } from 'react'
 
 import { GithubIcon } from '@/components/icons/GithubIcon'
+import { ROUTES } from '@/lib/constants/routes'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 
 /**
@@ -20,7 +21,13 @@ export const Footer = memo(function Footer() {
           </div>
           <span className="text-foreground text-sm font-medium">GitBox</span>
         </div>
-        <div className="text-muted-foreground flex items-center gap-6 text-sm">
+        <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm">
+          <Link
+            href={ROUTES.DOCS_MCP}
+            className="hover:text-foreground transition-colors"
+          >
+            MCP Server
+          </Link>
           <Link
             href="/privacy"
             className="hover:text-foreground transition-colors"

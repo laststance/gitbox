@@ -28,13 +28,20 @@ test.describe('Page Titles (Unauthenticated)', () => {
     await expect(page).toHaveTitle('Terms of Use | GitBox')
   })
 
+  test('MCP Server guide title should be "MCP Server | GitBox"', async ({
+    page,
+  }) => {
+    await page.goto('/docs/mcp')
+    await expect(page).toHaveTitle('MCP Server | GitBox')
+  })
+
   test('landing page title should be default', async ({ page }) => {
     await page.goto('/')
     await expect(page).toHaveTitle('GitBox - GitHub Repository Manager')
   })
 
   test('no page should have duplicate GitBox in title', async ({ page }) => {
-    const publicPages = ['/login', '/privacy', '/terms']
+    const publicPages = ['/login', '/privacy', '/terms', '/docs/mcp']
 
     for (const path of publicPages) {
       await page.goto(path)

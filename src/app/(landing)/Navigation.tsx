@@ -1,11 +1,13 @@
 'use client'
 
 import { ExternalLink, Menu, X, Columns3 } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { memo, useState } from 'react'
 
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { Button } from '@/components/ui/button'
+import { ROUTES } from '@/lib/constants/routes'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 
 /**
@@ -32,7 +34,10 @@ export const Navigation = memo(function Navigation() {
             </span>
           </div>
 
-          <div className="absolute top-1/2 left-1/2 hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-8 md:flex">
+          {/* Centered on the page from 1024px. Below that the four links are too
+              wide for it and would lie under the sign-in button, so they stand
+              between the logo and the button. */}
+          <div className="hidden items-center justify-center gap-8 md:flex lg:absolute lg:top-1/2 lg:left-1/2 lg:-translate-x-1/2 lg:-translate-y-1/2">
             <a
               href="#features"
               className="text-muted-foreground hover:text-foreground text-sm transition-colors"
@@ -45,6 +50,12 @@ export const Navigation = memo(function Navigation() {
             >
               How It Works
             </a>
+            <Link
+              href={ROUTES.DOCS_MCP}
+              className="text-muted-foreground hover:text-foreground text-sm transition-colors"
+            >
+              MCP Server
+            </Link>
             <a
               href="https://github.com/laststance/gitbox"
               target="_blank"
@@ -89,6 +100,12 @@ export const Navigation = memo(function Navigation() {
             >
               How It Works
             </a>
+            <Link
+              href={ROUTES.DOCS_MCP}
+              className="text-muted-foreground hover:text-foreground py-2 text-sm transition-colors"
+            >
+              MCP Server
+            </Link>
             <a
               href="https://github.com/laststance/gitbox"
               target="_blank"
