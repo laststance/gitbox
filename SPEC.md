@@ -551,7 +551,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 #### Guide
 
-`/docs/mcp` tells a reader how to connect an AI agent: the three variables, a command that checks the server, the command that registers it in Claude Code, requests to try, every tool, and what to do about each refusal. It opens without an account and is linked from the landing page's navigation and footer. It says first that the reader needs a GitBox of their own, because the MCP server works for `GITBOX_MCP_OWNER_ID` alone. Nothing inside the app links to it: most people who sign in on the hosted site cannot use it. A tool that is registered and not listed there fails a unit test.
+`/docs/mcp` tells a reader how to connect an AI agent: the three variables, a command that checks the server, the command that registers it in Claude Code, requests to try, every tool, and what to do about each refusal. It opens without an account and is linked from the landing page's navigation and footer, and from the sidebar, where it opens in a new tab: the page has no sidebar, and its link back leads to the landing page. It says first that the reader needs a GitBox of their own, because the MCP server works for `GITBOX_MCP_OWNER_ID` alone. A tool that is registered and not listed there fails a unit test.
 
 #### Environment Variables
 
@@ -612,6 +612,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ ───────────────────────────── │
 │ Settings                       │
 │ Shortcuts                      │
+│ MCP Server                [↗]  │  ← Guide (3.13), in a new tab
 │ Theme: [Sunrise ▾]             │  ← Global theme selector (14 themes + System)
 │ ───────────────────────────── │
 │ [Avatar] User name             │  ← Account: profile, stats, deletion
@@ -632,6 +633,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ ────── │
 │  [⚙️]  │  ← Settings (Tooltip: "Settings")
 │  [⌨️]  │  ← Shortcuts (Tooltip: "Shortcuts")
+│  [🔌]  │  ← MCP Server (Tooltip: "MCP Server")
 │  [🎨]  │  ← Theme (Tooltip: "Theme")
 │ ────── │
 │  [👤]  │  ← Account (Tooltip: the user's name)

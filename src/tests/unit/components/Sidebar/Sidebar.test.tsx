@@ -254,6 +254,30 @@ describe('Sidebar', () => {
     })
 
     // Value: protects=the label of the page the user is on is readable in every theme; fails_when=the label is drawn in the theme color again, which on its own 10% tint is below 4.5:1 in 11 of the 14 themes; why_new=the test before read the tint alone, not the color of the label on it; seam=none; no_claim=the contrast itself (computed for every theme in sidebar-label-contrast.test.ts)
+    test('opens the MCP Server guide in a new tab, so the board stays open beside it', () => {
+      // Arrange
+      renderSidebar()
+
+      // Assert
+      const guideLink = screen.getByRole('link', {
+        name: 'MCP Server (opens in a new tab)',
+      })
+      expect(guideLink).toBeVisible()
+      expect(guideLink).toHaveAttribute('href', '/docs/mcp')
+      expect(guideLink).toHaveAttribute('target', '_blank')
+    })
+
+    test('says in the icon rail too what the MCP Server link opens', () => {
+      // Arrange
+      renderSidebar({}, true)
+
+      // Assert
+      expect(
+        screen.getByRole('link', { name: 'MCP Server (opens in a new tab)' }),
+      ).toHaveAttribute('href', '/docs/mcp')
+      expect(screen.queryByText('MCP Server')).not.toBeInTheDocument()
+    })
+
     test('marks the page the user is on with a tint of the theme color under a label in the color of the sidebar text', () => {
       // Arrange & Act: /boards is mocked as the current path
       renderSidebar()
