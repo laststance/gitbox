@@ -1,15 +1,23 @@
 /**
  * Unit Tests: the v1 plan dialog
  *
- * The owner writes or edits a plan in it. These tests pin what it refuses and
- * where it says so, when it closes and when it keeps the typed text, and what
- * it says when the plan changed while it was open. What only a browser does
+ * The owner writes or edits a plan in it and chooses its state. These tests
+ * pin what it sends, what it refuses and where it says so, when it closes and
+ * when it keeps the typed text, and what it says when the plan changed while
+ * it was open. What only a browser does
  * with a disabled control is in `V1PlanDialog.stories.tsx`.
  *
  * @see src/components/Modals/V1PlanDialog.tsx
  */
 
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { memo, useState } from 'react'
 import { describe, expect, test, vi } from 'vitest'
@@ -31,6 +39,17 @@ const DRAFT: V1Plan = {
 }
 
 const APPROVED: V1Plan = { ...DRAFT, approvedAt: '2026-12-26T09:00:00+00:00' }
+
+/** Approved, with nothing left. */
+const READY: V1Plan = {
+  ...APPROVED,
+  steps: [
+    { text: 'README.md exists', done: true },
+    { text: 'pnpm test passes', done: true },
+  ],
+}
+
+const DONE: V1Plan = { ...READY, doneAt: '2026-12-28T09:00:00+00:00' }
 
 interface DialogSettings {
   plan?: V1Plan | null
@@ -77,6 +96,19 @@ const proofInput = (): HTMLElement =>
   screen.getByRole('textbox', { name: 'Proof link' })
 const saveButton = (): HTMLElement =>
   screen.getByRole('button', { name: 'Save' })
+const stateRadio = (label: 'Draft' | 'Approved' | 'v1 done'): HTMLElement =>
+  screen.getByRole('radio', { name: label })
+
+/**
+ * The text of the dialog's description. `toHaveAccessibleDescription` puts a
+ * space around the repository's `span`, which a browser does not.
+ */
+function descriptionText(): string {
+  const descriptionId = screen
+    .getByRole('dialog')
+    .getAttribute('aria-describedby')
+  return document.getElementById(descriptionId ?? '')?.textContent ?? ''
+}
 
 /** A press on the dimmed page around the dialog. */
 async function pressOutside(
@@ -90,14 +122,14 @@ async function pressOutside(
 }
 
 describe('V1PlanDialog', () => {
-  test('offers empty inputs for a repository without a plan, and says it is saved as a draft', () => {
+  test('offers empty inputs for a repository without a plan, and says when an agent works on a plan', () => {
     // Act
     renderDialog()
 
     // Assert
     expect(screen.getByRole('dialog', { name: 'Add v1 Plan' })).toBeVisible()
-    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
-      'The v1 plan of laststance/gitbox is saved as a draft. An agent works on it only after you approve it.',
+    expect(descriptionText()).toBe(
+      'The v1 plan of laststance/gitbox. An agent works on it only while it is approved.',
     )
     expect(definitionInput()).toHaveValue('')
     expect(stepInput(1)).toHaveValue('')
@@ -106,21 +138,167 @@ describe('V1PlanDialog', () => {
     expect(proofInput()).toHaveValue('')
   })
 
-  test('fills the inputs from an approved plan, and says a change turns it back into a draft', () => {
+  test('fills the inputs from an approved plan', () => {
     // Act
     renderDialog({ plan: APPROVED })
 
     // Assert
     expect(screen.getByRole('dialog', { name: 'Edit v1 Plan' })).toBeVisible()
-    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
-      'The v1 plan of laststance/gitbox is approved. A change turns it back into a draft, and you approve it again.',
-    )
     expect(definitionInput()).toHaveValue(
       'A user can sort repositories on a board.',
     )
     expect(stepInput(1)).toHaveValue('README.md exists')
     expect(stepInput(2)).toHaveValue('pnpm test passes')
     expect(stepInput(3)).toHaveValue('')
+  })
+
+  test('offers the states Draft, Approved and v1 done, in this order', () => {
+    // Act
+    renderDialog()
+
+    // Assert
+    const group = screen.getByRole('radiogroup', { name: 'State' })
+    expect(
+      within(group)
+        .getAllByRole('radio')
+        .map((radio) => radio.closest('label')?.textContent),
+    ).toEqual(['Draft', 'Approved', 'v1 done'])
+  })
+
+  test.each<{ repository: string; plan: V1Plan | null; checked: string }>([
+    { repository: 'without a plan', plan: null, checked: 'Draft' },
+    { repository: 'with a draft', plan: DRAFT, checked: 'Draft' },
+    {
+      repository: 'with an approved plan',
+      plan: APPROVED,
+      checked: 'Approved',
+    },
+    { repository: 'ready to release', plan: READY, checked: 'Approved' },
+    { repository: 'marked v1 done', plan: DONE, checked: 'v1 done' },
+  ])('starts at $checked for a repository $repository', ({ plan, checked }) => {
+    // Act
+    renderDialog({ plan })
+
+    // Assert
+    expect(screen.getByRole('radio', { checked: true })).toHaveAccessibleName(
+      checked,
+    )
+  })
+
+  test.each([
+    {
+      state: 'Draft' as const,
+      hint: 'You approve it before an agent works on it. An agent may rewrite it.',
+    },
+    {
+      state: 'Approved' as const,
+      hint: 'Save approves the text above. An agent may work on its steps.',
+    },
+    { state: 'v1 done' as const, hint: 'Every step counts as done.' },
+  ])('says what Save does once $state is chosen', async ({ state, hint }) => {
+    // Arrange: a plan in another state than the chosen one
+    const user = userEvent.setup()
+    renderDialog({ plan: state === 'Draft' ? APPROVED : DRAFT })
+
+    // Act
+    await user.click(stateRadio(state))
+
+    // Assert
+    expect(screen.getByText(hint)).toBeVisible()
+    expect(
+      screen.getByRole('radiogroup', { name: 'State' }),
+    ).toHaveAccessibleDescription(hint)
+  })
+
+  test.each([
+    {
+      from: 'an approved plan',
+      plan: APPROVED,
+      label: 'Draft' as const,
+      state: 'draft',
+    },
+    {
+      from: 'a draft',
+      plan: DRAFT,
+      label: 'Approved' as const,
+      state: 'approved',
+    },
+    { from: 'a draft', plan: DRAFT, label: 'v1 done' as const, state: 'done' },
+    {
+      from: 'a done plan',
+      plan: DONE,
+      label: 'Approved' as const,
+      state: 'approved',
+    },
+  ])(
+    'Save of $from with $label chosen sends the state $state and the text',
+    async ({ plan, label, state }) => {
+      // Arrange
+      const user = userEvent.setup()
+      const { save } = renderDialog({ plan })
+
+      // Act
+      await user.click(stateRadio(label))
+      await user.click(saveButton())
+
+      // Assert
+      expect(save).toHaveBeenCalledExactlyOnceWith({
+        definition: 'A user can sort repositories on a board.',
+        steps: ['README.md exists', 'pnpm test passes'],
+        proofUrl: null,
+        state,
+      })
+    },
+  )
+
+  test('a done plan can be read and saved with a corrected text, still done', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { save } = renderDialog({ plan: DONE })
+    expect(definitionInput()).toHaveValue(
+      'A user can sort repositories on a board.',
+    )
+
+    // Act
+    await user.type(stepInput(3), 'docs/sorting.md exists')
+    await user.click(saveButton())
+
+    // Assert
+    expect(save).toHaveBeenCalledExactlyOnceWith({
+      definition: 'A user can sort repositories on a board.',
+      steps: ['README.md exists', 'pnpm test passes', 'docs/sorting.md exists'],
+      proofUrl: null,
+      state: 'done',
+    })
+  })
+
+  test('Escape and a press outside leave a chosen state on screen', async () => {
+    // Arrange: nothing is typed
+    const user = userEvent.setup()
+    const { onClose } = renderDialog({ plan: DRAFT })
+    await user.click(stateRadio('Approved'))
+
+    // Act
+    await user.keyboard('{Escape}')
+    await pressOutside(user)
+
+    // Assert
+    expect(onClose).not.toHaveBeenCalled()
+    expect(stateRadio('Approved')).toBeChecked()
+  })
+
+  test('the arrow keys choose a state', async () => {
+    // Arrange: the focus is on the checked radio button
+    const user = userEvent.setup()
+    renderDialog({ plan: DRAFT })
+    act(() => stateRadio('Draft').focus())
+
+    // Act: held while the focus moves, as a finger holds a key
+    await user.keyboard('{ArrowDown>}')
+
+    // Assert
+    await waitFor(() => expect(stateRadio('Approved')).toBeChecked())
+    await user.keyboard('{/ArrowDown}')
   })
 
   test('Save sends the typed plan without the empty steps and closes once it is stored', async () => {
@@ -139,6 +317,7 @@ describe('V1PlanDialog', () => {
       definition: 'A user can share a board.',
       steps: ['docs/sharing.md exists', 'pnpm test passes'],
       proofUrl: null,
+      state: 'draft',
     })
     expect(onClose).toHaveBeenCalledTimes(1)
   })
@@ -410,6 +589,9 @@ describe('V1PlanDialog', () => {
     expect(stepInput(2)).toBeDisabled()
     expect(stepInput(3)).toBeDisabled()
     expect(proofInput()).toBeDisabled()
+    expect(stateRadio('Draft')).toBeDisabled()
+    expect(stateRadio('Approved')).toBeDisabled()
+    expect(stateRadio('v1 done')).toBeDisabled()
     expect(onClose).not.toHaveBeenCalled()
   })
 
@@ -472,18 +654,19 @@ describe('V1PlanDialog', () => {
       change: 'the draft was approved in another tab',
       opened: DRAFT,
       now: APPROVED,
-      sentence: 'It is approved now. A change takes the approval back.',
+      sentence: 'It is approved now. Save sets the state chosen below.',
     },
     {
-      change: 'an agent marked the repository v1 done',
+      change: 'the approval was taken back in another tab',
       opened: APPROVED,
-      now: {
-        ...APPROVED,
-        doneAt: '2026-12-28T09:00:00+00:00',
-        releaseUrl: 'https://github.com/laststance/gitbox/releases/tag/1',
-      },
-      sentence:
-        'It is marked v1 done now. A change takes its approval, its done date and its release link away.',
+      now: DRAFT,
+      sentence: 'It is a draft now. Save sets the state chosen below.',
+    },
+    {
+      change: 'the repository was marked v1 done',
+      opened: READY,
+      now: DONE,
+      sentence: 'It is marked v1 done now. Save sets the state chosen below.',
     },
   ])('says what Save would replace: $change', ({ opened, now, sentence }) => {
     // Arrange
@@ -498,16 +681,28 @@ describe('V1PlanDialog', () => {
     )
   })
 
-  test('a draft approved while the dialog is open is described as approved', () => {
+  test('keeps the state it opened with when the draft is approved while it is open', () => {
     // Arrange
     const { showPlan } = renderDialog({ plan: DRAFT })
 
     // Act
     showPlan(APPROVED)
 
+    // Assert: Save is what would set the plan back to a draft, as the news says
+    expect(stateRadio('Draft')).toBeChecked()
+  })
+
+  test('says nothing about the state when the last step was ticked while it was open', () => {
+    // Arrange
+    const { showPlan } = renderDialog({ plan: APPROVED })
+
+    // Act
+    showPlan(READY)
+
     // Assert
-    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
-      'The v1 plan of laststance/gitbox is approved. A change turns it back into a draft, and you approve it again.',
+    expect(screen.getByRole('status')).not.toHaveTextContent('Save sets')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Its steps now: “README.md exists” (done), “pnpm test passes” (done)',
     )
   })
 
@@ -522,23 +717,70 @@ describe('V1PlanDialog', () => {
     await user.click(saveButton())
 
     // Act: the save was stored all the same, and a fetch brings it
-    const ownDraft: V1Plan = {
-      ...DRAFT,
+    const ownSave: V1Plan = {
+      ...APPROVED,
+      approvedAt: '2026-12-28T12:00:00+00:00',
       steps: [
-        { text: 'README.md exists', done: true },
+        { text: 'README.md exists', done: false },
         { text: 'pnpm test passes', done: false },
         { text: 'docs/sharing.md exists', done: false },
       ],
     }
-    showPlan(ownDraft)
+    showPlan(ownSave)
 
     // Assert
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
 
-    // An agent's rewrite of that draft is news
-    showPlan({ ...ownDraft, definition: 'A user can sort projects.' })
+    // Another text than the one that was sent is news
+    showPlan({ ...ownSave, definition: 'A user can sort projects.' })
     expect(screen.getByRole('status')).toHaveTextContent(
       'The v1 plan changed while this dialog was open.',
+    )
+  })
+
+  test('names a step an agent ticked while an unchanged approved plan was saved', async () => {
+    // Arrange: the server refuses the save, because the stored plan is newer
+    const user = userEvent.setup()
+    const { showPlan } = renderDialog({
+      plan: APPROVED,
+      onSave: async () => false,
+    })
+    await user.click(saveButton())
+
+    // Act: the fetch that follows brings the tick
+    showPlan({
+      ...APPROVED,
+      steps: [
+        { text: 'README.md exists', done: true },
+        { text: 'pnpm test passes', done: false },
+      ],
+    })
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Its steps now: “README.md exists” (done), “pnpm test passes”',
+    )
+  })
+
+  test('names a plan an agent closed with a release while it was saved as v1 done here', async () => {
+    // Arrange: the agent was first, so the server refuses the save
+    const user = userEvent.setup()
+    const { showPlan } = renderDialog({
+      plan: READY,
+      onSave: async () => false,
+    })
+    await user.click(screen.getByRole('radio', { name: 'v1 done' }))
+    await user.click(saveButton())
+
+    // Act
+    showPlan({
+      ...DONE,
+      releaseUrl: 'https://github.com/laststance/gitbox/releases/tag/v1.0.0',
+    })
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'It is marked v1 done now. Save sets the state chosen below.',
     )
   })
 
@@ -556,7 +798,7 @@ describe('V1PlanDialog', () => {
 
     // Assert
     expect(screen.getByRole('status')).toHaveTextContent(
-      'It is approved now. A change takes the approval back.',
+      'It is approved now. Save sets the state chosen below.',
     )
   })
 
@@ -571,15 +813,13 @@ describe('V1PlanDialog', () => {
     )
   })
 
-  test('an approved plan is still called approved once its card has left the board', () => {
+  test('keeps the state of an approved plan once its card has left the board', () => {
     // Act
     const { showPlan } = renderDialog({ plan: APPROVED, isCardOnBoard: false })
     showPlan(null)
 
     // Assert
-    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
-      'The v1 plan of laststance/gitbox is approved. A change turns it back into a draft, and you approve it again.',
-    )
+    expect(stateRadio('Approved')).toBeChecked()
   })
 
   test('gives the card it was opened from the focus when it closes', async () => {

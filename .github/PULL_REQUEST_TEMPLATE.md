@@ -12,7 +12,7 @@ Describe the purpose of this PR.
 - [ ] `pnpm typecheck`
 - [ ] `pnpm test`
 - [ ] `pnpm build`
-- [ ] `pnpm exec playwright test --reporter=list`
+- [ ] `pnpm e2e:parallel`
 
 ## Screenshots or Recordings
 

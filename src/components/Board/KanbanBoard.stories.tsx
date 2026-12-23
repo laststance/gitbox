@@ -20,8 +20,16 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { useLayoutEffect } from 'react'
 import { useDispatch } from 'react-redux'
-import { expect, waitFor } from 'storybook/test'
+import {
+  expect,
+  mocked,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from 'storybook/test'
 
+import { withAuthResultRateLimit } from '@/lib/actions/auth-guard'
 import type { StatusListDomain, RepoCardForRedux } from '@/lib/models/domain'
 import { setStatusLists, setRepoCards } from '@/lib/redux/slices/boardSlice'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
@@ -188,8 +196,16 @@ export const WithInitialComments: Story = {
   args: {
     boardId: toBoardId('board-1'),
     initialComments: {
-      'card-1': { comment: 'Test comment', color: 'primary' },
-      'card-2': { comment: 'Another comment', color: 'neutral' },
+      'card-1': {
+        comment: 'Test comment',
+        color: 'primary',
+        showComment: null,
+      },
+      'card-2': {
+        comment: 'Another comment',
+        color: 'neutral',
+        showComment: null,
+      },
     },
     onNote: () => {},
     onEditStatus: () => {},
@@ -274,7 +290,11 @@ export const WithShowComment: Story = {
       commentText: { fontSize: 'sm', fontWeight: 'normal' },
     },
     initialComments: {
-      'card-1': { comment: 'Visible comment', color: 'primary' },
+      'card-1': {
+        comment: 'Visible comment',
+        color: 'primary',
+        showComment: null,
+      },
     },
     onNote: () => {},
     onEditStatus: () => {},
@@ -304,7 +324,11 @@ export const WithoutShowComment: Story = {
       commentText: { fontSize: 'sm', fontWeight: 'normal' },
     },
     initialComments: {
-      'card-1': { comment: 'Hidden comment', color: 'primary' },
+      'card-1': {
+        comment: 'Hidden comment',
+        color: 'primary',
+        showComment: null,
+      },
     },
     onNote: () => {},
     onEditStatus: () => {},
@@ -319,5 +343,136 @@ export const WithoutShowComment: Story = {
       },
       { timeout: 3000 },
     )
+  },
+}
+
+/**
+ * A board of two repositories with a comment each, on its own board id, so it
+ * draws these cards and not the ones the decorator put into the store.
+ */
+function twoCommentedCards(isShownByBoard: boolean): Pick<Story, 'args'> {
+  const boardId = toBoardId('board-comments')
+  const statusId = toStatusListId('column-comments')
+  return {
+    args: {
+      boardId,
+      cardDisplaySettings: {
+        showGitHubDescription: true,
+        showComment: isShownByBoard,
+        commentText: { fontSize: 'sm', fontWeight: 'normal' },
+      },
+      initialStatusLists: [
+        {
+          id: statusId,
+          title: 'Next',
+          color: '#6B7280',
+          gridRow: 0,
+          gridCol: 0,
+          boardId,
+          createdAt: '2026-12-22T00:00:00Z',
+          updatedAt: '2026-12-22T00:00:00Z',
+        },
+      ],
+      initialRepoCards: ['gitbox', 'corelive'].map((repoName, order) => ({
+        id: toRepoCardId(`card-${repoName}`),
+        title: `laststance/${repoName}`,
+        statusId,
+        boardId,
+        repoOwner: 'laststance',
+        repoName,
+        order,
+        meta: {},
+        createdAt: '2026-12-22T00:00:00Z',
+        updatedAt: '2026-12-22T00:00:00Z',
+      })),
+      initialComments: {
+        'card-gitbox': {
+          comment: 'Release on Friday',
+          color: 'blue',
+          showComment: null,
+        },
+        'card-corelive': {
+          comment: 'Waiting for review',
+          color: 'primary',
+          showComment: null,
+        },
+      },
+    },
+  }
+}
+
+/**
+ * Opens the menu of one card and chooses an item of it. The menu button is
+ * looked up each time: the board draws its cards anew once it has mounted.
+ */
+async function chooseFromCardMenu(
+  canvas: ReturnType<typeof within>,
+  repository: string,
+  item: 'Hide Comment' | 'Show Comment',
+): Promise<void> {
+  await userEvent.click(
+    await canvas.findByRole('button', { name: `Open menu for ${repository}` }),
+  )
+  await userEvent.click(await screen.findByRole('menuitem', { name: item }))
+}
+
+/** The text of the comment a card shows, `null` while it is hidden. */
+function shownCommentText(
+  canvas: ReturnType<typeof within>,
+  repoName: 'gitbox' | 'corelive',
+): string | null {
+  const card = canvas.getByTestId(`repo-card-card-${repoName}`)
+  const comment = within(card).queryByTestId('comment-text')
+  return comment?.checkVisibility() ? comment.textContent : null
+}
+
+/** Hide Comment takes the comment off one card and leaves the other. */
+export const HidingTheCommentOfOneCard: Story = {
+  ...twoCommentedCards(true),
+  play: async ({ canvas }) => {
+    mocked(withAuthResultRateLimit).mockResolvedValue({
+      success: true,
+      data: undefined,
+    })
+
+    // Act
+    await chooseFromCardMenu(canvas, 'laststance/gitbox', 'Hide Comment')
+
+    // Assert
+    await waitFor(async () =>
+      expect(shownCommentText(canvas, 'gitbox')).toBeNull(),
+    )
+    await expect(shownCommentText(canvas, 'corelive')).toBe(
+      'Waiting for review',
+    )
+
+    await chooseFromCardMenu(canvas, 'laststance/gitbox', 'Show Comment')
+    await waitFor(async () =>
+      expect(shownCommentText(canvas, 'gitbox')).toBe('Release on Friday'),
+    )
+  },
+}
+
+/** A board whose Inline Comment is off can still show one card's comment. */
+export const ShowingOneCommentOnABoardThatHidesThem: Story = {
+  ...twoCommentedCards(false),
+  play: async ({ canvas }) => {
+    mocked(withAuthResultRateLimit).mockResolvedValue({
+      success: true,
+      data: undefined,
+    })
+    await canvas.findByRole('button', {
+      name: 'Open menu for laststance/gitbox',
+    })
+    await expect(shownCommentText(canvas, 'gitbox')).toBeNull()
+
+    // Act
+    await chooseFromCardMenu(canvas, 'laststance/gitbox', 'Show Comment')
+
+    // Assert: this card only
+    await waitFor(async () =>
+      expect(shownCommentText(canvas, 'gitbox')).toBe('Release on Friday'),
+    )
+    await expect(shownCommentText(canvas, 'corelive')).toBeNull()
   },
 }

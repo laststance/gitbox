@@ -26,7 +26,7 @@ import {
   writeV1Plan,
 } from '@/lib/actions/project-info'
 import type { ActionResult } from '@/lib/actions/types'
-import type { V1Draft, V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
 import boardSyncReducer from '@/lib/redux/slices/boardSyncSlice'
 
 vi.mock('@/lib/actions/project-info', () => ({
@@ -357,10 +357,11 @@ describe('useV1PlanState', () => {
 })
 
 /** What the owner typed in the dialog. */
-const TYPED: V1Draft = {
+const TYPED: V1PlanEdit = {
   definition: 'A user can share a board.',
   steps: ['docs/sharing.md exists'],
   proofUrl: null,
+  state: 'draft',
 }
 
 /** That text as the server stores it. */
@@ -421,7 +422,7 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
       // Act
       let isStored: boolean | undefined
       await act(async () => {
-        isStored = await current().saveV1Draft('card-1', TYPED)
+        isStored = await current().saveV1PlanEdit('card-1', TYPED)
       })
 
       // Assert
@@ -443,7 +444,7 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     // Act
     let isStored: boolean | undefined
     await act(async () => {
-      isStored = await current().saveV1Draft('card-1', TYPED)
+      isStored = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert
@@ -467,7 +468,7 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     // Act
     let isStored: boolean | undefined
     await act(async () => {
-      isStored = await current().saveV1Draft('card-1', TYPED)
+      isStored = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert: the modal dialog is open, so the card behind it gets no focus
@@ -488,7 +489,7 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     let isStored: boolean | undefined
     act(() => {
       void current()
-        .saveV1Draft('card-1', TYPED)
+        .saveV1PlanEdit('card-1', TYPED)
         .then((answer) => {
           isStored = answer
         })
@@ -514,7 +515,7 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     // Act
     let isStored: boolean | undefined
     await act(async () => {
-      isStored = await current().saveV1Draft('card-1', TYPED)
+      isStored = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert
@@ -539,7 +540,7 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     // Act
     let isStored: boolean | undefined
     await act(async () => {
-      isStored = await current().saveV1Draft('card-1', TYPED)
+      isStored = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert

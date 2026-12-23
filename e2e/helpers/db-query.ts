@@ -320,7 +320,8 @@ export async function resetStatusListPositions(): Promise<void> {
 }
 
 /**
- * Reset project info comments to seed.sql initial values.
+ * Reset project info comments, their colors and whether they are shown to
+ * seed.sql initial values.
  * Call this in beforeEach for comment-related tests to ensure clean state.
  *
  * @example
@@ -353,7 +354,12 @@ export async function resetProjectInfoComments(): Promise<void> {
   for (const item of seedComments) {
     const { data, error } = await supabase
       .from('projectinfo')
-      .update({ comment: item.comment, comment_color: item.comment_color })
+      .update({
+        comment: item.comment,
+        comment_color: item.comment_color,
+        // No choice of its own: the card follows its board
+        show_comment: null,
+      })
       .eq('id', item.id)
       .select('id, comment, comment_color')
     if (error) {

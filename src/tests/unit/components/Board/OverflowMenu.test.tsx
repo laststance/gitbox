@@ -482,6 +482,133 @@ describe('OverflowMenu', () => {
     })
   })
 
+  describe('comment item', () => {
+    test.each([
+      { isCommentShown: true, item: 'Hide Comment', other: 'Show Comment' },
+      { isCommentShown: false, item: 'Show Comment', other: 'Hide Comment' },
+    ])(
+      'offers $item when the comment shown is $isCommentShown',
+      async ({ isCommentShown, item, other }) => {
+        // Arrange
+        const user = userEvent.setup()
+        const onToggleComment = vi.fn()
+        render(
+          <OverflowMenu
+            {...defaultProps}
+            open={true}
+            isCommentShown={isCommentShown}
+            onToggleComment={onToggleComment}
+          />,
+        )
+        expect(
+          screen.queryByRole('menuitem', { name: other }),
+        ).not.toBeInTheDocument()
+
+        // Act
+        await user.click(screen.getByRole('menuitem', { name: item }))
+
+        // Assert
+        expect(onToggleComment).toHaveBeenCalledExactlyOnceWith('card-1')
+      },
+    )
+  })
+
+  describe('v1 plan items', () => {
+    test.each([
+      { state: 'a draft', v1Plan: DRAFT },
+      { state: 'approved', v1Plan: APPROVED },
+      {
+        state: 'done',
+        v1Plan: { ...APPROVED, steps: [], doneAt: '2026-12-28T09:00:00+00:00' },
+      },
+    ])(
+      'Edit v1 Plan opens the plan of a card whose plan is $state',
+      async ({ v1Plan }) => {
+        // Arrange
+        const user = userEvent.setup()
+        const onEditV1Plan = vi.fn()
+        render(
+          <OverflowMenu
+            {...defaultProps}
+            open={true}
+            v1Plan={v1Plan}
+            onEditV1Plan={onEditV1Plan}
+          />,
+        )
+
+        // Act
+        await user.click(screen.getByRole('menuitem', { name: 'Edit v1 Plan' }))
+
+        // Assert
+        expect(onEditV1Plan).toHaveBeenCalledExactlyOnceWith('card-1')
+      },
+    )
+
+    test('Edit v1 Plan stands above Clear v1 Plan', () => {
+      // Act
+      render(
+        <OverflowMenu
+          {...defaultProps}
+          open={true}
+          v1Plan={DRAFT}
+          onEditV1Plan={vi.fn()}
+          onV1PlanAction={vi.fn()}
+        />,
+      )
+
+      // Assert
+      expect(
+        screen
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent)
+          .slice(-2),
+      ).toEqual(['Edit v1 Plan', 'Clear v1 Plan'])
+    })
+
+    test('Edit v1 Plan and Clear v1 Plan wait while a change of the plan is on its way', () => {
+      // Act
+      render(
+        <OverflowMenu
+          {...defaultProps}
+          open={true}
+          v1Plan={DRAFT}
+          isV1PlanPending
+          onEditV1Plan={vi.fn()}
+          onV1PlanAction={vi.fn()}
+        />,
+      )
+
+      // Assert
+      expect(
+        screen.getByRole('menuitem', { name: 'Edit v1 Plan' }),
+      ).toHaveAttribute('aria-disabled', 'true')
+      expect(
+        screen.getByRole('menuitem', { name: 'Clear v1 Plan' }),
+      ).toHaveAttribute('aria-disabled', 'true')
+    })
+
+    test('a card without a plan has no v1 plan item', () => {
+      // Act
+      render(
+        <OverflowMenu
+          {...defaultProps}
+          open={true}
+          v1Plan={null}
+          onEditV1Plan={vi.fn()}
+          onV1PlanAction={vi.fn()}
+        />,
+      )
+
+      // Assert: the menu is open
+      expect(
+        screen.getByRole('menuitem', { name: 'Open on GitHub' }),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('menuitem', { name: /v1 Plan$/ }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   describe('Accessibility', () => {
     test('should have correct test IDs for automation', () => {
       render(

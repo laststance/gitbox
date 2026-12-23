@@ -35,7 +35,9 @@ interface V1BlockProps {
  * - Ready: every step ticked, and the button Mark v1 Done
  * - Done: one line with the day and a link to the closing release
  *
- * A plan that is not done has a pencil button, "Edit v1 Plan".
+ * A plan that is not done has a pencil button, "Edit v1 Plan". A done plan
+ * stays one line: it is read and edited through "Edit v1 Plan" of the card's
+ * menu.
  *
  * Rendered by {@link RepoCard} between the description and the comment, only
  * for a repository that has a plan. The card is draggable: a press on a

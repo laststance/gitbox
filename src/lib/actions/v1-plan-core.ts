@@ -14,9 +14,9 @@
  *
  * An agent and the owner change a plan from different ends. An agent names
  * the approval it read. The card sends the plan it drew, with a press or with
- * the text the owner wrote, and a change is refused when that is not the
- * stored plan any more, so the owner never approves or replaces a plan the
- * card did not show.
+ * the text and the state the owner chose, and a change is refused when that is
+ * not the stored plan any more, so the owner never approves or replaces a plan
+ * the card did not show.
  *
  * NOT a 'use server' module. `project-info.ts` calls it for the signed-in
  * user, and the MCP tools call it with the service-role client, where row
@@ -32,15 +32,20 @@ import {
   BOARD_OF_CARD_RELATION,
   V1_PLAN_COLUMNS,
 } from '@/lib/constants/board-bundle'
-import type { V1Draft, V1Plan, V1PlanAction } from '@/lib/models/domain'
+import type {
+  V1Draft,
+  V1Plan,
+  V1PlanAction,
+  V1PlanEdit,
+} from '@/lib/models/domain'
 import type { Database, TablesInsert } from '@/lib/supabase/types'
 import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
-import { isSameV1Text } from '@/lib/utils/is-same-v1-text'
 import { readV1State } from '@/lib/utils/read-v1-state'
+import { toSavedV1Plan } from '@/lib/utils/to-saved-v1-plan'
 import {
   drawnV1PlanSchema,
-  v1DraftSchema,
+  v1PlanEditSchema,
 } from '@/lib/validations/project-info'
 
 import { toV1Plan } from './mappers'
@@ -279,29 +284,28 @@ export async function changeDrawnV1PlanCore(
 }
 
 /**
- * Write the plan the owner typed in the v1 plan dialog, in place of the plan
- * the card drew.
+ * Write the text and the state the owner chose in the v1 plan dialog, in place
+ * of the plan the card drew.
  *
  * Called by the Server Action `writeV1Plan`. Unlike an agent
- * ({@link writeV1DraftCore}) the owner may write over a plan in any state. A
- * text that differs makes the plan a draft again: no approval, no done date
- * and no release. A step keeps its done flag when the stored plan already had
- * its text. The same text writes nothing, so saving without a change never
- * takes an approval away.
+ * ({@link writeV1DraftCore}) the owner may write over a plan in any state and
+ * into any state; {@link toSavedV1Plan} says which dates each state has. The
+ * same text in the same state writes nothing, so saving without a change never
+ * moves an approval or a done date.
  *
  * @param supabase - Client of the signed-in user.
  * @param ownerId - The user the card must belong to.
  * @param cardId - A card of the repository.
  * @param drawnPlan - The plan the card showed, `null` when it showed none, as
  *   the browser sent it back.
- * @param draft - What the owner typed, as the browser sent it.
+ * @param edit - What the owner typed and chose, as the browser sent it.
  * @returns The plan as stored after the write.
  * @throws {@link ActionUserError} with `V1_PLAN_CHANGED` when the card drew
  *   another plan, or without a code when other writes kept coming first; a
  *   plain `Error` for a payload that is no plan and a database failure.
  * @example
  * await writeDrawnV1PlanCore(supabase, claims.sub, 'card-1', null, {
- *   definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null,
+ *   definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null, state: 'draft',
  * }) // => { definition: 'A user can sign in.', steps: [{ text: 'README.md exists', done: false }], approvedAt: null, ... }
  */
 export async function writeDrawnV1PlanCore(
@@ -309,14 +313,14 @@ export async function writeDrawnV1PlanCore(
   ownerId: string,
   cardId: string,
   drawnPlan: V1Plan | null,
-  draft: V1Draft,
+  edit: V1PlanEdit,
 ): Promise<V1Plan | null> {
   // A signed-in browser can send anything. The first is only compared
   const drawn = drawnV1PlanSchema.nullable().parse(drawnPlan)
-  const written = v1DraftSchema.parse(draft)
+  const written = v1PlanEditSchema.parse(edit)
   const change = await changeV1Plan(supabase, ownerId, cardId, (plan) =>
     isSameV1Plan(plan, drawn)
-      ? rewritePlan(plan, written)
+      ? { next: toSavedV1Plan(plan, written) }
       : { refusal: 'V1_PLAN_CHANGED' },
   )
   return toDrawnChangeResult(change)
@@ -337,28 +341,6 @@ function toDrawnChangeResult(change: V1PlanChange): V1Plan | null {
   }
   // The card offers no press its plan does not allow: a call of its own
   throw new Error(`V1 plan change refused: ${change.refusal}`)
-}
-
-/** What the owner's text makes of the plan the card drew. */
-function rewritePlan(plan: V1Plan | null, draft: V1Draft): V1PlanVerdict {
-  // Nothing was retyped: the plan stays as it is, its approval included
-  if (plan && isSameV1Text(plan, draft)) return { next: plan }
-  const doneByText = new Map(
-    plan?.steps.map((step) => [step.text, step.done]) ?? [],
-  )
-  return {
-    next: {
-      definition: draft.definition,
-      steps: draft.steps.map((text) => ({
-        text,
-        done: doneByText.get(text) ?? false,
-      })),
-      proofUrl: draft.proofUrl,
-      releaseUrl: null,
-      approvedAt: null,
-      doneAt: null,
-    },
-  }
 }
 
 /** What a press on the card makes of the plan the card drew. */

@@ -24,6 +24,7 @@ import {
   deleteCommentCore,
   getProjectInfoCore,
   updateCommentColorCore,
+  updateCommentVisibilityCore,
   updateCommentCore,
   upsertProjectInfoCore,
   writeRepositoryMemory,
@@ -179,6 +180,11 @@ describe('project-info-core', () => {
       write: 'deleting the comment',
       run: async (): Promise<void> => deleteCommentCore('missing-card'),
     },
+    {
+      write: 'hiding the comment',
+      run: async (): Promise<void> =>
+        updateCommentVisibilityCore('missing-card', false),
+    },
   ])(
     'refuses $write for a card that is not the user’s and writes nothing',
     async ({ run }) => {
@@ -247,6 +253,12 @@ describe('project-info-core', () => {
       run: async (): Promise<void> => deleteCommentCore('card-1'),
       message: 'Failed to delete comment',
     },
+    {
+      write: 'hiding the comment',
+      run: async (): Promise<void> =>
+        updateCommentVisibilityCore('card-1', false),
+      message: 'Failed to update comment visibility',
+    },
   ])(
     'reports $write as failed with "$message" when the database refuses it',
     async ({ run, message }) => {
@@ -309,6 +321,39 @@ describe('project-info-core', () => {
       },
     },
     {
+      change: 'a hidden comment, keeping its text and color',
+      run: async (): Promise<void> =>
+        updateCommentVisibilityCore('card-1', false),
+      payload: {
+        repo_owner: 'laststance',
+        repo_name: 'nsx',
+        user_id: 'user-1',
+        show_comment: false,
+      },
+    },
+    {
+      change: 'a comment shown again on a board that hides comments',
+      run: async (): Promise<void> =>
+        updateCommentVisibilityCore('card-1', true),
+      payload: {
+        repo_owner: 'laststance',
+        repo_name: 'nsx',
+        user_id: 'user-1',
+        show_comment: true,
+      },
+    },
+    {
+      change: 'a comment that follows the board again',
+      run: async (): Promise<void> =>
+        updateCommentVisibilityCore('card-1', null),
+      payload: {
+        repo_owner: 'laststance',
+        repo_name: 'nsx',
+        user_id: 'user-1',
+        show_comment: null,
+      },
+    },
+    {
       change: 'a note and a link without touching the comment',
       run: async (): Promise<void> =>
         upsertProjectInfoCore('card-1', {
@@ -337,6 +382,29 @@ describe('project-info-core', () => {
       expect(upsert).toHaveBeenCalledWith(payload, {
         onConflict: 'user_id,repo_key',
       })
+    },
+  )
+
+  // A signed-in browser can send anything to the Server Action
+  test.each([
+    { value: 'a string', showComment: 'false' },
+    { value: 'a number', showComment: 0 },
+    { value: 'nothing', showComment: undefined },
+  ])(
+    'refuses $value as the visibility of a comment and writes nothing',
+    async ({ showComment }) => {
+      // Arrange
+      const { upsert } = signInWithStub(NSX_CARD)
+
+      // Act: cast on purpose, a browser can send any shape
+      const attempt = updateCommentVisibilityCore(
+        'card-1',
+        showComment as unknown as boolean,
+      )
+
+      // Assert
+      await expect(attempt).rejects.toThrow('Invalid comment visibility')
+      expect(upsert).not.toHaveBeenCalled()
     },
   )
 

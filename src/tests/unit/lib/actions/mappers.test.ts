@@ -71,6 +71,7 @@ function makeProjectInfoRow(
   return {
     comment: null,
     comment_color: null,
+    show_comment: null,
     v1_definition: null,
     v1_steps: [],
     v1_proof_url: null,
@@ -181,6 +182,7 @@ describe('remapBoardEmbed', () => {
     expect(bundle.comments['card-1']).toEqual({
       comment: 'ship it',
       color: 'blue',
+      showComment: null,
     })
   })
 
@@ -194,7 +196,11 @@ describe('remapBoardEmbed', () => {
     const bundle = remapBoardEmbed(row)
 
     // Assert ('primary' is DEFAULT_COMMENT_COLOR)
-    expect(bundle.comments['card-1']).toEqual({ comment: '', color: 'primary' })
+    expect(bundle.comments['card-1']).toEqual({
+      comment: '',
+      color: 'primary',
+      showComment: null,
+    })
   })
 
   test("falls back to the default 'primary' color when comment_color is null", () => {
@@ -218,6 +224,7 @@ describe('remapBoardEmbed', () => {
     expect(bundle.comments['card-1']).toEqual({
       comment: 'note',
       color: 'primary',
+      showComment: null,
     })
   })
 
@@ -241,9 +248,37 @@ describe('remapBoardEmbed', () => {
 
     // Assert
     expect(bundle.comments).toEqual({
-      'card-with': { comment: 'has', color: 'green' },
-      'card-without': { comment: '', color: 'primary' },
+      'card-with': { comment: 'has', color: 'green', showComment: null },
+      'card-without': { comment: '', color: 'primary', showComment: null },
     })
+  })
+
+  test('tells each card whether its repository hides its comment, shows it, or leaves it to the board', () => {
+    // Arrange
+    const row = makeBundleRow({
+      repocard: [
+        makeRepoCardRow({
+          id: 'card-hidden',
+          projectinfo: makeProjectInfoRow({ show_comment: false }),
+        }),
+        makeRepoCardRow({
+          id: 'card-shown',
+          projectinfo: makeProjectInfoRow({ show_comment: true }),
+        }),
+        makeRepoCardRow({
+          id: 'card-as-board',
+          projectinfo: makeProjectInfoRow({ show_comment: null }),
+        }),
+      ],
+    })
+
+    // Act
+    const { comments } = remapBoardEmbed(row)
+
+    // Assert
+    expect(comments['card-hidden']?.showComment).toBe(false)
+    expect(comments['card-shown']?.showComment).toBe(true)
+    expect(comments['card-as-board']?.showComment).toBeNull()
   })
 
   test('hands each card the v1 plan of its repository, and null where there is none', () => {
@@ -301,8 +336,8 @@ describe('remapBoardEmbed', () => {
 
     // Assert: only the default shape
     expect(bundle.comments).toEqual({
-      'card-1': { comment: '', color: 'primary' },
-      'card-2': { comment: '', color: 'primary' },
+      'card-1': { comment: '', color: 'primary', showComment: null },
+      'card-2': { comment: '', color: 'primary', showComment: null },
     })
   })
 

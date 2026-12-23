@@ -4,7 +4,7 @@ import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { Calendar, ListPlus, Paperclip, StickyNote } from 'lucide-react'
 import type React from 'react'
-import { memo, useCallback, useState } from 'react'
+import { Activity, memo, useCallback, useState } from 'react'
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -15,6 +15,7 @@ import type { CommentColor } from '@/lib/supabase/types'
 import type { CommentTextSettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
 import type { Priority } from '@/lib/types/domain-primitives'
+import { showCommentAfterPress } from '@/lib/utils/show-comment-after-press'
 
 import { type CommentSaveOptions } from './CommentInlineEdit'
 import { CommentSection } from './CommentSection'
@@ -48,8 +49,19 @@ interface RepoCardProps {
   commentData?: CommentData
   /** Text style settings for comment display (font size/weight from board settings) */
   commentText?: CommentTextSettings
-  /** Whether to show the comment section */
+  /**
+   * The board setting Inline Comment: whether to show the comment section,
+   * unless the card chose for itself (`commentData.showComment`)
+   */
   showComment?: boolean
+  /**
+   * Callback when "Hide Comment" or "Show Comment" is chosen, with what to
+   * store: `null` follows the board. Without it the menu offers neither
+   */
+  onCommentVisibilityChange?: (
+    id: RepoCardId,
+    showComment: boolean | null,
+  ) => void
   /** Callback when card is moved to another board */
   onMoveToBoard?: (id: RepoCardId) => void
   /** Callback when Note button is clicked (opens unified NoteModal with notes + links) */
@@ -80,8 +92,8 @@ interface RepoCardProps {
     shownPlan?: V1Plan,
   ) => void
   /**
-   * Callback when "Add v1 Plan" or "Edit v1 Plan" is pressed. Without it the
-   * card offers neither
+   * Callback when "Add v1 Plan" or "Edit v1 Plan" is pressed, on the card or
+   * in its menu. Without it the card offers neither
    */
   onEditV1Plan?: (id: RepoCardId) => void
 }
@@ -113,6 +125,7 @@ const RepoCardView = memo(function RepoCardView({
   commentData,
   commentText,
   showComment = true,
+  onCommentVisibilityChange,
   onMoveToBoard,
   onNote,
   onRefresh,
@@ -129,6 +142,8 @@ const RepoCardView = memo(function RepoCardView({
 }: RepoCardProps & { sortable?: CardDrag }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [isEditingComment, setIsEditingComment] = useState(false)
+  // The card's own choice, else the board setting Inline Comment
+  const isCommentShown = commentData?.showComment ?? showComment
 
   /**
    * Handle menu open state changes from OverflowMenu dropdown.
@@ -190,6 +205,14 @@ const RepoCardView = memo(function RepoCardView({
   const handleCommentDelete = useCallback(() => {
     onCommentDelete?.(card.id)
   }, [card.id, onCommentDelete])
+
+  /** Hide Comment or Show Comment was chosen in the menu */
+  const handleToggleComment = useCallback(() => {
+    onCommentVisibilityChange?.(
+      card.id,
+      showCommentAfterPress(isCommentShown, showComment),
+    )
+  }, [card.id, isCommentShown, showComment, onCommentVisibilityChange])
 
   /**
    * Hand a press on the v1 block, or Clear v1 Plan of the menu, to the board.
@@ -295,9 +318,14 @@ const RepoCardView = memo(function RepoCardView({
                   onMoveToBoard ? (): void => onMoveToBoard(card.id) : undefined
                 }
                 onRefresh={onRefresh}
+                isCommentShown={isCommentShown}
+                onToggleComment={
+                  onCommentVisibilityChange && handleToggleComment
+                }
                 onRemove={onRemove}
                 v1Plan={v1Plan}
                 isV1PlanPending={isV1PlanPending}
+                onEditV1Plan={onEditV1Plan}
                 onV1PlanAction={onV1PlanAction && handleV1PlanAction}
                 open={menuOpen}
                 onOpenChange={handleMenuOpenChange}
@@ -331,8 +359,9 @@ const RepoCardView = memo(function RepoCardView({
               />
             )}
 
-            {/* Inline Comment (Card-in-Card style) */}
-            {showComment && (
+            {/* Inline Comment (Card-in-Card style). Hidden and not taken off
+                the page: its editor may hold a text that is not saved */}
+            <Activity mode={isCommentShown ? 'visible' : 'hidden'}>
               <CommentSection
                 comment={commentData?.comment}
                 color={commentData?.color}
@@ -344,7 +373,7 @@ const RepoCardView = memo(function RepoCardView({
                 onDelete={handleCommentDelete}
                 style={commentText}
               />
-            )}
+            </Activity>
 
             <div className="flex items-center justify-between gap-2 pt-2">
               {/* flex-wrap: on the narrowest card a due date, Note and "Add

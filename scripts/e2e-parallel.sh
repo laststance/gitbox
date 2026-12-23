@@ -10,6 +10,9 @@
 # (REAL_AUTH in e2e/helpers/db-query.ts) skip the shards and run once against
 # the main stack after them.
 #
+# The test runner runs on Bun (`bunx --bun`). The build, the servers and
+# `merge-reports` run on Node, as in production and CI.
+#
 # Usage:
 #   pnpm e2e:parallel              # Run 12 shards (default)
 #   pnpm e2e:parallel --shards 4   # Run 4 shards
@@ -83,6 +86,14 @@ cleanup() {
   bash scripts/e2e-setup-databases.sh cleanup "$SHARD_COUNT"
 }
 trap cleanup EXIT INT TERM
+
+# ─── Step 0: Verify Bun ───────────────────────────────────────
+# Before the reset below: the shards would fail one by one after it, and say
+# so in their logs only.
+if ! command -v bunx > /dev/null 2>&1; then
+  echo "❌ The E2E tests run on Bun, and bunx is not on PATH. See README.md, Prerequisites."
+  exit 1
+fi
 
 # ─── Step 1: Verify Supabase ──────────────────────────────────
 echo "🔍 Checking Supabase..."
@@ -217,7 +228,7 @@ for i in $(seq 1 "$SHARD_COUNT"); do
   NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
   SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
   GITBOX_MCP_TOKEN="${E2E_MCP_TOKEN}" \
-    pnpm exec playwright test \
+    bunx --bun playwright test \
       --shard="${i}/${SHARD_COUNT}" \
       --grep-invert "$REAL_AUTH_TAG" \
       ${PW_COMMON_ARGS[@]+"${PW_COMMON_ARGS[@]}"} \
@@ -258,7 +269,7 @@ if [ -z "$GREP_PATTERN" ]; then
     NEXT_PUBLIC_SUPABASE_URL="${LOCAL_SUPABASE_URL}" \
     NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
     SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
-    pnpm exec playwright test \
+    bunx --bun playwright test \
       --grep "$REAL_AUTH_TAG" \
       --no-deps \
       ${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"} \

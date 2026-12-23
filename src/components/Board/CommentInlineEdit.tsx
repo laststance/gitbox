@@ -91,6 +91,22 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
   }) => {
     const [editValue, setEditValue] = useState(initialValue)
     const [isSaving, setIsSaving] = useState(false)
+    // The comment as this editor last saw it, and as it was before its last
+    // save, which comes back when that save is refused
+    const [knownValue, setKnownValue] = useState(initialValue)
+    const [replacedValue, setReplacedValue] = useState<string | null>(null)
+    if (initialValue !== knownValue) {
+      setKnownValue(initialValue)
+      // The editor stays on the page while it is closed or hidden. Without
+      // unsaved text it follows the comment: leaving it would otherwise save
+      // the old text over one that another tab wrote. After a refused save
+      // the typed text stays.
+      if (editValue === knownValue && initialValue !== replacedValue) {
+        setEditValue(initialValue)
+      }
+      // Any text but its own save ends the wait for a refusal
+      if (initialValue !== editValue) setReplacedValue(null)
+    }
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     // Ties the counter to the field, so a screen reader reads it with the field
     const counterId = useId()
@@ -126,6 +142,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
         }
 
         setIsSaving(true)
+        setReplacedValue(initialValue)
         try {
           await onSave(editValue, { closeOnSave })
           // Show toast only on explicit save (Enter/button), not on blur auto-save

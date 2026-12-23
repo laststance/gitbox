@@ -587,6 +587,61 @@ export const ChangedPlanKeepsTheFocusInTheDialog: Story = {
 }
 
 /**
+ * A done plan is one line on the card. Its menu opens the plan with its text
+ * and the state v1 done, and Cancel hands the focus to the card.
+ */
+export const EditingADonePlanFromTheMenu: Story = {
+  ...onABoard(DONE),
+  play: async ({ canvas }) => {
+    // Arrange: the card has no pencil
+    await canvas.findByTestId('v1-block')
+    await expect(
+      canvas.queryByRole('button', { name: 'Edit v1 Plan' }),
+    ).not.toBeInTheDocument()
+
+    // Act
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: 'Open menu for laststance/md2pdf-cli',
+      }),
+    )
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Edit v1 Plan' }),
+    )
+
+    // Assert: the plan can be read, and the focus is in the dialog
+    const dialog = await screen.findByRole('dialog', { name: 'Edit v1 Plan' })
+    await expect(dialog).toHaveAccessibleDescription(
+      'The v1 plan of laststance/md2pdf-cli. An agent works on it only while it is approved.',
+    )
+    const definition = within(dialog).getByRole('textbox', {
+      name: 'v1 definition',
+    })
+    await expect(definition).toHaveValue(
+      'Turns one .md file into a PDF with one command.',
+    )
+    await waitFor(async () => expect(definition).toHaveFocus())
+    // The menu hands the focus to its button when its closing animation ends.
+    // On a slow machine that came after Cancel
+    await waitFor(async () =>
+      expect(document.querySelector('[role="menu"]')).not.toBeInTheDocument(),
+    )
+    await expect(
+      within(dialog).getByRole('radio', { name: 'v1 done' }),
+    ).toBeChecked()
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    )
+    await waitFor(async () =>
+      expect(document.activeElement?.getAttribute('data-repo-card-id')).toBe(
+        'card-1',
+      ),
+    )
+  },
+}
+
+/**
  * Cancel closes the dialog and the card has the focus, also for a mouse:
  * the button that opened the dialog is inside the card.
  */

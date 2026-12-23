@@ -20,7 +20,13 @@ import {
   writeDrawnV1PlanCore,
   writeV1DraftCore,
 } from '@/lib/actions/v1-plan-core'
-import type { V1Draft, V1Plan, V1PlanAction } from '@/lib/models/domain'
+import type {
+  V1Draft,
+  V1Plan,
+  V1PlanAction,
+  V1PlanEdit,
+  V1StateChoice,
+} from '@/lib/models/domain'
 
 import {
   createV1PlanDatabase,
@@ -963,10 +969,11 @@ describe('a press on the card', () => {
 })
 
 /** What the owner typed: one step of the stored plan, and one new one. */
-const TYPED: V1Draft = {
+const TYPED: V1PlanEdit = {
   definition: 'A user can sort and share a board.',
   steps: ['README.md shows the install command', 'docs/sharing.md exists'],
   proofUrl: null,
+  state: 'draft',
 }
 
 /** The text of the stored plan, typed again without a change. */
@@ -1037,6 +1044,7 @@ describe('the owner writing a plan', () => {
       definition: '  A user can sign in.\n',
       steps: [' README.md exists '],
       proofUrl: ' https://github.com/laststance/gitbox/actions/runs/2 ',
+      state: 'draft',
     })
 
     // Assert
@@ -1068,34 +1076,357 @@ describe('the owner writing a plan', () => {
     })
   })
 
-  test.each([
-    { state: 'approved', memory: APPROVED },
-    { state: 'ready', memory: READY },
-    { state: 'done', memory: DONE },
+  // One row per state the owner chooses, from each state a plan can be in.
+  // The text is the stored one, typed again.
+  test.each<{
+    from: string
+    memory: StoredMemory
+    state: V1StateChoice
+    approvedAt: string | null
+    doneAt: string | null
+    releaseUrl: string | null
+    done: boolean[]
+  }>([
+    {
+      from: 'a draft',
+      memory: DRAFT,
+      state: 'approved',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: null,
+      releaseUrl: null,
+      done: [false, false],
+    },
+    {
+      from: 'a draft',
+      memory: DRAFT,
+      state: 'done',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: '2026-12-28T12:00:00.000Z',
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'an approved plan',
+      memory: APPROVED,
+      state: 'draft',
+      approvedAt: null,
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, false],
+    },
+    {
+      from: 'an approved plan',
+      memory: APPROVED,
+      state: 'done',
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: '2026-12-28T12:00:00.000Z',
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'a ready plan',
+      memory: READY,
+      state: 'draft',
+      approvedAt: null,
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'a ready plan',
+      memory: READY,
+      state: 'done',
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: '2026-12-28T12:00:00.000Z',
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'a done plan',
+      memory: DONE,
+      state: 'draft',
+      approvedAt: null,
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'a done plan',
+      memory: DONE,
+      state: 'approved',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, true],
+    },
   ])(
-    'turns a plan that is $state back into a draft when its text changes',
-    async ({ memory }) => {
+    'saves $from with its text unchanged as $state',
+    async ({ memory, state, approvedAt, doneAt, releaseUrl, done }) => {
       // Arrange
       const { supabase, database } = createV1PlanDatabase({ memory })
 
       // Act
+      const plan = await writeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        drawnFrom(memory),
+        { ...RETYPED, state },
+      )
+
+      // Assert
+      expect(plan).toEqual({
+        ...RETYPED,
+        steps: [
+          { text: 'README.md shows the install command', done: done[0] },
+          { text: 'pnpm test passes', done: done[1] },
+        ],
+        releaseUrl,
+        approvedAt,
+        doneAt,
+      })
+      expect(database.writes).toBe(1)
+      expect(database.memory?.note).toBe('the note that must survive')
+    },
+  )
+
+  // The same rows with a changed text: one step is kept, one is new
+  test.each<{
+    from: string
+    memory: StoredMemory
+    state: V1StateChoice
+    approvedAt: string | null
+    doneAt: string | null
+    releaseUrl: string | null
+    done: boolean[]
+  }>([
+    {
+      from: 'a draft',
+      memory: DRAFT,
+      state: 'draft',
+      approvedAt: null,
+      doneAt: null,
+      releaseUrl: null,
+      done: [false, false],
+    },
+    {
+      from: 'a draft',
+      memory: DRAFT,
+      state: 'approved',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: null,
+      releaseUrl: null,
+      done: [false, false],
+    },
+    {
+      from: 'a draft',
+      memory: DRAFT,
+      state: 'done',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: '2026-12-28T12:00:00.000Z',
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'an approved plan',
+      memory: APPROVED,
+      state: 'draft',
+      approvedAt: null,
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, false],
+    },
+    {
+      from: 'an approved plan',
+      memory: APPROVED,
+      state: 'approved',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, false],
+    },
+    {
+      from: 'an approved plan',
+      memory: APPROVED,
+      state: 'done',
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: '2026-12-28T12:00:00.000Z',
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'a ready plan',
+      memory: READY,
+      state: 'draft',
+      approvedAt: null,
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, false],
+    },
+    {
+      from: 'a ready plan',
+      memory: READY,
+      state: 'approved',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, false],
+    },
+    {
+      from: 'a ready plan',
+      memory: READY,
+      state: 'done',
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: '2026-12-28T12:00:00.000Z',
+      releaseUrl: null,
+      done: [true, true],
+    },
+    {
+      from: 'a done plan',
+      memory: DONE,
+      state: 'draft',
+      approvedAt: null,
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, false],
+    },
+    {
+      from: 'a done plan',
+      memory: DONE,
+      state: 'approved',
+      approvedAt: '2026-12-28T12:00:00.000Z',
+      doneAt: null,
+      releaseUrl: null,
+      done: [true, false],
+    },
+    {
+      // Its dates and its release stay: only the text is corrected
+      from: 'a done plan',
+      memory: DONE,
+      state: 'done',
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: '2026-12-28T09:00:00+00:00',
+      releaseUrl:
+        'https://github.com/laststance/gitbox/releases/tag/2026.12.28',
+      done: [true, true],
+    },
+  ])(
+    'saves $from with a changed text as $state',
+    async ({ memory, state, approvedAt, doneAt, releaseUrl, done }) => {
+      // Arrange
+      const { supabase, database } = createV1PlanDatabase({ memory })
+
+      // Act
+      const plan = await writeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        drawnFrom(memory),
+        { ...TYPED, state },
+      )
+
+      // Assert
+      expect(plan).toEqual({
+        definition: 'A user can sort and share a board.',
+        steps: [
+          { text: 'README.md shows the install command', done: done[0] },
+          { text: 'docs/sharing.md exists', done: done[1] },
+        ],
+        proofUrl: null,
+        releaseUrl,
+        approvedAt,
+        doneAt,
+      })
+      expect(database.memory?.note).toBe('the note that must survive')
+    },
+  )
+
+  test.each<{ state: V1StateChoice; approvedAt: string | null; done: boolean }>(
+    [
+      { state: 'draft', approvedAt: null, done: false },
+      {
+        state: 'approved',
+        approvedAt: '2026-12-28T12:00:00.000Z',
+        done: false,
+      },
+      { state: 'done', approvedAt: '2026-12-28T12:00:00.000Z', done: true },
+    ],
+  )(
+    'writes a first plan straight into the state $state',
+    async ({ state, approvedAt, done }) => {
+      // Arrange
+      const { supabase } = createV1PlanDatabase({ memory: null })
+
+      // Act
+      const plan = await writeDrawnV1PlanCore(
+        supabase,
+        'user-1',
+        'card-1',
+        null,
+        { ...TYPED, state },
+      )
+
+      // Assert
+      expect(plan?.approvedAt).toBe(approvedAt)
+      expect(plan?.doneAt).toBe(state === 'done' ? approvedAt : null)
+      expect(plan?.steps.map((step) => step.done)).toEqual([done, done])
+    },
+  )
+
+  test.each([
+    { plan: 'an approved plan', memory: APPROVED },
+    { plan: 'a done plan', memory: DONE },
+  ])(
+    'refuses an agent that read the approval from before $plan was approved again',
+    async ({ memory }) => {
+      // Arrange: the owner saves the plan as approved with another text
+      const { supabase, database } = createV1PlanDatabase({ memory })
       await writeDrawnV1PlanCore(
         supabase,
         'user-1',
         'card-1',
         drawnFrom(memory),
-        TYPED,
+        { ...TYPED, state: 'approved' },
       )
 
-      // Assert
-      expect(database.memory).toMatchObject({
-        v1_definition: 'A user can sort and share a board.',
-        v1_approved_at: null,
-        v1_done_at: null,
-        v1_release_url: null,
+      // Act: the agent still names the approval it read
+      const change = await checkV1StepCore(supabase, 'user-1', 'card-1', {
+        approvedAt: '2026-12-26T09:00:00+00:00',
+        step: 'docs/sharing.md exists',
+        done: true,
       })
+
+      // Assert
+      expect(change).toMatchObject({
+        outcome: 'refused',
+        refusal: 'V1_PLAN_CHANGED',
+      })
+      expect(database.memory?.v1_steps[1]?.done).toBe(false)
     },
   )
+
+  test('a late repeat of mark_v1_done cannot close a plan the owner reopened', async () => {
+    // Arrange: the owner reopens a done plan without touching its text
+    const { supabase, database } = createV1PlanDatabase({ memory: DONE })
+    await writeDrawnV1PlanCore(supabase, 'user-1', 'card-1', drawnFrom(DONE), {
+      ...RETYPED,
+      state: 'approved',
+    })
+
+    // Act: the call that closed it arrives once more
+    const change = await markV1DoneCore(supabase, 'user-1', 'card-1', {
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      releaseUrl:
+        'https://github.com/laststance/gitbox/releases/tag/2026.12.28',
+    })
+
+    // Assert
+    expect(change).toMatchObject({
+      outcome: 'refused',
+      refusal: 'V1_PLAN_CHANGED',
+    })
+    expect(database.memory?.v1_done_at).toBeNull()
+  })
 
   test('keeps a step that was done when its text stays, and opens a new one', async () => {
     // Arrange: the first step of the approved plan is done, the second is not
@@ -1123,12 +1454,14 @@ describe('the owner writing a plan', () => {
     ])
   })
 
-  test.each([
-    { state: 'approved', memory: APPROVED },
-    { state: 'done', memory: DONE },
+  test.each<{ from: string; memory: StoredMemory; state: V1StateChoice }>([
+    { from: 'a draft', memory: DRAFT, state: 'draft' },
+    { from: 'an approved plan', memory: APPROVED, state: 'approved' },
+    { from: 'a ready plan', memory: READY, state: 'approved' },
+    { from: 'a done plan', memory: DONE, state: 'done' },
   ])(
-    'writes nothing for the same text, so a plan that is $state stays as it is',
-    async ({ memory }) => {
+    'writes nothing when $from is saved as $state with its text unchanged',
+    async ({ memory, state }) => {
       // Arrange
       const { supabase, database } = createV1PlanDatabase({ memory })
 
@@ -1138,7 +1471,7 @@ describe('the owner writing a plan', () => {
         'user-1',
         'card-1',
         drawnFrom(memory),
-        RETYPED,
+        { ...RETYPED, state },
       )
 
       // Assert
@@ -1161,11 +1494,12 @@ describe('the owner writing a plan', () => {
       {
         ...RETYPED,
         steps: ['pnpm test passes', 'README.md shows the install command'],
+        state: 'approved',
       },
     )
 
-    // Assert
-    expect(database.memory?.v1_approved_at).toBeNull()
+    // Assert: a new approval of the new order
+    expect(database.memory?.v1_approved_at).toBe('2026-12-28T12:00:00.000Z')
   })
 
   test.each([
@@ -1231,7 +1565,7 @@ describe('the owner writing a plan', () => {
   })
 
   // The dialog sends none of these. A signed-in browser can.
-  test.each<{ call: string; drawn: V1Plan | null; draft: V1Draft }>([
+  test.each<{ call: string; drawn: V1Plan | null; draft: V1PlanEdit }>([
     {
       call: 'a plan without steps and without a proof link',
       drawn: null,
@@ -1251,6 +1585,17 @@ describe('the owner writing a plan', () => {
       call: 'a proof link that is not https',
       drawn: null,
       draft: { ...TYPED, proofUrl: 'javascript:alert(1)' },
+    },
+    {
+      call: 'a state that is none of the three',
+      drawn: null,
+      // Cast on purpose: a browser can send any string
+      draft: { ...TYPED, state: 'ready' as V1StateChoice },
+    },
+    {
+      call: 'a plan marked done without steps and without a proof link',
+      drawn: null,
+      draft: { ...TYPED, steps: [], state: 'done' },
     },
     {
       call: 'a drawn plan that is no plan',

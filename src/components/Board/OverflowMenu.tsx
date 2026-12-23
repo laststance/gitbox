@@ -7,6 +7,9 @@ import {
   Database,
   ArrowRightLeft,
   ListX,
+  MessageSquare,
+  MessageSquareOff,
+  Pencil,
   RefreshCw,
   Trash2,
 } from 'lucide-react'
@@ -46,12 +49,21 @@ interface OverflowMenuProps {
   onMoveToAnotherBoard?: (id: RepoCardId) => void
   /** Read this card's repository from GitHub and rewrite its snapshot. */
   onRefresh?: (id: RepoCardId) => void
+  /**
+   * Whether the card shows its comment section now: the item then says Hide
+   * Comment, and Show Comment otherwise
+   */
+  isCommentShown?: boolean
+  /** Callback when "Hide Comment" or "Show Comment" is chosen */
+  onToggleComment?: (id: RepoCardId) => void
   /** Callback when repository is removed from board */
   onRemove?: (id: RepoCardId) => void
-  /** V1 plan of the repository: only with one there is something to clear */
+  /** V1 plan of the repository: only with one there are v1 plan items */
   v1Plan?: V1Plan | null
-  /** A change of the v1 plan is on its way: Clear v1 Plan waits */
+  /** A change of the v1 plan is on its way: its items wait */
   isV1PlanPending?: boolean
+  /** Callback when "Edit v1 Plan" is chosen */
+  onEditV1Plan?: (id: RepoCardId) => void
   /**
    * Callback when the v1 plan is cleared. After the confirmation it gets the
    * plan the question was about as `shownPlan`
@@ -71,8 +83,10 @@ interface OverflowMenuProps {
  * - Open Supabase dashboard
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
  * - Move to Another Board - Keeps the note, links and comment
- * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
+ * - Hide Comment / Show Comment - For this repository only. Keeps the text
+ * - Edit v1 Plan - Only with a plan, in any state: a done plan has no other way to its text
  * - Clear v1 Plan - Only with a plan. Asks first: nothing brings it back
+ * - Remove from Board - Deletes the card; the note, links and comment stay with the repository
  *
  * Note: "Edit Project Info" was consolidated into NoteModal (Issue #37)
  */
@@ -85,9 +99,12 @@ export const OverflowMenu = memo(function OverflowMenu({
   supabaseUrl,
   onMoveToAnotherBoard,
   onRefresh,
+  isCommentShown = true,
+  onToggleComment,
   onRemove,
   v1Plan,
   isV1PlanPending = false,
+  onEditV1Plan,
   onV1PlanAction,
   open,
   onOpenChange,
@@ -228,9 +245,10 @@ export const OverflowMenu = memo(function OverflowMenu({
 
           {/* Separator before actions */}
           {(githubUrl || productionUrl || trackingUrl || supabaseUrl) &&
-            (onRefresh || onMoveToAnotherBoard || onRemove) && (
-              <DropdownMenuSeparator />
-            )}
+            (onRefresh ||
+              onMoveToAnotherBoard ||
+              onToggleComment ||
+              onRemove) && <DropdownMenuSeparator />}
 
           {onRefresh && (
             <DropdownMenuItem
@@ -253,7 +271,53 @@ export const OverflowMenu = memo(function OverflowMenu({
             </DropdownMenuItem>
           )}
 
-          {/* Remove from Board - Destructive action */}
+          {/* The comment of this card only. Hiding keeps its text */}
+          {onToggleComment && (
+            <DropdownMenuItem
+              onClick={() => onToggleComment(cardId)}
+              data-testid={`toggle-comment-${cardId}`}
+            >
+              {isCommentShown ? (
+                <MessageSquareOff className="mr-2 h-4 w-4" />
+              ) : (
+                <MessageSquare className="mr-2 h-4 w-4" />
+              )}
+              {isCommentShown ? 'Hide Comment' : 'Show Comment'}
+            </DropdownMenuItem>
+          )}
+
+          {/* The v1 plan: edit it, whatever its state, or clear it */}
+          {v1Plan && (onEditV1Plan || onV1PlanAction) && (
+            <>
+              <DropdownMenuSeparator />
+              {onEditV1Plan && (
+                <DropdownMenuItem
+                  onClick={() => onEditV1Plan(cardId)}
+                  disabled={isV1PlanPending}
+                  data-testid={`edit-v1-plan-${cardId}`}
+                >
+                  <Pencil className="mr-2 h-4 w-4" />
+                  Edit v1 Plan
+                </DropdownMenuItem>
+              )}
+              {onV1PlanAction && (
+                <DropdownMenuItem
+                  onClick={() => {
+                    // A draft too: the owner may have written it by hand
+                    setPlanToClear(v1Plan)
+                    setIsAskingToClear(true)
+                  }}
+                  disabled={isV1PlanPending}
+                  data-testid={`clear-v1-plan-${cardId}`}
+                >
+                  <ListX className="mr-2 h-4 w-4" />
+                  Clear v1 Plan
+                </DropdownMenuItem>
+              )}
+            </>
+          )}
+
+          {/* Remove from Board - Destructive, so last and on its own */}
           {onRemove && (
             <>
               <DropdownMenuSeparator />
@@ -264,25 +328,6 @@ export const OverflowMenu = memo(function OverflowMenu({
               >
                 <Trash2 className="mr-2 h-4 w-4" />
                 Remove from Board
-              </DropdownMenuItem>
-            </>
-          )}
-
-          {/* Clear v1 Plan */}
-          {v1Plan && onV1PlanAction && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => {
-                  // A draft too: the owner may have written it by hand
-                  setPlanToClear(v1Plan)
-                  setIsAskingToClear(true)
-                }}
-                disabled={isV1PlanPending}
-                data-testid={`clear-v1-plan-${cardId}`}
-              >
-                <ListX className="mr-2 h-4 w-4" />
-                Clear v1 Plan
               </DropdownMenuItem>
             </>
           )}

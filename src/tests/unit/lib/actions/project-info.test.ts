@@ -21,6 +21,7 @@ import {
   markV1Done,
   updateComment,
   updateCommentColor,
+  updateCommentVisibility,
   upsertProjectInfo,
   writeV1Plan,
 } from '@/lib/actions/project-info'
@@ -29,6 +30,7 @@ import {
   getProjectInfoCore,
   updateCommentColorCore,
   updateCommentCore,
+  updateCommentVisibilityCore,
   upsertProjectInfoCore,
 } from '@/lib/actions/project-info-core'
 import { ActionUserError } from '@/lib/actions/types'
@@ -37,7 +39,7 @@ import {
   writeDrawnV1PlanCore,
 } from '@/lib/actions/v1-plan-core'
 import { getCachedClaims } from '@/lib/auth/get-cached-claims'
-import type { V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 
 vi.mock('@sentry/nextjs', () => ({
@@ -60,6 +62,7 @@ vi.mock('@/lib/actions/project-info-core', () => ({
   upsertProjectInfoCore: vi.fn(),
   updateCommentCore: vi.fn(),
   updateCommentColorCore: vi.fn(),
+  updateCommentVisibilityCore: vi.fn(),
   deleteCommentCore: vi.fn(),
 }))
 
@@ -146,12 +149,18 @@ describe('project info actions', () => {
       core: deleteCommentCore,
     },
     {
+      write: 'hiding a comment',
+      run: async () => updateCommentVisibility('card-1', false),
+      core: updateCommentVisibilityCore,
+    },
+    {
       write: 'writing a v1 plan',
       run: async () =>
         writeV1Plan('card-1', null, {
           definition: 'A user can sign in.',
           steps: ['README.md exists'],
           proofUrl: null,
+          state: 'draft',
         }),
       core: writeDrawnV1PlanCore,
     },
@@ -299,10 +308,11 @@ describe('project info actions', () => {
   test('writes the typed plan for the signed-in user and answers the stored plan', async () => {
     // Arrange
     vi.mocked(writeDrawnV1PlanCore).mockResolvedValueOnce(DRAFT)
-    const typed = {
+    const typed: V1PlanEdit = {
       definition: 'A user can sign in.',
       steps: ['README.md exists'],
       proofUrl: null,
+      state: 'approved',
     }
 
     // Act

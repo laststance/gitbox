@@ -156,7 +156,11 @@ export const WithRepoCards: Story = {
         },
       ],
       comments: {
-        'card-1': { comment: 'Initial setup', color: 'neutral' },
+        'card-1': {
+          comment: 'Initial setup',
+          color: 'neutral',
+          showComment: null,
+        },
       },
       v1Plans: {
         'card-1': {

@@ -57,6 +57,11 @@ interface StatusColumnProps {
   onCommentColorChange?: (cardId: RepoCardId, color: CommentColor) => void
   /** Callback when comment is deleted */
   onCommentDelete?: (cardId: RepoCardId) => void
+  /** Callback when the comment of a card is hidden or shown */
+  onCommentVisibilityChange?: (
+    cardId: RepoCardId,
+    showComment: boolean | null,
+  ) => void
   /** Map of cardId → v1 plan of its repository, `null` without one */
   v1Plans?: Record<string, V1Plan | null>
   /** Cards whose v1 plan has a change on its way */
@@ -106,6 +111,7 @@ export const StatusColumn = memo<StatusColumnProps>(
     onCommentChange,
     onCommentColorChange,
     onCommentDelete,
+    onCommentVisibilityChange,
     v1Plans,
     pendingV1PlanCardIds,
     onV1PlanAction,
@@ -216,6 +222,7 @@ export const StatusColumn = memo<StatusColumnProps>(
                   onCommentChange,
                   onCommentColorChange,
                   onCommentDelete,
+                  onCommentVisibilityChange,
                   v1Plan: v1Plans?.[card.id],
                   isV1PlanPending: pendingV1PlanCardIds?.has(card.id),
                   onV1PlanAction,

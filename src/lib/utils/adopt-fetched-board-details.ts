@@ -181,6 +181,8 @@ export function adoptFetchedBoardDetails(
  * @param baseline - The last values taken from the server.
  * @param fetched - Values of the fetch just applied.
  * @param isSame - Whether two values show the same.
+ * @param mergeFetched - What is shown for a fetched value that differs from
+ *   the baseline; the fetched value when left out.
  * @returns The same objects when nothing moved, so the hook skips the update.
  * @example
  * adoptFetchedCardValues({ a: edited }, { a: old }, { a: old }, isSameComment)
@@ -191,6 +193,7 @@ export function adoptFetchedCardValues<Value>(
   baseline: Record<string, Value>,
   fetched: Record<string, Value>,
   isSame: (left: Value, right: Value) => boolean,
+  mergeFetched?: (onScreen: Value, lastCopy: Value, fetched: Value) => Value,
 ): {
   screen: Record<string, Value>
   baseline: Record<string, Value>
@@ -204,9 +207,13 @@ export function adoptFetchedCardValues<Value>(
     if (base !== undefined && isSame(base, fetchedValue)) continue
 
     const current = nextScreen[cardId]
-    if (current === undefined || !isSame(current, fetchedValue)) {
+    const shown =
+      mergeFetched && current !== undefined && base !== undefined
+        ? mergeFetched(current, base, fetchedValue)
+        : fetchedValue
+    if (current === undefined || !isSame(current, shown)) {
       if (nextScreen === screen) nextScreen = { ...screen }
-      nextScreen[cardId] = fetchedValue
+      nextScreen[cardId] = shown
     }
     if (nextBaseline === baseline) nextBaseline = { ...baseline }
     nextBaseline[cardId] = fetchedValue

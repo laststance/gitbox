@@ -3,7 +3,7 @@
  *
  * The v1 plans of the repositories on a board, and what the owner changes
  * about them: Approve, a tick, Mark v1 Done and Clear v1 Plan on a card, and
- * the text written in the v1 plan dialog.
+ * the text and the state saved in the v1 plan dialog.
  *
  * The state lives with the board and not with the card, as the comments do: a
  * card that is dragged to another column is mounted anew, and would show the
@@ -28,7 +28,7 @@ import {
   writeV1Plan,
 } from '@/lib/actions/project-info'
 import type { ActionResult } from '@/lib/actions/types'
-import type { V1Draft, V1Plan, V1PlanAction } from '@/lib/models/domain'
+import type { V1Plan, V1PlanAction, V1PlanEdit } from '@/lib/models/domain'
 import {
   boardRefreshRequested,
   trackBoardWrite,
@@ -90,11 +90,11 @@ interface UseV1PlanStateReturn {
     shownPlan?: V1Plan,
   ) => Promise<void>
   /**
-   * Sends the text of the v1 plan dialog, with the plan the card shows.
-   * Resolves `true` when the server answered in time that the plan is stored;
-   * `false` otherwise, after a toast that says why.
+   * Sends the text and the state of the v1 plan dialog, with the plan the
+   * card shows. Resolves `true` when the server answered in time that the
+   * plan is stored; `false` otherwise, after a toast that says why.
    */
-  saveV1Draft: (cardId: string, draft: V1Draft) => Promise<boolean>
+  saveV1PlanEdit: (cardId: string, edit: V1PlanEdit) => Promise<boolean>
 }
 
 /**
@@ -122,11 +122,11 @@ interface UseV1PlanStateReturn {
  * @returns The plans, the cards that wait, the handler of a press and the
  *   save of the dialog.
  * @example
- * const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1Draft } =
+ * const { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1PlanEdit } =
  *   useV1PlanState({ initialV1Plans, fetchedV1Plans })
  * await handleV1PlanAction('card-1', { type: 'approve' })
  * await handleV1PlanAction('card-1', { type: 'clear' }, planTheQuestionShowed)
- * await saveV1Draft('card-2', { definition: 'A user can sign in.', steps: [], proofUrl }) // => true
+ * await saveV1PlanEdit('card-2', { definition: 'A user can sign in.', steps: [], proofUrl, state: 'approved' }) // => true
  */
 export function useV1PlanState(
   params: UseV1PlanStateParams,
@@ -251,19 +251,19 @@ export function useV1PlanState(
     [v1Plans, sendV1PlanRequest],
   )
 
-  const saveV1Draft = useCallback(
-    async (cardId: string, draft: V1Draft): Promise<boolean> =>
+  const saveV1PlanEdit = useCallback(
+    async (cardId: string, edit: V1PlanEdit): Promise<boolean> =>
       sendV1PlanRequest({
         cardId,
         name: 'write',
         failureTitle: 'Failed to save the v1 plan',
-        send: async () => writeV1Plan(cardId, v1Plans[cardId] ?? null, draft),
+        send: async () => writeV1Plan(cardId, v1Plans[cardId] ?? null, edit),
         focusTargetWhenChanged: 'pressed control',
       }),
     [v1Plans, sendV1PlanRequest],
   )
 
-  return { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1Draft }
+  return { v1Plans, pendingV1PlanCardIds, handleV1PlanAction, saveV1PlanEdit }
 }
 
 /**

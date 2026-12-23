@@ -1,15 +1,15 @@
 /**
  * V1 Plan Dialog
  *
- * The owner writes or edits the v1 plan of a repository: its v1 definition,
- * its steps and the proof link. A card opens it with "Add v1 Plan" or
- * "Edit v1 Plan". What it saves is a draft, which the owner approves on the
- * card.
+ * The owner reads, writes or edits the v1 plan of a repository: its v1
+ * definition, its steps, the proof link and its state (Draft, Approved or v1
+ * done). A card opens it with "Add v1 Plan" or "Edit v1 Plan". One Save stores
+ * the text and the state.
  *
- * Text the owner typed is not lost by accident: while an input differs from
- * what the dialog opened with, Escape and a press outside leave it open.
- * Escape also ends the conversion of an input method, and a second press of it
- * would close the dialog. Cancel and Close always close it.
+ * What the owner typed is not lost by accident: while an input or the state
+ * differs from what the dialog opened with, Escape and a press outside leave
+ * it open. Escape also ends the conversion of an input method, and a second
+ * press of it would close the dialog. Cancel and Close always close it.
  */
 
 'use client'
@@ -28,15 +28,20 @@ import {
 import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { useCardDialogFocusReturn } from '@/hooks/board/useCardDialogFocusReturn'
 import { useV1PlanForm } from '@/hooks/board/useV1PlanForm'
 import { NEAR_LIMIT_COUNTER_TEXT_CLASS } from '@/lib/constants/character-counter'
-import type { V1Draft, V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanEdit, V1StateChoice } from '@/lib/models/domain'
 import type { RepoCardId } from '@/lib/types/brands'
 import { cn } from '@/lib/utils'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
-import { V1_DEFINITION_MAX_LENGTH } from '@/lib/validations/project-info'
+import { toV1StateChoice } from '@/lib/utils/to-v1-state-choice'
+import {
+  V1_DEFINITION_MAX_LENGTH,
+  V1_STATE_CHOICES,
+} from '@/lib/validations/project-info'
 
 /** Ids of the inputs; their labels, hints and messages point to them. */
 const DEFINITION_ID = 'v1-plan-definition'
@@ -47,6 +52,33 @@ const STEPS_HINT_ID = 'v1-plan-steps-hint'
 const PROOF_ID = 'v1-plan-proof'
 const PROOF_HINT_ID = `${PROOF_ID}-hint`
 const PROOF_ERROR_ID = `${PROOF_ID}-error`
+const STATE_LABEL_ID = 'v1-plan-state-label'
+const STATE_HINT_ID = 'v1-plan-state-hint'
+
+/**
+ * For each state: the name of its radio button, what Save does with it, and
+ * how the news names a plan that is in it.
+ */
+const V1_STATE_COPY: Record<
+  V1StateChoice,
+  { label: string; hint: string; nameInNews: string }
+> = {
+  draft: {
+    label: 'Draft',
+    hint: 'You approve it before an agent works on it. An agent may rewrite it.',
+    nameInNews: 'a draft',
+  },
+  approved: {
+    label: 'Approved',
+    hint: 'Save approves the text above. An agent may work on its steps.',
+    nameInNews: 'approved',
+  },
+  done: {
+    label: 'v1 done',
+    hint: 'Every step counts as done.',
+    nameInNews: 'marked v1 done',
+  },
+}
 
 /** A counter turns to the warning color at this share of the limit. */
 const DEFINITION_NEAR_LIMIT = Math.floor(V1_DEFINITION_MAX_LENGTH * 0.9)
@@ -73,8 +105,8 @@ interface V1PlanDialogProps {
   plan: V1Plan | null
   /** A save is on its way: every control waits, and the dialog stays open */
   isPending: boolean
-  /** Saves a draft; resolves `true` once the server has stored it */
-  onSave: (draft: V1Draft) => Promise<boolean>
+  /** Saves the text and the state; resolves `true` once the server has stored them */
+  onSave: (edit: V1PlanEdit) => Promise<boolean>
   onClose: () => void
 }
 
@@ -93,7 +125,7 @@ interface V1PlanDialogProps {
  *     isCardOnBoard
  *     plan={v1Plans[cardId] ?? null}
  *     isPending={pendingV1PlanCardIds.has(cardId)}
- *     onSave={(draft) => saveV1Draft(cardId, draft)}
+ *     onSave={(edit) => saveV1PlanEdit(cardId, edit)}
  *     onClose={() => setCardId(null)}
  *   />
  * )}
@@ -112,21 +144,22 @@ export const V1PlanDialog = memo(function V1PlanDialog({
     openedPlan,
     fields,
     errors,
-    hasUnsavedText,
+    hasUnsavedChanges,
     hasPlanChanged,
     editDefinition,
     editStep,
     editProofUrl,
-    readDraft,
-    sendDraft,
+    chooseState,
+    readEdit,
+    sendEdit,
   } = useV1PlanForm(plan)
   const { rememberCardMayLeave, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
   const formRef = useRef<HTMLFormElement>(null)
 
   /** Stops Escape and a press outside while closing would lose something. */
-  const keepOpenOverText = (event: Event): void => {
-    if (isPending || hasUnsavedText) event.preventDefault()
+  const keepOpenOverChanges = (event: Event): void => {
+    if (isPending || hasUnsavedChanges) event.preventDefault()
   }
 
   const handleSubmit = async (
@@ -134,8 +167,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
   ): Promise<void> => {
     event.preventDefault()
 
-    const draft = readDraft()
-    if (!draft) {
+    const edit = readEdit()
+    if (!edit) {
       // The first wrong input in the order of the form
       formRef.current
         ?.querySelector<HTMLElement>('[aria-invalid="true"]')
@@ -146,12 +179,10 @@ export const V1PlanDialog = memo(function V1PlanDialog({
     // A refused save has the board fetched, which can take the card away
     rememberCardMayLeave()
     // A save that failed leaves the dialog open with the text in it
-    if (await sendDraft(draft, onSave)) onClose()
+    if (await sendEdit(edit, onSave)) onClose()
   }
 
   const definitionLength = fields.definition.length
-  // A card that left took its plan off the board: that plan is not cleared
-  const planToReplace = isCardOnBoard && hasPlanChanged ? plan : openedPlan
   // What happened to the card or its plan since the dialog opened
   const news = !isCardOnBoard
     ? [
@@ -174,8 +205,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
       <DialogContent
         className="sm:max-w-md"
         isCloseDisabled={isPending}
-        onEscapeKeyDown={keepOpenOverText}
-        onInteractOutside={keepOpenOverText}
+        onEscapeKeyDown={keepOpenOverChanges}
+        onInteractOutside={keepOpenOverChanges}
         onCloseAutoFocus={handleCloseAutoFocus}
       >
         <DialogHeader>
@@ -184,10 +215,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
           </DialogTitle>
           <DialogDescription>
             The v1 plan of{' '}
-            <span className="text-foreground font-medium">{repository}</span>{' '}
-            {planToReplace?.approvedAt
-              ? 'is approved. A change turns it back into a draft, and you approve it again.'
-              : 'is saved as a draft. An agent works on it only after you approve it.'}
+            <span className="text-foreground font-medium">{repository}</span>.
+            An agent works on it only while it is approved.
           </DialogDescription>
         </DialogHeader>
 
@@ -302,6 +331,41 @@ export const V1PlanDialog = memo(function V1PlanDialog({
             <FormError id={PROOF_ERROR_ID} message={errors.proofUrl} />
           </div>
 
+          {/* Last: it says what Save does with everything above */}
+          <div className="space-y-2">
+            <p id={STATE_LABEL_ID} className="text-sm leading-none font-medium">
+              State
+            </p>
+            <RadioGroup
+              aria-labelledby={STATE_LABEL_ID}
+              aria-describedby={STATE_HINT_ID}
+              value={fields.state}
+              onValueChange={chooseState}
+              disabled={isPending}
+              className="flex flex-wrap gap-x-5 gap-y-1"
+            >
+              {V1_STATE_CHOICES.map((choice) => (
+                // The label makes the whole row the target of a press, 44px
+                // high for a finger
+                <label
+                  key={choice}
+                  className="flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11"
+                >
+                  <RadioGroupItem value={choice} />
+                  {V1_STATE_COPY[choice].label}
+                </label>
+              ))}
+            </RadioGroup>
+            {/* Live: it changes while the focus is on a radio button */}
+            <p
+              id={STATE_HINT_ID}
+              aria-live="polite"
+              className="text-muted-foreground text-xs"
+            >
+              {V1_STATE_COPY[fields.state].hint}
+            </p>
+          </div>
+
           <DialogFooter>
             <Button
               type="button"
@@ -328,15 +392,16 @@ function toDescribedBy(...ids: (string | false | undefined)[]): string {
 
 /**
  * What is new about a plan that changed while the dialog was open, so the
- * owner knows what Save replaces. The dialog shows the text it opened with,
- * which says nothing of an agent's rewrite, an approval or a done date.
+ * owner knows what Save replaces. The dialog shows the text and the state it
+ * opened with, which say nothing of an agent's rewrite, an approval or a done
+ * date.
  *
  * @param openedPlan - The plan the dialog opened with, `null` without one.
  * @param plan - The plan the card has now, `null` when it was cleared.
  * @returns One sentence for each part that differs.
  * @example
  * describeNewPlan(draft, { ...draft, approvedAt: '2026-12-26T09:00:00+00:00' })
- * // => ['It is approved now. A change takes the approval back.']
+ * // => ['It is approved now. Save sets the state chosen below.']
  */
 function describeNewPlan(
   openedPlan: V1Plan | null,
@@ -355,12 +420,11 @@ function describeNewPlan(
   if (plan.proofUrl !== (openedPlan?.proofUrl ?? null)) {
     sentences.push('Its proof link is another one now.')
   }
-  if (plan.doneAt !== null && !openedPlan?.doneAt) {
+  const state = toV1StateChoice(plan)
+  if (state !== toV1StateChoice(openedPlan)) {
     sentences.push(
-      'It is marked v1 done now. A change takes its approval, its done date and its release link away.',
+      `It is ${V1_STATE_COPY[state].nameInNews} now. Save sets the state chosen below.`,
     )
-  } else if (plan.approvedAt !== null && !openedPlan?.approvedAt) {
-    sentences.push('It is approved now. A change takes the approval back.')
   }
   return sentences
 }

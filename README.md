@@ -50,7 +50,7 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - **Drag & Drop**: @dnd-kit
 - **Validation**: Zod 4
 - **Monitoring**: Sentry 11
-- **Testing**: Playwright 1.63 (E2E), Vitest 5 (Unit), Storybook 10
+- **Testing**: Playwright 1.66 on Bun (E2E), Vitest 5 (Unit), Storybook 10
 
 ## Getting Started
 
@@ -58,6 +58,7 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 
 - Node.js >=24.12.0
 - pnpm 11.1.2 (the `packageManager` field of `package.json`)
+- Bun 1.5.0, for the E2E tests only: the Playwright test runner runs on it
 - Docker Desktop, running (it hosts the local Supabase)
 - A GitHub account, to register the OAuth App that signs you in
 
@@ -176,7 +177,7 @@ supabase status
 - `pnpm lint` - ESLint (zero warnings)
 - `pnpm typecheck` - TypeScript type check
 - `pnpm test` - Unit tests (Vitest)
-- `pnpm e2e` - E2E tests (Playwright, sequential)
+- `pnpm e2e` - E2E tests (Playwright on Bun, sequential)
 - `pnpm e2e:parallel` - E2E tests (parallel shards, recommended)
 - `pnpm storybook` - Storybook dev server (port 6006)
 - `pnpm db:start` - Start local Supabase (Docker)

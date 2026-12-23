@@ -17,13 +17,22 @@ describe('mergeRestoredValues', () => {
   test('lets the server comment win and keeps a comment the server has not sent', () => {
     // Arrange
     const serverComments: Record<string, CommentData> = {
-      'card-1': { comment: 'from the server', color: 'blue' },
+      'card-1': {
+        comment: 'from the server',
+        color: 'blue',
+        showComment: null,
+      },
     }
     const restoredComments: Record<string, CommentData> = {
-      'card-1': { comment: 'from the add', color: 'primary' },
+      'card-1': {
+        comment: 'from the add',
+        color: 'primary',
+        showComment: null,
+      },
       'card-2': {
         comment: 'kept until the next load',
         color: 'green',
+        showComment: null,
       },
     }
 
@@ -32,8 +41,16 @@ describe('mergeRestoredValues', () => {
 
     // Assert
     expect(comments).toEqual({
-      'card-1': { comment: 'from the server', color: 'blue' },
-      'card-2': { comment: 'kept until the next load', color: 'green' },
+      'card-1': {
+        comment: 'from the server',
+        color: 'blue',
+        showComment: null,
+      },
+      'card-2': {
+        comment: 'kept until the next load',
+        color: 'green',
+        showComment: null,
+      },
     })
   })
 })

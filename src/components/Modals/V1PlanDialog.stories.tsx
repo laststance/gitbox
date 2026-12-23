@@ -1,12 +1,13 @@
 /**
  * V1PlanDialog Component Stories
  *
- * The dialog the owner writes or edits a v1 plan in, in each of its modes.
+ * The dialog the owner writes or edits a v1 plan in, in each of its modes and
+ * states.
  * What it does with the focus on a board is in `V1Block.stories.tsx`.
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test'
 
 import type { V1Plan } from '@/lib/models/domain'
 import { toRepoCardId } from '@/lib/types/brands'
@@ -55,29 +56,93 @@ export const AddMode: Story = {
   },
 }
 
-/** A draft: what is saved stays a draft. */
+/** A draft starts at Draft. */
 export const EditDraft: Story = {
   args: { plan: DRAFT },
   play: async () => {
     const dialog = await screen.findByRole('dialog', { name: 'Edit v1 Plan' })
     await expect(dialog).toHaveAccessibleDescription(
-      'The v1 plan of laststance/md2pdf-cli is saved as a draft. An agent works on it only after you approve it.',
+      'The v1 plan of laststance/md2pdf-cli. An agent works on it only while it is approved.',
     )
     await expect(screen.getByRole('textbox', { name: 'Step 2' })).toHaveValue(
       'pnpm test passes in CI',
     )
+    await expect(screen.getByRole('radio', { name: 'Draft' })).toBeChecked()
   },
 }
 
-/** An approved plan: a change takes the approval back. */
+/** An approved plan starts at Approved, and Save approves its text again. */
 export const EditApproved: Story = {
   args: { plan: { ...DRAFT, approvedAt: '2026-12-26T09:00:00+00:00' } },
   play: async () => {
-    await expect(
-      await screen.findByRole('dialog', { name: 'Edit v1 Plan' }),
-    ).toHaveAccessibleDescription(
-      'The v1 plan of laststance/md2pdf-cli is approved. A change turns it back into a draft, and you approve it again.',
+    await screen.findByRole('dialog', { name: 'Edit v1 Plan' })
+    await expect(screen.getByRole('radio', { name: 'Approved' })).toBeChecked()
+    await waitFor(async () =>
+      expect(
+        screen.getByText(
+          'Save approves the text above. An agent may work on its steps.',
+        ),
+      ).toBeVisible(),
     )
+  },
+}
+
+/** A done plan can be read and edited: it starts at v1 done. */
+export const EditDone: Story = {
+  args: {
+    plan: {
+      ...DRAFT,
+      steps: DRAFT.steps.map((step) => ({ ...step, done: true })),
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: '2026-12-28T09:00:00+00:00',
+    },
+  },
+  play: async () => {
+    await screen.findByRole('dialog', { name: 'Edit v1 Plan' })
+    await expect(screen.getByRole('radio', { name: 'v1 done' })).toBeChecked()
+    await expect(screen.getByRole('textbox', { name: 'Step 1' })).toHaveValue(
+      'README.md has install and usage sections',
+    )
+    await waitFor(async () =>
+      expect(screen.getByText('Every step counts as done.')).toBeVisible(),
+    )
+  },
+}
+
+/**
+ * The hint follows the chosen state, the arrow keys move the choice, and Save
+ * sends it.
+ */
+export const ChoosingAState: Story = {
+  args: { plan: DRAFT },
+  play: async ({ args }) => {
+    const dialog = await screen.findByRole('dialog', { name: 'Edit v1 Plan' })
+
+    // Act: a press on the label, then an arrow key held as a finger holds it
+    await userEvent.click(screen.getByText('v1 done'))
+    await expect(screen.getByRole('radio', { name: 'v1 done' })).toBeChecked()
+    await userEvent.keyboard('{ArrowLeft>}')
+    await waitFor(async () =>
+      expect(screen.getByRole('radio', { name: 'Approved' })).toBeChecked(),
+    )
+    await userEvent.keyboard('{/ArrowLeft}')
+
+    // Assert
+    await expect(
+      screen.getByRole('radiogroup', { name: 'State' }),
+    ).toHaveAccessibleDescription(
+      'Save approves the text above. An agent may work on its steps.',
+    )
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await expect(args.onSave).toHaveBeenCalledWith({
+      definition: 'Turns one .md file into a PDF with one command.',
+      steps: [
+        'README.md has install and usage sections',
+        'pnpm test passes in CI',
+      ],
+      proofUrl: null,
+      state: 'approved',
+    })
   },
 }
 

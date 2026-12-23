@@ -17,7 +17,7 @@
 
 'use server'
 
-import type { V1Draft, V1Plan } from '@/lib/models/domain'
+import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
 
 import { withAuthResult, withAuthResultRateLimit } from './auth-guard'
@@ -26,6 +26,7 @@ import {
   upsertProjectInfoCore,
   updateCommentCore,
   updateCommentColorCore,
+  updateCommentVisibilityCore,
   deleteCommentCore,
   type ProjectInfoData,
 } from './project-info-core'
@@ -127,6 +128,29 @@ export async function updateCommentColor(
 }
 
 /**
+ * Show or hide the comment of a single repo card. Called by the items Hide
+ * Comment and Show Comment of a card's menu.
+ *
+ * @param repoCardId - RepoCard ID
+ * @param showComment - `true` shows it, `false` hides it, `null` follows the
+ *   board's setting Inline Comment
+ * @returns
+ * - On success: `{ success: true, data: undefined }`
+ * - On error: `{ success: false, error: string }`
+ *
+ * @example
+ * const result = await updateCommentVisibility('card-1', false)
+ */
+export async function updateCommentVisibility(
+  repoCardId: string,
+  showComment: boolean | null,
+): Promise<ActionResult<void>> {
+  return withAuthResultRateLimit('projectInfo', async () => {
+    await updateCommentVisibilityCore(repoCardId, showComment)
+  })
+}
+
+/**
  * Delete comment for a single repo card
  *
  * Clears the comment text and resets color to default.
@@ -175,27 +199,27 @@ export async function approveV1Plan(
 }
 
 /**
- * Write the v1 plan of a repository as the owner typed it. Called by the
- * button Save of the v1 plan dialog, which a card opens with "Add v1 Plan" or
- * "Edit v1 Plan".
+ * Write the v1 plan of a repository as the owner typed it, in the state the
+ * owner chose. Called by the button Save of the v1 plan dialog, which a card
+ * opens with "Add v1 Plan" or "Edit v1 Plan".
  *
  * @param repoCardId - RepoCard ID
  * @param drawnPlan - The plan the card shows, `null` when it shows none
- * @param draft - The definition, the steps and the proof link
+ * @param edit - The definition, the steps, the proof link and the state
  * @returns As {@link approveV1Plan}
  *
  * @example
  * const result = await writeV1Plan('card-1', null, {
- *   definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null,
+ *   definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null, state: 'draft',
  * })
  */
 export async function writeV1Plan(
   repoCardId: string,
   drawnPlan: V1Plan | null,
-  draft: V1Draft,
+  edit: V1PlanEdit,
 ): Promise<ActionResult<V1Plan | null>> {
   return withAuthResultRateLimit('projectInfo', async (supabase, claims) =>
-    writeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, draft),
+    writeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, edit),
   )
 }
 

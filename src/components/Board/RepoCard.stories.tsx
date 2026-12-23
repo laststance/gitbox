@@ -120,6 +120,7 @@ export const WithComment: Story = {
     commentData: {
       comment: 'npmリリース完了、当分は機能追加予定なし',
       color: 'primary',
+      showComment: null,
     },
   },
 }
@@ -134,6 +135,7 @@ export const WithLongComment: Story = {
       comment:
         'プロトタイプ作ったけど微妙、差分表示エディタで苦戦中。リファクタリング予定あり。チームでレビュー待ち。',
       color: 'primary',
+      showComment: null,
     },
   },
 }
@@ -144,7 +146,7 @@ export const WithLongComment: Story = {
 export const WithEmptyComment: Story = {
   args: {
     card: mockCard,
-    commentData: { comment: '', color: 'primary' },
+    commentData: { comment: '', color: 'primary', showComment: null },
     showComment: true,
   },
 }
@@ -158,6 +160,7 @@ export const CommentHidden: Story = {
     commentData: {
       comment: 'This comment should not be visible',
       color: 'primary',
+      showComment: null,
     },
     showComment: false,
   },
@@ -169,7 +172,11 @@ export const CommentHidden: Story = {
 export const WithColoredComment: Story = {
   args: {
     card: mockCard,
-    commentData: { comment: '重要：来週リリース予定', color: 'blue' },
+    commentData: {
+      comment: '重要：来週リリース予定',
+      color: 'blue',
+      showComment: null,
+    },
     commentText: {
       fontSize: 'base',
       fontWeight: 'semibold',
@@ -184,7 +191,11 @@ export const WithColoredComment: Story = {
 export const WithCommentEdit: Story = {
   args: {
     card: mockCard,
-    commentData: { comment: 'Click me to edit this comment', color: 'primary' },
+    commentData: {
+      comment: 'Click me to edit this comment',
+      color: 'primary',
+      showComment: null,
+    },
     onCommentChange: (id, newComment) => {
       console.log(`Card ${id} comment changed to: ${newComment}`)
     },
@@ -265,7 +276,11 @@ export const ContextMenuOpens: Story = {
 export const CommentClickable: Story = {
   args: {
     card: mockCard,
-    commentData: { comment: 'Clickable comment', color: 'primary' },
+    commentData: {
+      comment: 'Clickable comment',
+      color: 'primary',
+      showComment: null,
+    },
     onCommentClick: fn(),
     showComment: true,
   },

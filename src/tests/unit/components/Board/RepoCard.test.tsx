@@ -268,11 +268,15 @@ describe('RepoCard', () => {
     test('should hide comment when showComment is false', () => {
       render(<RepoCard card={defaultCard} showComment={false} />)
 
-      expect(screen.queryByTestId('comment-display')).not.toBeInTheDocument()
+      expect(screen.getByTestId('comment-display')).not.toBeVisible()
     })
 
     test('should pass comment data to CommentDisplay', () => {
-      const commentData = { comment: 'Test comment', color: 'blue' as const }
+      const commentData = {
+        comment: 'Test comment',
+        color: 'blue' as const,
+        showComment: null,
+      }
       render(
         <RepoCard
           card={defaultCard}
@@ -464,7 +468,11 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Initial', color: 'neutral' }}
+          commentData={{
+            comment: 'Initial',
+            color: 'neutral',
+            showComment: null,
+          }}
           onCommentChange={mockOnCommentChange}
         />,
       )
@@ -485,7 +493,11 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Initial', color: 'neutral' }}
+          commentData={{
+            comment: 'Initial',
+            color: 'neutral',
+            showComment: null,
+          }}
           onCommentChange={mockOnCommentChange}
         />,
       )
@@ -506,7 +518,7 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Test', color: 'neutral' }}
+          commentData={{ comment: 'Test', color: 'neutral', showComment: null }}
           onCommentColorChange={mockOnCommentColorChange}
         />,
       )
@@ -523,7 +535,7 @@ describe('RepoCard', () => {
         <RepoCard
           card={defaultCard}
           showComment={true}
-          commentData={{ comment: 'Test', color: 'neutral' }}
+          commentData={{ comment: 'Test', color: 'neutral', showComment: null }}
           onCommentDelete={mockOnCommentDelete}
         />,
       )
@@ -719,7 +731,7 @@ describe('RepoCard', () => {
       },
     )
 
-    test('a plan that is done offers no way to add or edit it', () => {
+    test('a plan that is done has no button to add or edit it on the card', () => {
       // Act
       render(
         <RepoCard

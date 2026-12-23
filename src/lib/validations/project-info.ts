@@ -10,6 +10,7 @@
 
 import { z } from 'zod'
 
+import type { V1StateChoice } from '@/lib/models/domain'
 import { getSlateTextLength, parseSlateValue } from '@/lib/utils/slate-utils'
 
 // ========================================
@@ -33,6 +34,13 @@ export const V1_STEPS_MAX = 3
 
 /** Longest proof or release link of a v1 plan. `projectinfo_v1_links_https` repeats it */
 export const V1_LINK_MAX_LENGTH = 2048
+
+/** The states the v1 plan dialog offers, in the order of its radio buttons */
+export const V1_STATE_CHOICES = [
+  'draft',
+  'approved',
+  'done',
+] as const satisfies readonly V1StateChoice[]
 
 /** Valid comment colors (matches DB CHECK constraint) */
 export const VALID_COMMENT_COLORS = [
@@ -63,6 +71,21 @@ export const DEFAULT_COMMENT_COLOR = 'primary' as const
 export const commentColorSchema = z.enum(VALID_COMMENT_COLORS, {
   message: 'Invalid comment color',
 })
+
+// ========================================
+// Comment Visibility Schema
+// ========================================
+
+/**
+ * Schema for whether a card shows the comment of its repository
+ * (`projectinfo.show_comment`). `null` follows the board's setting Inline
+ * Comment.
+ *
+ * @example
+ * commentVisibilitySchema.safeParse(null)    // => { success: true, data: null }
+ * commentVisibilitySchema.safeParse('false') // => { success: false }
+ */
+export const commentVisibilitySchema = z.boolean().nullable()
 
 // ========================================
 // Note Schema (Slate JSON with text length validation)
@@ -272,11 +295,10 @@ export const v1LinkSchema = z
   })
 
 /**
- * Schema for the plan the owner writes in the v1 plan dialog: a
- * {@link V1Draft}, stored trimmed. The dialog checks it before it sends
- * anything, and {@link writeDrawnV1PlanCore} checks it again, because a
- * signed-in browser can send anything. A plan without steps needs a proof
- * link, which the table also insists on (`projectinfo_v1_no_steps_has_proof`).
+ * Schema for the text of a v1 plan: a {@link V1Draft}, stored trimmed. The
+ * MCP tool `set_v1_definition` writes one, and {@link v1PlanEditSchema} adds
+ * the state the owner chooses. A plan without steps needs a proof link, which
+ * the table also insists on (`projectinfo_v1_no_steps_has_proof`).
  *
  * @example
  * v1DraftSchema.safeParse({ definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null }) // => { success: true }
@@ -293,6 +315,19 @@ export const v1DraftSchema = z
       'Without a step left, add the link to the CI run that shows it works',
     path: ['proofUrl'],
   })
+
+/**
+ * Schema for what the v1 plan dialog saves: a {@link V1PlanEdit}. The dialog
+ * checks it before it sends anything, and {@link writeDrawnV1PlanCore} checks
+ * it again, because a signed-in browser can send anything.
+ *
+ * @example
+ * v1PlanEditSchema.safeParse({ definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null, state: 'done' }) // => { success: true }
+ * v1PlanEditSchema.safeParse({ definition: 'A user can sign in.', steps: ['README.md exists'], proofUrl: null, state: 'ready' }) // => { success: false }
+ */
+export const v1PlanEditSchema = v1DraftSchema.extend({
+  state: z.enum(V1_STATE_CHOICES, { message: 'Choose a state' }),
+})
 
 // ========================================
 // Legacy Links Format (backward compatibility)

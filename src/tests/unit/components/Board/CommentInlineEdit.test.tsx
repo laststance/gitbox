@@ -516,4 +516,87 @@ describe('CommentInlineEdit', () => {
       expect(container).toHaveClass('custom-class')
     })
   })
+
+  describe('a comment that changes while the editor is on the page', () => {
+    test('an editor nobody typed in follows the new text, and leaving it saves nothing', () => {
+      // Arrange
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+
+      // Act: another tab wrote the comment
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="newer text" />,
+      )
+      fireEvent.blur(screen.getByTestId('comment-textarea'))
+
+      // Assert
+      expect(screen.getByTestId('comment-textarea')).toHaveValue('newer text')
+      expect(defaultProps.onSave).not.toHaveBeenCalled()
+    })
+
+    test('typed text stays in the editor', () => {
+      // Arrange
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      fireEvent.change(screen.getByTestId('comment-textarea'), {
+        target: { value: 'typed here' },
+      })
+
+      // Act
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="newer text" />,
+      )
+
+      // Assert
+      expect(screen.getByTestId('comment-textarea')).toHaveValue('typed here')
+    })
+
+    test('an editor that followed another tab follows it back to the text from before its own save', () => {
+      // Arrange: saved here, then another tab wrote a text of its own
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      fireEvent.change(screen.getByTestId('comment-textarea'), {
+        target: { value: 'typed here' },
+      })
+      fireEvent.blur(screen.getByTestId('comment-textarea'))
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+      )
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="newer text" />,
+      )
+
+      // Act: the other tab puts the first text back
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
+
+      // Assert
+      expect(screen.getByTestId('comment-textarea')).toHaveValue('old text')
+    })
+
+    test('typed text stays in the editor when its save is refused', async () => {
+      // Arrange: the card shows the text at once, as it is saved
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      fireEvent.change(screen.getByTestId('comment-textarea'), {
+        target: { value: 'typed here' },
+      })
+      fireEvent.blur(screen.getByTestId('comment-textarea'))
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+      )
+
+      // Act: the server refuses, and the card takes its text back
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
+
+      // Assert
+      await waitFor(() =>
+        expect(screen.getByTestId('comment-textarea')).toBeEnabled(),
+      )
+      expect(screen.getByTestId('comment-textarea')).toHaveValue('typed here')
+    })
+  })
 })

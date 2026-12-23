@@ -589,7 +589,7 @@ describe('addRepositoriesToBoard', () => {
             meta: { stars: 0, visibility: 'public', githubId: 1001 },
             createdAt: '2026-10-11T00:00:00Z',
             updatedAt: '2026-10-11T00:00:00Z',
-            comment: { comment: '', color: 'primary' },
+            comment: { comment: '', color: 'primary', showComment: null },
             v1Plan: null,
           },
         ],
@@ -951,6 +951,8 @@ describe('addRepositoriesToBoard', () => {
             projectinfo: {
               comment: 'v2.0リリース準備中',
               comment_color: 'blue',
+              // Hidden before the card was removed: it stays hidden
+              show_comment: false,
             },
           },
         ],
@@ -967,6 +969,7 @@ describe('addRepositoriesToBoard', () => {
     expect(result.success && result.data.cards[0]?.comment).toEqual({
       comment: 'v2.0リリース準備中',
       color: 'blue',
+      showComment: false,
     })
   })
 
@@ -991,6 +994,7 @@ describe('addRepositoriesToBoard', () => {
             projectinfo: {
               comment: '',
               comment_color: 'primary',
+              show_comment: null,
               v1_definition: 'A user can read a blog post on a phone.',
               v1_steps: [{ text: 'pnpm test passes', done: true }],
               v1_proof_url: null,
