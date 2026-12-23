@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.28.2] - 2026-12-23
+
+### Security
+
+- Groundwork for letting every user connect an AI agent of their own: a token issued to an agent opens no table through the database API, no page and no server action. Only the MCP server will accept it. No such token exists yet, and nothing changes in the browser.
+
 ## [0.7.28.1] - 2026-12-23
 
 ### Added
