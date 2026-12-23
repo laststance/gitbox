@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.30.0] - 2026-12-23
+
+### Added
+
+- **The board list says what is on a board**: how many repositories, when it last changed, and how many stand in each column. Before, a board showed only the day it was made, without saying so.
+- **Compact Mode works.** The switch in Settings was stored and nothing used it. Now the cards and columns take less space, and a description takes one line.
+- **G B**, **G S** and **N** open the boards, the settings and the form for a new board. The command palette named these keys all along.
+- Each column says how many cards it holds, and its name stays in sight while you scroll.
+
+### Changed
+
+- **Calmer cards.** The owner stands small above the repository name. A card without a comment has a small **Comment** button beside Note instead of a dashed box, so more cards fit on the screen.
+- **Add Repositories** is the one filled button of a board. Board Settings, Copy Link and Refresh from GitHub are in the **⋯** menu beside Add Column.
+- Columns have a fill of their own, and cards stand out more from the page in the dark themes.
+- Edges and gaps line up: the menu of a card, the board list with its title, and the space between a title and its description.
+
+### Fixed
+
+- **GitHub Description** in Board Settings hides the descriptions. The switch had no effect.
+- **Keyboard Shortcuts** in the command palette opens the help, not a notice with a list of its own.
+
+### Removed
+
+- **Show Card Metadata** in Settings. It never changed anything.
+
 ## [0.7.29.0] - 2026-12-23
 
 ### Added
