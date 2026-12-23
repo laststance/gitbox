@@ -207,8 +207,8 @@ describe('useCommentState', () => {
     act(() => {
       void result.current.handleCommentVisibilityChange('card-1', null)
     })
-    await act(async () => refusals[0]?.())
-    await act(async () => refusals[1]?.())
+    expect(refusals).toHaveLength(2)
+    for (const refuse of refusals) await act(async () => refuse())
 
     // Assert
     expect(result.current.comments['card-1']?.showComment).toBeNull()

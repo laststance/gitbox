@@ -553,6 +553,29 @@ describe('CommentInlineEdit', () => {
       expect(screen.getByTestId('comment-textarea')).toHaveValue('typed here')
     })
 
+    test('an editor that followed another tab follows it back to the text from before its own save', () => {
+      // Arrange: saved here, then another tab wrote a text of its own
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      fireEvent.change(screen.getByTestId('comment-textarea'), {
+        target: { value: 'typed here' },
+      })
+      fireEvent.blur(screen.getByTestId('comment-textarea'))
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+      )
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="newer text" />,
+      )
+
+      // Act: the other tab puts the first text back
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
+
+      // Assert
+      expect(screen.getByTestId('comment-textarea')).toHaveValue('old text')
+    })
+
     test('typed text stays in the editor when its save is refused', async () => {
       // Arrange: the card shows the text at once, as it is saved
       const { rerender } = render(

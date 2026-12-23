@@ -104,6 +104,8 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
       if (editValue === knownValue && initialValue !== replacedValue) {
         setEditValue(initialValue)
       }
+      // Any text but its own save ends the wait for a refusal
+      if (initialValue !== editValue) setReplacedValue(null)
     }
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     // Ties the counter to the field, so a screen reader reads it with the field
