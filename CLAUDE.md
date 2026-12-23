@@ -422,7 +422,7 @@ Sliding window, in-memory per-process. Config in `src/lib/rate-limit/config.ts`.
 
 ### Security Event Logging
 
-`logSecurityEvent(type, context)` in `src/lib/security-events.ts`. Sentry-based audit trail for auth lifecycle events.
+`logSecurityEvent(type, context)` in `src/lib/security-events.ts`. Sentry-based audit trail for auth lifecycle events and MCP tool calls. A routine event (`ROUTINE_EVENTS`) is a Sentry log, the others are messages, which raise issues. Do not send a record of something that went well with `captureMessage`: its issue grows with use and is flagged as escalating (GITBOX-1J). Add an event to `ROUTINE_EVENTS` only when a route handler sends it: the SDK flushes logs after a route handler, not after a Server Action.
 
 ### Server Actions in stories
 

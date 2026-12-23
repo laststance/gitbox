@@ -35,6 +35,7 @@ import {
 vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
   captureMessage: vi.fn(),
+  logger: { info: vi.fn() },
 }))
 
 vi.mock('@/lib/supabase/server', () => ({
