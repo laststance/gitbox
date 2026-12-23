@@ -442,12 +442,15 @@ Sentry-based audit trail via `logSecurityEvent()` (`src/lib/security-events.ts`)
 
 | Event Type            | Level   | Trigger                                 |
 | --------------------- | ------- | --------------------------------------- |
-| `login_success`       | info    | Successful OAuth                        |
+| `login_success`       | log     | Successful OAuth                        |
+| `mcp_tool_call`       | log     | A tool of the MCP endpoint ran (§3.13)  |
 | `login_failure`       | warning | Failed OAuth (code exchange error)      |
 | `logout`              | info    | User-initiated sign out                 |
 | `account_deleted`     | info    | Account permanently deleted             |
 | `unauthorized_access` | warning | Unauthenticated route access (proxy.ts) |
 | `rate_limited`        | warning | Request blocked by rate limiter         |
+
+The level `log` is a Sentry log, found under Logs. The others are messages, which Sentry groups into issues. An event that happens each time the app works as intended is a log: as a message it makes an issue that grows with use.
 
 #### XSS Prevention
 
@@ -496,7 +499,7 @@ type ActionErrorCode =
 - **Client**: every call sends `Accept: application/json, text/event-stream`; the response frames the JSON-RPC result as SSE `data:`.
 - **Identity**: all operations run as `GITBOX_MCP_OWNER_ID` on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). GitHub verification uses `GITBOX_MCP_GITHUB_TOKEN` (a PAT), never the cookie token — the endpoint refuses to serve without it, so the cookie-token fallback in the verification cores can never run on this path.
 - **Rate limiting**: the write tools reuse the action limiters: `addReposToBoard` (add a repository), `projectInfo` (links and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
-- **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `ok`).
+- **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `ok`) as a Sentry log. A tool that throws also raises a Sentry issue, tagged `action: mcp.<tool>`.
 
 #### Tools
 

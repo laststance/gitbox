@@ -1,9 +1,10 @@
 /**
  * Security Event Logging
  *
- * Centralized security event logging using Sentry custom events.
- * Captures authentication, authorization, and account lifecycle events
- * for audit trail and anomaly detection.
+ * Centralized security event logging in Sentry: authentication,
+ * authorization, account lifecycle and MCP tool calls, for the audit trail and
+ * anomaly detection. Routine events are logs, the others are messages, which
+ * Sentry groups into issues.
  *
  * @example
  * logSecurityEvent('login_success', { userId: 'user-123' })
@@ -53,11 +54,31 @@ interface SecurityEventContext {
   ok?: boolean
 }
 
+const WARNING_EVENTS = new Set<SecurityEventType>([
+  'login_failure',
+  'unauthorized_access',
+  'rate_limited',
+])
+
 /**
- * Log a security event via Sentry captureMessage.
+ * Events that happen each time the app works as intended. As messages they
+ * made an issue that grew with use and was flagged as escalating (GITBOX-1J).
  *
- * Events are tagged with `category: 'security'` and `security_event: type`
- * for easy filtering in Sentry dashboards.
+ * Only events of a route handler belong here: the SDK holds logs back and
+ * flushes them after a route handler, and after a Server Action (`logout`,
+ * `account_deleted`) it does not.
+ */
+const ROUTINE_EVENTS = new Set<SecurityEventType>([
+  'login_success',
+  'mcp_tool_call',
+])
+
+/**
+ * Record a security event in Sentry, as a log when it is routine and as a
+ * message, which raises an issue, otherwise.
+ *
+ * Both carry `category: 'security'` and `security_event: type`, to filter by
+ * in Sentry under Logs and under Issues.
  *
  * @param type - The security event type
  * @param context - Additional context data for the event
@@ -72,16 +93,18 @@ interface SecurityEventContext {
  * // Unauthorized access blocked by proxy
  * logSecurityEvent('unauthorized_access', { path: '/board/123' })
  */
-const WARNING_EVENTS = new Set<SecurityEventType>([
-  'login_failure',
-  'unauthorized_access',
-  'rate_limited',
-])
-
 export function logSecurityEvent(
   type: SecurityEventType,
   context: SecurityEventContext = {},
 ): void {
+  if (ROUTINE_EVENTS.has(type)) {
+    Sentry.logger.info(`security: ${type}`, {
+      category: 'security',
+      security_event: type,
+      ...context,
+    })
+    return
+  }
   Sentry.captureMessage(`security: ${type}`, {
     level: WARNING_EVENTS.has(type) ? 'warning' : 'info',
     tags: {
