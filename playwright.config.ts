@@ -278,6 +278,9 @@ export default defineConfig({
         storageState: AUTH_FILE,
       },
       testMatch: /logged-in\/.*[.]spec.ts/,
+      // The run of scripts/e2e-parallel.sh beside the shards. A filter of the
+      // project holds together with a `--grep` of the command line.
+      grep: process.env.E2E_REAL_AUTH_ONLY ? /@real-auth/ : /.*/,
     },
   ],
 

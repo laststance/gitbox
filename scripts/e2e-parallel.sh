@@ -93,6 +93,23 @@ if ! command -v bunx > /dev/null 2>&1; then
   exit 1
 fi
 
+# With --grep, a shard may hold no spec the pattern names, and that is no
+# failure. A pattern that names no spec at all is one, and it is told here,
+# before the reset and the build.
+PW_COMMON_ARGS=()
+if [ -n "$GREP_PATTERN" ]; then
+  PW_COMMON_ARGS+=(--grep "$GREP_PATTERN")
+fi
+PW_COMMON_ARGS+=(${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"})
+if [ -n "$GREP_PATTERN" ]; then
+  if ! LISTED=$(E2E_PARALLEL_MODE=1 bunx --bun playwright test --list "${PW_COMMON_ARGS[@]}" 2>&1); then
+    echo "❌ No spec to run for --grep \"${GREP_PATTERN}\":"
+    echo "$LISTED" | tail -5
+    exit 1
+  fi
+  PW_COMMON_ARGS+=(--pass-with-no-tests)
+fi
+
 # ─── Step 1: Verify Supabase ──────────────────────────────────
 echo "🔍 Checking Supabase..."
 if curl -sf "${LOCAL_SUPABASE_URL}/rest/v1/" -H "apikey: ${LOCAL_SUPABASE_ANON_KEY}" > /dev/null 2>&1; then
@@ -208,15 +225,6 @@ echo "🧪 Running ${SHARD_COUNT} E2E shards in parallel..."
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 START_TIME=$(date +%s)
 
-# Build common Playwright args
-PW_COMMON_ARGS=()
-if [ -n "$GREP_PATTERN" ]; then
-  PW_COMMON_ARGS+=(--grep "$GREP_PATTERN")
-fi
-for arg in ${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"}; do
-  PW_COMMON_ARGS+=("$arg")
-done
-
 for i in $(seq 1 "$SHARD_COUNT"); do
   port=$((BASE_PORT + i - 1))
   postgrest_port=$((POSTGREST_BASE_PORT + i - 1))
@@ -258,18 +266,12 @@ done
 
 # ─── Step 9b: Specs that need the real Supabase Auth ─────────
 # They run against the main stack, which the shards were cloned from and never
-# write to. `--no-deps` skips the sign-in setup: the shards have written its
-# cookies, and a cookie of localhost holds for every port.
-# With --grep, those of them the pattern names. None is no failure then.
-REAL_AUTH_GREP="$REAL_AUTH_TAG"
-REAL_AUTH_ARGS=()
-if [ -n "$GREP_PATTERN" ]; then
-  REAL_AUTH_GREP="^(?=.*${REAL_AUTH_TAG})(?=.*(?:${GREP_PATTERN}))"
-  REAL_AUTH_ARGS+=(--pass-with-no-tests)
-fi
+# write to. E2E_REAL_AUTH_ONLY picks them in playwright.config.ts, so that
+# --grep can narrow them down as it does the specs of the shards.
 echo "🔑 Running ${REAL_AUTH_TAG} specs against the main stack..."
 if E2E_PARALLEL_MODE=1 \
   E2E_SHARD_PORT="$REAL_AUTH_PORT" \
+  E2E_REAL_AUTH_ONLY=1 \
   SHARD_INDEX=real-auth \
   APP_ENV=test \
   NEXT_PUBLIC_ENABLE_MSW_MOCK=true \
@@ -277,10 +279,8 @@ if E2E_PARALLEL_MODE=1 \
   NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
   SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
   bunx --bun playwright test \
-    --grep "$REAL_AUTH_GREP" \
-    --no-deps \
-    ${REAL_AUTH_ARGS[@]+"${REAL_AUTH_ARGS[@]}"} \
-    ${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"} \
+    --project=logged-in \
+    ${PW_COMMON_ARGS[@]+"${PW_COMMON_ARGS[@]}"} \
     > /tmp/e2e-real-auth.log 2>&1; then
   REAL_AUTH_RESULT="pass"
 else
@@ -338,7 +338,6 @@ case "$REAL_AUTH_RESULT" in
       echo "     This stack runs PostgREST $(cat supabase/.temp/rest-version 2>/dev/null || echo '(CLI default)'), set by supabase/.temp/rest-version."
     fi
     ;;
-  *) echo "  ⏭️  ${REAL_AUTH_TAG} skipped (--grep run)" ;;
 esac
 
 echo ""
