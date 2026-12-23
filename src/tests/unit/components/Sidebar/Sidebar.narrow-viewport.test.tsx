@@ -363,6 +363,9 @@ describe('Sidebar on a narrow viewport', () => {
       '/settings',
     )
     expect(screen.getByRole('button', { name: 'Shortcuts' })).toBeVisible()
+    expect(
+      screen.getByRole('link', { name: 'MCP Server (opens in a new tab)' }),
+    ).toHaveAttribute('href', '/docs/mcp')
     expect(screen.getByRole('button', { name: 'Theme: System' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'octocat' })).toHaveAttribute(
       'href',

@@ -5,6 +5,8 @@ import {
   Star,
   Settings,
   Keyboard,
+  Plug,
+  ExternalLink,
   User,
   LogOut,
   ChevronDown,
@@ -29,6 +31,7 @@ import {
 } from '@/components/ui/tooltip'
 import { useSidebar } from '@/hooks/use-sidebar'
 import { signOut } from '@/lib/actions/auth'
+import { ROUTES } from '@/lib/constants/routes'
 import { openShortcutsHelp } from '@/lib/events'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
 import { store } from '@/lib/redux/store'
@@ -38,6 +41,7 @@ const ICON_LAYOUT_DASHBOARD = <LayoutDashboard className="h-4 w-4" />
 const ICON_STAR = <Star className="h-4 w-4" />
 const ICON_SETTINGS = <Settings className="h-4 w-4" />
 const ICON_KEYBOARD = <Keyboard className="h-4 w-4" />
+const ICON_PLUG = <Plug className="h-4 w-4" />
 
 /** Base styles for navigation item */
 const NAV_ITEM_BASE =
@@ -59,6 +63,8 @@ interface NavItemProps {
   isCollapsed?: boolean
   /** Called when the link is chosen, before the page changes. */
   onNavigate?: () => void
+  /** For a page without this sidebar: the page the user is on stays open. */
+  opensNewTab?: boolean
 }
 
 /**
@@ -71,6 +77,7 @@ const NavItem = memo(function NavItem({
   isActive,
   isCollapsed = false,
   onNavigate,
+  opensNewTab = false,
 }: NavItemProps) {
   const linkClassName = useMemo(
     () =>
@@ -87,13 +94,24 @@ const NavItem = memo(function NavItem({
       href={href}
       className={linkClassName}
       onClick={onNavigate}
-      // The rail shows the icon alone: the name the label gave is kept
-      aria-label={isCollapsed ? label : undefined}
+      target={opensNewTab ? '_blank' : undefined}
+      // The rail shows the icon alone: the name the label gave is kept. A new
+      // tab is announced, the arrow beside the label is not read out.
+      aria-label={
+        opensNewTab
+          ? `${label} (opens in a new tab)`
+          : isCollapsed
+            ? label
+            : undefined
+      }
       // Color alone marks the page the user is on
       aria-current={isActive ? 'page' : undefined}
     >
       {icon}
       {!isCollapsed && <span>{label}</span>}
+      {!isCollapsed && opensNewTab && (
+        <ExternalLink className="ml-auto h-3 w-3" aria-hidden="true" />
+      )}
     </Link>
   )
 
@@ -210,6 +228,7 @@ interface SidebarProps {
  * - GitBox logo
  * - Boards section (All Boards, Favorites)
  * - Settings and Shortcuts links
+ * - MCP Server guide, in a new tab: that page has no sidebar to come back by
  * - Theme toggle
  * - User profile with sign out option
  * - Collapse/expand toggle with state persistence via Redux
@@ -475,6 +494,17 @@ export const Sidebar = memo(function Sidebar({
               label="Shortcuts"
               onClick={handleOpenShortcuts}
               isCollapsed={isRail}
+            />
+
+            {/* MCP Server guide */}
+            <NavItem
+              href={ROUTES.DOCS_MCP}
+              icon={ICON_PLUG}
+              label="MCP Server"
+              isActive={false}
+              isCollapsed={isRail}
+              onNavigate={closeOverPage}
+              opensNewTab
             />
 
             {/* Theme Toggle. Over the page the list of themes opens below

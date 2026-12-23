@@ -136,6 +136,23 @@ test.describe('Sidebar Collapse', () => {
     await expect(tooltip).toBeVisible()
   })
 
+  test('opens the MCP Server guide in a new tab and leaves the page as it is', async ({
+    page,
+  }) => {
+    await page.goto('/boards')
+    const guideTab = page.waitForEvent('popup')
+
+    await page
+      .getByRole('link', { name: 'MCP Server (opens in a new tab)' })
+      .click()
+
+    const guide = await guideTab
+    await expect(
+      guide.getByRole('heading', { level: 1, name: 'MCP Server' }),
+    ).toBeVisible()
+    await expect(page).toHaveURL(/\/boards$/)
+  })
+
   test('should persist collapsed state after client-side navigation', async ({
     page,
   }) => {

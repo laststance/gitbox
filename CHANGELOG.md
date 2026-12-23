@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.28.1] - 2026-12-23
+
+### Added
+
+- **MCP Server** in the sidebar, under Shortcuts. It opens the guide in a new tab, so your board stays open beside it.
+
 ## [0.7.28.0] - 2026-12-23
 
 ### Added
