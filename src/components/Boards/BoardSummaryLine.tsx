@@ -55,17 +55,17 @@ export const BoardSummaryLine = memo(function BoardSummaryLine({
 
   return (
     <>
-      <p className="text-muted-foreground mt-1 text-sm">
-        {summary.cardCount}{' '}
-        {summary.cardCount === 1 ? 'repository' : 'repositories'}
+      {/* Two parts with a gap and no dot between them: on a narrow card the
+          second takes a line of its own, and a dot would be left behind */}
+      <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-3 text-sm">
+        <span>
+          {summary.cardCount}{' '}
+          {summary.cardCount === 1 ? 'repository' : 'repositories'}
+        </span>
         {summary.updatedAt !== null && (
-          <>
-            {' · '}
-            <span className="whitespace-nowrap">
-              Updated{' '}
-              <LocalDate isoDate={summary.updatedAt} dateStyle="medium" />
-            </span>
-          </>
+          <span>
+            Updated <LocalDate isoDate={summary.updatedAt} dateStyle="medium" />
+          </span>
         )}
       </p>
       <ul

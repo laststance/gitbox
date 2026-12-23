@@ -206,8 +206,9 @@ describe('BoardCard', () => {
       })
 
       // Assert
-      expect(screen.getByText(/12 repositories/).textContent).toBe(
-        '12 repositories · Updated Dec 23, 2026',
+      expect(screen.getByText('12 repositories')).toBeVisible()
+      expect(screen.getByText(/^Updated/).textContent).toBe(
+        'Updated Dec 23, 2026',
       )
       expect(
         screen.getAllByRole('listitem').map((item) => item.textContent),
