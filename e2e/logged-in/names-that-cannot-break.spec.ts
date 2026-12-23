@@ -37,6 +37,7 @@ import {
   resetUserSettings,
 } from '../helpers/db-query'
 import { removeV1PlanOfCard5, saveV1PlanOfCard5 } from '../helpers/v1-plan'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 /** 50 characters, the longest name of a board, a column and the boards page, as one word. */
 const FIFTY_LETTERS_WITHOUT_A_SPACE = 'W'.repeat(50)
@@ -294,8 +295,8 @@ test.describe('Names without a place to break', () => {
   })
 
   for (const widthPx of [1280, 700]) {
-    // Value: protects=Add Repositories, Add Column, Board Settings and Copy Link are on screen whatever the board and its subtitle are called, and the title and the subtitle stay inside their own boxes; fails_when=the title block in the header's row cannot get narrower than its longest word, so a name of one long word pushes all four buttons past the right edge of the screen, which does not scroll, or the word is drawn across the buttons; why_new=the seed boards have short names, and the tests of a long title use one with spaces; seam=none; no_claim=how the row divides its width for names that can break, which is as it was
-    test(`keeps the four buttons of the board header on a ${widthPx}px screen when the name and the subtitle of the board are one long word each`, async ({
+    // Value: protects=Add Repositories, Add Column and Board options are on screen whatever the board and its subtitle are called, and the title and the subtitle stay inside their own boxes; fails_when=the title block in the header's row cannot get narrower than its longest word, so a name of one long word pushes the buttons past the right edge of the screen, which does not scroll, or the word is drawn across the buttons; why_new=the seed boards have short names, and the tests of a long title use one with spaces; seam=none; no_claim=how the row divides its width for names that can break, which is as it was
+    test(`keeps the buttons of the board header on a ${widthPx}px screen when the name and the subtitle of the board are one long word each`, async ({
       page,
     }) => {
       // Arrange
@@ -312,8 +313,7 @@ test.describe('Names without a place to break', () => {
       for (const buttonName of [
         'Add Repositories',
         'Add Column',
-        'Board Settings',
-        'Copy Link',
+        'Board options',
       ]) {
         await expect(
           page.getByRole('button', { name: buttonName, exact: true }),
@@ -694,7 +694,7 @@ test.describe('Names without a place to break', () => {
       await openTestBoard(page)
 
       // Act
-      await page.getByRole('button', { name: 'Board Settings' }).click()
+      await openBoardSettings(page)
 
       // Assert
       const dialog = page.getByRole('dialog')
@@ -715,7 +715,7 @@ test.describe('Names without a place to break', () => {
     }) => {
       // Arrange
       await openTestBoard(page)
-      await page.getByRole('button', { name: 'Board Settings' }).click()
+      await openBoardSettings(page)
       const settings = page.getByRole('dialog')
       await settings.getByRole('tab', { name: 'Danger Zone' }).click()
 

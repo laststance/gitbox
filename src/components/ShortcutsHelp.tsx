@@ -6,7 +6,10 @@ import {
   CornerDownLeft,
   RotateCcw,
   HelpCircle,
+  LayoutGrid,
   MoreHorizontal,
+  Plus,
+  Settings,
 } from 'lucide-react'
 import type React from 'react'
 import { useEffect, useState, memo } from 'react'
@@ -68,6 +71,24 @@ const shortcuts: ShortcutItem[] = [
     description: 'Open command palette',
     icon: <Command className="h-4 w-4" />,
     category: 'Navigation',
+  },
+  {
+    key: 'G B',
+    description: 'Go to Boards',
+    icon: <LayoutGrid className="h-4 w-4" />,
+    category: 'Navigation',
+  },
+  {
+    key: 'G S',
+    description: 'Go to Settings',
+    icon: <Settings className="h-4 w-4" />,
+    category: 'Navigation',
+  },
+  {
+    key: 'N',
+    description: 'Create a new board',
+    icon: <Plus className="h-4 w-4" />,
+    category: 'Actions',
   },
 ]
 

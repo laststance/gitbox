@@ -9,17 +9,19 @@
  * - Card-in-Card with left border accent
  * - Full text display (no truncation)
  * - Configurable styling (border color, background, font size/weight)
- * - Empty state with "+ Add comment" placeholder
+ * - Without a comment, the small button "Comment"
  *
  * @see https://github.com/laststance/gitbox/issues/20
  */
 
 'use client'
 
-import { Plus } from 'lucide-react'
-import { memo, type ReactNode, type Ref } from 'react'
+import { MessageSquarePlus } from 'lucide-react'
+import { memo, type ReactNode } from 'react'
 
 import { cn } from '@/lib/utils'
+
+import { CARD_ACTION_CLASS, CARD_ACTION_ICON_CLASS } from './card-action-class'
 
 /**
  * Combined card colors with background fill and border
@@ -99,10 +101,10 @@ interface CommentDisplayProps {
   /** Action buttons to render (e.g., CommentActionsMenu) */
   renderActions?: ReactNode
   /**
-   * The comment, or "Add comment" when it is empty. The editor puts the
-   * keyboard here when it closes.
+   * The comment, or the button "Comment" when it is empty. The editor puts
+   * the keyboard here when it closes.
    */
-  focusRef?: Ref<HTMLDivElement>
+  focusRef?: (element: HTMLElement | null) => void
 }
 
 /**
@@ -114,11 +116,13 @@ interface CommentDisplayProps {
  * @param comment - The comment text to display
  * @param onClick - Callback for click events (used for editing in Phase 4)
  * @param style - Styling configuration
- * @param showEmptyState - Whether to show "+ Add comment" when empty
+ * @param showEmptyState - Whether to show the button "Comment" when empty
  * @param className - Additional CSS classes
  * @returns
  * - When comment exists: Card-in-Card display with edit icon on hover
- * - When empty and showEmptyState: Dashed border placeholder
+ * - When empty and showEmptyState: a small button that opens the editor. It
+ *   was a dashed box, the strongest line on a card, and 61 of the 62 cards of
+ *   one board had it
  * - When empty and !showEmptyState: null (nothing rendered)
  *
  * @example
@@ -159,31 +163,17 @@ export const CommentDisplay = memo<CommentDisplayProps>(
       }
 
       return (
-        <div
+        <button
+          type="button"
           ref={focusRef}
           onClick={onClick}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault()
-              onClick?.()
-            }
-          }}
-          role="button"
-          tabIndex={0}
+          aria-label="Add comment"
           data-testid="comment-empty-state"
-          className={cn(
-            'border-muted-foreground/30 rounded-md border-2 border-dashed p-3',
-            'hover:border-muted-foreground/50 hover:bg-muted/10',
-            'cursor-pointer transition-colors duration-200',
-            'focus:ring-ring focus:ring-2 focus:ring-offset-2 focus:outline-none',
-            className,
-          )}
+          className={cn(CARD_ACTION_CLASS, className)}
         >
-          <div className="text-muted-foreground flex items-center gap-2 text-sm">
-            <Plus className="h-4 w-4" />
-            <span>Add comment</span>
-          </div>
-        </div>
+          <MessageSquarePlus className={CARD_ACTION_ICON_CLASS} aria-hidden />
+          <span>Comment</span>
+        </button>
       )
     }
 

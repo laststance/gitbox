@@ -11,7 +11,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, userEvent, waitFor, fn } from 'storybook/test'
+import { expect, userEvent, waitFor, fn, within } from 'storybook/test'
 
 import {
   CommentDisplay,
@@ -68,7 +68,7 @@ export const DefaultNeutralColor: Story = {
 }
 
 /**
- * Empty state with "Add comment" placeholder
+ * Without a comment: the small button "Comment"
  */
 export const EmptyState: Story = {
   args: {
@@ -434,7 +434,9 @@ export const TestEmptyStatePlaceholder: Story = {
   },
   play: async ({ canvasElement }) => {
     await waitFor(() => {
-      expect(canvasElement).toHaveTextContent('Add comment')
+      expect(
+        within(canvasElement).getByRole('button', { name: 'Add comment' }),
+      ).toBeVisible()
     })
   },
 }

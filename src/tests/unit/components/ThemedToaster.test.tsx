@@ -33,7 +33,6 @@ function renderToasterWithTheme(theme: ThemeType): void {
         theme,
         typography: { baseSize: 16, scale: 1.25 },
         compactMode: false,
-        showCardMetadata: true,
         organizationFilter: 'all',
         sidebarCollapsed: false,
         noteEditorHeight: 400,

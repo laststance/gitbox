@@ -4,7 +4,6 @@
  * Tests for user settings state management including:
  * - setTheme action
  * - setCompactMode action
- * - setShowCardMetadata action
  * - setOrganizationFilter action
  * - setSidebarCollapsed action
  * - toggleSidebarCollapsed action
@@ -19,7 +18,6 @@ import type { ThemeType } from '@/lib/constants/themes'
 import settingsSlice, {
   setTheme,
   setCompactMode,
-  setShowCardMetadata,
   setOrganizationFilter,
   setSidebarCollapsed,
   toggleSidebarCollapsed,
@@ -29,7 +27,6 @@ import settingsSlice, {
   clearNoteEditorOpenByRepo,
   selectTheme,
   selectCompactMode,
-  selectShowCardMetadata,
   selectOrganizationFilter,
   selectSidebarCollapsed,
   selectMoveDestination,
@@ -42,7 +39,6 @@ describe('settingsSlice', () => {
   interface SettingsState {
     theme: ThemeType
     compactMode: boolean
-    showCardMetadata: boolean
     organizationFilter: string
     sidebarCollapsed: boolean
     noteEditorHeight: number
@@ -51,7 +47,6 @@ describe('settingsSlice', () => {
   const initialState: SettingsState = {
     theme: 'system',
     compactMode: false,
-    showCardMetadata: true,
     organizationFilter: 'all',
     sidebarCollapsed: false,
     noteEditorHeight: NOTE_EDITOR_HEIGHT_DEFAULT_PX,
@@ -122,25 +117,6 @@ describe('settingsSlice', () => {
       const nextState = settingsSlice(enabledState, action)
 
       expect(nextState.compactMode).toBe(false)
-    })
-  })
-
-  describe('setShowCardMetadata action', () => {
-    test('should hide card metadata', () => {
-      const action = setShowCardMetadata(false)
-
-      const nextState = settingsSlice(initialState, action)
-
-      expect(nextState.showCardMetadata).toBe(false)
-    })
-
-    test('should show card metadata', () => {
-      const hiddenState = { ...initialState, showCardMetadata: false }
-      const action = setShowCardMetadata(true)
-
-      const nextState = settingsSlice(hiddenState, action)
-
-      expect(nextState.showCardMetadata).toBe(true)
     })
   })
 
@@ -263,18 +239,6 @@ describe('settingsSlice', () => {
         const result = selectCompactMode(rootState)
 
         expect(result).toBe(true)
-      })
-    })
-
-    describe('selectShowCardMetadata', () => {
-      test('should return show card metadata setting', () => {
-        const rootState = {
-          settings: { ...initialState, showCardMetadata: false },
-        }
-
-        const result = selectShowCardMetadata(rootState)
-
-        expect(result).toBe(false)
       })
     })
 

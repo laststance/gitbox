@@ -151,6 +151,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
 
 // Import after mocks
 import { BoardCard } from '@/components/Boards/BoardCard'
+import type { BoardSummary } from '@/components/Boards/summarize-boards'
 import type { Tables } from '@/lib/supabase/types'
 
 type Board = Tables<'board'>
@@ -179,6 +180,75 @@ describe('BoardCard', () => {
     deleteSuccessLog.length = 0
     closeRenameLog.length = 0
     closeDeleteLog.length = 0
+  })
+
+  describe('What is on the board', () => {
+    /** Renders a card made on January 1, 2024 with this summary. */
+    const renderWithSummary = (summary?: BoardSummary) =>
+      render(
+        <BoardCard
+          board={createMockBoard()}
+          summary={summary}
+          onRename={mockOnRename}
+          onDelete={mockOnDelete}
+        />,
+      )
+
+    test('names the repositories, the last change and the columns that hold them', () => {
+      // Act
+      renderWithSummary({
+        cardCount: 12,
+        updatedAt: '2026-12-23T12:00:00Z',
+        columns: [
+          { id: 'web', name: 'web', color: '#8b7355', cardCount: 2 },
+          { id: 'cli', name: 'CLI', color: null, cardCount: 10 },
+        ],
+      })
+
+      // Assert
+      expect(screen.getByText(/12 repositories/).textContent).toBe(
+        '12 repositories · Updated Dec 23, 2026',
+      )
+      expect(
+        screen.getAllByRole('listitem').map((item) => item.textContent),
+      ).toEqual(['web2', 'CLI10'])
+    })
+
+    test('names six columns and counts the rest', () => {
+      // Act
+      renderWithSummary({
+        cardCount: 8,
+        updatedAt: null,
+        columns: Array.from({ length: 8 }, (_, index) => ({
+          id: `column-${index}`,
+          name: `Column ${index + 1}`,
+          color: null,
+          cardCount: 1,
+        })),
+      })
+
+      // Assert
+      expect(screen.getAllByRole('listitem')).toHaveLength(7)
+      expect(screen.getByText('+2 more')).toBeVisible()
+    })
+
+    test('says so when the board is empty', () => {
+      // Act
+      renderWithSummary({ cardCount: 0, updatedAt: null, columns: [] })
+
+      // Assert
+      expect(screen.getByText('No repositories yet')).toBeVisible()
+    })
+
+    test('says what the date is when the counts could not be read', () => {
+      // Act
+      renderWithSummary(undefined)
+
+      // Assert
+      expect(screen.getByText(/Created/).textContent).toMatch(
+        /^Created (Dec 31, 2023|Jan 1, 2024)$/,
+      )
+    })
   })
 
   describe('handleRenameSuccess callback', () => {

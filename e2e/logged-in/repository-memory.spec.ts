@@ -28,6 +28,7 @@ import {
   resetProjectInfoComments,
   resetRepoCards,
 } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 const TEST_BOARD_URL = `/board/${BOARD_IDS.testBoard}`
 
@@ -270,7 +271,7 @@ test.describe('Repository memory', () => {
     await deleteCard(CARD_IDS.card4)
     const boardId = await placeNsxOnScratchBoard()
     await openBoard(page, `/board/${boardId}`)
-    await page.getByRole('button', { name: 'Board Settings' }).click()
+    await openBoardSettings(page)
     const settings = page.getByRole('dialog')
     await settings.getByRole('tab', { name: 'Danger Zone' }).click()
     await settings.getByRole('button', { name: 'Delete Board' }).click()
@@ -341,7 +342,9 @@ test.describe('Repository memory', () => {
     await page.getByTestId('comment-action-delete').click()
 
     // Assert: the card offers a new comment, and the row lost the comment only
-    await expect(card.getByText('Add comment')).toBeVisible()
+    await expect(
+      card.getByRole('button', { name: 'Add comment' }),
+    ).toBeVisible()
     await expect(async () => {
       const memory = await querySingle<{
         note: string

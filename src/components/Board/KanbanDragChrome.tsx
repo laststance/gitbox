@@ -15,6 +15,7 @@ import {
   type DragSubject,
 } from './kanban-drag-subject'
 import { NewRowDropZone } from './NewRowDropZone'
+import { RepoCardTitle } from './RepoCardTitle'
 
 interface KanbanDragViewProps {
   /** Column ids for the sortable context, in grid order. */
@@ -71,7 +72,7 @@ function KanbanDragViewComponent({
     <>
       <SortableContext items={columnIds} strategy={rectSortingStrategy}>
         <div
-          className="grid w-fit min-w-full gap-4 pb-4"
+          className="compact:gap-3 grid w-fit min-w-full gap-4 pb-4"
           suppressHydrationWarning
           style={{
             gridTemplateColumns: `repeat(${gridDimensions.maxCol + 1 + extraTrack}, minmax(280px, var(--column-width)))`,
@@ -98,7 +99,7 @@ function KanbanDragViewComponent({
       <DragOverlay>
         {draggingColumn && activeColumn && (
           <div className="bg-background/80 border-primary w-70 max-w-full rotate-2 rounded-xl border-2 p-4 opacity-90 shadow-2xl backdrop-blur-sm">
-            <h2 className="text-foreground font-semibold wrap-anywhere">
+            <h2 className="text-foreground text-sm font-medium wrap-anywhere">
               {activeColumn.title}
             </h2>
             <p className="text-muted-foreground mt-1 text-xs">
@@ -109,9 +110,11 @@ function KanbanDragViewComponent({
         {subject?.kind === 'card' && activeCard && (
           <Card className="w-70 max-w-full rotate-3 cursor-grabbing opacity-90 shadow-2xl">
             <CardContent className="p-4">
-              <h3 className="text-foreground font-semibold wrap-anywhere">
-                {activeCard.title}
-              </h3>
+              <RepoCardTitle
+                title={activeCard.title}
+                repoOwner={activeCard.repoOwner}
+                repoName={activeCard.repoName}
+              />
             </CardContent>
           </Card>
         )}

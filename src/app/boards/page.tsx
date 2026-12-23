@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { requireClaims } from '@/lib/auth/require-claims'
 
 import { BoardsPageHeader } from './BoardsPageHeader'
+import { loadBoardSummaries } from './load-board-summaries'
 
 export const metadata: Metadata = {
   title: 'My Boards',
@@ -25,8 +26,8 @@ export const metadata: Metadata = {
 export default async function BoardsPage() {
   const { supabase, claims } = await requireClaims()
 
-  // Fetch boards and user settings in parallel
-  const [boardsResult, settingsResult] = await Promise.all([
+  // Fetch boards, what is on them and user settings in parallel
+  const [boardsResult, settingsResult, summaries] = await Promise.all([
     supabase
       .from('board')
       .select('*')
@@ -37,6 +38,7 @@ export default async function BoardsPage() {
       .select('boards_page_title, boards_page_subtitle')
       .eq('user_id', claims.sub)
       .maybeSingle(),
+    loadBoardSummaries(supabase, claims.sub),
   ])
 
   if (boardsResult.error) {
@@ -75,7 +77,10 @@ export default async function BoardsPage() {
       </div>
 
       {/* Boards Grid with rename/delete support */}
-      <BoardGrid initialBoards={boardsResult.data ?? []} />
+      <BoardGrid
+        initialBoards={boardsResult.data ?? []}
+        summaries={summaries}
+      />
     </div>
   )
 }

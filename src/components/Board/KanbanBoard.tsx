@@ -254,9 +254,9 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     if (!isMounted) {
       return (
         <LazyMotion features={domAnimation}>
-          <div className="relative w-fit min-w-full p-6">
+          <div className="compact:p-4 relative w-fit min-w-full p-6">
             <div
-              className="grid w-fit min-w-full gap-4 pb-4"
+              className="compact:gap-3 grid w-fit min-w-full gap-4 pb-4"
               suppressHydrationWarning
               style={{
                 gridTemplateColumns:
@@ -273,7 +273,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
 
     return (
       <LazyMotion features={domAnimation}>
-        <div className="relative w-fit min-w-full p-6">
+        <div className="compact:p-4 relative w-fit min-w-full p-6">
           <DndContext
             id="kanban-board"
             sensors={sensors}

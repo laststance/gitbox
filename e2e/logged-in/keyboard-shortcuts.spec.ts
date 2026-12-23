@@ -14,6 +14,7 @@
 
 import { test, expect } from '../fixtures/coverage'
 import { BOARD_IDS, CARD_IDS } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 test.describe('Keyboard Shortcuts (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -69,6 +70,19 @@ test.describe('Keyboard Shortcuts (Authenticated)', () => {
     await expect(modal).not.toBeVisible({ timeout: 5000 })
   })
 
+  // Value: protects=G B, G S and N work in a browser, on the page they were pressed on; fails_when=nothing listens, or the board takes the key; why_new=the palette and the help name these keys and nothing listened for them; seam=none; no_claim=fields and dialogs (CommandPalette.test.tsx)
+  for (const { keys, path } of [
+    { keys: ['g', 'b'], path: /\/boards$/ },
+    { keys: ['g', 's'], path: /\/settings$/ },
+    { keys: ['n'], path: /\/boards\/new$/ },
+  ]) {
+    test(`${keys.join(' then ')} leads to ${path.source}`, async ({ page }) => {
+      for (const key of keys) await page.keyboard.press(key)
+
+      await expect(page).toHaveURL(path)
+    })
+  }
+
   test('should NOT trigger ? shortcut when input is focused', async ({
     page,
   }) => {
@@ -83,11 +97,7 @@ test.describe('Keyboard Shortcuts (Authenticated)', () => {
       .catch(() => {})
 
     // Focus on an input element (Board Settings dialog has a textbox)
-    const settingsButton = page.getByRole('button', {
-      name: /board settings/i,
-    })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })

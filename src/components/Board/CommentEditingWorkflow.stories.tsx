@@ -162,7 +162,7 @@ const meta = {
 Integrated demonstration of the comment editing workflow.
 
 **Components involved:**
-- \`CommentDisplay\`: Shows comment with "Add comment" placeholder when empty
+- \`CommentDisplay\`: Shows the comment, or the small button "Comment" when empty
 - \`CommentInlineEdit\`: Textarea for editing with character counter
 - \`CommentActionsMenu\`: Edit/Color/Delete dropdown menu
 
@@ -216,7 +216,7 @@ type Story = StoryObj<typeof meta>
 // ============================================================================
 
 /**
- * Empty state - shows "Add comment" placeholder
+ * Empty state - shows the small button "Comment"
  */
 export const EmptyState: Story = {
   args: {
@@ -308,8 +308,8 @@ export const TestClickToEdit: Story = {
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement)
 
-    await step('Click on "Add comment" placeholder', async () => {
-      const placeholder = canvas.getByText('Add comment')
+    await step('Click on "Comment"', async () => {
+      const placeholder = canvas.getByRole('button', { name: 'Add comment' })
       await userEvent.click(placeholder)
     })
 
@@ -338,7 +338,7 @@ export const TestTypeAndSave: Story = {
     const canvas = within(canvasElement)
 
     await step('Click to enter edit mode', async () => {
-      const placeholder = canvas.getByText('Add comment')
+      const placeholder = canvas.getByRole('button', { name: 'Add comment' })
       await userEvent.click(placeholder)
     })
 
@@ -573,7 +573,9 @@ export const TestDeleteComment: Story = {
           expect(el).not.toBeVisible()
         })
         // Empty state should be shown and visible
-        expect(canvas.getByText('Add comment')).toBeVisible()
+        expect(
+          canvas.getByRole('button', { name: 'Add comment' }),
+        ).toBeVisible()
         // Delete callback should have been called
         expect(args.onDelete).toHaveBeenCalled()
       })
@@ -610,7 +612,7 @@ export const TestAutoSaveOnBlur: Story = {
     const canvas = within(canvasElement)
 
     await step('Click to enter edit mode', async () => {
-      const placeholder = canvas.getByText('Add comment')
+      const placeholder = canvas.getByRole('button', { name: 'Add comment' })
       await userEvent.click(placeholder)
     })
 
@@ -647,7 +649,7 @@ export const TestCharacterCounter: Story = {
     const canvas = within(canvasElement)
 
     await step('Click to enter edit mode', async () => {
-      const placeholder = canvas.getByText('Add comment')
+      const placeholder = canvas.getByRole('button', { name: 'Add comment' })
       await userEvent.click(placeholder)
     })
 
@@ -684,7 +686,7 @@ export const TestFullWorkflow: Story = {
 
     // Step 1: Add a comment
     await step('Add a new comment', async () => {
-      const placeholder = canvas.getByText('Add comment')
+      const placeholder = canvas.getByRole('button', { name: 'Add comment' })
       await userEvent.click(placeholder)
       const textarea = canvas.getByTestId('comment-textarea')
       await userEvent.type(textarea, 'My first comment')
@@ -776,7 +778,9 @@ export const TestFullWorkflow: Story = {
 
     await step('Verify comment was deleted', async () => {
       await waitFor(() => {
-        expect(canvas.getByText('Add comment')).toBeInTheDocument()
+        expect(
+          canvas.getByRole('button', { name: 'Add comment' }),
+        ).toBeInTheDocument()
         expect(args.onDelete).toHaveBeenCalled()
       })
     })

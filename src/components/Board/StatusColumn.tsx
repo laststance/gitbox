@@ -137,7 +137,9 @@ export const StatusColumn = memo<StatusColumnProps>(
 
     return (
       <div
-        className="flex flex-col"
+        // flex-1: as high as the lane, so that the name of a short or an
+        // empty column stays in sight as long as the lane does
+        className="flex flex-1 flex-col"
         data-testid={`status-column-${status.id}`}
         // Read by card-focus-target.ts: the cards of one column are neighbors
         data-status-column-id={status.id}
@@ -146,10 +148,14 @@ export const StatusColumn = memo<StatusColumnProps>(
         <div
           {...dragAttributes}
           {...dragListeners}
-          className="mb-4 flex cursor-grab touch-none items-center justify-between active:cursor-grabbing"
+          // sticky: a column of sixty cards is many screens high, and its
+          // name has to stay in sight. The negative margins reach over the
+          // padding of the column (SortableColumn), so that no card shows
+          // around the name while it scrolls by.
+          className="bg-column compact:-mx-3 compact:-mt-3 compact:px-3 compact:pt-2 compact:pb-1 sticky top-0 z-10 -mx-4 -mt-4 flex cursor-grab touch-none items-center justify-between rounded-t-xl px-4 pt-3 pb-2 active:cursor-grabbing"
           aria-label={`Drag to reorder ${status.title} column. Use arrow keys to move in any direction.`}
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             {status.color && (
               <div
                 // shrink-0: beside a title that gives way the dot would give
@@ -163,9 +169,18 @@ export const StatusColumn = memo<StatusColumnProps>(
                 and pushed "Column options" out of the column, where the
                 mouse does not reach it. Now the word breaks where the line
                 ends. */}
-            <h2 className="text-foreground font-semibold wrap-anywhere">
+            <h2 className="text-muted-foreground text-sm font-medium wrap-anywhere">
               {status.title}
             </h2>
+            <span
+              className="text-muted-foreground text-xs tabular-nums"
+              data-testid="column-card-count"
+            >
+              {cards.length}
+              <span className="sr-only">
+                {cards.length === 1 ? ' card' : ' cards'}
+              </span>
+            </span>
           </div>
           <div className="flex items-center gap-1">
             {/* Column Menu */}
@@ -184,7 +199,7 @@ export const StatusColumn = memo<StatusColumnProps>(
               <DropdownMenuContent align="end" className="w-40">
                 {onEditStatus && (
                   <DropdownMenuItem onClick={() => onEditStatus(status)}>
-                    <Pencil className="mr-2 h-4 w-4" />
+                    <Pencil className="h-4 w-4" />
                     Edit Column
                   </DropdownMenuItem>
                 )}
@@ -194,7 +209,7 @@ export const StatusColumn = memo<StatusColumnProps>(
                     onClick={() => onDeleteStatus(status.id)}
                     className="text-destructive focus:text-destructive focus:bg-destructive/10"
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                     Delete Column
                   </DropdownMenuItem>
                 )}
@@ -206,7 +221,9 @@ export const StatusColumn = memo<StatusColumnProps>(
         <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
           <div
             ref={setNodeRef}
-            className={`flex-1 space-y-3 rounded-lg p-1 transition-colors duration-200 ${isOver ? 'bg-accent/50 ring-primary/20 ring-2' : ''} `}
+            // -mx-1: the padding is for the ring of a drop, and the cards still
+            // begin where the name of the column begins
+            className={`compact:space-y-2 -mx-1 space-y-3 rounded-lg p-1 transition-colors duration-200 ${isOver ? 'bg-accent/50 ring-primary/20 ring-2' : ''} `}
           >
             <AnimatePresence>
               {cards.map((card) => {
@@ -214,6 +231,7 @@ export const StatusColumn = memo<StatusColumnProps>(
                   card,
                   commentData: comments?.[card.id],
                   showComment: cardDisplaySettings?.showComment,
+                  showDescription: cardDisplaySettings?.showGitHubDescription,
                   commentText: cardDisplaySettings?.commentText,
                   onMoveToBoard,
                   onNote,
@@ -284,7 +302,7 @@ export const StatusColumn = memo<StatusColumnProps>(
             // Read by card-focus-target.ts: takes the focus when the column empties
             data-column-add-repo
           >
-            <Plus className="mr-2 h-4 w-4" />
+            <Plus className="h-4 w-4" />
             Add Repo
           </Button>
         )}

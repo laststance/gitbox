@@ -35,6 +35,7 @@ import {
 } from '@/lib/redux/slices/boardSyncSlice'
 import type { AppDispatch } from '@/lib/redux/store'
 import { isOverlayOpen } from '@/lib/utils/is-overlay-open'
+import { isTypingTarget } from '@/lib/utils/is-typing-target'
 import {
   reportThrownBoardSave,
   type BoardRollbackOutcome,
@@ -317,14 +318,7 @@ export function useKanbanUndo(
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
       // Skip if user is typing in an input field, textarea, or contentEditable element
-      const target = event.target as HTMLElement
-      if (
-        target.tagName === 'INPUT' ||
-        target.tagName === 'TEXTAREA' ||
-        target.isContentEditable
-      ) {
-        return
-      }
+      if (isTypingTarget(event.target)) return
 
       // Bare Z key only (no Cmd/Ctrl/Alt modifiers to avoid conflict with browser undo)
       const isBareZKey =

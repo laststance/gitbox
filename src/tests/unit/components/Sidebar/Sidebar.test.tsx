@@ -48,7 +48,6 @@ function createTestStore(isCollapsed = false) {
         theme: 'system' as const,
         typography: { baseSize: 16, scale: 1.25 },
         compactMode: false,
-        showCardMetadata: true,
         organizationFilter: 'all',
         sidebarCollapsed: isCollapsed,
         noteEditorHeight: 400,

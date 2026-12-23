@@ -17,9 +17,11 @@ import type { RepoCardId, StatusListId } from '@/lib/types/brands'
 import type { Priority } from '@/lib/types/domain-primitives'
 import { showCommentAfterPress } from '@/lib/utils/show-comment-after-press'
 
+import { CARD_ACTION_CLASS, CARD_ACTION_ICON_CLASS } from './card-action-class'
 import { type CommentSaveOptions } from './CommentInlineEdit'
 import { CommentSection } from './CommentSection'
 import { OverflowMenu } from './OverflowMenu'
+import { RepoCardTitle } from './RepoCardTitle'
 import { V1Block } from './V1Block'
 
 interface RepoCardData {
@@ -54,6 +56,8 @@ interface RepoCardProps {
    * unless the card chose for itself (`commentData.showComment`)
    */
   showComment?: boolean
+  /** The board setting GitHub Description: whether to show the description */
+  showDescription?: boolean
   /**
    * Callback when "Hide Comment" or "Show Comment" is chosen, with what to
    * store: `null` follows the board. Without it the menu offers neither
@@ -125,6 +129,7 @@ const RepoCardView = memo(function RepoCardView({
   commentData,
   commentText,
   showComment = true,
+  showDescription = true,
   onCommentVisibilityChange,
   onMoveToBoard,
   onNote,
@@ -290,26 +295,27 @@ const RepoCardView = memo(function RepoCardView({
       className={sortable ? 'cursor-grab active:cursor-grabbing' : undefined}
     >
       <Card
-        className="bg-card focus-within:ring-ring border transition-shadow duration-200 focus-within:ring-2 focus-within:ring-offset-2 hover:shadow-md dark:hover:shadow-lg"
+        // scroll-mt: a card that Tab scrolls to stops below the name of its
+        // column, which stays at the top of the board
+        className="bg-card focus-within:ring-ring scroll-mt-16 border transition-shadow duration-200 focus-within:ring-2 focus-within:ring-offset-2 hover:shadow-md dark:hover:shadow-lg"
         tabIndex={0}
         onKeyDown={handleKeyDown}
         // Read by card-focus-target.ts: where the focus goes around this card
         data-repo-card-id={card.id}
       >
-        <CardContent className="p-4">
-          <div className="space-y-3">
-            <div className="flex items-start justify-between">
-              {/* wrap-anywhere: a repository name without a hyphen
-                    (snake_case) has no place to break. The title could not
-                    get narrower than that one piece and pushed the menu
-                    button out of the card, where the mouse does not reach
-                    it. Now the piece breaks where the line ends. */}
-              <h3
-                className="text-foreground flex-1 leading-tight font-semibold wrap-anywhere"
-                data-testid="repo-name"
-              >
-                {card.title}
-              </h3>
+        <CardContent className="compact:p-3 p-4">
+          <div className="flex items-start justify-between gap-2">
+            <RepoCardTitle
+              title={card.title}
+              repoOwner={card.repoOwner}
+              repoName={card.repoName}
+              className="flex-1"
+            />
+            {/* The button is 36px and its three dots are 16px in the middle
+                of it. Pulled out by the 10px between the two, the dots end
+                where the text of the card ends and stand on its first line,
+                and the button adds nothing to the height of the title. */}
+            <div className="-mt-2.5 -mr-2.5 shrink-0">
               <OverflowMenu
                 cardId={card.id}
                 repoOwner={card.repoOwner}
@@ -331,13 +337,15 @@ const RepoCardView = memo(function RepoCardView({
                 onOpenChange={handleMenuOpenChange}
               />
             </div>
+          </div>
 
-            {card.description && (
-              <p className="text-muted-foreground line-clamp-2 text-sm leading-relaxed">
-                {card.description}
-              </p>
-            )}
+          {showDescription && card.description && (
+            <p className="text-muted-foreground compact:mt-1 compact:line-clamp-1 mt-2 line-clamp-2 text-sm leading-relaxed">
+              {card.description}
+            </p>
+          )}
 
+          <div className="compact:mt-2 compact:space-y-2 mt-3 space-y-3">
             {card.tags && card.tags.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 {card.tags.map((tag) => (
@@ -359,26 +367,26 @@ const RepoCardView = memo(function RepoCardView({
               />
             )}
 
-            {/* Inline Comment (Card-in-Card style). Hidden and not taken off
-                the page: its editor may hold a text that is not saved */}
-            <Activity mode={isCommentShown ? 'visible' : 'hidden'}>
-              <CommentSection
-                comment={commentData?.comment}
-                color={commentData?.color}
-                isEditing={isEditingComment}
-                onStartEdit={handleCommentClick}
-                onSave={handleCommentSave}
-                onCancel={handleCommentCancel}
-                onColorChange={handleColorChange}
-                onDelete={handleCommentDelete}
-                style={commentText}
-              />
-            </Activity>
-
-            <div className="flex items-center justify-between gap-2 pt-2">
-              {/* flex-wrap: on the narrowest card a due date, Note and "Add
-                  v1 Plan" do not fit on one line */}
-              <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="flex items-end justify-between gap-2">
+              {/* flex-wrap: a comment, or its editor, takes a line of its own
+                  above the buttons. A card without one has the button
+                  "Comment" in the row instead (CommentSection). */}
+              <div className="text-muted-foreground compact:gap-y-1 flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                {/* Hidden and not taken off the page: the editor may hold a
+                    text that is not saved */}
+                <Activity mode={isCommentShown ? 'visible' : 'hidden'}>
+                  <CommentSection
+                    comment={commentData?.comment}
+                    color={commentData?.color}
+                    isEditing={isEditingComment}
+                    onStartEdit={handleCommentClick}
+                    onSave={handleCommentSave}
+                    onCancel={handleCommentCancel}
+                    onColorChange={handleColorChange}
+                    onDelete={handleCommentDelete}
+                    style={commentText}
+                  />
+                </Activity>
                 {card.dueDate && (
                   <div className="flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
@@ -401,20 +409,23 @@ const RepoCardView = memo(function RepoCardView({
                 <button
                   type="button"
                   onClick={() => onNote?.(card.id)}
-                  className="hover:text-foreground flex items-center gap-1 transition-colors"
+                  className={CARD_ACTION_CLASS}
                   aria-label="Open note"
                 >
-                  <StickyNote className="h-4 w-4" />
-                  <span className="text-sm font-medium">Note</span>
+                  <StickyNote className={CARD_ACTION_ICON_CLASS} aria-hidden />
+                  <span>Note</span>
                 </button>
                 {!v1Plan && onEditV1Plan && (
                   <button
                     type="button"
                     onClick={() => onEditV1Plan(card.id)}
-                    className="hover:text-foreground flex items-center gap-1 whitespace-nowrap transition-colors"
+                    className={CARD_ACTION_CLASS}
+                    // The three buttons of the row name what they lead to,
+                    // and fit side by side on the narrowest card
+                    aria-label="Add v1 Plan"
                   >
-                    <ListPlus className="h-4 w-4" aria-hidden />
-                    <span className="text-sm font-medium">Add v1 Plan</span>
+                    <ListPlus className={CARD_ACTION_ICON_CLASS} aria-hidden />
+                    <span>v1 Plan</span>
                   </button>
                 )}
               </div>

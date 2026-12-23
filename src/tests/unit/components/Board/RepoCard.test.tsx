@@ -178,13 +178,38 @@ describe('RepoCard', () => {
     test('should render card with title', () => {
       render(<RepoCard card={defaultCard} />)
 
-      expect(screen.getByTestId('repo-name')).toHaveTextContent('test-repo')
+      expect(screen.getByTestId('repo-name')).toHaveTextContent(
+        'laststance/gitbox',
+      )
     })
 
     test('should render card with description', () => {
       render(<RepoCard card={defaultCard} />)
 
       expect(screen.getByText('A test repository')).toBeInTheDocument()
+    })
+
+    // Value: protects=the switch GitHub Description of Board Settings hides the descriptions; fails_when=the card shows its description whatever the board says; why_new=the setting was saved and no card read it; seam=none; no_claim=that the board passes its setting on (StatusColumn.test.tsx)
+    test('leaves the description out when the board hides descriptions', () => {
+      // Act
+      render(<RepoCard card={defaultCard} showDescription={false} />)
+
+      // Assert
+      expect(screen.queryByText('A test repository')).toBeNull()
+      expect(screen.getByTestId('repo-name')).toBeVisible()
+    })
+
+    // Value: protects=a card whose owner is not known on its own still has a title; fails_when=the title is built from the two parts only; why_new=every other card here has both; seam=none; no_claim=none beyond protects
+    test('shows the title as it is when the owner is not known', () => {
+      // Act
+      render(
+        <RepoCard
+          card={{ ...defaultCard, repoOwner: undefined, repoName: undefined }}
+        />,
+      )
+
+      // Assert
+      expect(screen.getByTestId('repo-name')).toHaveTextContent('test-repo')
     })
 
     test('should render tags as badges', () => {
@@ -457,7 +482,7 @@ describe('RepoCard', () => {
 
       // Assert
       expect(
-        screen.getByRole('heading', { level: 3, name: 'test-repo' }),
+        screen.getByRole('heading', { level: 3, name: /laststance.*gitbox/ }),
       ).toBeVisible()
     })
   })
@@ -570,7 +595,8 @@ describe('RepoCard', () => {
     test('should handle long title gracefully', () => {
       const longTitleCard = {
         ...defaultCard,
-        title: 'very-long-repository-name-that-might-overflow-the-card-layout',
+        repoName:
+          'very-long-repository-name-that-might-overflow-the-card-layout',
       }
       render(<RepoCard card={longTitleCard} />)
 

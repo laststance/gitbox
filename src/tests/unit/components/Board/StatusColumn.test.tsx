@@ -70,11 +70,16 @@ vi.mock('@/components/Board/RepoCard', () => ({
   RepoCard: ({
     card,
     onNote,
+    showDescription,
   }: {
     card: { id: string; title: string }
     onNote?: (id: string) => void
+    showDescription?: boolean
   }) => (
-    <div data-testid={`repo-card-${card.id}`}>
+    <div
+      data-testid={`repo-card-${card.id}`}
+      data-shows-description={String(showDescription)}
+    >
       <span>{card.title}</span>
       {onNote && (
         <button
@@ -184,6 +189,49 @@ describe('StatusColumn', () => {
         screen.getByRole('heading', { level: 2, name: 'In Progress' }),
       ).toBeVisible()
     })
+  })
+
+  describe('Card count', () => {
+    test('says how many cards the column holds', () => {
+      // Act
+      render(<StatusColumn status={defaultStatus} cards={defaultCards} />)
+
+      // Assert
+      expect(screen.getByTestId('column-card-count')).toHaveTextContent(
+        `${defaultCards.length} cards`,
+      )
+    })
+
+    test('says 0 for an empty column', () => {
+      // Act
+      render(<StatusColumn status={defaultStatus} cards={[]} />)
+
+      // Assert
+      expect(screen.getByTestId('column-card-count')).toHaveTextContent(
+        '0 cards',
+      )
+    })
+  })
+
+  // Value: protects=the switch GitHub Description of Board Settings reaches the cards; fails_when=the column drops it, as it did; why_new=the other setting (the comment) was passed on and this one was not; seam=the card is a stand-in; no_claim=what the card does with it (RepoCard.test.tsx)
+  test('passes the board setting GitHub Description on to its cards', () => {
+    // Act
+    render(
+      <StatusColumn
+        status={defaultStatus}
+        cards={defaultCards}
+        cardDisplaySettings={{
+          showGitHubDescription: false,
+          showComment: true,
+          commentText: { fontSize: 'sm', fontWeight: 'normal' },
+        }}
+      />,
+    )
+
+    // Assert
+    expect(
+      screen.getByTestId(`repo-card-${defaultCards[0]?.id}`),
+    ).toHaveAttribute('data-shows-description', 'false')
   })
 
   describe('Card List Rendering', () => {

@@ -27,16 +27,17 @@ import {
   useState,
   memo,
 } from 'react'
-import { toast } from 'sonner'
 
 import { signOut } from '@/lib/actions/auth'
 import { getUserRepoPlacements } from '@/lib/actions/board-data'
 import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
-import { TOAST_WITH_LONG_TEXT_DURATION_MS } from '@/lib/constants/toast'
+import { openShortcutsHelp } from '@/lib/events'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
 import { store } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { linkedCardHref } from '@/lib/utils/linked-card'
+
+import { useNavigationShortcuts } from './useNavigationShortcuts'
 
 /** How many repositories a search shows. A shorter query narrows the rest. */
 const REPOSITORY_RESULT_LIMIT = 8
@@ -93,6 +94,7 @@ export const CommandPalette = memo(function CommandPalette() {
   const [placements, setPlacements] = useState<BoardPlacement[]>([])
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+  useNavigationShortcuts()
 
   const commands: Command[] = useMemo(
     () => [
@@ -130,11 +132,7 @@ export const CommandPalette = memo(function CommandPalette() {
         shortcut: '?',
         action: (): void => {
           setIsOpen(false)
-          toast.info('Keyboard Shortcuts', {
-            description:
-              '⌘K - Command Palette | ? - Shortcuts Help | G B - Go to Boards | G S - Go to Settings | N - New Board | Z - Undo | . - Card Menu',
-            duration: TOAST_WITH_LONG_TEXT_DURATION_MS,
-          })
+          openShortcutsHelp()
         },
         category: 'settings',
       },

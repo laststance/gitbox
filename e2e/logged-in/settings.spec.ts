@@ -33,12 +33,6 @@ test.describe('Settings Page (Authenticated)', () => {
     // Should have compact mode toggle
     const compactToggle = page.getByRole('switch', { name: /compact mode/i })
     await expect(compactToggle).toBeVisible()
-
-    // Should have show card metadata toggle
-    const metadataToggle = page.getByRole('switch', {
-      name: /show card metadata/i,
-    })
-    await expect(metadataToggle).toBeVisible()
   })
 
   test('should display language options', async ({ page }) => {

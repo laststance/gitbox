@@ -77,7 +77,7 @@ describe('CommentSection', () => {
 
     // Assert
     expect(screen.getByTestId('comment-empty-state')).toHaveFocus()
-    expect(screen.getByText('Add comment')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add comment' })).toBeVisible()
   })
 
   // Value: protects=Enter, which saves and closes the editor, leaves the keyboard on the comment that was just saved; fails_when=the comment is saved and the focus is on the page; why_new=Enter closes the editor the same way Escape does; seam=none; no_claim=the server (the save stays on the card)
@@ -126,6 +126,6 @@ describe('CommentSection', () => {
 
     // Assert
     expect(screen.getByTestId('comment-empty-state')).toHaveFocus()
-    expect(screen.getByText('Add comment')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Add comment' })).toBeVisible()
   })
 })

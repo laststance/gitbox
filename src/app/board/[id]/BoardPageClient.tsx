@@ -16,7 +16,7 @@
 'use client'
 
 import * as Sentry from '@sentry/nextjs'
-import { Link, Plus, RefreshCw, Settings } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useCallback, useMemo, useRef, memo } from 'react'
 import { toast } from 'sonner'
@@ -78,6 +78,8 @@ import {
   BOARD_NAME_MAX_LENGTH,
   BOARD_SUBTITLE_MAX_LENGTH,
 } from '@/lib/validations/board'
+
+import { BoardOptionsMenu } from './BoardOptionsMenu'
 
 interface BoardPageClientProps {
   /** Full board object from Supabase */
@@ -332,6 +334,14 @@ export const BoardPageClient = memo(function BoardPageClient({
     router.push('/boards')
   }, [router])
 
+  // Board Settings opens from a menu, which has left the page by the time the
+  // dialog closes: the button of that menu takes the focus back
+  const optionsButtonRef = useRef<HTMLButtonElement>(null)
+  const returnFocusToOptions = useCallback((event: Event): void => {
+    event.preventDefault()
+    optionsButtonRef.current?.focus()
+  }, [])
+
   /**
    * Copy Board Link to Clipboard
    *
@@ -362,16 +372,16 @@ export const BoardPageClient = memo(function BoardPageClient({
       <div className="flex h-screen flex-col">
         {/* Header */}
         <header className="border-border bg-background border-b px-6 py-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             {/* sm:max-w: in the row the title gives way down to its longest
                 word and no further, so a name without a space (50 characters
-                are allowed) pushed all four buttons off the screen. The cap
+                are allowed) pushed the buttons off the screen. The cap
                 leaves 10rem, the width of the widest button, and the least
                 width of the title is the smaller of the two. wrap-break-word
                 on the title and the subtitle breaks the word that is wider
                 than that; the least width of an ordinary name stays as it
                 was. */}
-            <div className="flex flex-col gap-1 sm:max-w-[calc(100%-10rem)]">
+            <div className="flex flex-col gap-1 max-sm:pr-12 sm:max-w-[calc(100%-10rem)]">
               {/* Board Title - inline editable */}
               <InlineEditableText
                 value={boardSettings.displayName}
@@ -457,47 +467,30 @@ export const BoardPageClient = memo(function BoardPageClient({
                 variant="outline"
                 size="sm"
                 onClick={statusListDialog.openCreate}
-                className="gap-1"
               >
                 <Plus className="h-4 w-4" />
                 Add Column
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={boardSettings.open}
-                className="gap-1"
-              >
-                <Settings className="h-4 w-4" />
-                Board Settings
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCopyBoardLink}
-                className="gap-1"
-                title="Copy board link to clipboard"
-              >
-                <Link className="h-4 w-4" />
-                Copy Link
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(): void => {
-                  void handleRefreshBoard()
-                }}
-                disabled={
-                  isRefreshingBoard ||
-                  cardRefreshCount > 0 ||
-                  repoCards.length === 0
-                }
-                aria-busy={isRefreshingBoard}
-                className="gap-1"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Refresh from GitHub
-              </Button>
+              {/* On a phone the two buttons fill the row, so this one stands
+                  beside the title (max-sm:pr-12 above) */}
+              <div className="max-sm:absolute max-sm:top-0 max-sm:right-0">
+                <BoardOptionsMenu
+                  triggerRef={optionsButtonRef}
+                  onOpenSettings={boardSettings.open}
+                  onCopyLink={(): void => {
+                    void handleCopyBoardLink()
+                  }}
+                  onRefresh={(): void => {
+                    void handleRefreshBoard()
+                  }}
+                  isRefreshing={isRefreshingBoard}
+                  isRefreshDisabled={
+                    isRefreshingBoard ||
+                    cardRefreshCount > 0 ||
+                    repoCards.length === 0
+                  }
+                />
+              </div>
             </div>
           </div>
         </header>
@@ -565,6 +558,7 @@ export const BoardPageClient = memo(function BoardPageClient({
         onRenameSuccess={boardSettings.handleRenameSuccess}
         onCardDisplayChange={boardSettings.handleCardDisplayChange}
         onDeleteSuccess={handleDeleteSuccess}
+        onCloseAutoFocus={returnFocusToOptions}
       />
 
       {/* Move to Another Board Dialog. Mounted per opening: it has no open

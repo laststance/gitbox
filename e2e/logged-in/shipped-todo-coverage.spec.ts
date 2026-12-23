@@ -20,6 +20,7 @@ import {
   resetProjectInfoComments,
   resetProjectInfoNotes,
 } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 /** `noteDraftKey` of the seed user and card 1 (`testuser/test-repo`). */
 const CARD_1_DRAFT_KEY = `${TEST_USER_ID}/testuser/test-repo`
@@ -225,7 +226,6 @@ test.describe('Shipped TODO coverage', () => {
         settings: {
           theme: 'rust',
           compactMode: false,
-          showCardMetadata: true,
           organizationFilter: 'all',
           sidebarCollapsed: false,
           moveDestinationByBoard: {
@@ -498,7 +498,7 @@ test.describe('Shipped TODO coverage', () => {
     // Arrange
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
     await page.waitForLoadState('networkidle')
-    await page.getByRole('button', { name: /board settings/i }).click()
+    await openBoardSettings(page)
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     const nameField = dialog.getByRole('textbox').first()

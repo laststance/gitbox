@@ -22,8 +22,10 @@ import { test, expect } from '../fixtures/coverage'
 import {
   BOARD_IDS,
   CARD_IDS,
+  resetBoardSettings,
   resetProjectInfoComments,
 } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 test.describe('Board Settings Card Display (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -37,11 +39,13 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
     await page.waitForLoadState('networkidle')
   })
 
+  test.afterEach(async () => {
+    await resetBoardSettings()
+  })
+
   test('should show Cards tab in Board Settings dialog', async ({ page }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     // Wait for dialog to appear
     const dialog = page.getByRole('dialog')
@@ -54,9 +58,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
 
   test('should display visibility toggles in Cards tab', async ({ page }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     // Wait for dialog and click Cards tab
     const dialog = page.getByRole('dialog')
@@ -80,9 +82,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
 
   test('should toggle GitHub Description visibility', async ({ page }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -105,13 +105,37 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
     expect(newState).not.toBe(initialState)
   })
 
+  // Value: protects=GitHub Description hides the descriptions of a board and the choice stays; fails_when=the switch is stored and no card reads it, as it was; why_new=the test before looks at the switch only; seam=none; no_claim=other boards
+  test('hides the descriptions of the cards when GitHub Description is off', async ({
+    page,
+  }) => {
+    // Arrange
+    const description = page
+      .getByTestId(`repo-card-${CARD_IDS.card1}`)
+      .getByText('A test repository for GitBox')
+    await expect(description).toBeVisible()
+
+    // Act
+    await openBoardSettings(page)
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('tab', { name: 'Cards' }).click()
+    await dialog.getByTestId('toggle-github-description').click()
+    await dialog.getByTestId('save-card-display-settings').click()
+
+    // Assert: gone at once, and still gone after a reload
+    await expect(description).toHaveCount(0)
+    await page.reload()
+    await expect(
+      page.getByTestId(`repo-card-${CARD_IDS.card1}`).getByTestId('repo-name'),
+    ).toBeVisible()
+    await expect(description).toHaveCount(0)
+  })
+
   test('should show Comment Text options when Inline Comment is enabled', async ({
     page,
   }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -142,9 +166,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
     page,
   }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -169,9 +191,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
 
   test('should select font size option', async ({ page }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -197,9 +217,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
 
   test('should select font weight option', async ({ page }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -227,9 +245,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
     page,
   }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -269,9 +285,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
 
   test('should have Save Settings button', async ({ page }) => {
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible({ timeout: 10000 })

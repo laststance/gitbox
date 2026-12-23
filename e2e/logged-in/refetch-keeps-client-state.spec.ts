@@ -22,6 +22,7 @@ import {
   createServiceRoleSupabaseClient,
   resetStatusListNames,
 } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 /** The part of Next.js's `window.next` these tests call. */
 interface WindowWithAppRouter {
@@ -40,7 +41,7 @@ test.describe('Fetching the page data again (router.refresh)', () => {
   }) => {
     // Arrange: the settings dialog is open and holds a board name that is not saved
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
-    await page.getByRole('button', { name: /board settings/i }).click()
+    await openBoardSettings(page)
     const dialog = page.getByRole('dialog')
     const nameInput = dialog.getByRole('textbox', { name: 'Board name' })
     await nameInput.fill('Typed before the refetch')

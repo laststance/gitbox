@@ -8,12 +8,11 @@
 'use client'
 
 import * as Sentry from '@sentry/nextjs'
-import { Calendar, MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
+import { MoreHorizontal, Pencil, Star, Trash2 } from 'lucide-react'
 import Link from 'next/link'
 import { memo, useCallback, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
-import { LocalDate } from '@/components/LocalDate'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -25,14 +24,18 @@ import {
 import { toggleBoardFavorite } from '@/lib/actions/board'
 import type { Tables } from '@/lib/supabase/types'
 
+import { BoardSummaryLine } from './BoardSummaryLine'
 import { DeleteBoardDialog } from './DeleteBoardDialog'
 import { RenameBoardDialog } from './RenameBoardDialog'
+import type { BoardSummary } from './summarize-boards'
 
 type Board = Tables<'board'>
 
 interface BoardCardProps {
   /** Board data */
   board: Board
+  /** What is on the board: the repositories, by column, and the last change */
+  summary?: BoardSummary
   /** Callback when board is renamed (for optimistic update) */
   onRename: (boardId: string, newName: string) => void
   /** Callback when board is deleted (for optimistic update) */
@@ -57,6 +60,7 @@ interface BoardCardProps {
  */
 export const BoardCard = memo(function BoardCard({
   board,
+  summary,
   onRename,
   onDelete,
   onToggleFavorite,
@@ -138,7 +142,7 @@ export const BoardCard = memo(function BoardCard({
     <>
       <div
         data-testid={`board-card-${board.id}`}
-        className="group border-border bg-card hover:border-primary relative block rounded-lg border p-6 shadow-sm transition-[border-color,box-shadow] hover:shadow-md"
+        className="group border-border bg-card hover:border-primary compact:p-4 relative block h-full rounded-lg border p-6 shadow-sm transition-[border-color,box-shadow] hover:shadow-md"
       >
         {/* Board link - covers the card but not the menu */}
         <Link
@@ -193,7 +197,7 @@ export const BoardCard = memo(function BoardCard({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={handleOpenRename}>
-                <Pencil className="mr-2 h-4 w-4" />
+                <Pencil className="h-4 w-4" />
                 Rename
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -201,7 +205,7 @@ export const BoardCard = memo(function BoardCard({
                 onClick={handleOpenDelete}
                 className="text-destructive focus:text-destructive focus:bg-destructive/10"
               >
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="h-4 w-4" />
                 Delete
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -223,16 +227,7 @@ export const BoardCard = memo(function BoardCard({
           </span>
         </h2>
 
-        <div className="text-muted-foreground mt-4 flex items-center text-sm">
-          <div className="flex items-center gap-1">
-            <Calendar className="h-4 w-4" />
-            {board.created_at ? (
-              <LocalDate isoDate={board.created_at} dateStyle="numeric" />
-            ) : (
-              'N/A'
-            )}
-          </div>
-        </div>
+        <BoardSummaryLine summary={summary} createdAt={board.created_at} />
       </div>
 
       {/* Dialogs */}

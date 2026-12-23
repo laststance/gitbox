@@ -21,6 +21,15 @@ import { COLUMN_DRAG_TYPE, StatusColumn } from './StatusColumn'
 // Re-export so existing consumers (useKanbanDnD) keep working.
 export { COLUMN_DRAG_TYPE }
 
+/**
+ * The surface of a column. Its fill tells it from the page and from its
+ * cards; the border only shows for a user who asks for more contrast.
+ * Shared by {@link SortableColumn} and {@link RestingColumn}, which take each
+ * other's place when the page has mounted.
+ */
+const COLUMN_SURFACE_CLASS =
+  'bg-column contrast-more:border-border flex w-full flex-col rounded-xl border border-transparent'
+
 interface SortableColumnProps {
   status: StatusListDomain
   cards: RepoCardForRedux[]
@@ -136,11 +145,11 @@ export const SortableColumn = memo<SortableColumnProps>(
       <div
         ref={setNodeRef}
         style={style}
-        className={`bg-background/50 border-border flex w-full flex-col rounded-xl border backdrop-blur-sm transition-[transform,opacity,box-shadow] duration-200 ${isDragging ? 'z-50 scale-[1.02] opacity-50 shadow-2xl' : ''} ${isOver && !isDragging ? 'ring-primary ring-2 ring-offset-2' : ''} `}
+        className={`${COLUMN_SURFACE_CLASS} transition-[transform,opacity,box-shadow] duration-200 ${isDragging ? 'z-50 scale-[1.02] opacity-50 shadow-2xl' : ''} ${isOver && !isDragging ? 'ring-primary ring-2 ring-offset-2' : ''} `}
         data-testid={`sortable-column-${status.id}`}
       >
         {/* StatusColumn renders the column content with draggable header */}
-        <div className="flex-1 p-4">
+        <div className="compact:p-3 flex flex-1 flex-col p-4">
           <StatusColumn
             status={status}
             cards={cards}
@@ -185,10 +194,10 @@ export const RestingColumn = memo<SortableColumnProps>(
     return (
       <div
         style={gridStyle}
-        className="bg-background/50 border-border flex w-full flex-col rounded-xl border backdrop-blur-sm"
+        className={COLUMN_SURFACE_CLASS}
         data-testid={`sortable-column-${status.id}`}
       >
-        <div className="flex-1 p-4">
+        <div className="compact:p-3 flex flex-1 flex-col p-4">
           <StatusColumn {...column} status={status} resting />
         </div>
       </div>

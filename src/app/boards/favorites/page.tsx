@@ -12,7 +12,8 @@ import Link from 'next/link'
 
 import { BoardGrid } from '@/components/Boards'
 import { requireClaims } from '@/lib/auth/require-claims'
-import type { Tables } from '@/lib/supabase/types'
+
+import { loadBoardSummaries } from '../load-board-summaries'
 
 export const metadata: Metadata = {
   title: 'Favorites',
@@ -22,16 +23,16 @@ export const metadata: Metadata = {
 export default async function FavoritesPage() {
   const { supabase, claims } = await requireClaims()
 
-  // Fetch favorite boards
-  const { data: boards, error } = (await supabase
-    .from('board')
-    .select('*')
-    .eq('user_id', claims.sub)
-    .eq('is_favorite', true)
-    .order('updated_at', { ascending: false })) as {
-    data: Tables<'board'>[] | null
-    error: Error | null
-  }
+  // Fetch favorite boards and what is on them
+  const [{ data: boards, error }, summaries] = await Promise.all([
+    supabase
+      .from('board')
+      .select('*')
+      .eq('user_id', claims.sub)
+      .eq('is_favorite', true)
+      .order('updated_at', { ascending: false }),
+    loadBoardSummaries(supabase, claims.sub),
+  ])
 
   if (error) {
     Sentry.captureException(error, {
@@ -64,7 +65,11 @@ export default async function FavoritesPage() {
       {(boards?.length ?? 0) === 0 ? (
         <FavoritesEmptyState />
       ) : (
-        <BoardGrid initialBoards={boards ?? []} enableDnD={false} />
+        <BoardGrid
+          initialBoards={boards ?? []}
+          summaries={summaries}
+          enableDnD={false}
+        />
       )}
     </div>
   )

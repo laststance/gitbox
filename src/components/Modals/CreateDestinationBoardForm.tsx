@@ -197,9 +197,7 @@ export const CreateDestinationBoardForm = memo(
         <div className="flex flex-wrap items-center gap-2">
           {recovery === 'create' ? (
             <Button type="submit" disabled={isCreating}>
-              {isCreating ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : null}
+              {isCreating ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               {pendingButtonLabel(isCreating, 'Create Board', 'Creating…')}
             </Button>
           ) : (

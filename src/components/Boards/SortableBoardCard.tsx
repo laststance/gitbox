@@ -18,11 +18,14 @@ import { memo } from 'react'
 import type { Tables } from '@/lib/supabase/types'
 
 import { BoardCard } from './BoardCard'
+import type { BoardSummary } from './summarize-boards'
 
 type Board = Tables<'board'>
 
 interface SortableBoardCardProps {
   board: Board
+  /** What is on the board, passed on to {@link BoardCard} */
+  summary?: BoardSummary
   onRename: (boardId: string, newName: string) => void
   onDelete: (boardId: string) => void
   onToggleFavorite?: (boardId: string, isFavorite: boolean) => void
@@ -44,6 +47,7 @@ interface SortableBoardCardProps {
  */
 export const SortableBoardCard = memo(function SortableBoardCard({
   board,
+  summary,
   onRename,
   onDelete,
   onToggleFavorite,
@@ -70,10 +74,13 @@ export const SortableBoardCard = memo(function SortableBoardCard({
       className={`group/sortable relative ${isDragging ? 'z-50 scale-[1.02] opacity-50 shadow-2xl' : ''} ${isOver && !isDragging ? 'ring-primary ring-2 ring-offset-2' : ''} transition-[transform,opacity,box-shadow] duration-200`}
       data-testid={`sortable-board-card-${board.id}`}
     >
-      {/* Drag handle — visible on hover, positioned at left edge */}
+      {/* Drag handle, in the padding at the left edge of the card: the card
+          begins where the title of the page begins. It shows on hover and
+          when the keyboard is on it. A touch screen has no hover, so there it
+          always shows: it covers a part of the link below it. */}
       <button
         type="button"
-        className="text-muted-foreground hover:text-foreground absolute top-1/2 left-0 z-20 flex h-8 w-6 -translate-x-full -translate-y-1/2 cursor-grab items-center justify-center rounded-l-md opacity-0 transition-opacity group-hover/sortable:opacity-100 active:cursor-grabbing md:hover:opacity-100"
+        className="text-muted-foreground hover:text-foreground focus-visible:ring-ring compact:w-4 absolute top-1/2 left-0 z-20 flex h-8 w-6 -translate-y-1/2 cursor-grab items-center justify-center rounded-md opacity-0 transition-opacity group-hover/sortable:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing pointer-coarse:opacity-100"
         aria-label={`Drag to reorder ${board.name}`}
         data-testid={`drag-handle-${board.id}`}
         {...attributes}
@@ -84,6 +91,7 @@ export const SortableBoardCard = memo(function SortableBoardCard({
 
       <BoardCard
         board={board}
+        summary={summary}
         onRename={onRename}
         onDelete={onDelete}
         onToggleFavorite={onToggleFavorite}

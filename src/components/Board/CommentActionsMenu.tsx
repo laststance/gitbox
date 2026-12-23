@@ -128,13 +128,13 @@ export const CommentActionsMenu = memo<CommentActionsMenuProps>(
             onClick={() => onEdit()}
             data-testid="comment-action-edit"
           >
-            <Pencil className="mr-2 h-4 w-4" />
+            <Pencil className="h-4 w-4" />
             Edit
           </DropdownMenuItem>
 
           <DropdownMenuSub>
             <DropdownMenuSubTrigger data-testid="comment-action-color">
-              <Palette className="mr-2 h-4 w-4" />
+              <Palette className="h-4 w-4" />
               Color
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-32">
@@ -144,15 +144,13 @@ export const CommentActionsMenu = memo<CommentActionsMenuProps>(
                   onClick={() => onColorChange(option.value)}
                   data-testid={`comment-color-${option.value}`}
                 >
-                  <span
-                    className={`mr-2 h-3 w-3 rounded-full ${option.dotClass}`}
-                  />
+                  <span className={`h-3 w-3 rounded-full ${option.dotClass}`} />
                   <span className="flex-1">{option.label}</span>
                   {/* No color of its own: the theme color was between
                       1.3:1 and 1.8:1 on the accent fill of the item under
                       the pointer or the keyboard in six dark themes */}
                   {currentColor === option.value && (
-                    <Check className="ml-2 h-4 w-4" />
+                    <Check className="h-4 w-4" />
                   )}
                 </DropdownMenuItem>
               ))}
@@ -166,7 +164,7 @@ export const CommentActionsMenu = memo<CommentActionsMenuProps>(
             className="text-destructive focus:text-destructive focus:bg-destructive/10"
             data-testid="comment-action-delete"
           >
-            <Trash2 className="mr-2 h-4 w-4" />
+            <Trash2 className="h-4 w-4" />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
