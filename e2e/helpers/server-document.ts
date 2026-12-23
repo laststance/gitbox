@@ -1,5 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
+import { serverFetch } from './server-fetch'
+
 /**
  * Reads the document the server sent, before the browser runs it.
  *
@@ -15,8 +17,13 @@ export async function expectServerDocumentHolds(
   path: string,
   marker: string,
 ): Promise<void> {
-  const response = await page.request.get(path)
-  expect(response.ok()).toBe(true)
+  const cookies = await page.context().cookies()
+  const response = await serverFetch(path, {
+    headers: {
+      cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; '),
+    },
+  })
+  expect(response.ok).toBe(true)
   const html = await response.text()
   expect(html).not.toContain('Initializing MSW...')
   expect(html).toContain(marker)

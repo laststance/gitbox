@@ -18,8 +18,6 @@
  * rather than a skip.
  */
 
-import type { APIRequestContext } from '@playwright/test'
-
 import { test, expect } from '../fixtures/coverage'
 import {
   OTHER_USER,
@@ -27,6 +25,7 @@ import {
   TEST_USER_ID,
   createServiceRoleSupabaseClient,
 } from '../helpers/db-query'
+import { serverFetch } from '../helpers/server-fetch'
 
 // Same literal as scripts/e2e-parallel.sh and playwright.config.ts; the env
 // read keeps a local override possible.
@@ -50,25 +49,25 @@ let requestId = 0
  * JSON text inside `result.content[0]`.
  */
 async function callMcpTool(
-  request: APIRequestContext,
   name: string,
   args: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const response = await request.post('/api/mcp', {
+  const response = await serverFetch('/api/mcp', {
+    method: 'POST',
     headers: {
       authorization: `Bearer ${MCP_TOKEN}`,
       // The transport refuses a POST that cannot take an event stream
       accept: 'application/json, text/event-stream',
       'content-type': 'application/json',
     },
-    data: {
+    body: JSON.stringify({
       jsonrpc: '2.0',
       id: ++requestId,
       method: 'tools/call',
       params: { name, arguments: args },
-    },
+    }),
   })
-  expect(response.status()).toBe(200)
+  expect(response.status).toBe(200)
 
   const body = await response.text()
   const dataLine = body.split('\n').find((line) => line.startsWith('data:'))
@@ -199,9 +198,7 @@ test.describe('MCP endpoint', () => {
 
   // A request without the bearer must not reach MCP at all: 401 and the
   // UNAUTHORIZED envelope, not a JSON-RPC dispatch.
-  test('rejects a call without a bearer before MCP dispatch', async ({
-    request,
-  }) => {
+  test('rejects a call without a bearer before MCP dispatch', async () => {
     // Arrange
     const call = {
       jsonrpc: '2.0',
@@ -211,32 +208,31 @@ test.describe('MCP endpoint', () => {
     }
 
     // Act
-    const response = await request.post('/api/mcp', {
+    const response = await serverFetch('/api/mcp', {
+      method: 'POST',
       headers: {
         accept: 'application/json, text/event-stream',
         'content-type': 'application/json',
       },
-      data: call,
+      body: JSON.stringify(call),
     })
 
     // Assert
-    expect(response.status()).toBe(401)
+    expect(response.status).toBe(401)
     const body = (await response.json()) as { ok: boolean; code: string }
     expect(body).toEqual({
       ok: false,
       code: 'UNAUTHORIZED',
       error: 'Missing bearer token',
     })
-    expect(response.headers()['cache-control']).toBe('no-store')
+    expect(response.headers.get('cache-control')).toBe('no-store')
   })
 
   // The supported agent flow: place a repository, then attach dashboard
   // links, then read the memory back — all through the MCP envelope.
-  test('adds a repository, merges project links, and reads them back', async ({
-    request,
-  }) => {
+  test('adds a repository, merges project links, and reads them back', async () => {
     // Act 1 — place testuser/private-project on the Test Board
-    const added = await callMcpTool(request, 'add_repository_to_board', {
+    const added = await callMcpTool('add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
     })
@@ -268,7 +264,7 @@ test.describe('MCP endpoint', () => {
     expect(seedError).toBeNull()
 
     // Act 2 — merge two dashboard links into the existing memory
-    const linked = await callMcpTool(request, 'add_project_links', {
+    const linked = await callMcpTool('add_project_links', {
       repo: 'testuser/private-project',
       links: [
         { type: 'vercel', url: 'https://private-project.vercel.app' },
@@ -307,7 +303,7 @@ test.describe('MCP endpoint', () => {
     })
 
     // Act 3 — read the same memory back
-    const info = await callMcpTool(request, 'get_project_info', {
+    const info = await callMcpTool('get_project_info', {
       repo: 'testuser/private-project',
     })
 
@@ -328,10 +324,10 @@ test.describe('MCP endpoint', () => {
 
   // The idempotent re-call: the same add answers ok with the repository in
   // `skipped`, never a second card.
-  test('skips a repository that is already placed', async ({ request }) => {
+  test('skips a repository that is already placed', async () => {
     // Arrange — the repository is on the board already; the first call must
     // actually have placed it, or the skip below proves nothing
-    const placed = await callMcpTool(request, 'add_repository_to_board', {
+    const placed = await callMcpTool('add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
     })
@@ -343,7 +339,7 @@ test.describe('MCP endpoint', () => {
     })
 
     // Act
-    const again = await callMcpTool(request, 'add_repository_to_board', {
+    const again = await callMcpTool('add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
     })
@@ -365,18 +361,16 @@ test.describe('MCP endpoint', () => {
 
   // The drafting agent: write a plan, read it back, find it in the queue,
   // and take it away again.
-  test('drafts a v1 plan, lists it, refuses work on it, and clears it', async ({
-    request,
-  }) => {
+  test('drafts a v1 plan, lists it, refuses work on it, and clears it', async () => {
     // Arrange — the second user has a plan too, which the queue must not list
     await saveV1DraftOfAnotherUser()
-    await callMcpTool(request, 'add_repository_to_board', {
+    await callMcpTool('add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
     })
 
     // Act 1 — nothing is saved for the repository yet, so this creates the row
-    const drafted = await callMcpTool(request, 'set_v1_definition', {
+    const drafted = await callMcpTool('set_v1_definition', {
       repo: 'testuser/private-project',
       definition: 'A user can open the project.',
       steps: ['README.md shows the install command', 'pnpm test passes'],
@@ -399,10 +393,10 @@ test.describe('MCP endpoint', () => {
     expect(drafted).toMatchObject({ ok: true, v1: draft })
 
     // Act 2 — the same plan is on the card and in the queue
-    const info = await callMcpTool(request, 'get_project_info', {
+    const info = await callMcpTool('get_project_info', {
       repo: 'testuser/private-project',
     })
-    const listed = await callMcpTool(request, 'list_v1_queue', {})
+    const listed = await callMcpTool('list_v1_queue', {})
 
     // Assert 2 — only repositories of the owner are listed, and only those
     // with a plan: the second user's draft of testuser/test-repo is not
@@ -429,7 +423,7 @@ test.describe('MCP endpoint', () => {
     })
 
     // Act 3 — a draft is no plan to work on
-    const ticked = await callMcpTool(request, 'check_v1_step', {
+    const ticked = await callMcpTool('check_v1_step', {
       repo: 'testuser/private-project',
       approvedAt: '2026-12-26T09:00:00+00:00',
       step: 'pnpm test passes',
@@ -440,11 +434,11 @@ test.describe('MCP endpoint', () => {
     expect(ticked).toMatchObject({ ok: false, code: 'V1_NOT_APPROVED' })
 
     // Act 4 — the agent takes its draft away
-    const cleared = await callMcpTool(request, 'set_v1_definition', {
+    const cleared = await callMcpTool('set_v1_definition', {
       repo: 'testuser/private-project',
       definition: null,
     })
-    const infoAfterClear = await callMcpTool(request, 'get_project_info', {
+    const infoAfterClear = await callMcpTool('get_project_info', {
       repo: 'testuser/private-project',
     })
 
@@ -455,43 +449,41 @@ test.describe('MCP endpoint', () => {
 
   // The finishing agent: it works on the plan the owner approved, and cannot
   // rewrite it.
-  test('ticks the steps of an approved plan and closes the repository with its release', async ({
-    request,
-  }) => {
+  test('ticks the steps of an approved plan and closes the repository with its release', async () => {
     // Arrange — a draft, approved by the owner
-    await callMcpTool(request, 'add_repository_to_board', {
+    await callMcpTool('add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
     })
-    await callMcpTool(request, 'set_v1_definition', {
+    await callMcpTool('set_v1_definition', {
       repo: 'testuser/private-project',
       definition: 'A user can open the project.',
       steps: ['pnpm test passes'],
     })
     await approvePlanAsOwner()
-    const info = await callMcpTool(request, 'get_project_info', {
+    const info = await callMcpTool('get_project_info', {
       repo: 'testuser/private-project',
     })
     const { approvedAt } = info['v1'] as { approvedAt: string }
 
     // Act
-    const rewritten = await callMcpTool(request, 'set_v1_definition', {
+    const rewritten = await callMcpTool('set_v1_definition', {
       repo: 'testuser/private-project',
       definition: 'Something smaller.',
       steps: ['README.md exists'],
     })
-    const closedTooEarly = await callMcpTool(request, 'mark_v1_done', {
+    const closedTooEarly = await callMcpTool('mark_v1_done', {
       repo: 'testuser/private-project',
       approvedAt,
       releaseUrl: 'https://github.com/testuser/private-project/releases/tag/v1',
     })
-    const ticked = await callMcpTool(request, 'check_v1_step', {
+    const ticked = await callMcpTool('check_v1_step', {
       repo: 'testuser/private-project',
       approvedAt,
       step: 'pnpm test passes',
       done: true,
     })
-    const closed = await callMcpTool(request, 'mark_v1_done', {
+    const closed = await callMcpTool('mark_v1_done', {
       repo: 'testuser/private-project',
       approvedAt,
       releaseUrl: 'https://github.com/testuser/private-project/releases/tag/v1',
@@ -520,22 +512,20 @@ test.describe('MCP endpoint', () => {
 
   // The database function checks no ownership for the service role, so the
   // tool has to: this is the real function, run as that role.
-  test('moves a card to another column, and keeps its place when asked again', async ({
-    request,
-  }) => {
+  test('moves a card to another column, and keeps its place when asked again', async () => {
     // Arrange
-    await callMcpTool(request, 'add_repository_to_board', {
+    await callMcpTool('add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
     })
 
     // Act
-    const moved = await callMcpTool(request, 'move_card', {
+    const moved = await callMcpTool('move_card', {
       repo: 'testuser/private-project',
       column: 'planning',
     })
     const placeAfterMove = await readPlaceOfCard()
-    const movedAgain = await callMcpTool(request, 'move_card', {
+    const movedAgain = await callMcpTool('move_card', {
       repo: 'testuser/private-project',
       column: STATUS_IDS.planning,
     })
@@ -553,17 +543,15 @@ test.describe('MCP endpoint', () => {
     expect(placeAfterRepeat).toEqual(placeAfterMove)
   })
 
-  test('finds no board of another user to move a card to', async ({
-    request,
-  }) => {
+  test('finds no board of another user to move a card to', async () => {
     // Arrange
-    await callMcpTool(request, 'add_repository_to_board', {
+    await callMcpTool('add_repository_to_board', {
       repo: 'testuser/private-project',
       board: BOARD_NAME,
     })
 
     // Act — a real board and column, of the second seeded user
-    const moved = await callMcpTool(request, 'move_card', {
+    const moved = await callMcpTool('move_card', {
       repo: 'testuser/private-project',
       board: OTHER_USER.boardId,
       column: OTHER_USER.statusId,
