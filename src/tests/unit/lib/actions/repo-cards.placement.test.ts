@@ -1171,6 +1171,7 @@ describe('addRepositoriesToBoardCore for an agent', () => {
       boardId: 'board-1',
       repos: [{ owner: { login: 'octocat' }, name }],
       isPublicOnly: true,
+      maxBackfillMs: 5_000,
     })
   }
 
@@ -1196,13 +1197,15 @@ describe('addRepositoriesToBoardCore for an agent', () => {
 
     // Act
     const privateAdd = addAsAgent(from, 'secret-plans')
-    await expect(privateAdd).rejects.toThrow(
+    await expect(privateAdd).rejects.toHaveProperty(
+      'message',
       'Could not confirm the repository with GitHub. Try again.',
     )
     const missingAdd = addAsAgent(from, 'no-such-repository')
 
     // Assert
-    await expect(missingAdd).rejects.toThrow(
+    await expect(missingAdd).rejects.toHaveProperty(
+      'message',
       'Could not confirm the repository with GitHub. Try again.',
     )
     expect(insert).not.toHaveBeenCalled()
@@ -1223,8 +1226,14 @@ describe('addRepositoriesToBoardCore for an agent', () => {
       ])
 
     // Act and assert
-    await expect(addAsAgent(from, 'plans')).rejects.toThrow('Could not confirm')
-    await expect(addAsAgent(from, 'plans')).rejects.toThrow('Could not confirm')
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
     expect(insert).not.toHaveBeenCalled()
   })
 
@@ -1260,10 +1269,58 @@ describe('addRepositoriesToBoardCore for an agent', () => {
     expect(insert).not.toHaveBeenCalled()
   })
 
-  // Value: protects=one user's old cards do not use up the GitHub token all
-  //   users share; fails_when=an agent's add asks GitHub about other cards;
-  //   why_new=the token had one user; seam=none; no_claim=the limit of adds
-  test('asks GitHub about the one repository only', async () => {
+  /** One card of the user, "octocat/plans", whose confirmed id is 77. */
+  const CARD_NAMED_PLANS = {
+    repocard: {
+      data: [
+        {
+          id: 'card-1',
+          board_id: 'board-1',
+          repo_owner: 'octocat',
+          repo_name: 'plans',
+          github_repo_id: 77,
+          board: { id: 'board-1', name: 'Work' },
+        },
+      ],
+      error: null,
+    },
+  }
+
+  // Value: protects=links of one repository are not saved on the card of
+  //   another; fails_when=a card is matched by its name while GitHub is
+  //   silent, or against the id GitHub gave; why_new=an agent hears where a
+  //   repository is when the add is refused; seam=none; no_claim=none beyond
+  //   protects
+  test('does not take the card of an older repository for the one asked about', async () => {
+    // Arrange: GitHub gives no answer, then names another repository, private
+    const { from, insert } = signInWithSupabaseStub(CARD_NAMED_PLANS)
+    const other = confirmedRepository('octocat', 'plans')
+    vi.mocked(verifyRepositoryIdentities)
+      .mockResolvedValueOnce([{ outcome: 'unavailable' }])
+      .mockResolvedValueOnce([
+        {
+          ...other,
+          repository: { ...other.repository, id: 88, visibility: 'private' },
+        },
+      ])
+
+    // Act and assert
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    await expect(addAsAgent(from, 'plans')).rejects.toHaveProperty(
+      'message',
+      'Could not confirm the repository with GitHub. Try again.',
+    )
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=a repository that was renamed does not get a second card
+  //   through an agent; fails_when=the old cards without an id are left
+  //   unconfirmed, or without a time limit; why_new=an agent's add skipped
+  //   them; seam=none; no_claim=how the backfill finds the renamed card
+  test('confirms the older cards of the user first, within a time limit', async () => {
     // Arrange
     const { from } = signInWithSupabaseStub({
       repocard: { data: [], error: null },
@@ -1277,11 +1334,12 @@ describe('addRepositoriesToBoardCore for an agent', () => {
     await addAsAgent(from, 'open-plans')
 
     // Assert
-    expect(verifyRepositoryIdentities).toHaveBeenCalledWith(
-      [{ owner: 'octocat', name: 'open-plans' }],
+    expect(backfillVerifiedRepositoryIds).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      'user-1',
       'fake-server-token',
+      5_000,
     )
-    expect(backfillVerifiedRepositoryIds).not.toHaveBeenCalled()
   })
 })
 

@@ -12,10 +12,14 @@ import {
   OAuthErrorCode,
   type AuthInfo,
 } from '@modelcontextprotocol/server'
-import type { AuthError } from '@supabase/supabase-js'
+import axios, { isAxiosError } from 'axios'
 
 import { isAgentSession } from '@/lib/auth/is-agent-session'
-import { createAgentAuthClient } from '@/lib/supabase/server'
+import { env } from '@/lib/env'
+import {
+  AGENT_AUTH_TIME_LIMIT_MS,
+  createAgentAuthClient,
+} from '@/lib/supabase/server'
 import { didAuthRefuse } from '@/lib/utils/did-auth-refuse'
 
 /**
@@ -27,8 +31,9 @@ import { didAuthRefuse } from '@/lib/utils/did-auth-refuse'
  * 1. `getClaims` checks the signature and the expiry against the public keys
  *    of Supabase Auth, without asking Auth. A made-up token stops here, and
  *    so does the session of a browser, which has no `client_id`.
- * 2. `getUser` asks Auth whether the connection still stands. The signature
- *    stays valid for up to an hour after the user pressed Disconnect.
+ * 2. {@link askWhoseConnection} asks Auth whether the connection still stands.
+ *    The signature stays valid for up to an hour after the user pressed
+ *    Disconnect.
  *
  * @param bearerToken - What stood after `Bearer`, if anything did.
  * @returns
@@ -44,11 +49,9 @@ export async function verifyAgentToken(
 ): Promise<AuthInfo | undefined> {
   if (!bearerToken) return undefined
 
-  const { auth } = createAgentAuthClient()
-
-  const { data: verified, error: claimsError } =
-    await auth.getClaims(bearerToken)
-  if (claimsError) return refuseOrThrow(claimsError)
+  const { data: verified, error } =
+    await createAgentAuthClient().auth.getClaims(bearerToken)
+  if (error) return refuseOrThrow(error)
   if (!verified) return undefined
   const { claims } = verified
   // A browser session is no agent, and its token must not work here
@@ -56,10 +59,9 @@ export async function verifyAgentToken(
     return undefined
   }
 
-  const { data, error: userError } = await auth.getUser(bearerToken)
-  if (userError) return refuseOrThrow(userError)
+  const userId = await askWhoseConnection(bearerToken)
   // Both answers are about one token, so they name one user
-  if (!data.user || data.user.id !== claims.sub) return undefined
+  if (!userId || userId !== claims.sub) return undefined
 
   return {
     token: bearerToken,
@@ -68,18 +70,54 @@ export async function verifyAgentToken(
     // agent may do is the list of tools.
     scopes: [],
     expiresAt: claims.exp,
-    extra: { userId: data.user.id },
+    extra: { userId },
+  }
+}
+
+/**
+ * Ask Supabase Auth for the user of an agent's token.
+ *
+ * `GET /oauth/userinfo` is the endpoint Auth has for OAuth clients. Not
+ * `supabase.auth.getUser()`: it reads `GET /user`, which takes an agent's
+ * token for the time being only ("this will be revisited soon to reject OAuth
+ * client tokens on /user entirely", internal/api/api.go of Auth v2.200.0). On
+ * the day it stops, every agent of every user would be told to sign in again.
+ *
+ * @param bearerToken - An agent's token whose signature was checked.
+ * @returns The id of the user, or `undefined` when the connection is gone.
+ * @throws {@link OAuthError} with `server_error` when Auth gave no answer.
+ */
+async function askWhoseConnection(
+  bearerToken: string,
+): Promise<string | undefined> {
+  try {
+    const { data } = await axios.get<{ sub?: unknown }>(
+      `${env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/oauth/userinfo`,
+      {
+        headers: {
+          Authorization: `Bearer ${bearerToken}`,
+          apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        },
+        timeout: AGENT_AUTH_TIME_LIMIT_MS,
+      },
+    )
+    return typeof data.sub === 'string' ? data.sub : undefined
+  } catch (error) {
+    // Without a response there is no status, which counts as no answer
+    return refuseOrThrow({
+      status: isAxiosError(error) ? error.response?.status : undefined,
+    })
   }
 }
 
 /**
  * Tells a token Auth refused from an Auth that did not answer.
  *
- * @param error - The error of one of the two checks.
+ * @param error - What one of the two checks ended with.
  * @returns `undefined`, the "sign in" answer of {@link verifyAgentToken}.
  * @throws {@link OAuthError} with `server_error` when there was no answer.
  */
-function refuseOrThrow(error: AuthError): undefined {
+function refuseOrThrow(error: { status?: number }): undefined {
   if (didAuthRefuse(error)) return undefined
   throw new OAuthError(
     OAuthErrorCode.ServerError,

@@ -344,11 +344,11 @@ export function createAdminClient() {
   })
 }
 
-/** How long one question to Supabase Auth about an agent's token may take. */
-const AGENT_AUTH_TIME_LIMIT_MS = 5_000
+/** How long one question to Supabase Auth about an agent may take. */
+export const AGENT_AUTH_TIME_LIMIT_MS = 5_000
 
 /**
- * Create the client that checks the access token of an AI agent.
+ * Create the client that checks the signature of an AI agent's access token.
  *
  * It carries no session and no rights: the token under test is an argument
  * of each call. Called by {@link verifyAgentToken} for every request of the
@@ -358,7 +358,7 @@ const AGENT_AUTH_TIME_LIMIT_MS = 5_000
  * @returns A Supabase client with the anon key, whose requests end after
  *   {@link AGENT_AUTH_TIME_LIMIT_MS}.
  * @example
- * const { data, error } = await createAgentAuthClient().auth.getUser(token)
+ * const { data, error } = await createAgentAuthClient().auth.getClaims(token)
  */
 export function createAgentAuthClient() {
   return createSupabaseClient<Database>(

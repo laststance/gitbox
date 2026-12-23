@@ -494,11 +494,15 @@ describe('add_repository_to_board error envelope', () => {
       code: 'OPERATION_FAILED',
       error: 'Could not confirm the repository with GitHub. Try again.',
       hints: {
-        hint: 'only public repositories can be added here; the user adds a private one in GitBox, and the other tools work on its card then',
+        hint: 'check the spelling, and try once more in case GitHub was busy; only public repositories can be added here, so the user adds a private one in GitBox, and the other tools work on its card then',
       },
     })
     expect(addRepositoriesToBoardCore).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'user-1', isPublicOnly: true }),
+      expect.objectContaining({
+        userId: 'user-1',
+        isPublicOnly: true,
+        maxBackfillMs: 5_000,
+      }),
     )
   })
 })

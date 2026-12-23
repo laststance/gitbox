@@ -36,9 +36,10 @@ import { createAdminClient } from '@/lib/supabase/server'
 import packageJson from '../../../../package.json'
 
 export const runtime = 'nodejs'
-// Checking who calls, then confirming a repository with GitHub: up to 10 s
-// for each request to GitHub and 5 s for each to Supabase Auth.
-export const maxDuration = 30
+// Identity verification plus the unconfirmed-id backfill can chain ~25
+// GitHub calls on one add (≈ 27 s at worst), after up to 10 s for the two
+// questions to Supabase Auth about the token.
+export const maxDuration = 45
 
 /** What the server tells an agent about itself. */
 const SERVER_OPTIONS = {

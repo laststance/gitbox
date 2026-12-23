@@ -640,6 +640,12 @@ export async function addRepositoryToBoard(
       // One GitHub token serves every user of this server, and it sees
       // public repositories only
       isPublicOnly: true,
+      // Stop dispatching backfill GitHub calls past this budget (in-flight
+      // ones finish; the rest sort first on the next call): 5s dispatching +
+      // up to 10s for one in-flight fetch + up to 10s for the GitHub confirm
+      // + ~2s of placement reads and the insert ≈ 27s, and up to 10s before
+      // that for the check of the token. `maxDuration` of the route has room.
+      maxBackfillMs: 5_000,
       ...(args.statusId ? { statusId: args.statusId } : {}),
       // Only owner and name are sent: the schema's `id` is optional and the
       // core fills it (and the `meta` snapshot) from GitHub's own answer.
@@ -666,7 +672,7 @@ export async function addRepositoryToBoard(
       // not exist, so the answer never tells which it is
       return error.message === REPOSITORY_UNCONFIRMED_MESSAGE
         ? mcpError('OPERATION_FAILED', error.message, {
-            hint: 'only public repositories can be added here; the user adds a private one in GitBox, and the other tools work on its card then',
+            hint: 'check the spelling, and try once more in case GitHub was busy; only public repositories can be added here, so the user adds a private one in GitBox, and the other tools work on its card then',
           })
         : mcpError('OPERATION_FAILED', error.message)
     }

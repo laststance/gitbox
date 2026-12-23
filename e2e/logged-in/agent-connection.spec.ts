@@ -33,6 +33,10 @@ import { serverFetch } from '../helpers/server-fetch'
 const AGENT_NAME = 'Claude Code (agent-connection.spec)'
 
 test.describe('Agent connection', REAL_AUTH, () => {
+  // For up to 300 ms after a load React keeps the streamed copy of the page in
+  // a hidden element, beside the page it has drawn already
+  test.use({ locateOnlyVisible: true })
+
   /** Where the agent of a test waits for the browser. */
   let callback: Awaited<ReturnType<typeof listenAsAgent>>
   /** Agents a test registered, deleted after it. */

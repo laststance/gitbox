@@ -12,21 +12,35 @@
 
 import { OAuthError } from '@modelcontextprotocol/server'
 import {
-  AuthApiError,
   AuthInvalidJwtError,
   AuthRetryableFetchError,
 } from '@supabase/supabase-js'
+import { AxiosError } from 'axios'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { verifyAgentToken } from '@/lib/mcp/auth'
 
-const { getClaims, getUser } = vi.hoisted(() => ({
+const { getClaims, askAuth } = vi.hoisted(() => ({
   getClaims: vi.fn(),
-  getUser: vi.fn(),
+  askAuth: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase/server', () => ({
-  createAgentAuthClient: () => ({ auth: { getClaims, getUser } }),
+  AGENT_AUTH_TIME_LIMIT_MS: 5_000,
+  createAgentAuthClient: () => ({ auth: { getClaims } }),
+}))
+
+vi.mock('@/lib/env', () => ({
+  env: {
+    SUPABASE_URL: 'http://auth.test',
+    NEXT_PUBLIC_SUPABASE_URL: 'http://public.test',
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fake-anon-key',
+  },
+}))
+
+vi.mock('axios', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  default: { get: askAuth },
 }))
 
 const USER_ID = '00000000-0000-0000-0000-000000000001'
@@ -39,7 +53,18 @@ function acceptToken(claims: Record<string, unknown>): void {
     data: { claims: { sub: USER_ID, exp: EXPIRY_SECONDS, ...claims } },
     error: null,
   })
-  getUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null })
+  askAuth.mockResolvedValue({ data: { sub: USER_ID } })
+}
+
+/** Supabase Auth answers the second question with a status of its own. */
+function answerWithStatus(status: number): AxiosError {
+  return new AxiosError('Request failed', 'ERR_BAD_REQUEST', undefined, null, {
+    status,
+    data: {},
+    statusText: '',
+    headers: {},
+    config: {} as never,
+  })
 }
 
 describe('verifyAgentToken()', () => {
@@ -88,7 +113,7 @@ describe('verifyAgentToken()', () => {
 
     // Assert
     expect(agent).toBeUndefined()
-    expect(getUser).not.toHaveBeenCalled()
+    expect(askAuth).not.toHaveBeenCalled()
   })
 
   // Value: protects=a token taken from a browser is no key to the tools, which
@@ -109,14 +134,7 @@ describe('verifyAgentToken()', () => {
   test('refuses an agent the user has disconnected', async () => {
     // Arrange: the signature is good for up to an hour after that
     acceptToken({ client_id: CLIENT_ID })
-    getUser.mockResolvedValue({
-      data: { user: null },
-      error: new AuthApiError(
-        'Session from session_id claim in JWT does not exist',
-        403,
-        'session_not_found',
-      ),
-    })
+    askAuth.mockRejectedValue(answerWithStatus(403))
 
     // Act
     const agent = await verifyAgentToken('fake-agent-token')
@@ -128,9 +146,8 @@ describe('verifyAgentToken()', () => {
   test('refuses a token when its two checks name two users', async () => {
     // Arrange
     acceptToken({ client_id: CLIENT_ID })
-    getUser.mockResolvedValue({
-      data: { user: { id: '00000000-0000-0000-0000-000000000002' } },
-      error: null,
+    askAuth.mockResolvedValue({
+      data: { sub: '00000000-0000-0000-0000-000000000002' },
     })
 
     // Act
@@ -144,17 +161,14 @@ describe('verifyAgentToken()', () => {
   //   fails_when=no answer is told as "sign in"; why_new=the shared token
   //   asked nobody; seam=none; no_claim=what an agent does with a 500
   test.each([
-    ['is down', new AuthRetryableFetchError('Bad gateway', 502)],
-    ['does not answer', new AuthRetryableFetchError('fetch failed', 0)],
-    ['breaks', new AuthApiError('Unexpected failure', 500, undefined)],
-    [
-      'is over its limit',
-      new AuthApiError('Too many requests', 429, undefined),
-    ],
+    ['is down', answerWithStatus(502)],
+    ['does not answer', new AxiosError('timeout of 5000ms exceeded')],
+    ['breaks', answerWithStatus(500)],
+    ['is over its limit', answerWithStatus(429)],
   ])('reports a server error when Supabase Auth %s', async (_what, error) => {
     // Arrange
     acceptToken({ client_id: CLIENT_ID })
-    getUser.mockResolvedValue({ data: { user: null }, error })
+    askAuth.mockRejectedValue(error)
 
     // Act
     const attempt = verifyAgentToken('fake-agent-token')
@@ -162,5 +176,45 @@ describe('verifyAgentToken()', () => {
     // Assert
     await expect(attempt).rejects.toBeInstanceOf(OAuthError)
     await expect(attempt).rejects.toMatchObject({ code: 'server_error' })
+  })
+
+  test('reports a server error when the keys of Supabase Auth cannot be fetched', async () => {
+    // Arrange
+    getClaims.mockResolvedValue({
+      data: null,
+      error: new AuthRetryableFetchError('fetch failed', 0),
+    })
+
+    // Act
+    const attempt = verifyAgentToken('fake-agent-token')
+
+    // Assert
+    await expect(attempt).rejects.toMatchObject({ code: 'server_error' })
+    expect(askAuth).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=every agent keeps working when Supabase Auth closes
+  //   GET /user to agents, which it has announced; fails_when=the check goes
+  //   back to getUser() or to another address; why_new=GET /user works today;
+  //   seam=none; no_claim=that the endpoint answers so, which
+  //   e2e/logged-in/agent-connection.spec.ts checks on the real Auth
+  test('asks the endpoint Supabase Auth has for agents, with a time limit', async () => {
+    // Arrange
+    acceptToken({ client_id: CLIENT_ID })
+
+    // Act
+    await verifyAgentToken('fake-agent-token')
+
+    // Assert
+    expect(askAuth).toHaveBeenCalledExactlyOnceWith(
+      'http://auth.test/auth/v1/oauth/userinfo',
+      {
+        headers: {
+          Authorization: 'Bearer fake-agent-token',
+          apikey: 'fake-anon-key',
+        },
+        timeout: 5_000,
+      },
+    )
   })
 })

@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { createModuleLogger } from '@/lib/logger'
 import type { Database } from '@/lib/supabase/types'
 import type { ISOTimestamp } from '@/lib/types/domain-primitives'
+import { settleWithin } from '@/lib/utils/settle-within'
 import { toAgentName } from '@/lib/utils/to-agent-name'
 
 const log = createModuleLogger('connected-agents')
@@ -18,6 +19,9 @@ export interface ConnectedAgent {
   connectedAt: ISOTimestamp
 }
 
+/** The account page does not wait longer than this for the list. */
+const AGENT_LIST_TIME_LIMIT_MS = 5_000
+
 /** The part of an answer of Supabase Auth that the page shows. */
 const grantsSchema = z.array(
   z.object({
@@ -30,7 +34,8 @@ const grantsSchema = z.array(
  * The agents of a user, newest first, for the account page.
  *
  * Supabase Auth keeps the list. The page shows the rest of the account also
- * when that list cannot be read, so this never throws.
+ * when that list cannot be read, so this never throws and never waits for
+ * more than {@link AGENT_LIST_TIME_LIMIT_MS}.
  *
  * @param supabase - The client of the signed-in user.
  * @returns The agents, or `null` when the list could not be read. An empty
@@ -42,7 +47,15 @@ const grantsSchema = z.array(
 export async function loadConnectedAgents(
   supabase: SupabaseClient<Database>,
 ): Promise<ConnectedAgent[] | null> {
-  const { data, error } = await supabase.auth.oauth.listGrants()
+  const outcome = await settleWithin(
+    supabase.auth.oauth.listGrants(),
+    AGENT_LIST_TIME_LIMIT_MS,
+  )
+  if (outcome.status !== 'answered') {
+    log.error({ outcome }, 'Connected agents: no answer')
+    return null
+  }
+  const { data, error } = outcome.answer
   if (error?.code === 'feature_disabled') return []
   const parsed = grantsSchema.safeParse(data)
   if (error || !parsed.success) {
@@ -55,7 +68,8 @@ export async function loadConnectedAgents(
       name: toAgentName(client.name),
       connectedAt: granted_at,
     }))
-    .toSorted((left, right) =>
-      right.connectedAt.localeCompare(left.connectedAt),
+    .toSorted(
+      (left, right) =>
+        Date.parse(right.connectedAt) - Date.parse(left.connectedAt),
     )
 }

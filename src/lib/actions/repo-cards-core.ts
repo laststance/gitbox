@@ -347,7 +347,7 @@ async function readColumnOnBoard(
  * {@link addRepositoriesToBoard} wraps this in the auth guard + rate limit and
  * passes the cookie-bound context; the MCP route passes the service-role
  * client, the user of the agent and `GITBOX_MCP_GITHUB_TOKEN`. The work is the
- * same but for {@link params.isPublicOnly}: reject malformed payloads, check
+ * same but for `isPublicOnly`: reject malformed payloads, check
  * the board is the user's, backfill unconfirmed ids, ask GitHub who each
  * repository is, skip the ones already
  * placed, free names held by renamed repositories, then append the cards at
@@ -368,9 +368,13 @@ async function readColumnOnBoard(
  * @param params.isPublicOnly - Set by the MCP route, whose GitHub token
  *   belongs to the server and not to the user. A repository that GitHub does
  *   not call public is refused in the words of one that does not exist, so
- *   nobody learns that it does. And no unconfirmed id is backfilled: that
- *   would spend up to 25 requests of the shared token on each add, and the
- *   picker does it with the user's own token, which sees private ones too.
+ *   nobody learns that it does.
+ * @param params.maxBackfillMs - Optional budget for the unconfirmed-id
+ *   backfill: past it, no new GitHub fetch is dispatched (the skipped cards
+ *   sort first next call). Unset means unbounded — the UI path; the MCP
+ *   route passes 5s so the call fits its `maxDuration`. The backfill spends
+ *   the shared token of the MCP route on cards from before 2026-10-16 only:
+ *   every card since has its id.
  * @returns `{ addedCount, cards, skipped }` — repositories already placed are
  *   not an error; each comes back in `skipped` with its sentence.
  * @throws {@link ActionUserError} for refusals the caller may show (GitHub
@@ -389,6 +393,7 @@ export async function addRepositoriesToBoardCore(params: {
   repos: AddRepositoriesInput
   statusId?: string
   isPublicOnly?: boolean
+  maxBackfillMs?: number
 }): Promise<{
   addedCount: number
   cards: CreatedRepoCard[]
@@ -428,14 +433,17 @@ export async function addRepositoriesToBoardCore(params: {
     .eq('user_id', userId)
     .single()
   const placementsQuery = (async (): Promise<BoardPlacement[]> => {
-    if (!params.isPublicOnly) {
-      try {
-        await backfillVerifiedRepositoryIds(supabase, userId, githubToken)
-      } catch (error) {
-        Sentry.captureException(error, {
-          tags: { action: 'backfillVerifiedRepositoryIds' },
-        })
-      }
+    try {
+      await backfillVerifiedRepositoryIds(
+        supabase,
+        userId,
+        githubToken,
+        params.maxBackfillMs,
+      )
+    } catch (error) {
+      Sentry.captureException(error, {
+        tags: { action: 'backfillVerifiedRepositoryIds' },
+      })
     }
     // Throws on lookup failure: never insert without it.
     return lookupRepoPlacements(supabase, userId)
@@ -493,11 +501,24 @@ export async function addRepositoriesToBoardCore(params: {
       confirmation.outcome !== 'confirmed' ||
       (params.isPublicOnly && confirmation.repository.visibility !== 'public')
     ) {
-      // A card of this name on a board of the user: they know the repository,
-      // so an agent may hear where it is, private or not
-      const { skipped: ownCards } = params.isPublicOnly
+      // The user has a card of it, so they know the repository, and an agent
+      // may hear where it is. GitHub has to have answered: while it is
+      // silent, the name may belong to another repository by now.
+      const isHiddenFromAgents =
+        params.isPublicOnly &&
+        confirmation !== undefined &&
+        confirmation.outcome !== 'unavailable'
+      const { skipped: ownCards } = isHiddenFromAgents
         ? splitRequestedRepos(
-            [{ ...repository, id: undefined }],
+            [
+              {
+                ...repository,
+                id:
+                  confirmation.outcome === 'confirmed'
+                    ? confirmation.repository.id
+                    : undefined,
+              },
+            ],
             placements,
             boardId,
           )

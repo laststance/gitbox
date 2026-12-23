@@ -146,3 +146,43 @@ export const Allowed: Story = {
     await expect(canvas.queryByRole('button')).toBeNull()
   },
 }
+
+/** Until the server answers, neither button can be pressed again. */
+export const WaitingForTheServer: Story = {
+  beforeEach: () => {
+    mocked(withAuthResultRateLimit).mockReturnValue(new Promise(() => {}))
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Allow' }))
+
+    await expect(canvas.getByRole('button', { name: 'Allow' })).toBeDisabled()
+    await expect(canvas.getByRole('button', { name: 'Deny' })).toBeDisabled()
+    await expect(withAuthResultRateLimit).toHaveBeenCalledTimes(1)
+  },
+}
+
+/** After Deny the agent hears it too, and the page says so. */
+export const Denied: Story = {
+  beforeEach: () => {
+    mocked(withAuthResultRateLimit).mockResolvedValue({
+      success: true,
+      data: { returnAddress: '#refused-at-the-agent' },
+    })
+    return (): void => {
+      window.location.hash = ''
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Deny' }))
+
+    await expect(await canvas.findByRole('status')).toHaveTextContent(
+      'Not connected. You can close this page.',
+    )
+    await expect(window.location.hash).toBe('#refused-at-the-agent')
+    await expect(canvas.queryByRole('button')).toBeNull()
+  },
+}

@@ -260,26 +260,31 @@ done
 # They run against the main stack, which the shards were cloned from and never
 # write to. `--no-deps` skips the sign-in setup: the shards have written its
 # cookies, and a cookie of localhost holds for every port.
-REAL_AUTH_RESULT="skipped"
-if [ -z "$GREP_PATTERN" ]; then
-  echo "🔑 Running ${REAL_AUTH_TAG} specs against the main stack..."
-  if E2E_PARALLEL_MODE=1 \
-    E2E_SHARD_PORT="$REAL_AUTH_PORT" \
-    SHARD_INDEX=real-auth \
-    APP_ENV=test \
-    NEXT_PUBLIC_ENABLE_MSW_MOCK=true \
-    NEXT_PUBLIC_SUPABASE_URL="${LOCAL_SUPABASE_URL}" \
-    NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
-    SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
-    bunx --bun playwright test \
-      --grep "$REAL_AUTH_TAG" \
-      --no-deps \
-      ${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"} \
-      > /tmp/e2e-real-auth.log 2>&1; then
-    REAL_AUTH_RESULT="pass"
-  else
-    REAL_AUTH_RESULT="fail"
-  fi
+# With --grep, those of them the pattern names. None is no failure then.
+REAL_AUTH_GREP="$REAL_AUTH_TAG"
+REAL_AUTH_ARGS=()
+if [ -n "$GREP_PATTERN" ]; then
+  REAL_AUTH_GREP="^(?=.*${REAL_AUTH_TAG})(?=.*(?:${GREP_PATTERN}))"
+  REAL_AUTH_ARGS+=(--pass-with-no-tests)
+fi
+echo "🔑 Running ${REAL_AUTH_TAG} specs against the main stack..."
+if E2E_PARALLEL_MODE=1 \
+  E2E_SHARD_PORT="$REAL_AUTH_PORT" \
+  SHARD_INDEX=real-auth \
+  APP_ENV=test \
+  NEXT_PUBLIC_ENABLE_MSW_MOCK=true \
+  NEXT_PUBLIC_SUPABASE_URL="${LOCAL_SUPABASE_URL}" \
+  NEXT_PUBLIC_SUPABASE_ANON_KEY="${LOCAL_SUPABASE_ANON_KEY}" \
+  SUPABASE_SERVICE_ROLE_KEY="${LOCAL_SUPABASE_SERVICE_ROLE_KEY}" \
+  bunx --bun playwright test \
+    --grep "$REAL_AUTH_GREP" \
+    --no-deps \
+    ${REAL_AUTH_ARGS[@]+"${REAL_AUTH_ARGS[@]}"} \
+    ${EXTRA_PW_ARGS[@]+"${EXTRA_PW_ARGS[@]}"} \
+    > /tmp/e2e-real-auth.log 2>&1; then
+  REAL_AUTH_RESULT="pass"
+else
+  REAL_AUTH_RESULT="fail"
 fi
 
 END_TIME=$(date +%s)

@@ -35,13 +35,19 @@ export const ConnectedAgents = memo(function ConnectedAgents({
   agents,
 }: ConnectedAgentsProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const [disconnectedIds, setDisconnectedIds] = useState<string[]>([])
+  const [disconnected, setDisconnected] = useState<ConnectedAgent[]>([])
+  // By the moment it was allowed as well: an agent that is allowed again after
+  // a Disconnect is a new entry, also while this page stays open
   const connected = agents?.filter(
-    ({ clientId }) => !disconnectedIds.includes(clientId),
+    (agent) =>
+      !disconnected.some(
+        ({ clientId, connectedAt }) =>
+          clientId === agent.clientId && connectedAt === agent.connectedAt,
+      ),
   )
 
   const handleDisconnected = useCallback((agent: ConnectedAgent) => {
-    setDisconnectedIds((ids) => [...ids, agent.clientId])
+    setDisconnected((agentsSoFar) => [...agentsSoFar, agent])
     headingRef.current?.focus()
     toast.success(`${agent.name} is disconnected`)
   }, [])
