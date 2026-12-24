@@ -7,7 +7,7 @@
  */
 
 import { render, screen, fireEvent } from '@testing-library/react'
-import { describe, test, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, test, expect, vi, beforeEach } from 'vitest'
 
 // Track callback invocations
 const renameSuccessLog: Array<[string, string]> = []
@@ -183,6 +183,19 @@ describe('BoardCard', () => {
   })
 
   describe('What is on the board', () => {
+    const zoneOfTheTestRun = process.env.TZ
+
+    // The card spells its date in the zone of the reader: noon UTC is the
+    // next day already from UTC+12 on
+    beforeEach(() => {
+      process.env.TZ = 'UTC'
+    })
+
+    afterEach(() => {
+      if (zoneOfTheTestRun === undefined) delete process.env.TZ
+      else process.env.TZ = zoneOfTheTestRun
+    })
+
     /** Renders a card made on January 1, 2024 with this summary. */
     const renderWithSummary = (summary?: BoardSummary) =>
       render(

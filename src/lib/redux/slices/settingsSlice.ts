@@ -196,6 +196,8 @@ export const selectTheme = (state: { settings?: SettingsState }) =>
  * Selector for Compact Mode with a safe default during hydration
  * @param state - Redux state with settings slice
  * @returns Whether Compact Mode is on, `false` while the state is hydrating
+ * @example
+ * selectCompactMode({}) // => false
  */
 export const selectCompactMode = (state: { settings?: SettingsState }) =>
   state.settings?.compactMode ?? false

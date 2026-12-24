@@ -49,11 +49,11 @@ export function useNavigationShortcuts(): void {
         event.timeStamp - pressedGAt <= SECOND_KEY_TIME_LIMIT_MS
       pressedGAt = null
 
-      const destination = isAfterG
-        ? DESTINATION_AFTER_G[key]
-        : key === 'n'
-          ? ROUTES.BOARDS_NEW
-          : undefined
+      // A key that means nothing after G keeps its own meaning: G, then N,
+      // opens the form for a new board
+      const destination =
+        (isAfterG ? DESTINATION_AFTER_G[key] : undefined) ??
+        (key === 'n' ? ROUTES.BOARDS_NEW : undefined)
       if (destination === undefined && key !== 'g') return
       // Asked last: it searches the document. For G as well, or a G typed in
       // a menu would begin a shortcut that ends after the menu is closed

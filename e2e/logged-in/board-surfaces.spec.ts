@@ -19,6 +19,7 @@ import { openBoardSettings } from '../helpers/open-board-settings'
 /** Opens the test board and waits until its cards answer. */
 async function openTestBoard(page: Page): Promise<void> {
   await page.goto(`/board/${BOARD_IDS.testBoard}`)
+  await page.waitForLoadState('networkidle')
   await expect(
     page.getByTestId(`overflow-menu-trigger-${CARD_IDS.card1}`),
   ).toBeVisible({ timeout: 15000 })
@@ -42,6 +43,7 @@ test.describe('Board surfaces', () => {
   }) => {
     // Act
     await page.goto('/boards')
+    await page.waitForLoadState('networkidle')
     const title = await page.getByTestId('boards-page-title').boundingBox()
     const firstBoard = await page
       .locator('[data-testid^="sortable-board-card-"]')
@@ -58,6 +60,7 @@ test.describe('Board surfaces', () => {
   }) => {
     // Act
     await page.goto('/boards')
+    await page.waitForLoadState('networkidle')
     const board = page.getByTestId(`board-card-${BOARD_IDS.testBoard}`)
 
     // Assert
@@ -212,6 +215,7 @@ test.describe('Board surfaces', () => {
 
     // Act
     await page.goto('/settings')
+    await page.waitForLoadState('networkidle')
     await page.getByRole('switch', { name: 'Compact Mode' }).click()
     await expect(page.locator('html')).toHaveAttribute(
       'data-density',

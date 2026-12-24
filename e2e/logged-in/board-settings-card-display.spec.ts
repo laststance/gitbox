@@ -124,7 +124,7 @@ test.describe('Board Settings Card Display (Authenticated)', () => {
 
     // Assert: gone at once, and still gone after a reload
     await expect(description).toHaveCount(0)
-    await page.reload()
+    await page.reload({ waitUntil: 'networkidle' })
     await expect(
       page.getByTestId(`repo-card-${CARD_IDS.card1}`).getByTestId('repo-name'),
     ).toBeVisible()

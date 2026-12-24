@@ -20,6 +20,7 @@ import {
   contrastRatio,
   DARK_THEME_SELECTORS,
   readThemeColor,
+  relativeLuminance,
   THEME_SELECTORS,
 } from './theme-color-math'
 
@@ -31,7 +32,7 @@ const readColumnColor = (themeSelector: string) =>
   )
 
 describe('the surfaces of a board', () => {
-  // Value: protects=a card stands out from its column and a column from the page, in every theme; fails_when=a theme gives two of them one color; why_new=the other tests compute text on a surface, never two surfaces; seam=none; no_claim=how strong the difference looks on a given screen
+  // Value: protects=a card stands out from its column and a column from the page, in every theme; fails_when=a theme gives two of them one color, or makes a card darker than its column; why_new=the other tests compute text on a surface, never two surfaces; seam=none; no_claim=how strong the difference looks on a given screen
   test.each(THEME_SELECTORS)(
     'a card is lighter than its column, and the column differs from the page: %s',
     (themeSelector) => {
@@ -47,6 +48,8 @@ describe('the surfaces of a board', () => {
       // Assert
       expect(columnOnPage).toBeGreaterThanOrEqual(1.05)
       expect(cardOnColumn).toBeGreaterThanOrEqual(1.06)
+      // The ratio does not say which of the two is the lighter one
+      expect(relativeLuminance(card)).toBeGreaterThan(relativeLuminance(column))
     },
   )
 

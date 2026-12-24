@@ -630,6 +630,8 @@ describe('CommandPalette', () => {
       { keys: ['g', 'b'], destination: '/boards' },
       { keys: ['G', 'S'], destination: '/settings' },
       { keys: ['n'], destination: '/boards/new' },
+      // G leads nowhere with N, so N keeps its own meaning
+      { keys: ['g', 'n'], destination: '/boards/new' },
     ])('$keys opens $destination', ({ keys, destination }) => {
       // Arrange
       render(<CommandPalette />)
