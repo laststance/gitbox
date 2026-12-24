@@ -9,6 +9,8 @@
 # =============================================================================
 
 language: 'en-US'
+# Values this file leaves out come from the CodeRabbit organization settings.
+inheritance: true
 early_access: true
 
 # Tone: Focus on critical issues, avoid excessive nitpicking
