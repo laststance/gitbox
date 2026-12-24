@@ -32,6 +32,9 @@ reviews:
   # Auto-review configuration
   auto_review:
     enabled: true
+    # One review per pull request, none for later pushes. Without this line it
+    # is true: the settings of the organization do not reach this file
+    auto_incremental_review: false
     drafts: false
     ignore_title_keywords:
       - 'wip'
