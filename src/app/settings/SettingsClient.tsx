@@ -24,9 +24,7 @@ import { Label } from '@/components/ui/label'
 import { useMounted } from '@/hooks/use-mounted'
 import {
   selectCompactMode,
-  selectShowCardMetadata,
   setCompactMode,
-  setShowCardMetadata,
 } from '@/lib/redux/slices/settingsSlice'
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
@@ -79,7 +77,6 @@ export const SettingsClient = memo(function SettingsClient() {
   const mounted = useMounted()
 
   const compactMode = useAppSelector(selectCompactMode)
-  const showCardMetadata = useAppSelector(selectShowCardMetadata)
 
   const handleSaveSettings = (): void => {
     toast.success('Settings saved', {
@@ -130,21 +127,6 @@ export const SettingsClient = memo(function SettingsClient() {
                 id="compact-mode"
                 checked={compactMode}
                 onCheckedChange={(value) => dispatch(setCompactMode(value))}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="show-card-metadata">Show Card Metadata</Label>
-                <p className="text-muted-foreground text-sm">
-                  Display stars, language, and last updated on cards
-                </p>
-              </div>
-              <Toggle
-                id="show-card-metadata"
-                checked={showCardMetadata}
-                onCheckedChange={(value) =>
-                  dispatch(setShowCardMetadata(value))
-                }
               />
             </div>
           </CardContent>

@@ -141,7 +141,7 @@ export const WithLongComment: Story = {
 }
 
 /**
- * With empty comment (shows "Add comment" placeholder)
+ * With empty comment (shows the small button "Comment")
  */
 export const WithEmptyComment: Story = {
   args: {

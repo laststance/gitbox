@@ -37,6 +37,7 @@ import {
   resetUserSettings,
 } from '../helpers/db-query'
 import { removeV1PlanOfCard5, saveV1PlanOfCard5 } from '../helpers/v1-plan'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 /** 50 characters, the longest name of a board, a column and the boards page, as one word. */
 const FIFTY_LETTERS_WITHOUT_A_SPACE = 'W'.repeat(50)
@@ -224,7 +225,12 @@ async function measureCreateBoardOnTheBoardsHeader(page: Page): Promise<{
 }
 
 test.describe('Names without a place to break', () => {
-  test.use({ storageState: 'e2e/.auth/user.json' })
+  // For up to 300 ms after a load React keeps the streamed copy of the page in
+  // a hidden element, beside the page it has drawn already
+  test.use({
+    storageState: 'e2e/.auth/user.json',
+    locateOnlyVisible: true,
+  })
 
   test.afterEach(async () => {
     await resetBoardNames()
@@ -279,8 +285,15 @@ test.describe('Names without a place to break', () => {
     await expect(column.getByRole('heading', { level: 2 })).toHaveText(
       'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW',
     )
+    // The lane, whose padding the button reaches into: its dots end where the
+    // cards end
     expect(
-      await measureControl(column, '[aria-label="Column options"]'),
+      await measureControl(
+        page
+          .getByRole('main')
+          .getByTestId(`sortable-column-${STATUS_IDS.pending}`),
+        '[aria-label="Column options"]',
+      ),
     ).toEqual({ beyondRightEdgePx: 0, isReachedByAPress: true })
     // The dot stands right before the title
     expect(
@@ -294,8 +307,8 @@ test.describe('Names without a place to break', () => {
   })
 
   for (const widthPx of [1280, 700]) {
-    // Value: protects=Add Repositories, Add Column, Board Settings and Copy Link are on screen whatever the board and its subtitle are called, and the title and the subtitle stay inside their own boxes; fails_when=the title block in the header's row cannot get narrower than its longest word, so a name of one long word pushes all four buttons past the right edge of the screen, which does not scroll, or the word is drawn across the buttons; why_new=the seed boards have short names, and the tests of a long title use one with spaces; seam=none; no_claim=how the row divides its width for names that can break, which is as it was
-    test(`keeps the four buttons of the board header on a ${widthPx}px screen when the name and the subtitle of the board are one long word each`, async ({
+    // Value: protects=Add Repositories, Add Column and Board options are on screen whatever the board and its subtitle are called, and the title and the subtitle stay inside their own boxes; fails_when=the title block in the header's row cannot get narrower than its longest word, so a name of one long word pushes the buttons past the right edge of the screen, which does not scroll, or the word is drawn across the buttons; why_new=the seed boards have short names, and the tests of a long title use one with spaces; seam=none; no_claim=how the row divides its width for names that can break, which is as it was
+    test(`keeps the buttons of the board header on a ${widthPx}px screen when the name and the subtitle of the board are one long word each`, async ({
       page,
     }) => {
       // Arrange
@@ -312,8 +325,7 @@ test.describe('Names without a place to break', () => {
       for (const buttonName of [
         'Add Repositories',
         'Add Column',
-        'Board Settings',
-        'Copy Link',
+        'Board options',
       ]) {
         await expect(
           page.getByRole('button', { name: buttonName, exact: true }),
@@ -393,16 +405,16 @@ test.describe('Names without a place to break', () => {
     })
   })
 
-  // Value: protects=a board whose name is one ordinary word of eleven letters, as the board has that #213 makes for the repositories set aside, shows it in one piece on a tablet; fails_when=the name of a board card may shrink to the room beside the star and the menu, 102px in a card of 216px, so the word loses its last letters to a second line; why_new=the long-name tests use a word no card can hold, and no test looked at a word that fits the card but not that room; seam=none; no_claim=a name of several words, which breaks between them as before, and a font in which this word is wider than 166px
-  test('keeps "Experiments" on one line in its board card on a 768px screen, where the word is wider than the room beside the buttons of the card', async ({
+  // Value: protects=a board whose name is one ordinary word of fifteen letters shows it in one piece on a tablet; fails_when=the name of a board card may shrink to the room beside the star and the menu, 114px in a card of 228px, so the word loses its last letters to a second line; why_new=the long-name tests use a word no card can hold, and no test looked at a word that fits the card but not that room; seam=none; no_claim=a name of several words, which breaks between them as before, and a font in which this word is wider than 178px
+  test('keeps "Experimentation" on one line in its board card on a 768px screen, where the word is wider than the room beside the buttons of the card', async ({
     page,
   }) => {
     // Arrange: the whole width of the card is there for the word. The app
     // uses the system font, and the word is
-    // wider than the room (102px) and narrower than the card's inside
-    // (166px) on macOS and on Linux alike: 115px in the system font of
-    // macOS, 120px in Arial bold, whose metrics the font of Linux has
-    await writeRow('board', BOARD_IDS.workProjects, { name: 'Experiments' })
+    // wider than the room (114px) and narrower than the card's inside
+    // (178px) on macOS and on Linux alike: about 150px in the system font of
+    // macOS, 157px in Arial bold, whose metrics the font of Linux has
+    await writeRow('board', BOARD_IDS.workProjects, { name: 'Experimentation' })
     await page.setViewportSize({ width: 768, height: 1024 })
 
     // Act
@@ -410,7 +422,10 @@ test.describe('Names without a place to break', () => {
 
     // Assert
     const card = page.getByTestId(`board-card-${BOARD_IDS.workProjects}`)
-    const name = card.getByRole('heading', { level: 2, name: 'Experiments' })
+    const name = card.getByRole('heading', {
+      level: 2,
+      name: 'Experimentation',
+    })
     await expect(name).toBeVisible()
     const cardBox = await card.boundingBox()
     const nameBox = await name.boundingBox()
@@ -435,8 +450,8 @@ test.describe('Names without a place to break', () => {
         ),
       ),
     }).toEqual({
-      cardWidthPx: 216,
-      roomBesideTheButtonsPx: 102,
+      cardWidthPx: 228,
+      roomBesideTheButtonsPx: 114,
       isNameWiderThanThatRoom: true,
       nameLines: 1,
       nameBeyondItsCardPx: 0,
@@ -694,7 +709,7 @@ test.describe('Names without a place to break', () => {
       await openTestBoard(page)
 
       // Act
-      await page.getByRole('button', { name: 'Board Settings' }).click()
+      await openBoardSettings(page)
 
       // Assert
       const dialog = page.getByRole('dialog')
@@ -715,7 +730,7 @@ test.describe('Names without a place to break', () => {
     }) => {
       // Arrange
       await openTestBoard(page)
-      await page.getByRole('button', { name: 'Board Settings' }).click()
+      await openBoardSettings(page)
       const settings = page.getByRole('dialog')
       await settings.getByRole('tab', { name: 'Danger Zone' }).click()
 

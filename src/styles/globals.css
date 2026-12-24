@@ -29,6 +29,11 @@
 @custom-variant dark (&:is(.dark *));
 /*---break---
  */
+/* Compact Mode of the settings page: `data-density` on <html>, set before the
+   first paint by the script in the root layout and kept by ThemeApplicator */
+@custom-variant compact (&:is([data-density='compact'] *));
+/*---break---
+ */
 /*---break---
  */
 @theme inline {
@@ -81,6 +86,7 @@
   --color-favorite: var(--favorite);
   --color-favorite-foreground: var(--favorite-foreground);
   --color-link: var(--link);
+  --color-column: var(--column);
 }
 /*---break---
  */
@@ -134,6 +140,11 @@
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.205 0 0);
+  /* The fill of a board's column: one step off the page, and the cards are
+     one step off the column. Every light theme takes its own muted fill; the
+     dark themes set a value between their page and their cards.
+     surface-steps.test.ts holds the steps. */
+  --column: var(--muted);
 }
 /*---break---
  */
@@ -142,17 +153,17 @@
   --column-width: 320px;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
+  --card: oklch(0.235 0 0);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
+  --popover: oklch(0.235 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
+  --secondary: oklch(0.3 0 0);
   --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
+  --muted: oklch(0.3 0 0);
   --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
+  --accent: oklch(0.3 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   /* Black, as in the dark themes of themes.css: near-white reads 2.8:1 on this red */
@@ -185,6 +196,7 @@
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.922 0 0);
+  --column: oklch(0.185 0 0);
 }
 /*---break---
  */

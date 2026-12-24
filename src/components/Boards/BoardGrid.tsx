@@ -38,6 +38,7 @@ import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-pro
 
 import { BoardCard } from './BoardCard'
 import { SortableBoardCard } from './SortableBoardCard'
+import type { BoardSummary } from './summarize-boards'
 
 type Board = Tables<'board'>
 
@@ -58,7 +59,12 @@ interface BoardGridProps {
   initialBoards: Board[]
   /** Enable drag & drop reordering (default: true, disabled on favorites page) */
   enableDnD?: boolean
+  /** What is on each board, by board id. A board without one shows its age */
+  summaries?: Record<string, BoardSummary>
 }
+
+/** Stands in when the page sent no summaries. */
+const NO_SUMMARIES: Record<string, BoardSummary> = {}
 
 /**
  * Board Grid with optimistic updates and DnD reordering
@@ -76,6 +82,7 @@ interface BoardGridProps {
 export const BoardGrid = memo(function BoardGrid({
   initialBoards,
   enableDnD = true,
+  summaries = NO_SUMMARIES,
 }: BoardGridProps) {
   // Local state persists board mutations (reorder, delete, rename, favorite)
   // across renders. useOptimistic alone reverts when no transition is pending
@@ -206,11 +213,12 @@ export const BoardGrid = memo(function BoardGrid({
   // Without DnD (favorites page) — render plain grid
   if (!enableDnD) {
     return (
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="compact:gap-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {optimisticBoards.map((board) => (
           <BoardCard
             key={board.id}
             board={board}
+            summary={summaries[board.id]}
             onRename={handleRename}
             onDelete={handleDelete}
             onToggleFavorite={handleToggleFavorite}
@@ -236,11 +244,12 @@ export const BoardGrid = memo(function BoardGrid({
       onDragCancel={handleDragCancel}
     >
       <SortableContext items={boardIds} strategy={rectSortingStrategy}>
-        <div className="grid gap-6 pl-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="compact:gap-4 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {optimisticBoards.map((board) => (
             <SortableBoardCard
               key={board.id}
               board={board}
+              summary={summaries[board.id]}
               onRename={handleRename}
               onDelete={handleDelete}
               onToggleFavorite={handleToggleFavorite}
@@ -255,6 +264,7 @@ export const BoardGrid = memo(function BoardGrid({
           <div className="scale-105 rotate-2 opacity-90 shadow-2xl">
             <BoardCard
               board={activeBoard}
+              summary={summaries[activeBoard.id]}
               onRename={handleRename}
               onDelete={handleDelete}
               onToggleFavorite={handleToggleFavorite}

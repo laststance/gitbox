@@ -4,7 +4,6 @@
  * User settings management (synchronized with LocalStorage)
  * - Theme
  * - Compact Mode
- * - Card Metadata visibility
  * - Organization Filter
  * - Sidebar collapsed state
  * - Destination of the last move from each board
@@ -25,10 +24,8 @@ import type {
 interface SettingsState {
   /** Active theme (one of the 14 themes or `'system'`). */
   theme: ThemeType
-  /** Compact-mode toggle — denser spacing/typography when `true`. */
+  /** Compact Mode: less space in and around the cards. See {@link useCompactMode}. */
   compactMode: boolean
-  /** Display stars, language, and last-updated chips on repo cards. */
-  showCardMetadata: boolean
   /**
    * Current filter in the "Add repository" picker.
    * Either `'all'` (no filter) or a GitHub org login.
@@ -68,7 +65,6 @@ interface SettingsState {
 const initialState: SettingsState = {
   theme: 'system',
   compactMode: false,
-  showCardMetadata: true,
   organizationFilter: 'all',
   sidebarCollapsed: false,
   moveDestinationByBoard: {},
@@ -85,9 +81,6 @@ export const settingsSlice = createSlice({
     },
     setCompactMode: (state, action: PayloadAction<boolean>) => {
       state.compactMode = action.payload
-    },
-    setShowCardMetadata: (state, action: PayloadAction<boolean>) => {
-      state.showCardMetadata = action.payload
     },
     setOrganizationFilter: (
       state,
@@ -179,7 +172,6 @@ export const settingsSlice = createSlice({
 export const {
   setTheme,
   setCompactMode,
-  setShowCardMetadata,
   setOrganizationFilter,
   setSidebarCollapsed,
   toggleSidebarCollapsed,
@@ -200,10 +192,15 @@ export default settingsSlice.reducer
  */
 export const selectTheme = (state: { settings?: SettingsState }) =>
   state.settings?.theme ?? 'system'
-export const selectCompactMode = (state: { settings: SettingsState }) =>
-  state.settings.compactMode
-export const selectShowCardMetadata = (state: { settings: SettingsState }) =>
-  state.settings.showCardMetadata
+/**
+ * Selector for Compact Mode with a safe default during hydration
+ * @param state - Redux state with settings slice
+ * @returns Whether Compact Mode is on, `false` while the state is hydrating
+ * @example
+ * selectCompactMode({}) // => false
+ */
+export const selectCompactMode = (state: { settings?: SettingsState }) =>
+  state.settings?.compactMode ?? false
 /**
  * Selector for organization filter with safe default
  * @param state - Redux state with settings slice

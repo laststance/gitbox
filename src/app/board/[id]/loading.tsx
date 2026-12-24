@@ -35,7 +35,7 @@ const ColumnSkeleton = memo(function ColumnSkeleton({
   cardCount: number
 }) {
   return (
-    <div className="bg-muted/30 flex w-72 shrink-0 flex-col rounded-lg border p-3">
+    <div className="bg-column flex w-72 shrink-0 flex-col rounded-xl p-4">
       {/* Column header */}
       <div className="mb-3 flex items-center justify-between">
         <Skeleton className="h-5 w-24" />

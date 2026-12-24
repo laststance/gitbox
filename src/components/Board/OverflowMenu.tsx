@@ -184,7 +184,7 @@ export const OverflowMenu = memo(function OverflowMenu({
     >
       <DropdownMenu open={open} onOpenChange={onOpenChange}>
         <DropdownMenuTrigger
-          className={`hover:bg-accent hover:text-accent-foreground focus:ring-ring rounded-md focus:ring-2 focus:ring-offset-2 focus:outline-none ${ICON_TRIGGER_CLASS}`}
+          className={`hover:bg-accent hover:text-accent-foreground focus:ring-ring inline-flex items-center justify-center rounded-md focus:ring-2 focus:ring-offset-2 focus:outline-none ${ICON_TRIGGER_CLASS}`}
           data-testid={`overflow-menu-trigger-${cardId}`}
         >
           <MoreHorizontal className="h-4 w-4" />
@@ -207,7 +207,7 @@ export const OverflowMenu = memo(function OverflowMenu({
           {githubUrl && (
             <DropdownMenuItem asChild data-testid={`open-github-${cardId}`}>
               <a href={githubUrl} target="_blank" rel="noopener noreferrer">
-                <GithubIcon className="mr-2 h-4 w-4" />
+                <GithubIcon className="h-4 w-4" />
                 Open on GitHub
               </a>
             </DropdownMenuItem>
@@ -217,7 +217,7 @@ export const OverflowMenu = memo(function OverflowMenu({
           {productionUrl && (
             <DropdownMenuItem asChild data-testid={`open-production-${cardId}`}>
               <a href={productionUrl} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="mr-2 h-4 w-4" />
+                <ExternalLink className="h-4 w-4" />
                 Open Production URL
               </a>
             </DropdownMenuItem>
@@ -227,7 +227,7 @@ export const OverflowMenu = memo(function OverflowMenu({
           {trackingUrl && (
             <DropdownMenuItem asChild data-testid={`open-tracking-${cardId}`}>
               <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
-                <BarChart2 className="mr-2 h-4 w-4" />
+                <BarChart2 className="h-4 w-4" />
                 Open Tracking dashboard
               </a>
             </DropdownMenuItem>
@@ -237,7 +237,7 @@ export const OverflowMenu = memo(function OverflowMenu({
           {supabaseUrl && (
             <DropdownMenuItem asChild data-testid={`open-supabase-${cardId}`}>
               <a href={supabaseUrl} target="_blank" rel="noopener noreferrer">
-                <Database className="mr-2 h-4 w-4" />
+                <Database className="h-4 w-4" />
                 Open Supabase dashboard
               </a>
             </DropdownMenuItem>
@@ -255,7 +255,7 @@ export const OverflowMenu = memo(function OverflowMenu({
               onClick={() => onRefresh(cardId)}
               data-testid={`refresh-from-github-${cardId}`}
             >
-              <RefreshCw className="mr-2 h-4 w-4" />
+              <RefreshCw className="h-4 w-4" />
               Refresh from GitHub
             </DropdownMenuItem>
           )}
@@ -266,7 +266,7 @@ export const OverflowMenu = memo(function OverflowMenu({
               onClick={() => onMoveToAnotherBoard(cardId)}
               data-testid={`move-to-another-board-${cardId}`}
             >
-              <ArrowRightLeft className="mr-2 h-4 w-4" />
+              <ArrowRightLeft className="h-4 w-4" />
               Move to Another Board
             </DropdownMenuItem>
           )}
@@ -278,9 +278,9 @@ export const OverflowMenu = memo(function OverflowMenu({
               data-testid={`toggle-comment-${cardId}`}
             >
               {isCommentShown ? (
-                <MessageSquareOff className="mr-2 h-4 w-4" />
+                <MessageSquareOff className="h-4 w-4" />
               ) : (
-                <MessageSquare className="mr-2 h-4 w-4" />
+                <MessageSquare className="h-4 w-4" />
               )}
               {isCommentShown ? 'Hide Comment' : 'Show Comment'}
             </DropdownMenuItem>
@@ -296,7 +296,7 @@ export const OverflowMenu = memo(function OverflowMenu({
                   disabled={isV1PlanPending}
                   data-testid={`edit-v1-plan-${cardId}`}
                 >
-                  <Pencil className="mr-2 h-4 w-4" />
+                  <Pencil className="h-4 w-4" />
                   Edit v1 Plan
                 </DropdownMenuItem>
               )}
@@ -310,7 +310,7 @@ export const OverflowMenu = memo(function OverflowMenu({
                   disabled={isV1PlanPending}
                   data-testid={`clear-v1-plan-${cardId}`}
                 >
-                  <ListX className="mr-2 h-4 w-4" />
+                  <ListX className="h-4 w-4" />
                   Clear v1 Plan
                 </DropdownMenuItem>
               )}
@@ -326,7 +326,7 @@ export const OverflowMenu = memo(function OverflowMenu({
                 className="text-destructive focus:text-destructive focus:bg-destructive/10"
                 data-testid={`remove-from-board-${cardId}`}
               >
-                <Trash2 className="mr-2 h-4 w-4" />
+                <Trash2 className="h-4 w-4" />
                 Remove from Board
               </DropdownMenuItem>
             </>

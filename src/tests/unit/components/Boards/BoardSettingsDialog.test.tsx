@@ -21,6 +21,7 @@ import {
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { BoardSettingsDialog } from '@/components/Boards/BoardSettingsDialog'
+import { updateBoardSettingsAction } from '@/lib/actions/board'
 
 // Mock next/navigation
 const mockPush = vi.fn()
@@ -491,6 +492,40 @@ describe('BoardSettingsDialog', () => {
         'text-foreground',
       )
       expect(chosenWeight).not.toHaveClass('text-primary')
+    })
+  })
+
+  describe('Cards Tab - Save', () => {
+    // Value: protects=every save of the Cards tab reaches the board and closes the dialog, not only the first of a visit; fails_when=the dialog waits for another `success` value, and a second save answers with the same one; why_new=every other test saves once; seam=the server action is a stand-in; no_claim=what is stored, which board-settings-card-display.spec.ts reads after a reload
+    test('hands the board the choice of a second save as well', async () => {
+      // Arrange: a fresh answer each time, as the server sends it
+      vi.mocked(updateBoardSettingsAction).mockImplementation(async () => ({
+        success: true,
+      }))
+      render(<BoardSettingsDialog {...defaultProps} />)
+      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: 'Large' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+      await waitFor(() =>
+        expect(mockOnCardDisplayChange).toHaveBeenCalledTimes(1),
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Save Settings' }),
+      )
+
+      // Assert
+      await waitFor(() =>
+        expect(mockOnCardDisplayChange).toHaveBeenCalledTimes(2),
+      )
+      expect(mockOnCardDisplayChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          commentText: { fontSize: 'lg', fontWeight: 'semibold' },
+        }),
+      )
+      expect(mockOnClose).toHaveBeenCalledTimes(2)
     })
   })
 

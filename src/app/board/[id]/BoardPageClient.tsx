@@ -16,7 +16,7 @@
 'use client'
 
 import * as Sentry from '@sentry/nextjs'
-import { Link, Plus, RefreshCw, Settings } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useCallback, useMemo, useRef, memo } from 'react'
 import { toast } from 'sonner'
@@ -78,6 +78,8 @@ import {
   BOARD_NAME_MAX_LENGTH,
   BOARD_SUBTITLE_MAX_LENGTH,
 } from '@/lib/validations/board'
+
+import { BoardOptionsMenu } from './BoardOptionsMenu'
 
 interface BoardPageClientProps {
   /** Full board object from Supabase */
@@ -332,6 +334,14 @@ export const BoardPageClient = memo(function BoardPageClient({
     router.push('/boards')
   }, [router])
 
+  // Board Settings opens from a menu, which has left the page by the time the
+  // dialog closes: the button of that menu takes the focus back
+  const optionsButtonRef = useRef<HTMLButtonElement>(null)
+  const returnFocusToOptions = useCallback((event: Event): void => {
+    event.preventDefault()
+    optionsButtonRef.current?.focus()
+  }, [])
+
   /**
    * Copy Board Link to Clipboard
    *
@@ -362,16 +372,15 @@ export const BoardPageClient = memo(function BoardPageClient({
       <div className="flex h-screen flex-col">
         {/* Header */}
         <header className="border-border bg-background border-b px-6 py-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* sm:max-w: in the row the title gives way down to its longest
-                word and no further, so a name without a space (50 characters
-                are allowed) pushed all four buttons off the screen. The cap
-                leaves 10rem, the width of the widest button, and the least
-                width of the title is the smaller of the two. wrap-break-word
-                on the title and the subtitle breaks the word that is wider
-                than that; the least width of an ordinary name stays as it
-                was. */}
-            <div className="flex flex-col gap-1 sm:max-w-[calc(100%-10rem)]">
+          <div className="relative flex flex-wrap items-center justify-between gap-3">
+            {/* basis-64: the title shares the row with the buttons while it
+                has 16rem there. Else the buttons go below it, all of them:
+                without a least width a long name took their room and left
+                the last one alone on a second line. min-w-0 and
+                wrap-break-word on the title and the subtitle break a word
+                that is wider than the block (50 characters without a space
+                are allowed), which pushed the buttons off the screen. */}
+            <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 max-sm:basis-full max-sm:pr-12">
               {/* Board Title - inline editable */}
               <InlineEditableText
                 value={boardSettings.displayName}
@@ -417,7 +426,7 @@ export const BoardPageClient = memo(function BoardPageClient({
             </div>
 
             {/* Board operation buttons */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               {/* Add Repositories - PRD 3.1 */}
               <AddRepositoryCombobox
                 boardId={boardId}
@@ -457,53 +466,43 @@ export const BoardPageClient = memo(function BoardPageClient({
                 variant="outline"
                 size="sm"
                 onClick={statusListDialog.openCreate}
-                className="gap-1"
+                className="max-sm:px-2 pointer-coarse:h-11"
               >
                 <Plus className="h-4 w-4" />
                 Add Column
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={boardSettings.open}
-                className="gap-1"
-              >
-                <Settings className="h-4 w-4" />
-                Board Settings
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCopyBoardLink}
-                className="gap-1"
-                title="Copy board link to clipboard"
-              >
-                <Link className="h-4 w-4" />
-                Copy Link
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(): void => {
-                  void handleRefreshBoard()
-                }}
-                disabled={
-                  isRefreshingBoard ||
-                  cardRefreshCount > 0 ||
-                  repoCards.length === 0
-                }
-                aria-busy={isRefreshingBoard}
-                className="gap-1"
-              >
-                <RefreshCw className="h-4 w-4" />
-                Refresh from GitHub
-              </Button>
+              {/* On a phone the two buttons fill the row, so this one stands
+                  beside the title (max-sm:pr-12 above) */}
+              <div className="max-sm:absolute max-sm:top-0 max-sm:right-0">
+                <BoardOptionsMenu
+                  triggerRef={optionsButtonRef}
+                  onOpenSettings={boardSettings.open}
+                  onCopyLink={(): void => {
+                    void handleCopyBoardLink()
+                  }}
+                  onRefresh={(): void => {
+                    void handleRefreshBoard()
+                  }}
+                  isRefreshing={isRefreshingBoard}
+                  isRefreshDisabled={
+                    isRefreshingBoard ||
+                    cardRefreshCount > 0 ||
+                    repoCards.length === 0
+                  }
+                />
+              </div>
             </div>
           </div>
         </header>
 
         {/* Kanban Board - horizontal scroll enabled for 6+ columns */}
-        <div className="bg-background flex-1 overflow-x-auto overflow-y-auto">
+        {/* scroll-pt-24: what the keyboard scrolls to stops below the names of
+            the columns, which stay at the top (56px, 80px for a name on three
+            lines). data-board-scroller: measureDraggable asks where it begins */}
+        <div
+          className="bg-background flex-1 scroll-pt-24 overflow-x-auto overflow-y-auto"
+          data-board-scroller
+        >
           <KanbanBoard
             boardId={boardId}
             initialComments={boardComments}
@@ -565,6 +564,7 @@ export const BoardPageClient = memo(function BoardPageClient({
         onRenameSuccess={boardSettings.handleRenameSuccess}
         onCardDisplayChange={boardSettings.handleCardDisplayChange}
         onDeleteSuccess={handleDeleteSuccess}
+        onCloseAutoFocus={returnFocusToOptions}
       />
 
       {/* Move to Another Board Dialog. Mounted per opening: it has no open

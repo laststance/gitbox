@@ -80,7 +80,7 @@ test.describe('Comment Display on RepoCard (Authenticated)', () => {
       `[data-testid="repo-card-${CARD_IDS.card3}"] [data-testid="comment-empty-state"]`,
     )
     await expect(card3EmptyState).toBeVisible({ timeout: 10000 })
-    await expect(card3EmptyState).toContainText('Add comment')
+    await expect(card3EmptyState).toHaveAccessibleName('Add comment')
   })
 
   test('should display comment with Card-in-Card styling', async ({ page }) => {

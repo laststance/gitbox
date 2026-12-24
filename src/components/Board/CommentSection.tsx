@@ -1,6 +1,6 @@
 'use client'
 
-import { Activity, memo, useLayoutEffect, useRef } from 'react'
+import { Activity, memo, useCallback, useLayoutEffect, useRef } from 'react'
 
 import type { CommentColor } from '@/lib/supabase/types'
 
@@ -33,7 +33,9 @@ interface CommentSectionProps {
  * Shared comment section with Activity-toggled inline edit / display.
  *
  * Encapsulates the CommentInlineEdit ↔ CommentDisplay toggle pattern
- * so RepoCard renders its comment through one component.
+ * so RepoCard renders its comment through one component. A comment and its
+ * editor are as wide as the card; without a comment only the small button
+ * "Comment" is left, which stands in the row of the other buttons.
  *
  * @example
  * <CommentSection
@@ -63,7 +65,11 @@ export const CommentSection = memo<CommentSectionProps>(
       borderColor: color,
       ...style,
     }
-    const commentRef = useRef<HTMLDivElement>(null)
+    const commentRef = useRef<HTMLElement | null>(null)
+    const holdComment = useCallback((element: HTMLElement | null): void => {
+      commentRef.current = element
+    }, [])
+    const isAsWideAsTheCard = isEditing || Boolean(comment?.trim())
     // The editor is open on the previous render. Closing it hides the
     // element that had the keyboard, and the comment takes it back.
     const wasEditingRef = useRef(isEditing)
@@ -76,7 +82,7 @@ export const CommentSection = memo<CommentSectionProps>(
     }, [isEditing])
 
     return (
-      <div>
+      <div className={isAsWideAsTheCard ? 'w-full' : undefined}>
         <Activity mode={isEditing ? 'visible' : 'hidden'}>
           <CommentInlineEdit
             initialValue={comment ?? ''}
@@ -91,7 +97,7 @@ export const CommentSection = memo<CommentSectionProps>(
             onClick={onStartEdit}
             style={mergedStyle}
             showEmptyState={true}
-            focusRef={commentRef}
+            focusRef={holdComment}
             renderActions={
               comment ? (
                 <CommentActionsMenu

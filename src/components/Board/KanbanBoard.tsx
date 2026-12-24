@@ -32,6 +32,7 @@ import {
   boardContentForRender,
   selectHydratedBoardIdIfPresent,
 } from '@/lib/utils/board-content-for-render'
+import { measureDraggable } from '@/lib/utils/measure-draggable'
 
 import { KanbanDragChrome } from './KanbanDragChrome'
 import { RestingColumn, SortableColumn } from './SortableColumn'
@@ -45,6 +46,9 @@ const NO_COMMENTS: Record<string, CommentData> = {}
 
 /** The v1 plans of a board rendered without any, one object as above. */
 const NO_V1_PLANS: Record<string, V1Plan | null> = {}
+
+/** One object for every render: dnd-kit measures again when it changes. */
+const DRAG_MEASURING = { draggable: { measure: measureDraggable } }
 
 interface KanbanBoardProps {
   boardId?: string
@@ -254,9 +258,9 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     if (!isMounted) {
       return (
         <LazyMotion features={domAnimation}>
-          <div className="relative w-fit min-w-full p-6">
+          <div className="compact:py-4 relative w-fit min-w-full p-6">
             <div
-              className="grid w-fit min-w-full gap-4 pb-4"
+              className="compact:gap-3 grid w-fit min-w-full gap-4 pb-4"
               suppressHydrationWarning
               style={{
                 gridTemplateColumns:
@@ -273,11 +277,12 @@ export const KanbanBoard = memo<KanbanBoardProps>(
 
     return (
       <LazyMotion features={domAnimation}>
-        <div className="relative w-fit min-w-full p-6">
+        <div className="compact:py-4 relative w-fit min-w-full p-6">
           <DndContext
             id="kanban-board"
             sensors={sensors}
             collisionDetection={forgivingCollisionDetection}
+            measuring={DRAG_MEASURING}
             onDragEnd={handleDragEnd}
             modifiers={[restrictToWindowEdges]}
           >

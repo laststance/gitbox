@@ -253,7 +253,7 @@ export function toHexColor(color: Srgb): string {
  * @example
  * relativeLuminance([1, 1, 1]) // => 1
  */
-function relativeLuminance([red, green, blue]: Srgb): number {
+export function relativeLuminance([red, green, blue]: Srgb): number {
   const toLinearChannel = (encodedChannel: number): number =>
     encodedChannel <= 0.04045
       ? encodedChannel / 12.92

@@ -289,21 +289,27 @@ describe('BoardPageClient Component', () => {
       })
     })
 
-    test('shows Refresh from GitHub for the board', async () => {
-      const board = createMockBoard()
-      const initialData = createMockInitialData()
-
+    // Value: protects=Board Settings, Copy Link and Refresh from GitHub can be found; fails_when=one of them is lost on its way from the header into the menu; why_new=each was a button of its own; seam=none; no_claim=what each does (own tests)
+    test('offers Board Settings, Copy Link and Refresh from GitHub under Board options', async () => {
+      // Arrange
       render(
         <Provider store={store}>
-          <BoardPageClient board={board} initialData={initialData} />
+          <BoardPageClient
+            board={createMockBoard()}
+            initialData={createMockInitialData()}
+          />
         </Provider>,
       )
 
-      await waitFor(() => {
-        expect(
-          screen.getByRole('button', { name: 'Refresh from GitHub' }),
-        ).toBeVisible()
-      })
+      // Act
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Board options' }),
+      )
+
+      // Assert
+      expect(
+        screen.getAllByRole('menuitem').map((item) => item.textContent),
+      ).toEqual(['Board Settings', 'Copy Link', 'Refresh from GitHub'])
     })
 
     test('should render Add Column button', async () => {
@@ -319,23 +325,6 @@ describe('BoardPageClient Component', () => {
       await waitFor(() => {
         expect(
           screen.getByRole('button', { name: /Add Column/i }),
-        ).toBeInTheDocument()
-      })
-    })
-
-    test('should render Board Settings button', async () => {
-      const board = createMockBoard()
-      const initialData = createMockInitialData()
-
-      render(
-        <Provider store={store}>
-          <BoardPageClient board={board} initialData={initialData} />
-        </Provider>,
-      )
-
-      await waitFor(() => {
-        expect(
-          screen.getByRole('button', { name: /Board Settings/i }),
         ).toBeInTheDocument()
       })
     })
@@ -626,7 +615,8 @@ describe('BoardPageClient Copy Link', () => {
     )
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: /Copy Link/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Board options' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Copy Link' }))
 
     // Assert
     expect(writeToClipboard).toHaveBeenCalledWith(
@@ -659,7 +649,8 @@ describe('BoardPageClient Copy Link', () => {
     )
 
     // Act
-    await userEvent.click(screen.getByRole('button', { name: /Copy Link/i }))
+    await userEvent.click(screen.getByRole('button', { name: 'Board options' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Copy Link' }))
 
     // Assert
     expect(writeToClipboard).toHaveBeenCalledWith(

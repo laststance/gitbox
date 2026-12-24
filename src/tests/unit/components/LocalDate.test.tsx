@@ -124,9 +124,9 @@ describe('dates the server renders and the browser hydrates', () => {
       await renderInUtcAndHydrateInLosAngeles(boardCard)
 
     // Assert
-    expect(serverHtml).toContain('1/1/2024')
+    expect(serverHtml).toContain('Jan 1, 2024')
     expect(hydrationErrors).toEqual([])
-    expect(container.querySelector('time')?.textContent).toBe('12/31/2023')
+    expect(container.querySelector('time')?.textContent).toBe('Dec 31, 2023')
   })
 
   test('the account page hydrates without a mismatch and shows the day the account was linked where the user is', async () => {
@@ -179,10 +179,7 @@ describe('dates the server renders and the browser hydrates', () => {
   test('a date carries its moment in the dateTime attribute, as the database returned it', async () => {
     // Arrange
     const date = (
-      <LocalDate
-        isoDate="2026-10-04T22:59:26.75583+00:00"
-        dateStyle="numeric"
-      />
+      <LocalDate isoDate="2026-10-04T22:59:26.75583+00:00" dateStyle="medium" />
     )
 
     // Act
@@ -195,6 +192,6 @@ describe('dates the server renders and the browser hydrates', () => {
     expect(time?.getAttribute('dateTime')).toBe(
       '2026-10-04T22:59:26.75583+00:00',
     )
-    expect(time?.textContent).toBe('10/4/2026')
+    expect(time?.textContent).toBe('Oct 4, 2026')
   })
 })

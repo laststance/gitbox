@@ -15,6 +15,7 @@ import {
   resetBoardSubtitles,
   resetBoardSettings,
 } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 test.describe('Board Settings Subtitle (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -36,11 +37,7 @@ test.describe('Board Settings Subtitle (Authenticated)', () => {
   test.describe('General Tab - Subtitle Edit', () => {
     test('should display subtitle input in General tab', async ({ page }) => {
       // Open Board Settings dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await expect(settingsButton).toBeVisible({ timeout: 10000 })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -53,11 +50,7 @@ test.describe('Board Settings Subtitle (Authenticated)', () => {
 
     test('should show current subtitle in input', async ({ page }) => {
       // Open Board Settings dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await expect(settingsButton).toBeVisible({ timeout: 10000 })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -69,11 +62,7 @@ test.describe('Board Settings Subtitle (Authenticated)', () => {
 
     test('should show character count for subtitle', async ({ page }) => {
       // Open Board Settings dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await expect(settingsButton).toBeVisible({ timeout: 10000 })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -84,11 +73,7 @@ test.describe('Board Settings Subtitle (Authenticated)', () => {
 
     test('should save subtitle and update header', async ({ page }) => {
       // Open Board Settings dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await expect(settingsButton).toBeVisible({ timeout: 10000 })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -127,11 +112,7 @@ test.describe('Board Settings Subtitle (Authenticated)', () => {
       page,
     }) => {
       // Open Board Settings dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await expect(settingsButton).toBeVisible({ timeout: 10000 })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -152,10 +133,7 @@ test.describe('Board Settings Subtitle (Authenticated)', () => {
       await expect(boardSubtitle).toBeVisible({ timeout: 10000 })
 
       // Open Board Settings dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -193,11 +171,7 @@ test.describe('Board Settings Subtitle (Authenticated)', () => {
       page,
     }) => {
       // First, toggle off via the dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await expect(settingsButton).toBeVisible({ timeout: 10000 })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })

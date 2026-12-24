@@ -289,7 +289,7 @@ src/app/
 ├── boards/favorites/page.tsx # Favorite boards
 ├── boards/new/page.tsx      # New board creation
 ├── board/[id]/page.tsx      # Kanban board
-├── settings/                # Display settings (Compact Mode, Card Metadata)
+├── settings/                # Display settings (Compact Mode)
 ├── account/                 # Profile, stats, connected AI agents, account deletion
 ├── privacy/                 # Privacy policy
 ├── terms/                   # Terms of use
@@ -595,17 +595,17 @@ A command that names a thing of the app is in Title Case: Create Board, Add Colu
 
 ### Names that cannot break
 
-A board name, a column name and the title of the boards page may have 50 characters, a subtitle 100 and a repository name 100, and none of them needs a space or a hyphen. Left to itself a flex item does not get narrower than its longest word (its automatic minimum width), so a name of one word pushed the control beside it out of reach: the menu of a card, "Column options", "Create Board", the four buttons of a board's header. Two classes break such a word, and they differ in what they do to an ordinary one.
+A board name, a column name and the title of the boards page may have 50 characters, a subtitle 100 and a repository name 100, and none of them needs a space or a hyphen. Left to itself a flex item does not get narrower than its longest word (its automatic minimum width), so a name of one word pushed the control beside it out of reach: the menu of a card, "Column options", "Create Board", the buttons of a board's header. Two classes break such a word, and they differ in what they do to an ordinary one.
 
 `wrap-anywhere` breaks the word where the line ends and lets the box get narrower than the word. The title of a card (a repository name) and the title of a column have it, and so do the definition and the steps of a card's v1 plan (`V1Block`), which an agent may write as one long word. A mark of a fixed size beside it (a color dot) needs `shrink-0`, or it gives way with the name: the dot of a column was 3px wide. `DialogContent` and `AlertDialogContent` carry the class for what is drawn inside the dialog's own element, which scrolled sideways on a phone. A list that Radix draws in a portal does not inherit it: `SelectContent` carries the class itself and ends where the screen does (`max-w-(--radix-select-content-available-width)`). The select of a dialog shows one line of the chosen name and cuts the rest (`line-clamp-1`).
 
 In a row that gets tight, a box with `wrap-anywhere` is squeezed below an ordinary word and breaks it: a board name of eleven letters lost its last two to a second line in a board card of 216px, and a title of ten letters broke beside "Create Board" on a phone (both seen on the boards of the real account). There the word keeps its width up to a limit and breaks beyond it, with `wrap-break-word`, which does not lower the least width of the box:
 
 - The name of a board card may run on under the card's buttons, as far as the card's padding: `max-w-[calc(100%+4rem)]` on the box of the name, `min-w-0` on the name.
-- The title block of a board's header keeps the least width of an ordinary name and is capped at the row less 10rem (`sm:max-w-[calc(100%-10rem)]`).
+- The title block of a board's header shares the row with the buttons while it has 16rem there (`flex-1 basis-64 min-w-0`). Else the group of buttons goes below it as a whole (`shrink-0`): with a cap on the title instead, a long name left the last button alone on a second line.
 - The header of the boards page is a column below 640px, with "Create Board" under the texts, as the header of a board is. From 640px on its text block gives way (`min-w-0`) in a row that leaves it 320px at least.
 
-`e2e/logged-in/names-that-cannot-break.spec.ts` measures each place with a name of one long word, and holds a board name of eleven letters and a title of ten on one line. A new place that shows a name beside a control gets one of the two classes and a test there, for the long word and for an ordinary one; the places that are left are in TODOS.md.
+`e2e/logged-in/names-that-cannot-break.spec.ts` measures each place with a name of one long word, and holds a board name of fifteen letters and a title of ten on one line. A new place that shows a name beside a control gets one of the two classes and a test there, for the long word and for an ordinary one; the places that are left are in TODOS.md.
 
 ### Redux Storage Middleware
 
@@ -626,6 +626,18 @@ What stands on the accent fill (`bg-accent`: a row under the pointer, a selected
 
 A label on the theme tint (`bg-primary/10`) keeps the text color of the surface it stands on: `text-foreground` for the badge of a selected repository and the chosen Font Size and Font Weight, `text-sidebar-foreground` for the sidebar's current page (the sidebar keeps the neutral colors of the system default in every theme, so `text-foreground` is not its text color). `text-primary` is below 4.5:1 on that tint in 12 of the 14 themes, on the sidebar in 11. A character counter near its limit is `text-warning` (`NEAR_LIMIT_COUNTER_TEXT_CLASS`). The favorite star is `text-favorite`. An alert whose write may have happened is `text-warning`, not red. Theme-colored text on the page, a card, muted, or the 10% / 20% primary tint is `text-link` (`LINK_TEXT_CLASS`). Save on a comment tint is `text-foreground`. System light `--muted-foreground` is `oklch(0.54 0 0)` so it is 4.5:1 on muted and accent. `comment-counter-contrast.test.ts`, `board-card-star-contrast.test.ts`, `warning-color-contrast.test.ts` and `link-color-contrast.test.ts` compute those tokens on every theme. An unticked tick box of the v1 block is only its border in `--primary` on the card: `v1-block-contrast.test.ts` holds it at 3:1, and the steps (`text-foreground`, done ones `text-muted-foreground`) at 4.5:1, on every theme.
 
+### Surfaces, spacing and Compact Mode
+
+A board is three surfaces: the page (`bg-background`), a column (`bg-column`) and a card (`bg-card`). A column has no border, so its fill has to differ from both: `surface-steps.test.ts` holds the steps in every theme, and `--popover` equals `--card`, so that a menu is not darker than the card it covers. A light theme takes `--muted` for its columns; a dark theme sets `--column`.
+
+One filled button for each header: the main action (Add Repositories, Create Board). What is needed now and then goes into a "…" menu. An icon is 8px from its word: `Button` and `DropdownMenuItem` have `gap-2`, so an icon in them has no margin of its own (`mr-2` on top of it made 16px). The three small buttons at the foot of a card share `CARD_ACTION_CLASS` (6px, or they do not fit on one line of a 280px column). An icon trigger that is no `Button` needs `inline-flex items-center justify-center`: without it the icon falls to the left edge of its 36px box, as the menu of every card did.
+
+The name of a column is `sticky` inside its lane. Its negative margins reach over the padding of the lane, and `StatusColumn` is as high as the lane (`flex-1`), or the name of a short column would leave with its last card. Three things follow from a name that stays: the board scrolls with `scroll-pt-24`, or Shift+Tab puts the focus behind the name; a dragged column only collides with what a column can be dropped on (`forgivingCollisionDetection`), or the card under the name is found first; and its copy is measured from where the column is in sight (`measureDraggable`), or it hangs at the top edge, away from the pointer.
+
+Hover and drop fills inside a column are `bg-foreground/10` and `/5`, not `bg-accent`: in the system light theme the accent is the fill of the column.
+
+Compact Mode is `data-density="compact"` on `<html>`: the script in the root layout sets it before the first paint, `useCompactMode` (called by `ThemeApplicator`) keeps it, and the variant `compact:` (globals.css) reads it. Give a new card or lane its `compact:` padding there; no component asks the store. `e2e/logged-in/board-surfaces.spec.ts` measures all of this in a browser.
+
 ### Shortcuts
 
 | Key             | Action          |
@@ -634,7 +646,12 @@ A label on the theme tint (`bg-primary/10`) keeps the text color of the surface 
 | `.`             | Overflow menu   |
 | `Enter`         | Open card       |
 | `Z`             | Undo            |
+| `G` then `B`    | Go to Boards    |
+| `G` then `S`    | Go to Settings  |
+| `N`             | New board       |
 | `?`             | Help            |
+
+`useNavigationShortcuts` (called by `CommandPalette`) listens for G B, G S and N on the pages of a signed-in user. A key the palette or `ShortcutsHelp` names has to have a listener: those three were shown for a year without one. A new bare-letter shortcut asks `isTypingTarget` and `isOverlayOpen` first.
 
 `Z` does nothing while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, or while the sidebar lies over the page below 768px (`isOverlayOpen`, `src/lib/utils/is-overlay-open.ts`): a key typed there belongs to that layer, and a Radix Select lets it travel on to the window. The function knows a Radix layer by its role, the covered page by `main[inert]`, and a layer the app builds by hand by `data-overlay`. A card that Framer Motion marks `inert` while it animates out of a column is not that page. A new layer that is built by hand carries that attribute on an element that is on the page only while the layer is open.
 

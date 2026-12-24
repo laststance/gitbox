@@ -1,8 +1,9 @@
 /**
  * Theme Applicator
  *
- * Client component that applies the current theme to the document.
- * Uses Redux state for theme value and applies via data-theme attribute and dark class.
+ * Client component that applies the current theme and Compact Mode to the
+ * document. Uses Redux state for both: the theme becomes the data-theme
+ * attribute and the dark class, Compact Mode the data-density attribute.
  * Must be placed inside Redux Provider.
  */
 
@@ -10,6 +11,7 @@
 
 import { memo } from 'react'
 
+import { useCompactMode } from '@/hooks/use-compact-mode'
 import { useTheme } from '@/hooks/use-theme'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 
@@ -20,6 +22,7 @@ import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-pro
 export const ThemeApplicator = memo(function ThemeApplicator() {
   // Call useTheme to trigger theme application effects
   useTheme()
+  useCompactMode()
 
   // This component renders nothing - it just triggers the theme effects
   return null

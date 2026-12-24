@@ -34,7 +34,6 @@ const createTestStore = (sidebarCollapsed = false) => {
         theme: 'default' as ThemeType,
         typography: { baseSize: 16, scale: 1.25 },
         compactMode: false,
-        showCardMetadata: true,
         organizationFilter: 'all',
         sidebarCollapsed,
         noteEditorHeight: 400,

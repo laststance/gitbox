@@ -40,7 +40,6 @@ test.describe('Board page hydration', () => {
               settings: {
                 theme: 'system',
                 compactMode: false,
-                showCardMetadata: true,
                 organizationFilter: 'all',
                 sidebarCollapsed: false,
               },

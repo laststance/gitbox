@@ -19,6 +19,7 @@ import {
   CARD_IDS,
   resetProjectInfoComments,
 } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 test.describe('Comment Color Theme Independence (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -70,9 +71,7 @@ test.describe('Comment Color Theme Independence (Authenticated)', () => {
     })
 
     // Open Board Settings dialog
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
-    await settingsButton.click()
+    await openBoardSettings(page)
 
     // Wait for dialog to appear
     const dialog = page.getByRole('dialog')
@@ -133,9 +132,9 @@ test.describe('Comment Color Theme Independence (Authenticated)', () => {
     )
     await expect(card3EmptyState).toBeVisible({ timeout: 10000 })
 
-    // Empty state should have dashed border styling (theme-independent)
-    await expect(card3EmptyState).toHaveClass(/border-dashed/)
-    await expect(card3EmptyState).toHaveClass(/border-muted-foreground/)
+    // A quiet button in the color of the theme's muted text, without a box
+    await expect(card3EmptyState).toHaveClass(/text-muted-foreground/)
+    await expect(card3EmptyState).not.toHaveClass(/border/)
   })
 
   test('should apply color from color picker correctly', async ({ page }) => {

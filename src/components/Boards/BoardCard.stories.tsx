@@ -85,7 +85,7 @@ export const LongName: Story = {
 }
 
 /**
- * Board with null created_at date (shows N/A).
+ * Board without a summary and without the day it was made: the name alone.
  */
 export const NullDate: Story = {
   args: {
@@ -95,6 +95,49 @@ export const NullDate: Story = {
       name: 'Date Unknown Board',
       created_at: null,
     },
+  },
+}
+
+/**
+ * What the list says about a board: its repositories, the last change and the
+ * columns that hold them.
+ */
+export const WithSummary: Story = {
+  args: {
+    board: { ...mockBoard, id: 'board-summary', name: 'Tools' },
+    summary: {
+      cardCount: 12,
+      updatedAt: '2024-12-23T00:00:00Z',
+      columns: [
+        { id: 'web', name: 'web', color: '#8b7355', cardCount: 2 },
+        { id: 'cli', name: 'CLI', color: '#cd853f', cardCount: 10 },
+      ],
+    },
+  },
+}
+
+/** More columns than a card names: the rest is a number. */
+export const WithManyColumns: Story = {
+  args: {
+    board: { ...mockBoard, id: 'board-columns', name: 'Everything' },
+    summary: {
+      cardCount: 8,
+      updatedAt: '2024-12-23T00:00:00Z',
+      columns: Array.from({ length: 8 }, (_, index) => ({
+        id: `column-${index}`,
+        name: `Column ${index + 1}`,
+        color: null,
+        cardCount: 1,
+      })),
+    },
+  },
+}
+
+/** A board that was just made. */
+export const EmptyBoard: Story = {
+  args: {
+    board: { ...mockBoard, id: 'board-empty', name: 'New Board' },
+    summary: { cardCount: 0, updatedAt: null, columns: [] },
   },
 }
 

@@ -69,7 +69,8 @@
 
 ```
 --background              // Base layer
---card / --popover        // Elevated surfaces
+--column                  // The fill of a board's column, between the page and its cards
+--card / --popover        // Elevated surfaces; a menu has the color of a card
 --muted                   // Subtle backgrounds for secondary content
 --border / --input        // Default borders / form input borders
 --ring                    // Focus ring
@@ -91,7 +92,7 @@
 
 #### Dark Theme (Recommended OKLCH Range)
 
-- background L≈0.12, card L≈0.16, muted L≈0.20
+- background L≈0.12, column L≈0.17, card L≈0.20, muted L≈0.24 (the theme Dark: 0.145, 0.185, 0.235, 0.30). A column has no border: its fill tells it from the page, and `surface-steps.test.ts` holds the steps
 - foreground with **4.5:1+ contrast** via lightness difference
 - primary with **elevated luminance** for button/selection visibility
 
@@ -132,8 +133,9 @@
 - **Column = Status** (e.g., Suspend / Spec designing / Active / Completed)
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
-- **Card**: repo name, quick note, optional meta (Stars/Updated/Visibility/Language/Topics)
-- **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **Add v1 Plan** beside its Note button
+- **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too
+- **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
+- **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **v1 Plan** beside its Note button, which opens the dialog Add v1 Plan
   - **Draft** (dashed border): `v1 · Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was saved as a draft, is struck through
   - **Approved**: `v1 · 2 left`, the steps with tick boxes. A done step stays, struck through
   - **Ready**: `v1 · Ready to release` and **Mark v1 Done**, which needs no release: pressing it is the owner's own word. Unticking a step brings the plan back to approved
@@ -148,13 +150,14 @@
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
-- **Names without a space**: a board name, a column name, a repository name, a subtitle or the title of the boards page that is one long word (snake_case, no hyphen) breaks where its line ends: in the header of a board, in a column header, on a card, on a board's card in the boards list, in a dialog and in the lists of boards and columns of the move dialog. The controls beside it stay in reach (the buttons of the board header, "Column options", the menu of a card, "Create Board"), and a dialog and its lists stay as wide as the screen on a phone. A select shows one line of the chosen name. An ordinary word is not broken to make room: a board name of one word that fits its card stays on one line there (it may run on under the star and the menu of the card), and so does a title of the boards page that fits the line
+- **Names without a space**: a board name, a column name, a repository name, a subtitle or the title of the boards page that is one long word (snake_case, no hyphen) breaks where its line ends: in the header of a board, in a column header, on a card, on a board's card in the boards list, in a dialog and in the lists of boards and columns of the move dialog. The controls beside it stay in reach (the buttons of the board header, "Board options" among them, "Column options", the menu of a card, "Create Board"), and a dialog and its lists stay as wide as the screen on a phone. A select shows one line of the chosen name. An ordinary word is not broken to make room: a board name of one word that fits its card stays on one line there (it may run on under the star and the menu of the card), and so does a title of the boards page that fits the line
 - **Boards page header**: the title and the subtitle are click-to-edit. From 640px on "Create Board" stands at the right end of their row; below 640px it stands under them, as the buttons of a board's header do
-- **Board Settings**: 3-tab dialog (General, Cards, Danger Zone). On a phone, where the dialog is as wide as the screen, tabs that do not fit in one row take a second row, so the dialog does not scroll sideways
+- **Board header**: **Add Repositories**, the main action, is the only filled button. **Add Column** stands beside it, and **Board options** (⋯) holds Board Settings, Copy Link and Refresh from GitHub. While GitHub is asked, the button turns into a spinner. On a phone it stands beside the title
+- **Board Settings**: 3-tab dialog (General, Cards, Danger Zone), opened from Board options, which has the keyboard focus again when it closes. On a phone, where the dialog is as wide as the screen, tabs that do not fit in one row take a second row, so the dialog does not scroll sideways
   - **General**: Rename board, subtitle edit form, "Show Subtitle" visibility toggle
   - **Cards**: Card display settings (description, comment, font size/weight)
   - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links, comments and v1 plans of their repositories are kept (see Repository memory in 3.1)
-- **Copy Link** (board header): Copies the board's own address (`/board/<id>`, without a query), with a note that only the account that owns the board can open it
+- **Copy Link** (in Board options): Copies the board's own address (`/board/<id>`, without a query), with a note that only the account that owns the board can open it
 - **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links, comment and v1 plan
   - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there has one column, "Repositories"
   - The dialog opens on the board the last move from this board went to, when that board is still offered (remembered in this browser). Without one it opens on the newest board
@@ -164,8 +167,9 @@
   - The keyboard focus is on the Board select once the boards are loaded, and after a request that did not go through on the control needed next (Move, the name field, Reload boards, Reload page)
 - **Remove from Board**: Deletes the card after a confirmation. Its note, links, comment and v1 plan are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
 - **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links, comments and v1 plans of their repositories are kept
+- **Board list**: a board on `/boards` and `/boards/favorites` says how many repositories it holds, the day a card or a column last changed, and how many stand in each column (six columns at most, the rest as a number; empty ones are left out). When the counts cannot be read it says the day it was made
 - **Board D&D Reorder**: Drag & drop board cards on `/boards` page to reorder (position persisted to DB)
-  - GripVertical drag handle (visible on hover)
+  - GripVertical drag handle, in the left padding of the card (visible on hover and on focus, always on a touch screen)
   - Optimistic UI with `useOptimistic` + `useState` dual pattern
   - DragOverlay for visual feedback during drag
   - Disabled on `/boards/favorites` (filtered view)
@@ -260,7 +264,7 @@ Display free-text status comments on RepoCard in Card-in-Card style.
 - **Card-in-Card UI**: Left border accent + background color for visual distinction
 - **Full text display**: No truncation, card height expands with content
 - **Inline editing**: Click to edit directly, 2,000 character limit
-- **Shown or hidden per card**: the board setting Inline Comment says whether cards show their comment, the empty "Add comment" included. **Hide Comment** and **Show Comment** in a card's menu choose it for that repository alone, on a board that shows comments and on one that hides them. Hiding keeps the text and the color. A card put back to what the board says follows the board again
+- **Shown or hidden per card**: the board setting Inline Comment says whether cards show their comment, the button "Comment" of a card without one included. **Hide Comment** and **Show Comment** in a card's menu choose it for that repository alone, on a board that shows comments and on one that hides them. Hiding keeps the text and the color. A card put back to what the board says follows the board again
 - **Color customization**: 8 colors available (primary/blue/green/amber/purple/rose/cyan/neutral)
 - **Per-comment color**: Color stored per comment in `projectinfo.comment_color`
 - **Actions menu**: Edit, Color and Delete, from a button on the comment (shown on hover and on focus, and always where the main pointer is a finger). The colors open on hover, on a click or a tap, and from the keyboard. Of the menu, only Edit opens the editor: neither its button nor Color, a color or Delete does
@@ -269,7 +273,8 @@ Display free-text status comments on RepoCard in Card-in-Card style.
 
 ```
 ┌─────────────────────────────────────────┐
-│ laststance/redux-vanilla            ⋯  │
+│ laststance                          ⋯  │
+│ redux-vanilla                           │
 │                                         │
 │ [Unmaintained] 🍵 Zero Abstraction...  │  ← GitHub desc (optional)
 │                                         │
@@ -279,7 +284,7 @@ Display free-text status comments on RepoCard in Card-in-Card style.
 │ │                            ✏️       │ │
 │ └─────────────────────────────────────┘ │
 │                                         │
-│ 📄 Note                                 │
+│ 📄 Note   ☰ v1 Plan                     │
 └─────────────────────────────────────────┘
 ```
 
@@ -313,7 +318,7 @@ interface BoardSettings {
 - Full text display (no truncate)
 - Toggle visibility in Board Settings, and for one card in its menu
 - Inline editing with instant save
-- Empty state shows "+ Add comment" placeholder
+- A card without a comment has the small button "Comment" beside Note, and no box
 
 ### 3.6 Sidebar Collapse
 
@@ -608,6 +613,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - `Enter` — Open card
 - `⌘K` / `Ctrl+K` — Command Palette
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
+- `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
 - `Tab` — Focus navigation
 - `Escape` — Close the topmost menu, list or dialog. In the Add Repositories panel the open list of organizations closes first, and the panel with the next press
 - `?` — Shortcuts help
@@ -681,12 +687,14 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ┌──────────────────────────────────────────────────────────────────────┐
 │ AI Experiments                                 ○ avatar   [?]       │  ← Click to edit title
 │ Exploring ML workflows and tooling                                   │  ← Subtitle (click to edit, toggleable)
-│ [ Add Repositories ] [ Add Column ] [ Board Settings ] [ Copy Link ] │
+│                             [ Add Repositories ] [ Add Column ] [⋯] │  ← Board options
 │                                                                      │
-│ Pending           Planning            Focus Development  Production Release │
+│ Pending 1                       Planning 1                           │  ← Stays at the top
 │ ┌───────────────────────────┐   ┌───────────────────────────┐         │
-│ │ repo-ml-lab        [⋯]    │   │ ui-research        [⋯]    │         │
-│ │ "On hold this week"       │   │ "Draft spec"              │         │
+│ │ octocat            [⋯]    │   │ octocat            [⋯]    │         │
+│ │ repo-ml-lab               │   │ ui-research               │         │
+│ │ "On hold this week"       │   │ Comment · Note · v1 Plan  │         │
+│ │ Note · v1 Plan            │   │                           │         │
 │ └───────────────────────────┘   └───────────────────────────┘         │
 │ ↑ drag to reorder (priority)     ← drag across lists to change status │
 └──────────────────────────────────────────────────────────────────────┘
@@ -718,7 +726,6 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │-----------------------------------------------│
 │ Display                                       │
 │  ☑ Compact Mode                               │
-│  ☑ Show Card Metadata (stars, language, date) │
 └───────────────────────────────────────────────┘
 ```
 
@@ -730,8 +737,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 **Display Settings**:
 
-- **Compact Mode**: Reduce card/column padding for higher information density
-- **Show Card Metadata**: Toggle stars, language, update date visibility
+- **Compact Mode**: less space in and around the cards of a board and of the board list, and one line of the description instead of two. It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
 
 **Persistence**: Redux + localStorage (`@laststance/redux-storage-middleware`)
 
@@ -899,7 +905,6 @@ user_settings {
 interface SettingsState {
   theme: ThemeType // 14 themes + system (ThemeId | 'system')
   compactMode: boolean
-  showCardMetadata: boolean // Display stars, language, and last updated on cards
   organizationFilter: string // AddRepositoryCombobox filter ('all' or org login)
   sidebarCollapsed: boolean // Sidebar collapse state (default: false)
   moveDestinationByBoard?: Record<string, string> // Source board id → destination of the last move from it (Move to Another Board opens on it)

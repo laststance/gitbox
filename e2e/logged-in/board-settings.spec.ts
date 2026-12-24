@@ -17,6 +17,7 @@
 
 import { test, expect } from '../fixtures/coverage'
 import { querySingle, BOARD_IDS, resetBoardNames } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 test.describe('Board Settings Dialog (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -33,11 +34,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
       page,
     }) => {
       // Find and click Board Settings button
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await expect(settingsButton).toBeVisible({ timeout: 10000 })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       // Dialog should appear
       const dialog = page.getByRole('dialog')
@@ -49,10 +46,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
 
     test('should close dialog when clicking Close button', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -70,10 +64,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
 
     test('should close dialog when clicking X button', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -94,10 +85,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
   test.describe('Tab Navigation', () => {
     test('should show General tab by default', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -112,10 +100,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
 
     test('should switch to Cards tab', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -133,10 +118,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
 
     test('should switch to Danger Zone tab', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -161,10 +143,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
   test.describe('General Tab - Rename', () => {
     test('should display current board name in input', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -180,10 +159,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
 
     test('should show character count', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -194,10 +170,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
 
     test('should update character count when typing', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -214,10 +187,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
       page,
     }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -240,10 +210,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
       page,
     }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -266,10 +233,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
       page,
     }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -310,10 +274,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
       const boardId = BOARD_IDS.testBoard
 
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -346,10 +307,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
   test.describe('Accessibility', () => {
     test('should have proper tab panel accessibility', async ({ page }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })
@@ -371,10 +329,7 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
       page,
     }) => {
       // Open dialog
-      const settingsButton = page.getByRole('button', {
-        name: /board settings/i,
-      })
-      await settingsButton.click()
+      await openBoardSettings(page)
 
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible({ timeout: 10000 })

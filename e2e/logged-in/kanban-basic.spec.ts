@@ -51,15 +51,16 @@ test.describe('Kanban Board (Authenticated)', () => {
     await expect(addColumnButton).toBeVisible({ timeout: 10000 })
   })
 
-  test('should have board settings button', async ({ page }) => {
+  test('should have the menu with the settings of the board', async ({
+    page,
+  }) => {
     await page.goto(BOARD_URL)
 
     // Wait for page to stabilize
     await page.waitForLoadState('networkidle')
 
-    // Look for board settings button
-    const settingsButton = page.getByRole('button', { name: /board settings/i })
-    await expect(settingsButton).toBeVisible({ timeout: 10000 })
+    const optionsButton = page.getByRole('button', { name: 'Board options' })
+    await expect(optionsButton).toBeVisible({ timeout: 10000 })
   })
 
   test('should have navigation back to boards', async ({ page }) => {

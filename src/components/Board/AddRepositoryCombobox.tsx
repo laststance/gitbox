@@ -1,7 +1,7 @@
 'use client'
 
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Star } from 'lucide-react'
+import { Plus, Star } from 'lucide-react'
 import {
   useState,
   useRef,
@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { toast } from 'sonner'
 
+import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
@@ -535,29 +536,19 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
   return (
     <div>
       {/* Combobox trigger button */}
-      <button
+      <Button
         ref={triggerRef}
         type="button"
+        size="sm"
+        // max-sm: beside Add Column on one line of a 375px screen
+        className="max-sm:px-2 pointer-coarse:h-11"
         onClick={handleToggleOpen}
-        className="border-input bg-background text-foreground hover:bg-accent focus:ring-primary inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium shadow-sm focus:ring-2 focus:outline-none"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
       >
-        <svg
-          className="h-4 w-4"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 6v6m0 0v6m0-6h6m-6 0H6"
-          />
-        </svg>
+        <Plus aria-hidden />
         Add Repositories
-      </button>
+      </Button>
 
       {/* Combobox panel */}
       {isOpen && (

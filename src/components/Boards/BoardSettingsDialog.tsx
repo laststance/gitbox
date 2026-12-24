@@ -102,6 +102,8 @@ interface BoardSettingsDialogProps {
   onCardDisplayChange?: (settings: CardDisplaySettings) => void
   /** Callback when delete succeeds (for navigation) */
   onDeleteSuccess: () => void
+  /** Where the focus goes when the dialog closes (Radix `onCloseAutoFocus`) */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 /** Tab button styles */
@@ -182,6 +184,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   onRenameSuccess,
   onCardDisplayChange,
   onDeleteSuccess,
+  onCloseAutoFocus,
 }: BoardSettingsDialogProps) {
   const router = useRouter()
 
@@ -339,8 +342,10 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
         description: settingsState.error,
       })
     }
+    // The whole answer, not its fields: a second save answers with the same
+    // `success: true`, and the board and the dialog have to hear of it too
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cardDisplay accessed via closure is intentional
-  }, [settingsState.success, settingsState.error])
+  }, [settingsState])
 
   // Handle delete success - navigate away
   // Uses refs to avoid callbacks in deps (prevents infinite loops)
@@ -410,7 +415,10 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={handleClose}>
-        <DialogContent className="sm:max-w-140">
+        <DialogContent
+          className="sm:max-w-140"
+          onCloseAutoFocus={onCloseAutoFocus}
+        >
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Settings className="h-5 w-5" />
@@ -774,7 +782,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                     variant="destructive"
                     onClick={() => setIsDeleteConfirmOpen(true)}
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Trash2 className="h-4 w-4" />
                     Delete Board
                   </Button>
                 </div>

@@ -16,6 +16,7 @@
 
 import { expect, test } from '../fixtures/coverage'
 import { BOARD_IDS } from '../helpers/db-query'
+import { openBoardSettings } from '../helpers/open-board-settings'
 
 /** A small phone held upright: the dialog is as wide as this screen. */
 const PHONE_VIEWPORT = { width: 375, height: 667 }
@@ -33,7 +34,7 @@ test.describe('Board Settings dialog on a 375px phone', () => {
       await expect(
         page.getByRole('heading', { name: 'Pending', exact: true }),
       ).toBeVisible({ timeout: 15000 })
-      await page.getByRole('button', { name: /board settings/i }).click()
+      await openBoardSettings(page)
       const dialog = page.getByRole('dialog')
       await expect(dialog).toBeVisible()
 

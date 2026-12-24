@@ -7,7 +7,7 @@
 
 /**
  * Event name for opening the ShortcutsHelp modal.
- * Dispatched from Sidebar, listened by ShortcutsHelp component.
+ * Dispatched from Sidebar and CommandPalette, listened by ShortcutsHelp component.
  */
 export const OPEN_SHORTCUTS_HELP = 'gitbox:open-shortcuts-help' as const
 

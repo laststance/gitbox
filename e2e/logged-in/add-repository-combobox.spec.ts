@@ -999,7 +999,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
   }) => {
     // Arrange: a header whose content begins 120px further down, as a title
     // and a subtitle that wrap can push it, in a window of 660px. The panel
-    // with every repository free is 486px high, so from 191px down it needs
+    // with every repository free is 486px high, so from 188px down it needs
     // more than the window leaves (measured on 2026-10-16)
     await page.setViewportSize({ width: 1280, height: 660 })
     await page.goto(BOARD_URL)
@@ -1013,7 +1013,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
     // Act
     await page.getByRole('button', { name: /add repositories/i }).click()
 
-    // Assert: the panel starts 120px lower than its usual 71px ...
+    // Assert: the panel starts 120px lower than its usual 68px ...
     const panel = page.getByRole('combobox', { expanded: true })
     await expect(
       panel
@@ -1021,7 +1021,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
         .locator('[role="option"]'),
     ).toHaveCount(5, { timeout: 10000 })
     const panelBox = await panel.boundingBox()
-    expect(Math.round(panelBox?.y ?? -1)).toBe(191)
+    expect(Math.round(panelBox?.y ?? -1)).toBe(188)
     // ... and ends 16px above the bottom edge, with its buttons on screen
     expect(Math.round((panelBox?.y ?? 0) + (panelBox?.height ?? 0))).toBe(644)
     await expect(panel.getByRole('button', { name: 'Cancel' })).toBeInViewport({
@@ -1050,7 +1050,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
         .getByRole('listbox', { name: 'Repository options' })
         .locator('[role="option"]'),
     ).toHaveCount(5, { timeout: 10000 })
-    expect(Math.round((await panel.boundingBox())?.y ?? -1)).toBe(71)
+    expect(Math.round((await panel.boundingBox())?.y ?? -1)).toBe(68)
 
     // Act: the header's content moves 120px down
     await page.addStyleTag({
@@ -1067,7 +1067,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
           bottom: Math.round((panelBox?.y ?? 0) + (panelBox?.height ?? 0)),
         }
       })
-      .toEqual({ top: 191, bottom: 644 })
+      .toEqual({ top: 188, bottom: 644 })
     await expect(panel.getByRole('button', { name: 'Cancel' })).toBeInViewport({
       ratio: 1,
     })

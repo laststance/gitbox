@@ -20,8 +20,11 @@ import { isOverlayOpen } from '@/lib/utils/is-overlay-open'
 
 // Mock next/navigation
 const mockPush = vi.fn()
+const router = { push: mockPush }
+let currentPath = '/boards'
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mockPush }),
+  useRouter: () => router,
+  usePathname: () => currentPath,
 }))
 
 // Mock framer-motion to avoid animation complexities in tests
@@ -60,15 +63,6 @@ vi.mock('@/lib/actions/board-data', () => ({
     success: true,
     data: { placements: [] },
   })),
-}))
-
-// Mock sonner toast
-vi.mock('sonner', () => ({
-  toast: {
-    info: vi.fn(),
-    success: vi.fn(),
-    error: vi.fn(),
-  },
 }))
 
 /**
@@ -623,6 +617,170 @@ describe('CommandPalette', () => {
       await waitFor(() => {
         expect(screen.getByText('laststance/gitbox')).toBeVisible()
       })
+    })
+  })
+
+  describe('Shortcuts of the page', () => {
+    beforeEach(() => {
+      currentPath = '/board/board-1'
+    })
+
+    // Value: protects=G B, G S and N do what the palette and the help say; fails_when=nothing listens for them again; why_new=the palette showed the keys from its first version and no code read them; seam=the router is a stand-in; no_claim=that the pages open
+    test.each([
+      { keys: ['g', 'b'], destination: '/boards' },
+      { keys: ['G', 'S'], destination: '/settings' },
+      { keys: ['n'], destination: '/boards/new' },
+      // G leads nowhere with N, so N keeps its own meaning
+      { keys: ['g', 'n'], destination: '/boards/new' },
+    ])('$keys opens $destination', ({ keys, destination }) => {
+      // Arrange
+      render(<CommandPalette />)
+
+      // Act
+      for (const key of keys) fireEvent.keyDown(window, { key })
+
+      // Assert
+      expect(mockPush).toHaveBeenCalledExactlyOnceWith(destination)
+    })
+
+    test('B or S alone, or after another key, opens nothing', () => {
+      // Arrange
+      render(<CommandPalette />)
+
+      // Act
+      for (const key of ['b', 's', 'g', 'x', 'b']) {
+        fireEvent.keyDown(window, { key })
+      }
+
+      // Assert
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    test('a letter typed in a field stays text', () => {
+      // Arrange
+      render(
+        <>
+          <CommandPalette />
+          <input aria-label="Board name" />
+        </>,
+      )
+
+      // Act
+      fireEvent.keyDown(screen.getByLabelText('Board name'), { key: 'n' })
+
+      // Assert
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    test('a letter typed while a dialog is open belongs to the dialog', () => {
+      // Arrange
+      render(
+        <>
+          <CommandPalette />
+          <div role="dialog" aria-label="Move to Another Board" />
+        </>,
+      )
+
+      // Act
+      fireEvent.keyDown(window, { key: 'n' })
+
+      // Assert
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    // Value: protects=closing a menu and pressing B does not lead away; fails_when=a G typed in a layer begins a shortcut; why_new=the layer was asked about at the second key only; seam=none; no_claim=none beyond protects
+    test('a G typed in a dialog begins nothing, also when the dialog closes before B', () => {
+      // Arrange
+      const { rerender } = render(
+        <>
+          <CommandPalette />
+          <div role="dialog" aria-label="Move to Another Board" />
+        </>,
+      )
+
+      // Act
+      fireEvent.keyDown(window, { key: 'g' })
+      rerender(<CommandPalette />)
+      fireEvent.keyDown(window, { key: 'b' })
+
+      // Assert
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    test('names no key on a page where it does nothing', () => {
+      // Arrange
+      currentPath = '/docs/mcp'
+      render(<CommandPalette />)
+
+      // Act
+      openPalette()
+
+      // Assert
+      expect(screen.getByText('Go to Boards')).toBeVisible()
+      expect(screen.queryByText('G B')).toBeNull()
+    })
+
+    test('⌘N is left to the browser', () => {
+      // Arrange
+      render(<CommandPalette />)
+
+      // Act
+      fireEvent.keyDown(window, { key: 'n', metaKey: true })
+
+      // Assert
+      expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    test.each(['/', '/login', '/docs/mcp'])(
+      'a letter leads nowhere on %s, which has no boards',
+      (path) => {
+        // Arrange
+        currentPath = path
+        render(<CommandPalette />)
+
+        // Act
+        fireEvent.keyDown(window, { key: 'n' })
+
+        // Assert
+        expect(mockPush).not.toHaveBeenCalled()
+      },
+    )
+
+    // Value: protects=after the help closes, the keyboard goes on where it was before the palette; fails_when=the help opens while the search field of the palette has the focus, which is gone when the help closes; why_new=the help was a notice; seam=none; no_claim=the hand-back itself, which the dialog does
+    test('Keyboard Shortcuts gives the focus back to what had it before the palette', () => {
+      // Arrange
+      render(
+        <>
+          <button type="button">Add Column</button>
+          <CommandPalette />
+        </>,
+      )
+      const button = screen.getByRole('button', { name: 'Add Column' })
+      button.focus()
+      openPalette()
+      expect(button).not.toHaveFocus()
+
+      // Act
+      fireEvent.click(screen.getByText('Keyboard Shortcuts'))
+
+      // Assert
+      expect(button).toHaveFocus()
+    })
+
+    // Value: protects=Keyboard Shortcuts of the palette opens the same help as ? and the sidebar; fails_when=it answers with a list of its own, which had keys the help did not; why_new=it was a toast; seam=none; no_claim=the help itself
+    test('Keyboard Shortcuts asks for the help dialog', () => {
+      // Arrange
+      const openHelp = vi.fn()
+      window.addEventListener('gitbox:open-shortcuts-help', openHelp)
+      render(<CommandPalette />)
+      openPalette()
+
+      // Act
+      fireEvent.click(screen.getByText('Keyboard Shortcuts'))
+
+      // Assert
+      expect(openHelp).toHaveBeenCalledTimes(1)
+      window.removeEventListener('gitbox:open-shortcuts-help', openHelp)
     })
   })
 })
