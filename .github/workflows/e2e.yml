@@ -65,7 +65,8 @@ jobs:
 
       # The tests run headless, which needs the headless shell only. Without
       # `--with-deps`: the runner has the libraries of Chromium, so apt fetched
-      # nothing but fonts, and a slow mirror once took 17 minutes for them.
+      # fonts, and a slow mirror once took 17 minutes for them. Japanese text
+      # is drawn as boxes here, so no test may depend on how wide it is.
       - name: Install Playwright browsers
         run: pnpm exec playwright install --only-shell chromium
 

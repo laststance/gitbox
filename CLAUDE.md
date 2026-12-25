@@ -520,7 +520,9 @@ A red shard that turns green on a rerun has a cause. Four have been found in the
 - **`strict mode violation ... resolved to 2 elements`** right after a load. React keeps the streamed copy of the page in `<div hidden id="S:1">` for up to 300 ms. `locateOnlyVisible: true` in `playwright.config.ts` leaves hidden elements out of every locator. A test about a hidden element asks for it with `.filter({ visible: false })`, and `toHaveCount(0)` after a navigation needs a visible element awaited before it. `document.querySelector` in `page.evaluate` still sees both copies.
 - **`Test timeout of 30000ms exceeded` and nothing else**, on a request of the test runner. Playwright's `request`, `page.request` and `route.fetch()` read the answer through `node:http`, whose end sometimes never arrives on Bun (#362). Use `serverFetch` (`e2e/helpers/server-fetch.ts`).
 
-The E2E job downloads little on purpose. It starts only the Supabase services the tests use (`--exclude`), takes the migrations and the seed from `supabase start` instead of a `supabase db reset` after it, installs the headless shell without `--with-deps` (apt fetched only fonts, once for 17 minutes) and builds once: with `CI` set, `playwright.config.ts` runs `pnpm start` only, so a variable that `next build` reads belongs in the "Build application" step.
+The E2E job downloads little on purpose. It starts only the Supabase services the tests use (`--exclude`), takes the migrations and the seed from `supabase start` instead of a `supabase db reset` after it, installs the headless shell without `--with-deps` (apt fetched fonts, once for 17 minutes; Japanese text is drawn as boxes in CI, so no test may depend on its width) and builds once: with `CI` set, `playwright.config.ts` runs `pnpm start` only, so a variable that `next build` reads belongs in the "Build application" step.
+
+A drag helper measures its target after the lift, not before it: a lifted column adds a free cell to every row, the columns get narrower and the rows below move down (`cdpColumnDragAndDrop` in `e2e/helpers/cdp-drag.ts`).
 
 The reports name the test: download the artifact `playwright-report` of the run (30 days).
 
