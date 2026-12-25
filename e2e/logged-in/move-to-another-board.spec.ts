@@ -564,7 +564,7 @@ test.describe('Move to Another Board Feature', () => {
     })
   })
 
-  // Value: protects=the focus stays on the card when the menu fades out after the dialog that it opened has closed; fails_when=the menu hands the focus to its own button at the end of its animation; why_new=the test above cancels as fast as the machine allows, so it met this order only now and then; seam=a slower exit animation of the menu; no_claim=the other dialogs of the menu
+  // Value: protects=the focus stays on the card when the menu fades out after the dialog that it opened has closed; fails_when=the menu hands the focus to its own button at the end of its animation; why_new=the test above cancels as fast as the machine allows, so it met this order only now and then; seam=the exit animation of the menu is held until the dialog is gone; no_claim=the other dialogs of the menu
   test('keeps the keyboard focus on the card when the menu fades out after the cancelled dialog', async ({
     page,
   }) => {
@@ -574,17 +574,21 @@ test.describe('Move to Another Board Feature', () => {
     await expect(
       page.getByTestId(`overflow-menu-trigger-${cardId}`),
     ).toBeVisible({ timeout: 15000 })
-    await page.addStyleTag({
+    const menu = page.getByTestId('overflow-menu')
+    const holdMenu = await page.addStyleTag({
       content:
-        '[data-testid="overflow-menu"][data-state="closed"] { animation-duration: 1s !important; }',
+        '[data-testid="overflow-menu"][data-state="closed"] { animation-play-state: paused !important; }',
     })
     const dialog = await openMoveDialog(page, cardId)
 
-    // Act
+    // Act: the dialog goes first, then the menu
     await dialog.getByRole('button', { name: 'Cancel' }).click()
     await expect(dialog).toBeHidden()
-    await expect(page.getByTestId('overflow-menu')).toBeVisible()
-    await expect(page.getByTestId('overflow-menu')).toBeHidden()
+    await expect(menu).toBeVisible()
+    await holdMenu.evaluate((style) => (style as HTMLStyleElement).remove())
+    await expect(menu).toBeHidden()
+    // Radix hands the focus over in a timeout after the menu has left the page
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
 
     // Assert
     await expect(page.locator(`[data-repo-card-id="${cardId}"]`)).toBeFocused()

@@ -80,9 +80,11 @@ test.describe('Shipped TODO coverage', () => {
     await expect(
       page.getByRole('heading', { name: 'Favorite Boards', exact: true }),
     ).toBeVisible()
+    // Neither the hidden text nor anything visible has the id
     await expect(
       page.locator('#board-list').filter({ visible: false }),
     ).toHaveCount(0)
+    await expect(page.locator('#board-list')).toHaveCount(0)
   })
 
   // Value: protects=Escape and Cancel return focus to the button that opened the picker; fails_when=focus falls on the page; why_new=stories cover it and the Escape test of the organization list does not; seam=the board page; no_claim=focus while an add is in flight
