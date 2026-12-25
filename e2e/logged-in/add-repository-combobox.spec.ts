@@ -17,6 +17,7 @@ import { test, expect } from '../fixtures/coverage'
 import {
   BOARD_IDS,
   CARD_IDS,
+  STATUS_IDS,
   TEST_USER_ID,
   WORK_PROJECTS_STATUS_IDS,
   createServiceRoleSupabaseClient,
@@ -459,9 +460,6 @@ test.describe('AddRepositoryCombobox - Optimistic Update', () => {
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
 
-    // Count existing cards before adding
-    const cardsBefore = await page.locator('[data-testid="repo-card"]').count()
-
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
       name: /add repositories/i,
@@ -493,27 +491,22 @@ test.describe('AddRepositoryCombobox - Optimistic Update', () => {
       const addButton = page.getByRole('button', { name: /add \(1\)/i })
       await expect(addButton).toBeVisible({ timeout: 5000 })
 
-      // Set up listener for navigation events BEFORE clicking Add
-      // If optimistic update works, there should be NO navigation
-      let navigationOccurred = false
-      page.on('framenavigated', () => {
-        navigationOccurred = true
+      // A page load asks for a document. `framenavigated` also fires when
+      // Next.js writes the address again after a Server Action, and on a slow
+      // machine that of the repository list comes after this line.
+      let didPageLoadAgain = false
+      page.on('request', (request) => {
+        if (request.isNavigationRequest()) didPageLoadAgain = true
       })
 
       // Click Add button
       await addButton.click()
 
-      // Wait for the card to appear in the DOM (optimistic update)
-      await expect(async () => {
-        const cardsAfter = await page
-          .locator('[data-testid="repo-card"]')
-          .count()
-        expect(cardsAfter).toBeGreaterThanOrEqual(cardsBefore)
-      }).toPass({ timeout: 10000 })
-
-      // Verify NO full page navigation occurred (optimistic update)
-      // Note: Navigation listener will capture any reload
-      expect(navigationOccurred).toBe(false)
+      // The new card is on the board, and the page was not loaded again
+      await expect(
+        page.getByTestId('repo-name').filter({ hasText: 'private-project' }),
+      ).toBeVisible({ timeout: 10000 })
+      expect(didPageLoadAgain).toBe(false)
     }
   })
 
@@ -828,9 +821,6 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
 
-    // Count cards before adding
-    const cardsBefore = await page.locator('[data-testid="repo-card"]').count()
-
     // Click Add Repo button in a non-first column (second button if available)
     const addRepoButtons = page.getByTestId('add-repo-button')
     const buttonCount = await addRepoButtons.count()
@@ -866,11 +856,12 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
       const addButton = page.getByRole('button', { name: /add \(1\)/i })
       await expect(addButton).toBeVisible({ timeout: 5000 })
 
-      // Set up listener for navigation events BEFORE clicking Add
-      // If optimistic update works, there should be NO navigation
-      let navigationOccurred = false
-      page.on('framenavigated', () => {
-        navigationOccurred = true
+      // A page load asks for a document. `framenavigated` also fires when
+      // Next.js writes the address again after a Server Action, and on a slow
+      // machine that of the repository list comes after this line.
+      let didPageLoadAgain = false
+      page.on('request', (request) => {
+        if (request.isNavigationRequest()) didPageLoadAgain = true
       })
 
       // Click Add button
@@ -879,18 +870,15 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
       // Wait for the action to complete - verify combobox closes
       await expect(searchInput).not.toBeVisible({ timeout: 5000 })
 
-      // Verify NO full page navigation occurred (optimistic update worked)
-      expect(navigationOccurred).toBe(false)
-
-      // Verify card count didn't decrease (at minimum, operation didn't break anything)
-      // Note: With MSW mocking, the actual repo may or may not persist,
-      // but the optimistic update should work without errors
-      await expect(async () => {
-        const cardsAfter = await page
-          .locator('[data-testid="repo-card"]')
-          .count()
-        expect(cardsAfter).toBeGreaterThanOrEqual(cardsBefore)
-      }).toPass({ timeout: 10000 })
+      // The new card is in the column of the button, and the page was not
+      // loaded again
+      await expect(
+        page
+          .getByTestId(`status-column-${STATUS_IDS.planning}`)
+          .getByTestId('repo-name')
+          .filter({ hasText: 'private-project' }),
+      ).toBeVisible({ timeout: 10000 })
+      expect(didPageLoadAgain).toBe(false)
     }
   })
 })
