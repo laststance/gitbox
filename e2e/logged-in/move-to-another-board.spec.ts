@@ -563,4 +563,34 @@ test.describe('Move to Another Board Feature', () => {
       timeout: 10000,
     })
   })
+
+  // Value: protects=the focus stays on the card when the menu fades out after the dialog that it opened has closed; fails_when=the menu hands the focus to its own button at the end of its animation; why_new=the test above cancels as fast as the machine allows, so it met this order only now and then; seam=the exit animation of the menu is held until the dialog is gone; no_claim=the other dialogs of the menu
+  test('keeps the keyboard focus on the card when the menu fades out after the cancelled dialog', async ({
+    page,
+  }) => {
+    // Arrange
+    const cardId = CARD_IDS.card1
+    await page.goto(BOARD_URL)
+    await expect(
+      page.getByTestId(`overflow-menu-trigger-${cardId}`),
+    ).toBeVisible({ timeout: 15000 })
+    const menu = page.getByTestId('overflow-menu')
+    const holdMenu = await page.addStyleTag({
+      content:
+        '[data-testid="overflow-menu"][data-state="closed"] { animation-play-state: paused !important; }',
+    })
+    const dialog = await openMoveDialog(page, cardId)
+
+    // Act: the dialog goes first, then the menu
+    await dialog.getByRole('button', { name: 'Cancel' }).click()
+    await expect(dialog).toBeHidden()
+    await expect(menu).toBeVisible()
+    await holdMenu.evaluate((style) => (style as HTMLStyleElement).remove())
+    await expect(menu).toBeHidden()
+    // Radix hands the focus over in a timeout after the menu has left the page
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
+
+    // Assert
+    await expect(page.locator(`[data-repo-card-id="${cardId}"]`)).toBeFocused()
+  })
 })

@@ -91,7 +91,10 @@ test.describe('Fetching the page data again (router.refresh)', () => {
         .querySelector('title')
         ?.setAttribute('data-before-refetch', 'true')
     })
-    await expect(page.locator('title[data-before-refetch]')).toHaveCount(1)
+    const markedTitle = page
+      .locator('title[data-before-refetch]')
+      .filter({ visible: false })
+    await expect(markedTitle).toHaveCount(1)
 
     // Act
     await page.evaluate(() => {
@@ -99,7 +102,7 @@ test.describe('Fetching the page data again (router.refresh)', () => {
       const { next } = window as unknown as WindowWithAppRouter
       next.router.refresh()
     })
-    await expect(page.locator('title[data-before-refetch]')).toHaveCount(0)
+    await expect(markedTitle).toHaveCount(0)
 
     // Assert: the very same help dialog is still open
     await expect(

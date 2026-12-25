@@ -293,7 +293,9 @@ const MOCK_USER_FOR_E2E = {
   last_sign_in_at: new Date().toISOString(),
   app_metadata: { provider: 'github', providers: ['github'] },
   user_metadata: {
-    avatar_url: 'https://avatars.githubusercontent.com/u/12345',
+    // Part of the page, so that no test waits for the avatars of GitHub
+    avatar_url:
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7',
     full_name: 'Test User',
     preferred_username: 'testuser',
     user_name: 'testuser',

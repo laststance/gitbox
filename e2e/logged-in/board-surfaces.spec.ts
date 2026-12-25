@@ -26,12 +26,7 @@ async function openTestBoard(page: Page): Promise<void> {
 }
 
 test.describe('Board surfaces', () => {
-  // For up to 300 ms after a load React keeps the streamed copy of the page in
-  // a hidden element, beside the page it has drawn already
-  test.use({
-    storageState: 'e2e/.auth/user.json',
-    locateOnlyVisible: true,
-  })
+  test.use({ storageState: 'e2e/.auth/user.json' })
 
   test.beforeEach(async () => {
     await resetProjectInfoComments()

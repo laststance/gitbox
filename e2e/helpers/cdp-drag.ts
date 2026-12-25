@@ -331,12 +331,12 @@ export async function cdpColumnDragAndDrop(
     const sourceSelector = `[data-testid="sortable-column-${sourceColumnId}"]`
     const targetSelector = `[data-testid="sortable-column-${targetColumnId}"]`
 
+    // Bring the target into view first: this can scroll the source
+    const targetBeforeLift = await getColumnDragHandleCenter(
+      page,
+      targetSelector,
+    )
     const sourceCoords = await getColumnDragHandleCenter(page, sourceSelector)
-    const targetCoords = await getColumnDragHandleCenter(page, targetSelector)
-
-    // Release on the target title. A point past the column falls into the
-    // empty cell after the last column, and the column is inserted there
-    // instead of swapping.
 
     // 1. Move to source column header
     await dispatchMouseEvent(client, 'mouseMoved', sourceCoords, 'none', 0)
@@ -349,12 +349,19 @@ export async function cdpColumnDragAndDrop(
     // A short move crosses the 8px the sensor asks for, while the pointer
     // is still on this column. The lift is checked before the release.
     const nudge: Coordinates = {
-      x: sourceCoords.x + (targetCoords.x >= sourceCoords.x ? 24 : -24),
+      x: sourceCoords.x + (targetBeforeLift.x >= sourceCoords.x ? 24 : -24),
       y: sourceCoords.y,
     }
     await dispatchMouseEvent(client, 'mouseMoved', nudge, 'left', 0)
     await sleep(100)
     await expectColumnLifted(page, sourceColumnId)
+
+    // Aim at the target title where it is now. The lifted column adds a free
+    // cell to every row, so the columns get narrower, text wraps and a column
+    // in the next row moves down: the place measured before the lift can lie
+    // above it. A point past the column falls into the empty cell after the
+    // last column, and the column is inserted there instead of swapping.
+    const targetCoords = await getColumnDragHandleCenter(page, targetSelector)
 
     // 3. Drag through intermediate points with smooth motion
     const points = interpolateCoordinates(nudge, targetCoords, steps)
@@ -506,10 +513,8 @@ export async function cdpCardToColumnDragAndDrop(
  * @param options - Drag configuration options
  *
  * @remarks
- * Enhanced targeting strategy:
- * 1. Uses viewport-relative positioning for drop zone targeting
- * 2. Moves in multiple phases to ensure drop zone visibility
- * 3. Targets below the grid container for reliable detection
+ * The drop zone is on the page only while a column is dragged, so the pointer
+ * lifts the column first and then moves to the center of the drop zone.
  *
  * @example
  * ```typescript
@@ -535,11 +540,6 @@ export async function cdpColumnToNewRowDragAndDrop(
     const sourceSelector = `[data-testid="sortable-column-${sourceColumnId}"]`
     const sourceCoords = await getColumnDragHandleCenter(page, sourceSelector)
 
-    // Get grid container for positioning reference
-    const gridContainer = page.locator('.grid.gap-4.pb-4').first()
-    const gridBox = await gridContainer.boundingBox()
-    if (!gridBox) throw new Error('Grid container not found')
-
     // 1. Move to source and initiate drag
     await dispatchMouseEvent(client, 'mouseMoved', sourceCoords, 'none', 0)
     await sleep(50)
@@ -557,11 +557,16 @@ export async function cdpColumnToNewRowDragAndDrop(
     // The column is in the air here, or the sensor ignored the press.
     await expectColumnLifted(page, sourceColumnId)
 
-    // 3. Calculate target position: bottom of grid container + offset
-    // The drop zone appears at the bottom of the grid
+    // 3. Aim at the drop zone itself. It exists from the lift on, and stands
+    // lower than the bottom of the grid before the lift told: the columns got
+    // narrower, and their text wraps.
+    const dropZoneBox = await page
+      .getByText('Drop column here to create new row')
+      .boundingBox()
+    if (!dropZoneBox) throw new Error('NewRowDropZone has no bounding box')
     const targetCoords: Coordinates = {
-      x: Math.round(gridBox.x + gridBox.width / 2),
-      y: Math.round(gridBox.y + gridBox.height + 40), // Below grid, in drop zone
+      x: Math.round(dropZoneBox.x + dropZoneBox.width / 2),
+      y: Math.round(dropZoneBox.y + dropZoneBox.height / 2),
     }
 
     // 4. Move to intermediate point first

@@ -59,7 +59,10 @@ test.describe('Shipped TODO coverage', () => {
 
     // Assert
     await expect(handle).toHaveAttribute('aria-describedby', 'board-list')
-    await expect(page.locator('#board-list')).toHaveCount(1)
+    // Only a screen reader gets this text: the element is hidden
+    await expect(
+      page.locator('#board-list').filter({ visible: false }),
+    ).toHaveCount(1)
 
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
     await page.waitForLoadState('networkidle')
@@ -68,13 +71,19 @@ test.describe('Shipped TODO coverage', () => {
     await expect(card).toHaveAttribute('aria-describedby', 'kanban-board', {
       timeout: 15000,
     })
-    await expect(page.locator('#kanban-board')).toHaveCount(1)
+    await expect(
+      page.locator('#kanban-board').filter({ visible: false }),
+    ).toHaveCount(1)
 
     await page.goto('/boards/favorites')
     await page.waitForLoadState('networkidle')
     await expect(
       page.getByRole('heading', { name: 'Favorite Boards', exact: true }),
     ).toBeVisible()
+    // Neither the hidden text nor anything visible has the id
+    await expect(
+      page.locator('#board-list').filter({ visible: false }),
+    ).toHaveCount(0)
     await expect(page.locator('#board-list')).toHaveCount(0)
   })
 

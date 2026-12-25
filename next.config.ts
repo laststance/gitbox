@@ -76,8 +76,12 @@ const nextConfig: NextConfig = {
               // upgrade-insecure-requests: no-op in report-only mode;
               // will take effect when policy is switched to enforcement.
               'upgrade-insecure-requests',
-              // Sentry CSP reporting endpoint
-              `report-uri ${SENTRY_CSP_REPORT_URI}`,
+              // Sentry CSP reporting endpoint. Not in the E2E build: every
+              // page of a test would send a report to the real project, and
+              // `networkidle` waits until Sentry has answered.
+              ...(process.env.APP_ENV === 'test'
+                ? []
+                : [`report-uri ${SENTRY_CSP_REPORT_URI}`]),
             ].join('; '),
           },
           {

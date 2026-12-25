@@ -156,7 +156,8 @@ test.describe('Landing Page', () => {
       const family = await heading.evaluate(
         (node) => getComputedStyle(node).fontFamily,
       )
-      expect(family).toMatch(/Source Serif/)
+      // next/font/local names the family after the constant in fonts.ts
+      expect(family).toMatch(/landingDisplay/)
     }
   })
 })
