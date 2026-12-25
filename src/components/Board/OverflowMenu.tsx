@@ -14,7 +14,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import type React from 'react'
-import { memo, useState } from 'react'
+import { memo, useRef, useState } from 'react'
 
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import {
@@ -117,6 +117,8 @@ export const OverflowMenu = memo(function OverflowMenu({
   const [isAskingToClear, setIsAskingToClear] = useState(false)
   const { rememberCardSuccessor, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
+  // Set by an item that opens a dialog, until the menu has closed
+  const isDialogOpeningRef = useRef(false)
 
   const githubUrl =
     repoOwner && repoName ? `https://github.com/${repoOwner}/${repoName}` : null
@@ -133,6 +135,17 @@ export const OverflowMenu = memo(function OverflowMenu({
     rememberCardSuccessor()
     onRemove?.(cardId)
     setShowDeleteDialog(false)
+  }
+
+  /**
+   * Keeps the menu from taking the focus when one of its items opened a
+   * dialog: the dialog holds the focus then, and gives it to the card when it
+   * closes. Radix hands the focus to the menu button once the menu has faded
+   * out, which can be after a dialog that was cancelled at once.
+   */
+  const handleMenuCloseAutoFocus = (event: Event): void => {
+    if (isDialogOpeningRef.current) event.preventDefault()
+    isDialogOpeningRef.current = false
   }
 
   /**
@@ -199,6 +212,7 @@ export const OverflowMenu = memo(function OverflowMenu({
           align="end"
           className="w-56"
           data-testid="overflow-menu"
+          onCloseAutoFocus={handleMenuCloseAutoFocus}
         >
           {/* Open on GitHub — a real link, not window.open: popup-blocker
                 scriptlets (AdGuard's prevent-window-open and friends) neuter
@@ -263,7 +277,10 @@ export const OverflowMenu = memo(function OverflowMenu({
           {/* Move to Another Board */}
           {onMoveToAnotherBoard && (
             <DropdownMenuItem
-              onClick={() => onMoveToAnotherBoard(cardId)}
+              onClick={() => {
+                isDialogOpeningRef.current = true
+                onMoveToAnotherBoard(cardId)
+              }}
               data-testid={`move-to-another-board-${cardId}`}
             >
               <ArrowRightLeft className="h-4 w-4" />
@@ -292,7 +309,10 @@ export const OverflowMenu = memo(function OverflowMenu({
               <DropdownMenuSeparator />
               {onEditV1Plan && (
                 <DropdownMenuItem
-                  onClick={() => onEditV1Plan(cardId)}
+                  onClick={() => {
+                    isDialogOpeningRef.current = true
+                    onEditV1Plan(cardId)
+                  }}
                   disabled={isV1PlanPending}
                   data-testid={`edit-v1-plan-${cardId}`}
                 >
@@ -303,6 +323,7 @@ export const OverflowMenu = memo(function OverflowMenu({
               {onV1PlanAction && (
                 <DropdownMenuItem
                   onClick={() => {
+                    isDialogOpeningRef.current = true
                     // A draft too: the owner may have written it by hand
                     setPlanToClear(v1Plan)
                     setIsAskingToClear(true)
@@ -322,7 +343,10 @@ export const OverflowMenu = memo(function OverflowMenu({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => setShowDeleteDialog(true)}
+                onClick={() => {
+                  isDialogOpeningRef.current = true
+                  setShowDeleteDialog(true)
+                }}
                 className="text-destructive focus:text-destructive focus:bg-destructive/10"
                 data-testid={`remove-from-board-${cardId}`}
               >
