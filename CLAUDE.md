@@ -511,6 +511,19 @@ pnpm e2e --headed
 
 The Playwright test runner runs on Bun (`bunx --bun playwright test`, CI pins the version). The build, the servers, `db:reset` and `merge-reports` run on Node, as production does: `bunx --bun` puts a `node` that is Bun first on `PATH`, and `playwright.config.ts` takes it off again before it starts anything (`removeBunNodeFromPath`). A `playwright test` on Node stops with an error that names the two commands. `bunfig.toml` sets `env = false`, because Bun loads `.env*` files on its own and `.env.local` can hold production values: keep it. A Node API that Bun lacks can break a dependency in CI only, where coverage is collected, so try a dependency update of `monocart-reporter` with `CI=true` and one spec.
 
+### Random E2E failures
+
+A red shard that turns green on a rerun has a cause. Four have been found in the runs of 2026, and each has its fix in one place. Look there first:
+
+- **`failed to bind host port 0.0.0.0:54322/tcp: address already in use`** (Start Supabase). The ports of Supabase lie in the range Linux takes the port of an outgoing connection from (32768-60999), so a download of the same job could hold one, and trying again within the minute did not help. The first step of `.github/workflows/e2e.yml` reserves 54320-54329 (`net.ipv4.ip_local_reserved_ports`). Keep it first.
+- **`Can't resolve '@vercel/turbopack-next/internal/font/google/font'`** (Build application). `next/font/google` downloads the font during `next build`. The font of the landing page is a file in `src/app/(landing)/source-serif-4/`, loaded with `next/font/local`. Do not import from `next/font/google`.
+- **`strict mode violation ... resolved to 2 elements`** right after a load. React keeps the streamed copy of the page in `<div hidden id="S:1">` for up to 300 ms. `locateOnlyVisible: true` in `playwright.config.ts` leaves hidden elements out of every locator. A test about a hidden element asks for it with `.filter({ visible: false })`, and `toHaveCount(0)` after a navigation needs a visible element awaited before it. `document.querySelector` in `page.evaluate` still sees both copies.
+- **`Test timeout of 30000ms exceeded` and nothing else**, on a request of the test runner. Playwright's `request`, `page.request` and `route.fetch()` read the answer through `node:http`, whose end sometimes never arrives on Bun (#362). Use `serverFetch` (`e2e/helpers/server-fetch.ts`).
+
+The E2E job downloads little on purpose. It starts only the Supabase services the tests use (`--exclude`), takes the migrations and the seed from `supabase start` instead of a `supabase db reset` after it, installs the headless shell without `--with-deps` (apt fetched only fonts, once for 17 minutes) and builds once: with `CI` set, `playwright.config.ts` runs `pnpm start` only, so a variable that `next build` reads belongs in the "Build application" step.
+
+The reports name the test: download the artifact `playwright-report` of the run (30 days).
+
 ### Test Configuration
 
 - **Auth State:** `e2e/.auth/user.json` (gitignored)

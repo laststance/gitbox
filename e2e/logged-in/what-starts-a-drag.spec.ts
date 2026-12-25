@@ -111,12 +111,7 @@ async function restFingerOn(
 }
 
 test.describe('What starts a drag on the board', () => {
-  test.use({
-    storageState: 'e2e/.auth/user.json',
-    // For up to 300 ms after a load React keeps the streamed copy of the page
-    // in a hidden element, beside the page it has drawn already
-    locateOnlyVisible: true,
-  })
+  test.use({ storageState: 'e2e/.auth/user.json' })
 
   test.beforeEach(async ({ page }) => {
     // card1 has a comment in the color "primary", and every column is in its first place

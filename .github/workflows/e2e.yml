@@ -28,6 +28,14 @@ jobs:
         shardTotal: [12]
 
     steps:
+      # Supabase listens on 54321 and 54322. Linux takes the port of an
+      # outgoing connection from 32768-60999, so a download of this job could
+      # hold one of them, and `supabase start` failed with "failed to bind
+      # host port 0.0.0.0:54322/tcp: address already in use". This has to be
+      # the first step: it does not free a port that is taken already.
+      - name: Keep the Supabase ports free
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
       - uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6
@@ -55,10 +63,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # The tests run headless, which needs the headless shell only. Without
+      # `--with-deps`: the runner has the libraries of Chromium, so apt fetched
+      # nothing but fonts, and a slow mirror once took 17 minutes for them.
       - name: Install Playwright browsers
-        run: pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --only-shell chromium
 
-      # Start local Supabase (Docker is pre-installed on ubuntu-latest)
+      # Start local Supabase (Docker is pre-installed on ubuntu-latest).
+      # On a new database `supabase start` applies the migrations and the seed,
+      # so no `supabase db reset` follows it. The tests use the database, the
+      # REST API, Auth and the gateway before them; the other services would
+      # be eight more images to pull and ports to bind.
       - name: Start Supabase
         run: |
           cd supabase
@@ -68,7 +83,7 @@ jobs:
           for attempt in $(seq 1 "${MAX_SUPABASE_BOOT_ATTEMPTS}"); do
             echo "Starting Supabase attempt ${attempt}/${MAX_SUPABASE_BOOT_ATTEMPTS}"
 
-            if supabase start && supabase db reset --local; then
+            if supabase start --exclude "${UNUSED_SUPABASE_SERVICES}"; then
               echo "Supabase bootstrapped successfully"
               break
             fi
@@ -80,18 +95,27 @@ jobs:
 
             echo "Supabase bootstrap failed on attempt ${attempt}; collecting status and retrying"
             supabase status || true
-            supabase stop || true
+            sudo ss -tanp '( sport >= :54320 and sport <= :54329 )' || true
+            # Without the volume, or the next attempt would keep a database
+            # that has only some of the migrations
+            supabase stop --no-backup || true
             sleep "${SUPABASE_RETRY_DELAY_SECONDS}"
           done
+        env:
+          UNUSED_SUPABASE_SERVICES: studio,mailpit,logflare,vector,realtime,storage-api,imgproxy,edge-runtime,postgres-meta
 
-      # The database this job just reset, not a shard. Each matrix job has
+      # The database this job just built, not a shard. Each matrix job has
       # its own stack; the script reads that stack's postgres database.
       - name: Refuse a SECURITY DEFINER function anon can execute
         run: bash scripts/check-anon-definer-functions.sh
 
+      # The only build of the job: with CI set, playwright.config.ts starts the
+      # server from it. What is NEXT_PUBLIC_* is written into the build.
       - name: Build application
         run: pnpm build
         env:
+          NEXT_PUBLIC_SITE_URL: http://localhost:3008
+          SENTRY_AUTH_TOKEN: ''
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.LOCAL_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.LOCAL_SUPABASE_ANON_KEY }}
           NEXT_PUBLIC_ENABLE_MSW_MOCK: 'true'

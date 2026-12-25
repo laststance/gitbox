@@ -31,13 +31,7 @@ async function readShowCommentOfCard1(): Promise<boolean | null | undefined> {
 }
 
 test.describe('Comment of one card', () => {
-  test.use({
-    storageState: 'e2e/.auth/user.json',
-    // A hidden comment stays on the page. And for up to 300 ms after a load
-    // React keeps the streamed copy of the page in a hidden element
-    // (`<div hidden id="S:1">`), beside the page it has drawn already.
-    locateOnlyVisible: true,
-  })
+  test.use({ storageState: 'e2e/.auth/user.json' })
 
   test.beforeEach(async () => {
     await resetProjectInfoComments()

@@ -239,6 +239,14 @@ export default defineConfig({
 
   use: {
     baseURL: `http://localhost:${shardPort}`,
+    /**
+     * After a load React keeps the streamed copy of the page in a hidden
+     * element (`<div hidden id="S:1">`) for up to 300 ms, beside the page it
+     * has drawn already. Without this a locator finds both copies, and the
+     * test fails at random with "resolved to 2 elements" (#360).
+     * A test about a hidden element asks for it: `.filter({ visible: false })`.
+     */
+    locateOnlyVisible: true,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
@@ -306,7 +314,8 @@ export default defineConfig({
   webServer: isParallelMode
     ? undefined
     : {
-        command: `pnpm build && pnpm start`,
+        // The CI workflow has built the app in a step of its own
+        command: process.env.CI ? 'pnpm start' : 'pnpm build && pnpm start',
         url: 'http://localhost:3008',
         reuseExistingServer: false,
         timeout: 120000,
