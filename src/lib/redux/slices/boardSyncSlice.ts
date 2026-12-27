@@ -105,9 +105,10 @@ interface BoardRefreshRequest {
    */
   bypassActionQueue?: boolean
   /**
-   * `true` when a fetch is already on its way and its answer must not be
-   * shown. A write that answers after the time limit uses this: the fetch
-   * sent at the limit may have read the board before that write landed.
+   * `true` when the answer of a fetch already sent must not be shown. A write
+   * that answers after the time limit uses this: the fetch sent at the limit
+   * may have read the board before that write landed. So does data that
+   * arrived too old, because the board changed while it was on its way.
    */
   invalidateInFlight?: boolean
 }
@@ -159,6 +160,8 @@ export const boardSyncSlice = createSlice({
      *   board on screen is used.
      * @param action.payload.bypassActionQueue - The fetch must not wait behind
      *   a write that is still unanswered.
+     * @param action.payload.invalidateInFlight - Drops the fetch on its way for
+     *   that board: its data is, or would arrive, too old to use.
      */
     boardRefreshRequested: {
       reducer(state, action: PayloadAction<BoardRefreshRequest>) {
@@ -263,8 +266,9 @@ export const boardSyncSlice = createSlice({
       state.appliedContentRevision = state.contentRevision
     },
     /**
-     * Fetched data arrived too old to use (the board changed while it was on
-     * its way) and was dropped, so the board has to be fetched once more.
+     * The fetch on its way was given up while another one is already wanted,
+     * for this board or for one that was left. Its mark goes, and the wanted
+     * fetch keeps its board.
      */
     serverSnapshotSkipped: (state) => {
       state.sentRefreshRevision = null

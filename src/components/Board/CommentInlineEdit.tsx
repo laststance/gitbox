@@ -95,26 +95,25 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     autoFocus = true,
   }) => {
     const [editValue, setEditValue] = useState(initialValue)
-    // The comment as this editor last saw it, and the comments its own saves
-    // replaced. One of those comes back when a save is refused, or when the
-    // board is fetched after a save without an answer
+    // The comment as this editor last saw it, and the number of its last save
+    // while the server has not stored that one: `null` once it has
     const [knownValue, setKnownValue] = useState(initialValue)
-    const [replacedValues, setReplacedValues] = useState<string[]>([])
+    const [unstoredSave, setUnstoredSave] = useState<number | null>(null)
     if (initialValue !== knownValue) {
       setKnownValue(initialValue)
       // The editor stays on the page while it is closed or hidden. Without
       // unsaved text it follows the comment: leaving it would otherwise save
-      // the old text over one that another tab wrote. After a save that was
-      // not stored the typed text stays.
-      if (editValue === knownValue && !replacedValues.includes(initialValue)) {
+      // the old text over one that another tab wrote. A text whose save was
+      // refused or got no answer is unsaved and stays, whatever the card
+      // shows instead.
+      if (editValue === knownValue && unstoredSave === null) {
         setEditValue(initialValue)
       }
-      // Any text but its own save ends the wait for its answer
-      if (initialValue !== editValue) setReplacedValues([])
     }
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     // Ties the counter to the field, so a screen reader reads it with the field
     const counterId = useId()
+    const saveCountRef = useRef(0)
     // Track if cancel is in progress to prevent blur from auto-saving
     const isCancellingRef = useRef(false)
 
@@ -146,13 +145,13 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
           return
         }
 
-        setReplacedValues((values) => [...values, initialValue])
+        saveCountRef.current += 1
+        const save = saveCountRef.current
+        setUnstoredSave(save)
         const isStored = await onSave(editValue, { closeOnSave })
         if (!isStored) return
-        // From here on that text can only come from somewhere else
-        setReplacedValues((values) =>
-          values.filter((value) => value !== initialValue),
-        )
+        // A later save may still be on its way
+        setUnstoredSave((lastSave) => (lastSave === save ? null : lastSave))
         // Show toast only on explicit save (Enter/button), not on blur auto-save
         if (closeOnSave) toast.success('Comment saved')
       },

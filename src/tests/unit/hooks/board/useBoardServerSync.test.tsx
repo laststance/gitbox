@@ -793,6 +793,42 @@ describe('board data from the server', () => {
     expect(readBoard).not.toHaveBeenCalled()
   })
 
+  test('reads the board on screen again when its fetch was dropped, although a board that was left asked for one last', async () => {
+    // Arrange: a save on board-1 passed its limit, board-2 is being read, and
+    // the late answer of board-1 asks for a read of board-1
+    const { store, wrapper } = createAppStore()
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: {
+        boardId: toBoardId('board-2'),
+        statusLists: makeColumns('board-2'),
+        repoCards: [makeCard('status-todo', 'board-2')],
+      },
+    })
+    act(() => {
+      store.dispatch(boardRefreshRequested())
+    })
+    act(() => {
+      store.dispatch(
+        boardRefreshRequested({
+          boardId: toBoardId('board-1'),
+          invalidateInFlight: true,
+        }),
+      )
+    })
+
+    // Act: a comment is saved on board-2, then its read answers
+    await act(async () => {
+      await trackBoardWrite(store.dispatch, Promise.resolve())
+    })
+    await act(async () => {
+      answerFetch(makePageData('status-todo'))
+    })
+
+    // Assert
+    expect(readBoard.mock.calls).toEqual([['board-2'], ['board-2']])
+  })
+
   test('waits for a save on its way before it reads the board of a restored page', async () => {
     // Arrange: the board is left while a comment is being saved
     const { store, wrapper } = createAppStore()

@@ -539,7 +539,7 @@ describe('CommentInlineEdit', () => {
       expect(screen.getByTestId('comment-textarea')).toHaveValue('typed here')
     })
 
-    test('an editor that followed another tab follows it back to the text from before its own save', () => {
+    test('an editor that followed another tab follows it back to the text from before its own save', async () => {
       // Arrange: saved here, then another tab wrote a text of its own
       const { rerender } = render(
         <CommentInlineEdit {...defaultProps} initialValue="old text" />,
@@ -551,6 +551,7 @@ describe('CommentInlineEdit', () => {
       rerender(
         <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
       )
+      await act(async () => undefined)
       rerender(
         <CommentInlineEdit {...defaultProps} initialValue="newer text" />,
       )
@@ -583,11 +584,44 @@ describe('CommentInlineEdit', () => {
       expect(screen.getByTestId('comment-textarea')).toHaveValue('old text')
     })
 
-    test('typed text stays in the editor when two saves got no answer and the board shows the first text again', () => {
-      // Arrange
-      mockOnSave.mockReturnValue(new Promise(() => undefined))
+    test.each([
+      { shown: 'old text', from: 'before both saves' },
+      { shown: 'written elsewhere', from: 'another tab' },
+    ])(
+      'typed text stays in the editor when its save is not stored and the board shows the text of $from',
+      async ({ shown }) => {
+        // Arrange: the first of two saves is stored, the second is not
+        mockOnSave.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+        const { rerender } = render(
+          <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+        )
+        const textarea = screen.getByTestId('comment-textarea')
+        fireEvent.change(textarea, { target: { value: 'first text' } })
+        fireEvent.blur(textarea)
+        rerender(
+          <CommentInlineEdit {...defaultProps} initialValue="first text" />,
+        )
+        fireEvent.change(textarea, { target: { value: 'second text' } })
+        fireEvent.blur(textarea)
+        rerender(
+          <CommentInlineEdit {...defaultProps} initialValue="second text" />,
+        )
+        await act(async () => undefined)
+
+        // Act
+        rerender(<CommentInlineEdit {...defaultProps} initialValue={shown} />)
+
+        // Assert
+        expect(textarea).toHaveValue('second text')
+      },
+    )
+
+    test('an editor is empty once its comment is deleted, although an earlier save was refused', async () => {
+      // Arrange: the comment was empty at first, and only the second save is
+      // stored
+      mockOnSave.mockResolvedValueOnce(false).mockResolvedValueOnce(true)
       const { rerender } = render(
-        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+        <CommentInlineEdit {...defaultProps} initialValue="" />,
       )
       const textarea = screen.getByTestId('comment-textarea')
       fireEvent.change(textarea, { target: { value: 'first text' } })
@@ -600,12 +634,15 @@ describe('CommentInlineEdit', () => {
       rerender(
         <CommentInlineEdit {...defaultProps} initialValue="second text" />,
       )
+      await act(async () => undefined)
 
-      // Act: the fetch after the time limit brings what is stored
-      rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
+      // Act: Delete Comment
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="" />)
+      fireEvent.blur(textarea)
 
-      // Assert
-      expect(textarea).toHaveValue('second text')
+      // Assert: leaving the editor does not save the deleted text again
+      expect(textarea).toHaveValue('')
+      expect(mockOnSave).toHaveBeenCalledTimes(2)
     })
 
     test('typed text stays in the editor when its save is refused', async () => {
