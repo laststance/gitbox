@@ -54,10 +54,7 @@ export const CompareCheckbox = memo(function CompareCheckbox({
         checked={isPicked}
         disabled={isDisabled}
         // The label dims both
-        className={cn(
-          CHECKBOX_FOCUS_CLASS,
-          'focus-visible:ring-link disabled:opacity-100',
-        )}
+        className={cn(CHECKBOX_FOCUS_CLASS, 'disabled:opacity-100')}
         onCheckedChange={(checked) =>
           onPickedChange(repository.id, checked === true)
         }

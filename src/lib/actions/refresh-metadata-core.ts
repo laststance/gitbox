@@ -226,10 +226,7 @@ async function refreshOneCard(
   const meta = metaFromRepository(readResult.repository)
   const { error } = await supabase
     .from('repocard')
-    .update({
-      meta: meta as Json,
-      github_repo_id: readResult.repository.id,
-    })
+    .update({ meta: meta as Json })
     .eq('id', card.id)
   if (error) {
     Sentry.captureException(error, {
@@ -345,9 +342,9 @@ async function rememberRefreshAttempt(
 /**
  * Copies the fields a card stores from the repository GitHub returned.
  *
- * The owner and the name are not copied. They are the key of the repository's
- * note, and a rename keeps that note on the name the card already has. The
- * id is what a later add uses to tell the renamed repository from a new one.
+ * The owner, the name and `github_repo_id` are not copied. They say which
+ * repository the card and its note belong to, and the one that has this name
+ * now can be another one. `backfillVerifiedRepositoryIds` decides that.
  *
  * @param repository - The repository GitHub just returned.
  * @returns The `meta` object to store, including `githubId`.

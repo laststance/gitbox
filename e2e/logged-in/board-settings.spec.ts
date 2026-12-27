@@ -316,37 +316,76 @@ test.describe('Board Settings Dialog (Authenticated)', () => {
       const tablist = dialog.getByRole('tablist')
       await expect(tablist).toBeVisible()
 
-      // Tabs should have proper attributes
-      const generalTab = dialog.getByRole('tab', { name: /general/i })
-      await expect(generalTab).toHaveAttribute('aria-controls', 'panel-general')
-
-      // Tab panel should exist
-      const tabpanel = dialog.getByRole('tabpanel')
-      await expect(tabpanel).toBeVisible()
+      // The panel on screen is named after its tab
+      await expect(
+        dialog.getByRole('tabpanel', { name: 'General' }),
+      ).toBeVisible()
     })
 
-    test('should support keyboard navigation between tabs', async ({
+    // Value: protects=the tabs behave like the tab list a screen reader announces: one stop for Tab, the arrow keys, Home and End between them, and the panel follows the focus; fails_when=each tab is a stop of its own, or a key does nothing; why_new=the test before pressed the tabs with the mouse; seam=none; no_claim=other tab lists
+    test('goes through the tabs with the arrow keys, Home and End', async ({
       page,
     }) => {
-      // Open dialog
+      // Arrange
       await openBoardSettings(page)
-
       const dialog = page.getByRole('dialog')
-      await expect(dialog).toBeVisible({ timeout: 10000 })
+      const general = dialog.getByRole('tab', { name: 'General' })
+      const cards = dialog.getByRole('tab', { name: 'Cards' })
+      const danger = dialog.getByRole('tab', { name: 'Danger Zone' })
+      await expect(dialog.getByPlaceholder('Board name')).toBeFocused()
 
-      // Focus on General tab
-      const generalTab = dialog.getByRole('tab', { name: /general/i })
-      await generalTab.focus()
+      // Act + Assert: back from the name over the panel to the chosen tab
+      await page.keyboard.press('Shift+Tab')
+      await page.keyboard.press('Shift+Tab')
+      await expect(general).toBeFocused()
 
-      // General should be selected
-      await expect(generalTab).toHaveAttribute('aria-selected', 'true')
+      await page.keyboard.press('ArrowRight')
+      await expect(cards).toBeFocused()
+      await expect(dialog.getByText('Card Visibility')).toBeVisible()
 
-      // Click on Danger Zone tab
-      const dangerTab = dialog.getByRole('tab', { name: /danger zone/i })
-      await dangerTab.click()
+      await page.keyboard.press('End')
+      await expect(danger).toBeFocused()
+      await expect(
+        dialog.getByRole('button', { name: 'Delete Board' }),
+      ).toBeVisible()
 
-      // Danger Zone should now be selected
-      await expect(dangerTab).toHaveAttribute('aria-selected', 'true')
+      // From the last one on to the first
+      await page.keyboard.press('ArrowRight')
+      await expect(general).toBeFocused()
+
+      await page.keyboard.press('ArrowLeft')
+      await expect(danger).toBeFocused()
+
+      // Back on General the focus stays on the tab, it is not thrown into the
+      // name, so the next arrow key still works
+      await page.keyboard.press('Home')
+      await expect(general).toBeFocused()
+      await expect(dialog.getByPlaceholder('Board name')).toBeVisible()
+      await page.keyboard.press('ArrowRight')
+      await expect(cards).toBeFocused()
+
+      // One stop: Tab leaves the row for the panel
+      await page.keyboard.press('Tab')
+      await expect(
+        dialog.getByRole('tabpanel', { name: 'Cards' }),
+      ).toBeFocused()
+    })
+
+    // Value: protects=a name that is typed and not saved is still there after a look at another tab; fails_when=the field keeps its text in the panel; why_new=the unit test has no real focus or layout; seam=none; no_claim=closing the dialog, which is a different rule
+    test('keeps a typed name while another tab is open', async ({ page }) => {
+      // Arrange
+      await openBoardSettings(page)
+      const dialog = page.getByRole('dialog')
+      await dialog.getByPlaceholder('Board name').fill('Half a new name')
+
+      // Act
+      await dialog.getByRole('tab', { name: 'Danger Zone' }).click()
+      await dialog.getByRole('tab', { name: 'General' }).click()
+
+      // Assert
+      await expect(dialog.getByPlaceholder('Board name')).toHaveValue(
+        'Half a new name',
+      )
     })
   })
 })

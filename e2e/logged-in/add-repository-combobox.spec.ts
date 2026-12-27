@@ -1,14 +1,11 @@
 /**
  * AddRepositoryCombobox E2E Tests
  *
- * Tests for the AddRepositoryCombobox component with organization filter.
- * Specifically tests GITBOX-1 fix: handling repos with missing owner data
- * when organization filter is persisted in localStorage.
+ * The Add Repositories picker on a board: which repositories it lists, its
+ * organization and visibility filters, adding cards, and where the panel lies.
  *
- * Test Scenario:
- * 1. Organization filter is saved in localStorage (not 'all')
- * 2. GitHub API returns a repo without owner field
- * 3. Opening AddRepositoryCombobox should NOT crash
+ * GitHub is asked by the server, so `page.route` cannot change the list.
+ * `useGitHubScenario` (`e2e/helpers/github-scenario.ts`) can.
  */
 
 import type { Locator } from '@playwright/test'
@@ -237,110 +234,10 @@ test.describe('AddRepositoryCombobox - Existing Repo Filtering', () => {
   })
 })
 
-test.describe('AddRepositoryCombobox - GITBOX-1 Fix', () => {
+test.describe('AddRepositoryCombobox - Organization Filter', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
   const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
-  /**
-   * GITBOX-1: TypeError when repo.owner is undefined with organization filter
-   *
-   * Reproduces the scenario where:
-   * - User has organization filter set to a specific org (not 'all')
-   * - GitHub API returns repos, some of which have missing owner data
-   * - Opening the combobox should gracefully handle this without crashing
-   */
-  test('should not crash when repo.owner is undefined with organization filter set', async ({
-    page,
-  }) => {
-    // Set up console error listener BEFORE navigation
-    const consoleErrors: string[] = []
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        consoleErrors.push(msg.text())
-      }
-    })
-
-    // Step 1: Intercept GitHub user/repos API and inject a repo without owner
-    await page.route('**/api.github.com/user/repos**', async (route) => {
-      const response = await route.fetch()
-      const repos = await response.json()
-
-      // Add a malformed repo without owner field (simulates edge case)
-      const malformedRepo = {
-        id: 9999,
-        node_id: 'R_malformed',
-        name: 'malformed-repo',
-        full_name: 'unknown/malformed-repo',
-        // Intentionally omit owner field to trigger the bug
-        description: 'A repo with missing owner data',
-        html_url: 'https://github.com/unknown/malformed-repo',
-        homepage: null,
-        stargazers_count: 0,
-        watchers_count: 0,
-        language: 'TypeScript',
-        topics: [],
-        visibility: 'public',
-        updated_at: '2024-01-01T00:00:00.000Z',
-        created_at: '2024-01-01T00:00:00.000Z',
-      }
-
-      const modifiedRepos = [...repos, malformedRepo]
-
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(modifiedRepos),
-      })
-    })
-
-    // Step 2: Navigate to board page
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
-
-    // Step 3: Set organization filter in localStorage (simulating persisted state)
-    // The Redux store uses 'gitbox-state' key with settings.organizationFilter
-    await page.evaluate(() => {
-      const existingState = localStorage.getItem('gitbox-state')
-      const state = existingState ? JSON.parse(existingState) : {}
-
-      // Set organization filter to 'testuser' (not 'all')
-      state.settings = state.settings || {}
-      state.settings.organizationFilter = 'testuser'
-
-      localStorage.setItem('gitbox-state', JSON.stringify(state))
-    })
-
-    // Step 4: Reload page to apply localStorage state
-    await page.reload()
-    await page.waitForLoadState('networkidle')
-
-    // Step 5: Open AddRepositoryCombobox
-    const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
-    })
-    await expect(addRepoButton).toBeVisible({ timeout: 10000 })
-    await addRepoButton.click()
-
-    // Step 6: Verify the combobox panel is visible (no crash)
-    // The combobox should open without throwing TypeError
-    const searchInput = page.getByPlaceholder(/search repositories/i)
-    await expect(searchInput).toBeVisible({ timeout: 10000 })
-
-    // Step 7: Verify organization filter is applied
-    // The filter dropdown should show 'testuser' is selected
-    const orgFilterTrigger = page.getByRole('combobox').first()
-    await expect(orgFilterTrigger).toBeVisible()
-
-    // Step 8: Verify no TypeError related to toLowerCase
-    // Check collected console errors (listener was set up before navigation)
-    const hasLowerCaseError = consoleErrors.some(
-      (error) =>
-        error.includes('toLowerCase') ||
-        error.includes('Cannot read properties of undefined'),
-    )
-    expect(hasLowerCaseError).toBe(false)
-  })
 
   /**
    * Test that organization filter works correctly with valid repos

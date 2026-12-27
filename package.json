@@ -1,6 +1,6 @@
 {
   "name": "gitbox",
-  "version": "0.7.33",
+  "version": "0.7.35",
   "private": true,
   "type": "module",
   "description": "A web application for managing GitHub repositories in Kanban board format",
@@ -16,7 +16,7 @@
       "eslint -c eslint.config.mjs --fix --concurrency=auto --max-warnings 0 --no-warn-ignored"
     ],
     ".github/workflows/*.{yml,yaml}": "actionlint",
-    "*.sh": "shellcheck"
+    "*.sh": "shellcheck -x"
   },
   "scripts": {
     "dev": "next dev -p 3008",
@@ -36,7 +36,7 @@
     "prettier": "prettier --ignore-unknown --write .",
     "db:start": "cd supabase && . .env && supabase start",
     "db:stop": "cd supabase && supabase stop",
-    "db:reset": "cd supabase && . .env && supabase db reset --local",
+    "db:reset": "cd supabase && . .env && supabase db reset",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "knip": "knip",
@@ -84,6 +84,7 @@
     "@radix-ui/react-separator": "^1.2.4",
     "@radix-ui/react-slot": "^1.5.4",
     "@radix-ui/react-switch": "^1.4.6",
+    "@radix-ui/react-tabs": "^1.2.6",
     "@radix-ui/react-toolbar": "^1.2.6",
     "@radix-ui/react-tooltip": "^1.5.1",
     "@reduxjs/toolkit": "^2.16.0",

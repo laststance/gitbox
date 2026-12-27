@@ -554,6 +554,14 @@ export const mockPublicRepoOfAnotherUser = {
 }
 
 /**
+ * Names a repository had before, and the name it has now. GitHub answers a
+ * request for the old one with the repository as it is today.
+ */
+export const mockRenamedRepositories: Record<string, string> = {
+  'octocat/hello-old-world': 'octocat/hello-world',
+}
+
+/**
  * Mock GitHub organizations
  */
 export const mockGitHubOrgs = [

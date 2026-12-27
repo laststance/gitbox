@@ -29,7 +29,7 @@ export const ArchivedRepositories = memo(function ArchivedRepositories({
 
   return (
     <details className="group mt-6 text-sm">
-      <summary className="focus-visible:ring-link flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm py-2 pr-2 font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:py-3 [&::-webkit-details-marker]:hidden">
+      <summary className="focus-visible:ring-ring flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm py-2 pr-2 font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:py-3 [&::-webkit-details-marker]:hidden">
         <ChevronRight
           aria-hidden
           className="text-muted-foreground size-4 transition-transform group-open:rotate-90"
@@ -43,7 +43,7 @@ export const ArchivedRepositories = memo(function ArchivedRepositories({
               type="button"
               data-card-control="details"
               aria-label={`Details of ${repository.fullName}`}
-              className="hover:bg-muted/40 focus-visible:ring-link flex w-full scroll-mb-24 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg px-4 py-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+              className="hover:bg-muted/40 focus-visible:ring-ring flex w-full scroll-mb-24 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg px-4 py-3 text-left focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
               onClick={() => onOpenDetails(repository)}
             >
               <span className="min-w-0 wrap-anywhere">
