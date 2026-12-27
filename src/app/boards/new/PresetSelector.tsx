@@ -66,8 +66,8 @@ export const PresetSelector = memo(function PresetSelector({
             key={presetId}
             value={presetId}
             className={cn(
-              // flex: a button centers what is lower than its row, and the
-              // preset with one column less sat below its neighbors
+              // flex: a button centers what is lower than its row, and a
+              // preset with a shorter text sat below its neighbors
               'bg-card text-card-foreground flex flex-col rounded-lg border-2 p-4 text-left transition-colors',
               'hover:border-primary/50 focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
               isSelected ? 'border-primary bg-primary/5' : 'border-border',
