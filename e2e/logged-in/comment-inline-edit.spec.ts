@@ -144,7 +144,12 @@ test.describe('Comment Inline Edit on RepoCard (Authenticated)', () => {
     const newComment = 'New comment saved with Enter key'
     await textarea.fill(newComment)
 
-    // Press Enter to save
+    // Press Enter to save. Closing the editor takes the focus from the
+    // field, and leaving the field saves too: one request has to be enough
+    let savesSent = 0
+    page.on('request', (request) => {
+      if (request.headers()['next-action'] !== undefined) savesSent += 1
+    })
     await textarea.press('Enter')
 
     // Should return to display mode
@@ -153,6 +158,38 @@ test.describe('Comment Inline Edit on RepoCard (Authenticated)', () => {
 
     // New comment should be displayed
     await expect(card1CommentDisplay).toContainText(newComment)
+    await expect(page.getByText('Comment saved')).toBeVisible()
+    expect(savesSent).toBe(1)
+  })
+
+  // Issue #410: one Escape turned the save on leaving off for good
+  test('an editor that was closed with Escape saves again when it is left the next time', async ({
+    page,
+  }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    const comment = card.getByTestId('comment-display')
+    const textarea = card.getByTestId('comment-textarea')
+    await comment.click()
+    await textarea.fill('Given up with Escape')
+    await textarea.press('Escape')
+    await expect(comment).toContainText('npmリリース完了')
+
+    // Act: the text that was given up is gone, and the next one is saved
+    await comment.click()
+    await expect(textarea).toHaveValue(/^npmリリース完了/)
+    await textarea.fill('Saved when the field was left')
+    await textarea.blur()
+
+    // Assert
+    await expect
+      .poll(async () => {
+        const row = await querySingle<{ comment: string }>('projectinfo', {
+          id: PROJECT_INFO_IDS.projinfo1,
+        })
+        return row?.comment
+      })
+      .toBe('Saved when the field was left')
   })
 
   test('should open edit mode when clicking on empty state', async ({

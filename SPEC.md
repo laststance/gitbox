@@ -141,7 +141,7 @@
 - **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
 - **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **v1 Plan** beside its Note button, which opens the dialog Add v1 Plan
-  - **Draft** (dashed border): `v1 · Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was saved as a draft, is struck through
+  - **Draft**: `v1` with the badge `Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was saved as a draft, is struck through
   - **Approved**: `v1 · 2 left`, the steps with tick boxes. A done step stays, struck through
   - **Ready**: `v1 · Ready to release` and **Mark v1 Done**, which needs no release: pressing it is the owner's own word. Unticking a step brings the plan back to approved
   - **Done**: one line, `✓ v1 done · Dec 28, 2026`, always with the year, and the link **Release** when an agent saved one. Its definition and its steps are read in the dialog below
@@ -150,8 +150,10 @@
   - A press and a save send the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed and the board is fetched again: the owner never approves, replaces or clears a plan the card did not show. After a press the card has the keyboard focus; after a save the dialog stays open and Save has it
   - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A change without an answer by then gets the notice of a save without an answer (below)
   - A plan an agent writes shows when the board is loaded the next time
+  - **In Compact Mode** an approved plan is one button on the card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the block on that card, a second press closes it. It stays open after a change made in it; that it is open is not stored. A draft is always whole, because it waits for Approve, and a done plan is one line already
 - **⋯ (Overflow menu)**: external links, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
-- **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
+- **A save without an answer**: a drag, an undo, a removal or a comment edit that gets no answer from the server within 15 seconds stays on screen until the board has been fetched again, which happens at once and a second time when the answer comes late. A notice says that the change could not be confirmed and offers **Reload page**
+- **Back and Forward**: a board that the browser's Back or Forward button brings shows the cards, comments and v1 plans as they are stored. The page opens at once with what the app still has, and the board is read again behind it
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
@@ -778,20 +780,19 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ┌───────────────────────────────┐
 │ [Logo] GitBox             [«]  │  ← Collapse toggle button, beside the name
 │ ───────────────────────────── │
-│ Repository Inbox               │  ← Every GitHub repository (3.14)
-│ Focus Board                    │  ← What to work on now (3.15)
-│ Project Cockpit                │  ← Every repository on a board (3.16)
-│ Boards                    [▼]  │  ← Collapsible
-│  • All Boards                  │
-│  • Favorites                   │
+│ [📥] Repository Inbox          │  ← Every GitHub repository (3.14)
+│ [🎯] Focus Board               │  ← What to work on now (3.15)
+│ [🧭] Project Cockpit           │  ← Every repository on a board (3.16)
+│ [📋] Boards                    │  ← Marked on a board too
+│ [⭐] Favorites                 │
 │ ───────────────────────────── │
-│ Settings                       │
-│ Shortcuts                      │
-│ MCP Server                [↗]  │  ← Guide (3.13), in a new tab
-│ Theme: [Sunrise ▾]             │  ← Global theme selector (14 themes + System)
+│ [⚙️] Settings                  │
+│ [⌨️] Shortcuts                 │
+│ [🔌] MCP Server           [↗]  │  ← Guide (3.13), in a new tab
+│ [🎨] Theme            Sunrise  │  ← Global theme selector (14 themes + System)
 │ ───────────────────────────── │
-│ [Avatar] User name             │  ← Account: profile, stats, deletion
-│ Sign Out                       │
+│ [👤] User name                 │  ← Account: profile, stats, deletion
+│ [🚪] Sign Out                  │
 └───────────────────────────────┘
 ```
 
@@ -806,7 +807,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
 │  [🧭]  │  ← Project Cockpit (Tooltip: "Project Cockpit")
-│  [📋]  │  ← All Boards (Tooltip: "All Boards")
+│  [📋]  │  ← Boards (Tooltip: "Boards")
 │  [⭐]  │  ← Favorites (Tooltip: "Favorites")
 │ ────── │
 │  [⚙️]  │  ← Settings (Tooltip: "Settings")
@@ -825,15 +826,19 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 | ------------- | ------------------------------ | ---------------------------- |
 | Width         | 256px (w-64)                   | 64px (w-16)                  |
 | Text          | Full display                   | Hidden                       |
-| Icons         | Left of text                   | Centered                     |
+| Icons         | Left of text                   | At the same place            |
 | Tooltip       | None                           | Right side on hover          |
 | Toggle button | Icon, named "Collapse sidebar" | Icon, named "Expand sidebar" |
+
+- **Rows**: all alike, 36px high (44px where a finger is the pointer), 14px text, 8px corners. Icons and texts each stand on one line, from the logo to Sign Out
+- **Where the user is**: the row of the page is filled and carries `aria-current="page"`. A board and the page that creates one fill Boards (`aria-current="true"`), the account page fills the row with the user's name
+- **Logo**: a link to the boards
+- **Colors**: those of the theme. The sidebar has the fill of a column
 
 #### Animation
 
 - **Transition**: `transition-[width] duration-300 ease-out`
-- **Content**: Text fades with opacity
-- **Icons**: Smooth position movement
+- **Icons**: stay where they are
 
 ### 5.2 Board (Kanban with Overflow Menus)
 
@@ -891,7 +896,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 **Display Settings**:
 
-- **Compact Mode**: less space in and around the cards of a board and of the board list, and one line of the description instead of two. It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
+- **Compact Mode**: less space in and around the cards of a board and of the board list, one line of the description instead of two, and the v1 plan as one button (3.2). It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
 
 **Persistence**: Redux + localStorage (`@laststance/redux-storage-middleware`)
 
@@ -1650,6 +1655,7 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |
 | Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)                 |
 | Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card          |
+| Comment    | `back-after-a-change.spec.ts`              | Comments and v1 plans after Back             |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                       |
 | Links      | `project-info-links.spec.ts`               | Project info links                           |
 | V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |
@@ -1666,6 +1672,7 @@ export async function cdpBoardDragAndDrop(
 | Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
 | Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
 | Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
+| Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |
 | Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
 | SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
 | Page       | `page-titles.spec.ts`                      | Page titles                                  |

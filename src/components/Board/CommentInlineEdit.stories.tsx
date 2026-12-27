@@ -62,6 +62,7 @@ export const Empty: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -76,6 +77,7 @@ export const WithValue: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -91,6 +93,7 @@ export const LongComment: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -106,6 +109,7 @@ export const WarningState: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -121,6 +125,7 @@ export const OverLimit: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -139,6 +144,7 @@ export const BlueBorder: Story = {
     style: { borderColor: 'blue' },
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -153,6 +159,7 @@ export const GreenBorder: Story = {
     style: { borderColor: 'green' },
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -167,6 +174,7 @@ export const AmberBorder: Story = {
     style: { borderColor: 'amber' },
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -182,7 +190,7 @@ export const AmberBorder: Story = {
 export const Interactive: Story = {
   args: {
     initialValue: '',
-    onSave: async (_value, _options) => {},
+    onSave: async (_value, _options) => true,
     onCancel: () => {},
   },
   render: function InteractiveStory() {
@@ -215,6 +223,7 @@ export const Interactive: Story = {
             if (options.closeOnSave) {
               setIsEditing(false)
             }
+            return true
           }}
           onCancel={() => setIsEditing(false)}
         />
@@ -235,6 +244,7 @@ export const CustomMaxLength: Story = {
     maxLength: 100,
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
+      return true
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -253,7 +263,7 @@ export const CustomMaxLength: Story = {
 export const TestTypeText: Story = {
   args: {
     initialValue: '',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, step }) => {
@@ -296,7 +306,7 @@ export const TestTypeText: Story = {
 export const TestOnBlurAutoSave: Story = {
   args: {
     initialValue: '',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   decorators: [
@@ -350,7 +360,7 @@ export const TestOnBlurAutoSave: Story = {
 export const TestEnterKeyManualSave: Story = {
   args: {
     initialValue: '',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, args, step }) => {
@@ -383,7 +393,7 @@ export const TestEnterKeyManualSave: Story = {
 export const TestShiftEnterNewline: Story = {
   args: {
     initialValue: '',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, args, step }) => {
@@ -420,7 +430,7 @@ export const TestShiftEnterNewline: Story = {
 export const TestEscapeCancel: Story = {
   args: {
     initialValue: 'Original comment',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, args, step }) => {
@@ -450,7 +460,7 @@ export const TestEscapeCancel: Story = {
 export const TestCharacterCounter: Story = {
   args: {
     initialValue: '',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, step }) => {
@@ -483,7 +493,7 @@ export const TestWarningThreshold: Story = {
   args: {
     initialValue: 'A'.repeat(270),
     maxLength: 300,
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, step }) => {
@@ -506,7 +516,7 @@ export const TestOverLimitDisabled: Story = {
   args: {
     initialValue: 'A'.repeat(301),
     maxLength: 300,
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, step }) => {
@@ -535,7 +545,7 @@ export const TestOverLimitDisabled: Story = {
 export const TestSaveButton: Story = {
   args: {
     initialValue: '',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, args, step }) => {
@@ -570,7 +580,7 @@ export const TestSaveButton: Story = {
 export const TestNoSaveWhenUnchanged: Story = {
   args: {
     initialValue: 'Existing comment',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   decorators: [
@@ -611,7 +621,7 @@ export const TestNoSaveWhenUnchanged: Story = {
 export const TestJapaneseInput: Story = {
   args: {
     initialValue: '',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, step }) => {
@@ -643,7 +653,7 @@ export const TestJapaneseInput: Story = {
 export const TestNoCancelButton: Story = {
   args: {
     initialValue: 'Test comment',
-    onSave: fn(),
+    onSave: fn(async () => true),
     onCancel: fn(),
   },
   play: async ({ canvasElement, step }) => {
@@ -680,7 +690,7 @@ export const TestNoCancelButton: Story = {
 export const AllCardColorStyles: Story = {
   args: {
     initialValue: 'Test',
-    onSave: async (_value, _options) => {},
+    onSave: async (_value, _options) => true,
     onCancel: () => {},
   },
   render: () => (
@@ -701,7 +711,7 @@ export const AllCardColorStyles: Story = {
           key={color}
           initialValue={`Card style: ${color}`}
           style={{ borderColor: color }}
-          onSave={async () => {}}
+          onSave={async () => true}
           onCancel={() => {}}
           autoFocus={false}
         />
