@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.30.1] - 2026-12-27
+
+### Added
+
+- Groundwork for Repository Inbox, a page that will list every GitHub repository of yours: the database can keep a stage, a priority and a next action for each one, for your eyes only. Nothing changes in the browser yet.
+
 ## [0.7.30.0] - 2026-12-23
 
 ### Added
