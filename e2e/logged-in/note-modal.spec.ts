@@ -18,8 +18,10 @@ import {
   PROJECT_INFO_IDS,
   BOARD_IDS,
   CARD_IDS,
+  resetProjectInfoComments,
   resetProjectInfoNotes,
 } from '../helpers/db-query'
+import { saveV1Plan } from '../helpers/v1-plan'
 
 /** Platform-aware modifier key: Cmd on macOS, Ctrl on Linux/Windows (CI) */
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control'
@@ -249,6 +251,54 @@ test.describe('NoteModal (Authenticated)', () => {
       // Note content includes the text we typed (Plate stores as rich text JSON)
       expect(projectInfo?.note).toContain(uniqueNote)
     }).toPass({ timeout: 10000 })
+  })
+
+  test('keeps a note that was typed and not saved when the comment and the v1 plan of the repository are saved', async ({
+    page,
+  }) => {
+    // Arrange: a draft of a v1 plan, and a note closed without Save
+    await saveV1Plan('testuser/test-repo', {
+      v1_definition: 'The test repository can be released.',
+      v1_steps: [{ text: 'pnpm test passes', done: false }],
+    })
+    await page.reload()
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    const dialog = page.getByTestId('note-modal')
+    await card.getByRole('button', { name: 'Open note' }).click()
+    await dialog.locator('[data-slate-editor="true"]').click()
+    await page.keyboard.type('Typed and not saved. ')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    // Act: two saves that do not touch the note
+    await card.getByTestId('comment-display').click()
+    const comment = card.getByTestId('comment-textarea')
+    await comment.fill('Saved after the note was typed')
+    await comment.press('Enter')
+    await expect
+      .poll(async () => {
+        const row = await querySingle<{ comment: string }>('projectinfo', {
+          id: PROJECT_INFO_IDS.projinfo1,
+        })
+        return row?.comment
+      })
+      .toBe('Saved after the note was typed')
+    await card.getByRole('button', { name: 'Approve' }).click()
+    await expect(card.getByTestId('v1-block')).toContainText('v1 · 1 left')
+    await card.getByRole('button', { name: 'Open note' }).click()
+
+    // Assert
+    await expect(dialog.locator('[data-slate-editor="true"]')).toContainText(
+      'Typed and not saved. ',
+    )
+    const row = await querySingle<{ note: string }>('projectinfo', {
+      id: PROJECT_INFO_IDS.projinfo1,
+    })
+    expect(row?.note).toBe('Important project notes here')
+
+    // The other tests find the repository as the seed has it
+    await saveV1Plan('testuser/test-repo', {})
+    await resetProjectInfoComments()
   })
 
   test('should trigger slash command menu on "/" key', async ({ page }) => {

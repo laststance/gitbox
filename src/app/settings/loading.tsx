@@ -1,32 +1,33 @@
 import { memo } from 'react'
 
+import {
+  PAGE_FRAME_CLASS,
+  PAGE_SECTION_TITLE_CLASS,
+} from '@/components/Layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 
-/**
- * Loading skeleton for settings page.
- * Matches layout: header, then display settings card with 2 toggle rows.
- */
+import { SettingsHeader } from './SettingsHeader'
+
+/** Skeleton of `/settings`, in the shape of {@link SettingsClient}. */
 const Loading = memo(function Loading() {
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-6">
-        <Skeleton className="h-8 w-32" />
-        <Skeleton className="mt-2 h-4 w-56" />
-      </div>
-
-      {/* Display Settings card */}
-      <div className="space-y-4 rounded-lg border p-6">
-        <Skeleton className="h-5 w-24" />
-        <Skeleton className="mt-1 h-4 w-64" />
-        {/* Compact Mode */}
-        <div className="flex items-center justify-between">
-          <div>
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="mt-1 h-3 w-56" />
+    <div className={PAGE_FRAME_CLASS}>
+      <p role="status" className="sr-only">
+        Loading settings
+      </p>
+      <SettingsHeader />
+      <div className="max-w-2xl space-y-6">
+        <section className="space-y-3">
+          <h2 className={PAGE_SECTION_TITLE_CLASS}>Display</h2>
+          <div className="bg-card flex items-center justify-between gap-6 rounded-lg border p-4">
+            <div className="min-w-0 flex-1 space-y-1">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-5 w-88 max-w-full" />
+            </div>
+            <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
           </div>
-          <Skeleton className="h-6 w-11 rounded-full" />
-        </div>
+        </section>
+        <Skeleton className="h-9 w-32" />
       </div>
     </div>
   )

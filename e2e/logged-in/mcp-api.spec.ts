@@ -62,7 +62,6 @@ async function removeRepositoryArtifacts(): Promise<void> {
     .from('repocard')
     .delete()
     .eq('repo_owner', REPO_OWNER)
-    .in('repo_name', [REPO_NAME, 'hello-old-world'])
     .in('board_id', [
       '00000000-0000-0000-0000-000000000100',
       '00000000-0000-0000-0000-000000000101',
@@ -72,7 +71,6 @@ async function removeRepositoryArtifacts(): Promise<void> {
     .delete()
     .eq('user_id', TEST_USER_ID)
     .eq('repo_owner', REPO_OWNER)
-    .in('repo_name', [REPO_NAME, 'hello-old-world'])
   const otherUsersMemoryDelete = await service
     .from('projectinfo')
     .delete()
@@ -351,6 +349,137 @@ test.describe('MCP endpoint', REAL_AUTH, () => {
       })
     })
   }
+
+  test.describe('a repository whose name the memory of another one still has', () => {
+    /**
+     * Repository 60 is octocat/greeting now and has a card, but nothing saved.
+     * The memory of the repository that had the name before still has it.
+     * @param github_repo_id - Id of that other repository, which has no card.
+     */
+    async function placeGreeting(github_repo_id: number): Promise<void> {
+      const service = createServiceRoleSupabaseClient()
+      const memory = await service.from('projectinfo').insert({
+        user_id: TEST_USER_ID,
+        repo_owner: 'octocat',
+        repo_name: 'greeting',
+        github_repo_id,
+        note: 'of the repository that was called greeting before',
+      })
+      expect(memory.error).toBeNull()
+      const card = await service.from('repocard').insert({
+        board_id: BOARD_IDS.testBoard,
+        status_id: STATUS_IDS.planning,
+        repo_owner: 'octocat',
+        repo_name: 'greeting',
+        github_repo_id: 60,
+        order: 7,
+      })
+      expect(card.error).toBeNull()
+    }
+
+    test('gets its links and its v1 plan, and the other one keeps its note under its new name', async () => {
+      // Arrange: GitHub calls repository 6 octocat/hello-world now
+      await placeGreeting(6)
+
+      // Act
+      const linked = await callTool('add_project_links', {
+        repo: 'octocat/greeting',
+        links: [{ type: 'vercel', url: 'https://greeting.vercel.app' }],
+      })
+      const drafted = await callTool('set_v1_definition', {
+        repo: 'octocat/greeting',
+        definition: 'A visitor reads the greeting.',
+        steps: ['README.md exists'],
+      })
+
+      // Assert
+      expect(linked).toMatchObject({ ok: true })
+      expect(drafted).toMatchObject({ ok: true, v1: { state: 'draft' } })
+      const { data, error } = await createServiceRoleSupabaseClient()
+        .from('projectinfo')
+        .select('repo_name, github_repo_id, note, v1_definition, links')
+        .eq('user_id', TEST_USER_ID)
+        .eq('repo_owner', 'octocat')
+        .order('repo_name')
+      expect(error).toBeNull()
+      expect(data).toEqual([
+        {
+          repo_name: 'greeting',
+          github_repo_id: 60,
+          note: null,
+          v1_definition: 'A visitor reads the greeting.',
+          links: [{ type: 'vercel', url: 'https://greeting.vercel.app' }],
+        },
+        {
+          repo_name: 'hello-world',
+          github_repo_id: 6,
+          note: 'of the repository that was called greeting before',
+          v1_definition: null,
+          links: {},
+        },
+      ])
+    })
+
+    test('hears how the user frees the name when GitHub does not show the other one to this server', async () => {
+      // Arrange: GitHub answers 404 for repository 404404
+      await placeGreeting(404404)
+
+      // Act
+      const linked = await callTool('add_project_links', {
+        repo: 'octocat/greeting',
+        links: [{ type: 'vercel', url: 'https://greeting.vercel.app' }],
+      })
+
+      // Assert
+      expect(linked).toEqual({
+        ok: false,
+        code: 'OPERATION_FAILED',
+        error: 'Memory belongs to another repository',
+        hints: {
+          hint: 'saving the note of this repository in GitBox can free its name: ask the user to do that once, then run the call again',
+        },
+      })
+    })
+  })
+
+  // PostgreSQL stores neither: without the check the agent hears that the
+  // database refused the request, and not which argument to change
+  test('names the argument with a character that cannot be stored, and stores nothing', async () => {
+    // Arrange
+    await callTool('add_repository_to_board', {
+      repo: 'octocat/hello-world',
+      board: BOARD_NAME,
+    })
+
+    // Act
+    const drafted = await callTool('set_v1_definition', {
+      repo: 'octocat/hello-world',
+      definition: 'A visitor reads\u0000 the greeting.',
+      steps: ['half an emoji \ud83d'],
+    })
+    const linked = await callTool('add_project_links', {
+      repo: 'octocat/hello-world',
+      links: [{ type: 'ver\u0000cel', url: 'https://greeting.vercel.app' }],
+    })
+
+    // Assert
+    expect(drafted).toMatchObject({
+      ok: false,
+      code: 'INVALID_V1_PLAN',
+      error: expect.stringMatching(/^definition: .* steps\.0: /) as string,
+    })
+    expect(linked).toMatchObject({
+      ok: false,
+      code: 'INVALID_LINK_TYPE',
+      error: expect.stringMatching(/^links\[0\]\.type: /) as string,
+    })
+    const { data } = await createServiceRoleSupabaseClient()
+      .from('projectinfo')
+      .select('id')
+      .eq('user_id', TEST_USER_ID)
+      .eq('repo_owner', 'octocat')
+    expect(data).toEqual([])
+  })
 
   // The drafting agent: write a plan, read it back, find it in the queue,
   // and take it away again.

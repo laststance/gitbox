@@ -1,47 +1,24 @@
 import { memo } from 'react'
 
+import { BoardCardSkeletons } from '@/components/Boards/BoardCardSkeletons'
+import { PAGE_FRAME_CLASS, PageHeaderRow } from '@/components/Layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 
 /**
- * Board card skeleton matching BoardCard component dimensions.
- */
-const BoardCardSkeleton = memo(function BoardCardSkeleton() {
-  return (
-    <div className="bg-card rounded-lg border p-4">
-      <div className="flex items-start justify-between">
-        <Skeleton className="h-5 w-32" />
-        <Skeleton className="size-6 rounded" />
-      </div>
-      <div className="mt-3 flex gap-2">
-        <Skeleton className="h-4 w-16" />
-        <Skeleton className="h-4 w-20" />
-      </div>
-    </div>
-  )
-})
-
-/**
- * Loading skeleton for boards list page.
- * Matches layout: header with title + button, then 6-card grid.
+ * Skeleton of `/boards`, in the shape of the page. The user may have written
+ * a title of their own, so the title is a bar and not a text.
  */
 const Loading = memo(function Loading() {
   return (
-    <div className="container mx-auto px-4 py-8">
-      {/* Header */}
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="mt-2 h-4 w-64" />
-        </div>
-        <Skeleton className="h-10 w-36 rounded-md" />
-      </div>
-
-      {/* Board cards grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <BoardCardSkeleton key={i} />
-        ))}
-      </div>
+    <div className={PAGE_FRAME_CLASS}>
+      <p role="status" className="sr-only">
+        Loading your boards…
+      </p>
+      <PageHeaderRow action={<Skeleton className="h-9 w-36 shrink-0" />}>
+        <Skeleton className="h-7 w-40 sm:h-8" />
+        <Skeleton className="h-5 w-64 max-w-full" />
+      </PageHeaderRow>
+      <BoardCardSkeletons />
     </div>
   )
 })

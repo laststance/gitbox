@@ -205,7 +205,9 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - **Slash Commands**: `/` input shows command menu (/h1, /code, /table, etc.)
 - **Markdown Autoformat**: `# `→H1, `* `→bullet, `1. `→numbered, `> `→quote
 - **Character count**: Maximum 20,000 characters, real-time display
-- **Auto draft save**: Auto-save during editing (Redux + localStorage persistence)
+- **Auto draft save**: Auto-save during editing (Redux + localStorage persistence). A draft is kept per account and repository until it is saved
+  - A comment, a v1 plan or a link that is saved meanwhile does not touch the typed text, whoever saves it. The half of the draft the user left alone (the note or the links) shows what the server has
+  - When the note itself was saved elsewhere too, the later one of the two opens
 
 #### Supported Formats
 
@@ -398,7 +400,7 @@ interface BoardSettings {
 - **Global Error** (`src/app/global-error.tsx`): Root-level error boundary
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
-- **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`
+- **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`. A skeleton has the shape of its page, so nothing moves when the page is there
   - Routes: `/boards`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
 
 ### 3.10 Rate Limiting
@@ -508,10 +510,12 @@ type ActionErrorCode =
   | 'BOARD_CREATION_UNCONFIRMED'
   | 'MOVE_UNCONFIRMED'
   | 'CARD_NOT_FOUND'
+  | 'MEMORY_NAME_TAKEN'
   | 'V1_PLAN_CHANGED'
+  | 'PORTFOLIO_SAVE_UNCONFIRMED'
 ```
 
-`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`).
+`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`). `MEMORY_NAME_TAKEN` is for the MCP tools (3.13): the browser shows its sentence and does not read the code.
 
 #### Auth Guard Wrappers (`src/lib/actions/auth-guard.ts`)
 
@@ -585,12 +589,16 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 - **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
 - **The owner's changes on a card** (3.2) go through the same rules. The five Server Actions `approveV1Plan`, `writeV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`. "Mark v1 Done" on Focus Board (3.15) calls `writeV1Plan`.
 - **`writeV1Plan`** stores what the owner typed in the state the owner chose, over a plan in any state. `draft` takes the approval, the done date and the release link away. `approved` sets a new approval and takes the other two away, so an agent that read the plan from before is refused, and a repeated `mark_v1_done` does not close a reopened plan. `done` marks every step done and keeps the dates and the release link a done plan has. A step keeps its done flag when its text stays. The same text in the same state writes nothing. An agent may rewrite a draft until the owner approves it.
-- **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`updateMemoryIfUnchanged`), up to three times. Then it answers `CONFLICT`.
+- **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`changeRepositoryMemory`), up to three times. Then it answers `CONFLICT`. `add_project_links` writes the same way.
 - **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
 
 #### Error Envelope
 
 Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
+
+`INTERNAL` and `CONFLICT` ask for the same call again. `OPERATION_FAILED` does not: a value, a constraint or a missing right that makes the database refuse a write would do so again. The reason goes to Sentry, not to the agent. The one exception says so in its hint: a move that could not be confirmed can be sent again. Text that PostgreSQL cannot store (U+0000, half of a surrogate pair) is refused before that, with the name of the argument.
+
+The memory of a repository that was renamed can still have the name of the repository a tool is called for. The tool moves it to the name of its card, or to the one GitHub gives a repository without a card. The token of the server is not the user's, so a repository that GitHub does not call public counts as one it does not show. The answer is `OPERATION_FAILED` then, with the hint that a save of the note in the app can free the name: the app asks with the token of the user.
 
 The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUIRED`, `V1_NO_PLAN`, `V1_NOT_APPROVED`, `V1_PLAN_APPROVED`, `V1_PLAN_CHANGED` and `V1_ALREADY_DONE` (the last four with the stored plan in `v1`), `V1_STEP_NOT_FOUND` (with the `steps`) and `V1_STEPS_LEFT` (with the `steps` that are left).
 
@@ -883,11 +891,17 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ```
 ┌───────────────────────────────────────────────┐
 │ Settings                                      │
-│-----------------------------------------------│
+│ Each change is saved at once, in this browser │
+│                                               │
 │ Display                                       │
-│  ☑ Compact Mode                               │
+│ ┌───────────────────────────────────────────┐ │
+│ │ Compact Mode                         (●  )│ │  ← Works the moment it is pressed
+│ └───────────────────────────────────────────┘ │
+│ [ Back to Boards ]                            │
 └───────────────────────────────────────────────┘
 ```
+
+Every page beside the sidebar begins like this one: the title at the place and in the size of a board's title, one line under it, and at the end of the row what the page offers (Create Board, how many repositories are out of Inbox). Below 640px that stands under the texts.
 
 **Theme** (via Sidebar):
 
@@ -1096,14 +1110,15 @@ interface BoardState {
 
 // Draft Slice (Persistence: localStorage)
 interface DraftState {
-  notes: Record<string, DraftNote> // Map of cardId -> DraftNote
+  notes: Record<string, DraftNote> // Map of <user id>/<owner>/<name> -> DraftNote
 }
 
 interface DraftNote {
-  cardId: string
+  repoKey: string // Same as the key of the map
   content: string // Rich text JSON string
   links: ProjectLink[] // Draft links
   lastModified: number // Timestamp
+  base?: { note: string; links: ProjectLink[] } // What the server had when it was typed
 }
 ```
 
@@ -1667,6 +1682,7 @@ export async function cdpBoardDragAndDrop(
 | Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
+| Page       | `page-header.spec.ts`                      | One header for every page, skeletons         |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
 | Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
 | Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |

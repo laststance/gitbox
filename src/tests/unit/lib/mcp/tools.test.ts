@@ -20,6 +20,7 @@ import {
   moveCardToBoardCore,
 } from '@/lib/actions/repo-cards-core'
 import { ActionUserError } from '@/lib/actions/types'
+import { lookupRepositoryByGitHubId } from '@/lib/github/verify-repository-identity'
 import {
   addProjectLinks,
   addRepositoryToBoard,
@@ -32,6 +33,12 @@ import {
 } from '@/lib/mcp/tools'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 import type { Database } from '@/lib/supabase/types'
+
+import {
+  createV1PlanDatabase,
+  GITBOX_MEMORY,
+  type StoredMemory,
+} from '../v1-plan-database'
 
 vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
@@ -63,6 +70,10 @@ vi.mock('@/lib/actions/repo-card-duplicates', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>()
   return { ...original, lookupRepoPlacements: vi.fn(async () => []) }
 })
+
+vi.mock('@/lib/github/verify-repository-identity', () => ({
+  lookupRepositoryByGitHubId: vi.fn(),
+}))
 
 // The add path never reaches the real core in these tests (no GitHub, no
 // real DB) — per-test the spy answers a result or throws the error under
@@ -101,43 +112,14 @@ function makeQuery(result: QueryResult | QueryResult[]) {
   return query
 }
 
-/**
- * A `from` table map plus the spies `projectinfo` writes go through.
- *
- * `update().eq()…select()` answers `projectinfoUpdate` (first entry per
- * call while several are queued, the last one repeats); the merge re-read
- * `select().eq().eq().maybeSingle()` answers `projectinfoRead`; `insert()`
- * answers `projectinfoInsertError` (or success).
- */
+/** A `from` that answers per table, and the insert spy of `projectinfo`. */
 function supabaseStub(tables: {
   boards: QueryResult
   statuslist?: QueryResult
   repocard: QueryResult | QueryResult[]
-  projectinfoInsertError?: { code?: string; message: string } | null
-  projectinfoUpdate?: QueryResult[]
-  projectinfoRead?: QueryResult
 }) {
-  const insert = vi.fn(async () => ({
-    error: tables.projectinfoInsertError ?? null,
-  }))
-  const updateAnswers = [
-    ...(tables.projectinfoUpdate ?? [
-      { data: [{ id: 'memory-1' }], error: null },
-    ]),
-  ]
-  const selectAfterUpdate = vi.fn(async () =>
-    updateAnswers.length > 1 ? updateAnswers.shift() : updateAnswers[0],
-  )
-  const filter = {
-    eq: vi.fn(() => filter),
-    is: vi.fn(() => filter),
-    select: selectAfterUpdate,
-    maybeSingle: async () =>
-      tables.projectinfoRead ?? { data: null, error: null },
-  }
-  const update = vi.fn(() => filter)
-  // Built once so a queued repocard answer progresses across calls — the
-  // conflict fallback re-reads the card through a second `from` call.
+  const insert = vi.fn()
+  // Built once so a queued repocard answer progresses across calls
   const repocardQuery = makeQuery(tables.repocard)
   const from = vi.fn((table: string) => {
     if (table === 'board') return makeQuery(tables.boards)
@@ -145,12 +127,10 @@ function supabaseStub(tables: {
       return makeQuery(tables.statuslist)
     }
     if (table === 'repocard') return repocardQuery
-    if (table === 'projectinfo') {
-      return { select: () => filter, insert, update }
-    }
+    if (table === 'projectinfo') return { insert }
     throw new Error(`Unexpected table: ${table}`)
   })
-  return { from, insert, update, filter }
+  return { from, insert }
 }
 
 function ctxWith(from: ReturnType<typeof vi.fn>): McpToolContext {
@@ -159,6 +139,11 @@ function ctxWith(from: ReturnType<typeof vi.fn>): McpToolContext {
     ownerId: 'user-1',
     clientId: 'agent-1',
   }
+}
+
+/** The context of an agent of `user-1`, on a client that keeps a memory. */
+function ctxOf(supabase: SupabaseClient<Database>): McpToolContext {
+  return { supabase, ownerId: 'user-1', clientId: 'agent-1' }
 }
 
 const TWO_BOARDS: QueryResult = {
@@ -448,27 +433,28 @@ describe('add_repository_to_board error envelope', () => {
     vi.clearAllMocks()
   })
 
-  // Value: protects=a raw database or network failure never reaches the agent — the envelope names no table, column or constraint; fails_when=error.message is echoed back (it leaks schema detail); why_new=the generic INTERNAL message is new; seam=none; no_claim=which internal error occurred (the core logged it)
-  test('answers a generic INTERNAL when the core throws a non-user error', async () => {
+  test('answers without the words of the database when the add fails there', async () => {
     // Arrange
     const { from } = supabaseStub({ boards: ONE_BOARD, repocard: NO_CARDS })
     vi.mocked(addRepositoriesToBoardCore).mockRejectedValue(
-      new Error(
-        'duplicate key value violates unique constraint "repocard_unique_repo_per_user"',
-      ),
+      new Error('Failed to add cards: violates check constraint "a_check"', {
+        cause: { code: '23514' },
+      }),
     )
+    const ctx = ctxWith(from)
 
     // Act
-    const result = await addRepositoryToBoard(ctxWith(from), {
-      repo: 'laststance/drinkgo',
-      board: 'work',
-    })
+    const result = await runTool(ctx, 'add_repository_to_board', async () =>
+      addRepositoryToBoard(ctx, { repo: 'laststance/drinkgo', board: 'work' }),
+    )
 
     // Assert
-    expect(result).toEqual({
+    expect(result.isError).toBe(true)
+    expect(result.content[0]!.text).not.toContain('a_check')
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({
       ok: false,
-      code: 'INTERNAL',
-      error: 'Failed to add repository',
+      code: 'OPERATION_FAILED',
+      error: 'The database refused the request',
     })
   })
 
@@ -508,21 +494,25 @@ describe('add_repository_to_board error envelope', () => {
 })
 
 describe('add_project_links', () => {
+  /** The saved memory of laststance/gitbox: a note and one link. */
+  const SAVED_MEMORY: StoredMemory = {
+    ...GITBOX_MEMORY,
+    links: [{ type: 'vercel', url: 'https://a.example.com' }],
+  }
+
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(lookupRepoPlacements).mockResolvedValue([GITBOX_PLACEMENT])
   })
 
-  // Value: protects=adding links to an existing memory merges by url and never sends the note (a concurrent note edit survives); fails_when=the write carries the note back, duplicates a url, or skips the version guard; why_new=the version-checked merge replaced the note-restore write; seam=none; no_claim=the database trigger that bumps updated_at
-  test('merges links by url into an existing row without ever sending the note', async () => {
-    // Arrange: the card's memory keeps a note and one vercel link
-    const { from, insert, update, filter } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: GITBOX_CARD,
+  test('merges links by url into the saved ones and keeps the note', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({
+      memory: SAVED_MEMORY,
     })
 
     // Act
-    const result = await addProjectLinks(ctxWith(from), {
+    const result = await addProjectLinks(ctxOf(supabase), {
       repo: 'laststance/gitbox',
       links: [
         // Same url as the saved link: kept once, with the saved type
@@ -542,347 +532,266 @@ describe('add_project_links', () => {
         { type: 'resend', url: 'https://b.example.com' },
       ],
     })
-    // Links only — the note is never written back
-    expect(update).toHaveBeenCalledWith({
+    expect(database.memory).toMatchObject({
+      note: 'the note that must survive',
       links: [
         { type: 'vercel', url: 'https://a.example.com' },
         { type: 'resend', url: 'https://b.example.com' },
       ],
     })
-    expect(insert).not.toHaveBeenCalled()
-    // The version guard: the row id and the `updated_at` the read returned
-    expect(filter.eq).toHaveBeenCalledWith('id', 'memory-1')
-    expect(filter.eq).toHaveBeenCalledWith('user_id', 'user-1')
-    expect(filter.eq).toHaveBeenCalledWith('updated_at', '2026-11-01T00:00:00Z')
   })
 
-  // Value: protects=a repository with nothing saved still gets its links, on a fresh row whose note starts empty (a plain insert can never clobber a note); fails_when=the write takes the update path with no row id, becomes an upsert that would overwrite on conflict, or sends github_repo_id: null over a confirmed id on the conflict row; why_new=the create branch is new; seam=none; no_claim=the database default for repo_key
-  test('creates the memory row with an empty note when nothing is saved yet', async () => {
-    // Arrange: the card resolves but embeds no memory row
-    const { from, insert, update } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: {
-        data: {
-          repo_owner: 'laststance',
-          repo_name: 'gitbox',
-          github_repo_id: null,
-          projectinfo: null,
-        },
-        error: null,
-      },
+  test('writes nothing when every link is saved already', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({
+      memory: SAVED_MEMORY,
     })
 
     // Act
-    const result = await addProjectLinks(ctxWith(from), {
+    const result = await addProjectLinks(ctxOf(supabase), {
       repo: 'laststance/gitbox',
-      links: [{ type: 'resend', url: 'https://b.example.com' }],
+      links: [{ type: 'vercel', url: 'https://a.example.com' }],
     })
 
-    // Assert: `github_repo_id` stays off the payload so a confirmed id on
-    // the conflict row is not nulled
-    expect(result).toEqual({
+    // Assert
+    expect(result).toMatchObject({
       ok: true,
-      repo: 'laststance/gitbox',
-      cardId: 'card-1',
-      links: [{ type: 'resend', url: 'https://b.example.com' }],
+      links: [{ type: 'vercel', url: 'https://a.example.com' }],
     })
-    expect(update).not.toHaveBeenCalled()
-    // A plain insert — an upsert would send `note: ''` over a concurrent row
-    expect(insert).toHaveBeenCalledWith({
-      repo_owner: 'laststance',
-      repo_name: 'gitbox',
-      user_id: 'user-1',
-      note: '',
-      links: [{ type: 'resend', url: 'https://b.example.com' }],
-    })
+    expect(database.writes).toBe(0)
   })
 
-  // Value: protects=a note another write saved between the read and the insert survives — the lost race merges links into that row instead of overwriting it; fails_when=the insert becomes an upsert again (its ON CONFLICT writes note: ''), or the fallback sends the note on retry; why_new=the 23505 fallback is new; seam=none; no_claim=which concurrent write won
-  test('merges into the row a concurrent write created when the insert conflicts', async () => {
-    // Arrange: the card embeds no memory row; after the insert loses the
-    // race (23505) the direct repo_key read finds the row the other write
-    // made — note and a slack link already saved
-    const { from, insert, update } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: {
-        data: {
-          repo_owner: 'laststance',
-          repo_name: 'gitbox',
-          github_repo_id: null,
-          projectinfo: null,
-        },
-        error: null,
-      },
-      projectinfoInsertError: {
-        code: '23505',
-        message: 'duplicate key value violates unique constraint',
-      },
-      projectinfoRead: {
-        data: {
-          id: 'memory-9',
-          github_repo_id: null,
-          links: [{ type: 'slack', url: 'https://c.example.com' }],
-          updated_at: '2026-11-01T00:01:00Z',
-        },
-        error: null,
-      },
-    })
+  test('saves the links of a repository nothing is saved for', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
 
     // Act
-    const result = await addProjectLinks(ctxWith(from), {
-      repo: 'laststance/gitbox',
-      links: [{ type: 'resend', url: 'https://b.example.com' }],
-    })
-
-    // Assert: the links merged on top of the concurrent write's links
-    expect(result).toEqual({
-      ok: true,
-      repo: 'laststance/gitbox',
-      cardId: 'card-1',
-      links: [
-        { type: 'slack', url: 'https://c.example.com' },
-        { type: 'resend', url: 'https://b.example.com' },
-      ],
-    })
-    expect(insert).toHaveBeenCalledTimes(1)
-    // The retried write carries links only — the note is never sent
-    expect(update).toHaveBeenCalledWith({
-      links: [
-        { type: 'slack', url: 'https://c.example.com' },
-        { type: 'resend', url: 'https://b.example.com' },
-      ],
-    })
-  })
-
-  // Value: protects=a memory created concurrently for the card's own
-  //   confirmed GitHub id is merged into, not refused — a retry can
-  //   succeed on that row;
-  //   fails_when=a confirmed id on the conflicting row alone refuses the
-  //   merge, so the tool reports the card's own memory as foreign;
-  //   why_new=the direct repo_key read is new; seam=none;
-  //   no_claim=which write created the row
-  test('merges into the conflicting row when it carries the same GitHub id as the card', async () => {
-    // Arrange: the card is confirmed as repository 42 and embeds no row;
-    // the row the insert conflicted with carries the same id
-    const { from, update } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: {
-        data: {
-          repo_owner: 'laststance',
-          repo_name: 'gitbox',
-          github_repo_id: 42,
-          projectinfo: null,
-        },
-        error: null,
-      },
-      projectinfoInsertError: {
-        code: '23505',
-        message: 'duplicate key value violates unique constraint',
-      },
-      projectinfoRead: {
-        data: {
-          id: 'memory-9',
-          github_repo_id: 42,
-          links: [{ type: 'slack', url: 'https://c.example.com' }],
-          updated_at: '2026-11-01T00:01:00Z',
-        },
-        error: null,
-      },
-    })
-
-    // Act
-    const result = await addProjectLinks(ctxWith(from), {
-      repo: 'laststance/gitbox',
-      links: [{ type: 'resend', url: 'https://b.example.com' }],
-    })
-
-    // Assert: same repository — the version-checked merge goes ahead
-    expect(result).toEqual({
-      ok: true,
-      repo: 'laststance/gitbox',
-      cardId: 'card-1',
-      links: [
-        { type: 'slack', url: 'https://c.example.com' },
-        { type: 'resend', url: 'https://b.example.com' },
-      ],
-    })
-    expect(update).toHaveBeenCalledWith({
-      links: [
-        { type: 'slack', url: 'https://c.example.com' },
-        { type: 'resend', url: 'https://b.example.com' },
-      ],
-    })
-  })
-
-  // Value: protects=an orphan memory — same name, different confirmed id —
-  //   is refused once instead of answering a retryable CONFLICT that can
-  //   never succeed: the embed cannot see the row, so every retry hits the
-  //   same conflict;
-  //   fails_when=the conflicting row is not looked up directly, or a
-  //   different confirmed id is treated as mergeable;
-  //   why_new=the orphan refusal is new; seam=none;
-  //   no_claim=how the orphan memory came to hold the name (a rename that
-  //   left the card gone)
-  test('answers a non-retryable refusal when the conflicting memory belongs to another repository', async () => {
-    // Arrange: the card is confirmed as repository 42 and embeds no row;
-    // the row holding the name carries a different repository's id (7),
-    // so the computed relationship will never show it to this card
-    const { from, update } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: {
-        data: {
-          repo_owner: 'laststance',
-          repo_name: 'gitbox',
-          github_repo_id: 42,
-          projectinfo: null,
-        },
-        error: null,
-      },
-      projectinfoInsertError: {
-        code: '23505',
-        message: 'duplicate key value violates unique constraint',
-      },
-      projectinfoRead: {
-        data: {
-          id: 'memory-9',
-          github_repo_id: 7,
-          links: [{ type: 'slack', url: 'https://c.example.com' }],
-          updated_at: '2026-11-01T00:01:00Z',
-        },
-        error: null,
-      },
-    })
-
-    // Act
-    const result = await addProjectLinks(ctxWith(from), {
-      repo: 'laststance/gitbox',
-      links: [{ type: 'resend', url: 'https://b.example.com' }],
-    })
-
-    // Assert: the refusal names the state and promises no retry
-    expect(result).toEqual({
-      ok: false,
-      code: 'OPERATION_FAILED',
-      error: 'Memory belongs to another repository',
-    })
-    expect(update).not.toHaveBeenCalled()
-  })
-
-  // Value: protects=a conflicting row that is already gone keeps the
-  //   retryable answer — a retry can succeed where a foreign memory could
-  //   not;
-  //   fails_when=a missing row is read as a foreign memory, or the
-  //   refusal drops the retry hint;
-  //   why_new=the direct repo_key read replaces the embed re-read;
-  //   seam=none
-  test('answers CONFLICT when the conflicting row is already gone', async () => {
-    // Arrange: the insert lost the race but the row vanished before the
-    // repo_key read
-    const { from, update } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: {
-        data: {
-          repo_owner: 'laststance',
-          repo_name: 'gitbox',
-          github_repo_id: 42,
-          projectinfo: null,
-        },
-        error: null,
-      },
-      projectinfoInsertError: {
-        code: '23505',
-        message: 'duplicate key value violates unique constraint',
-      },
-      projectinfoRead: { data: null, error: null },
-    })
-
-    // Act
-    const result = await addProjectLinks(ctxWith(from), {
+    const result = await addProjectLinks(ctxOf(supabase), {
       repo: 'laststance/gitbox',
       links: [{ type: 'resend', url: 'https://b.example.com' }],
     })
 
     // Assert
     expect(result).toEqual({
-      ok: false,
-      code: 'CONFLICT',
-      error:
-        'The project info changed while the links were merged — run the call again',
+      ok: true,
+      repo: 'laststance/gitbox',
+      cardId: 'card-1',
+      links: [{ type: 'resend', url: 'https://b.example.com' }],
     })
-    expect(update).not.toHaveBeenCalled()
+    expect(database.memory).toMatchObject({
+      user_id: 'user-1',
+      repo_owner: 'laststance',
+      repo_name: 'gitbox',
+      github_repo_id: 42,
+      links: [{ type: 'resend', url: 'https://b.example.com' }],
+    })
   })
 
-  // Value: protects=a link added while another write lands still ends up merged, on top of that write's links; fails_when=the merge gives up on the first lost race or re-merges against the stale snapshot; why_new=the retry round is new; seam=none; no_claim=the trigger that bumps updated_at
-  test('re-reads and merges again when a write lands between the read and the update', async () => {
-    // Arrange: the first version-checked update matches no row; the re-read
-    // shows a newer version that already carries a slack link
-    const { from, update } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: GITBOX_CARD,
-      projectinfoUpdate: [
-        { data: [], error: null },
-        { data: [{ id: 'memory-1' }], error: null },
-      ],
-      projectinfoRead: {
-        data: {
-          id: 'memory-1',
-          links: [
-            { type: 'vercel', url: 'https://a.example.com' },
-            { type: 'slack', url: 'https://c.example.com' },
-          ],
-          updated_at: '2026-11-01T00:01:00Z',
-        },
-        error: null,
+  test('merges into the row another request creates first, and keeps its note', async () => {
+    // Arrange: nothing is saved when the links are read, and a note save
+    // creates the row before the insert
+    const { supabase, database } = createV1PlanDatabase({
+      memory: null,
+      beforeWrite: (current) => {
+        current.memory ??= {
+          ...GITBOX_MEMORY,
+          note: 'saved first',
+          links: [{ type: 'slack', url: 'https://c.example.com' }],
+        }
       },
     })
 
     // Act
-    const result = await addProjectLinks(ctxWith(from), {
+    await addProjectLinks(ctxOf(supabase), {
       repo: 'laststance/gitbox',
       links: [{ type: 'resend', url: 'https://b.example.com' }],
     })
 
-    // Assert: the second round merges on top of the concurrent link
-    expect(result).toEqual({
-      ok: true,
-      repo: 'laststance/gitbox',
-      cardId: 'card-1',
+    // Assert
+    expect(database.memory).toMatchObject({
+      note: 'saved first',
       links: [
-        { type: 'vercel', url: 'https://a.example.com' },
         { type: 'slack', url: 'https://c.example.com' },
         { type: 'resend', url: 'https://b.example.com' },
       ],
     })
-    expect(update).toHaveBeenCalledTimes(2)
   })
 
-  // Value: protects=a merge that keeps losing the race is reported instead of looping forever; fails_when=the retry never stops or reports ok:true for a write that never landed; why_new=the retry limit is new; seam=none; no_claim=which write the caller retries against
-  test('answers CONFLICT when the memory keeps changing under the merge', async () => {
-    // Arrange: every version-checked update matches no row
-    const { from, update } = supabaseStub({
-      boards: { data: [], error: null },
-      repocard: GITBOX_CARD,
-      projectinfoUpdate: [{ data: [], error: null }],
-      projectinfoRead: {
-        data: {
-          id: 'memory-1',
-          links: [{ type: 'vercel', url: 'https://a.example.com' }],
-          updated_at: '2026-11-01T00:01:00Z',
-        },
-        error: null,
+  test('merges again when a link is saved between the read and the write', async () => {
+    // Arrange
+    let isFirstWrite = true
+    const { supabase, database } = createV1PlanDatabase({
+      memory: SAVED_MEMORY,
+      beforeWrite: (current) => {
+        if (!isFirstWrite) return
+        isFirstWrite = false
+        current.memory = {
+          ...SAVED_MEMORY,
+          links: [
+            { type: 'vercel', url: 'https://a.example.com' },
+            { type: 'slack', url: 'https://c.example.com' },
+          ],
+          updated_at: '2026-12-22T00:30:00+00:00',
+        }
       },
     })
 
     // Act
-    const result = await addProjectLinks(ctxWith(from), {
+    await addProjectLinks(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      links: [{ type: 'resend', url: 'https://b.example.com' }],
+    })
+
+    // Assert
+    expect(database.memory?.links).toEqual([
+      { type: 'vercel', url: 'https://a.example.com' },
+      { type: 'slack', url: 'https://c.example.com' },
+      { type: 'resend', url: 'https://b.example.com' },
+    ])
+  })
+
+  test('asks for the call again when other writes keep coming first', async () => {
+    // Arrange: every write finds the row changed
+    let otherWrites = 0
+    const { supabase, database } = createV1PlanDatabase({
+      memory: SAVED_MEMORY,
+      beforeWrite: (current) => {
+        otherWrites++
+        current.memory = { ...SAVED_MEMORY, updated_at: `v${otherWrites}` }
+      },
+    })
+
+    // Act
+    const result = await addProjectLinks(ctxOf(supabase), {
       repo: 'laststance/gitbox',
       links: [{ type: 'resend', url: 'https://b.example.com' }],
     })
 
     // Assert
     expect(result).toMatchObject({ ok: false, code: 'CONFLICT' })
-    expect(update).toHaveBeenCalledTimes(3)
+    expect(otherWrites).toBe(3)
+    expect(database.writes).toBe(0)
   })
+
+  test('moves the memory of a renamed repository off the name first', async () => {
+    // Arrange: repository 7 was gitbox, and GitHub calls it gitbox-old now
+    vi.mocked(lookupRepositoryByGitHubId).mockResolvedValue({
+      outcome: 'confirmed',
+      repository: {
+        id: 7,
+        owner: 'laststance',
+        name: 'gitbox-old',
+        visibility: 'public',
+      },
+    })
+    const { supabase, database } = createV1PlanDatabase({
+      memory: null,
+      isNameTaken: true,
+    })
+
+    // Act
+    const result = await addProjectLinks(
+      { ...ctxOf(supabase), githubToken: 'fake-mcp-bearer' },
+      {
+        repo: 'laststance/gitbox',
+        links: [{ type: 'resend', url: 'https://b.example.com' }],
+      },
+    )
+
+    // Assert: GitHub was asked with the token of the server, which has no
+    // cookie of a user
+    expect(lookupRepositoryByGitHubId).toHaveBeenCalledWith(
+      7,
+      'fake-mcp-bearer',
+    )
+    expect(result).toMatchObject({ ok: true })
+    expect(database.other).toMatchObject({ repo_name: 'gitbox-old' })
+    expect(database.memory?.links).toEqual([
+      { type: 'resend', url: 'https://b.example.com' },
+    ])
+  })
+
+  test('gives a memory that stayed behind the name of its card, without asking GitHub', async () => {
+    // Arrange: the card of repository 7 is gitbox-old already
+    const { supabase, database } = createV1PlanDatabase({
+      memory: null,
+      isNameTaken: true,
+      cardOfOther: 'gitbox-old',
+    })
+
+    // Act
+    const result = await addProjectLinks(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      links: [{ type: 'resend', url: 'https://b.example.com' }],
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: true })
+    expect(lookupRepositoryByGitHubId).not.toHaveBeenCalled()
+    expect(database.other).toMatchObject({ repo_name: 'gitbox-old' })
+  })
+
+  test.each<{
+    why: string
+    answer: Awaited<ReturnType<typeof lookupRepositoryByGitHubId>>
+  }>([
+    { why: 'does not show it to this server', answer: { outcome: 'gone' } },
+    { why: 'does not answer', answer: { outcome: 'unavailable' } },
+    {
+      why: 'calls it private, although the token of the server sees it',
+      answer: {
+        outcome: 'confirmed',
+        repository: {
+          id: 7,
+          owner: 'laststance',
+          name: 'gitbox-old',
+          visibility: 'private',
+        },
+      },
+    },
+    {
+      why: 'still gives it this name',
+      answer: {
+        outcome: 'confirmed',
+        repository: {
+          id: 7,
+          owner: 'laststance',
+          name: 'gitbox',
+          visibility: 'public',
+        },
+      },
+    },
+  ])(
+    'says how the user frees the name when GitHub $why, and not why it is taken',
+    async ({ answer }) => {
+      // Arrange
+      vi.mocked(lookupRepositoryByGitHubId).mockResolvedValue(answer)
+      const { supabase, database } = createV1PlanDatabase({
+        memory: null,
+        isNameTaken: true,
+      })
+
+      // Act
+      const result = await addProjectLinks(
+        { ...ctxOf(supabase), githubToken: 'fake-mcp-bearer' },
+        {
+          repo: 'laststance/gitbox',
+          links: [{ type: 'resend', url: 'https://b.example.com' }],
+        },
+      )
+
+      // Assert
+      expect(result).toEqual({
+        ok: false,
+        code: 'OPERATION_FAILED',
+        error: 'Memory belongs to another repository',
+        hints: {
+          hint: 'saving the note of this repository in GitBox can free its name: ask the user to do that once, then run the call again',
+        },
+      })
+      expect(database.writes).toBe(0)
+    },
+  )
 
   // Value: protects=a repository on no board never gets a memory row written under it; fails_when=the write runs without a card; why_new=mirrors the projectinfo WITH-CHECK gate in code; seam=none; no_claim=hint rendering
   test('answers CARD_NOT_FOUND when the repository sits on no board', async () => {
@@ -921,6 +830,29 @@ describe('add_project_links', () => {
     // Assert
     expect(result).toMatchObject({ ok: false, code: 'INVALID_LINK_TYPE' })
     expect(insert).not.toHaveBeenCalled()
+  })
+
+  test('names the link whose type the database cannot store', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    const result = await addProjectLinks(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      links: [
+        { type: 'vercel', url: 'https://a.example.com' },
+        { type: 'res\u0000end', url: 'https://b.example.com' },
+      ],
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      code: 'INVALID_LINK_TYPE',
+      error:
+        'links[1].type: It has a character that cannot be stored: U+0000, or half of a surrogate pair',
+    })
+    expect(database.writes).toBe(0)
   })
 
   // Value: protects=an empty url never lands in the memory — projectLinkUrlSchema accepts '' for its other callers, so the tool must refuse it first and name the offending entry; fails_when='' slips past the schema check into links; why_new=the pre-schema guard is new; seam=none; no_claim=whitespace urls (the schema handles them)
@@ -1436,6 +1368,54 @@ describe('every call of a tool', () => {
         ok: true,
       }),
     )
+  })
+
+  test('tells an agent not to repeat a call the database refused, without the reason, and reports the reason', async () => {
+    // Arrange: the core wraps the error of the database
+    const refused = new Error('Failed to save project info', {
+      cause: {
+        code: '22P05',
+        message: 'unsupported Unicode escape sequence',
+      },
+    })
+
+    // Act
+    const result = await runTool(ctx, 'add_project_links', async () => {
+      throw refused
+    })
+
+    // Assert
+    expect(result.isError).toBe(true)
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      ok: false,
+      code: 'OPERATION_FAILED',
+      error: 'The database refused the request',
+      hints: {
+        hint: 'the same call would be refused again: look at the arguments, and tell the user when they are right',
+      },
+    })
+    expect(Sentry.captureException).toHaveBeenCalledWith(refused, {
+      tags: { action: 'mcp.add_project_links' },
+    })
+  })
+
+  test.each([
+    { what: 'an error without a database code', cause: undefined },
+    { what: 'a request that got no answer', cause: { code: '' } },
+    { what: 'a connection that broke', cause: { code: '08006' } },
+    { what: 'a deadlock', cause: { code: '40P01' } },
+  ])('asks for the call again after $what', async ({ cause }) => {
+    // Act
+    const result = await runTool(ctx, 'add_project_links', async () => {
+      throw new Error('Failed to save project info', { cause })
+    })
+
+    // Assert
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      ok: false,
+      code: 'INTERNAL',
+      error: 'The tool failed — run the call again',
+    })
   })
 
   // Value: protects=an agent in a loop does not run the server for everybody;

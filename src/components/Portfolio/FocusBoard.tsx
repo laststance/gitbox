@@ -18,6 +18,7 @@ import {
 import Link from 'next/link'
 import { memo, useCallback, useMemo, useRef } from 'react'
 
+import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/lib/constants/routes'
 import {
@@ -231,11 +232,11 @@ export const FocusBoard = memo(function FocusBoard({
         ref={pageRef}
         onFocus={rememberFocus}
         onBlur={forgetFocus}
-        className="@container mx-auto max-w-screen-2xl px-4 py-8"
+        className={`@container ${PAGE_FRAME_CLASS}`}
       >
         <FocusBoardHeader />
 
-        <div className="flex flex-wrap items-center gap-2 py-4">
+        <div className="flex flex-wrap items-center gap-2 pb-4">
           <RepositorySearchField
             searchText={searchText}
             onSearchTextChange={(text) =>

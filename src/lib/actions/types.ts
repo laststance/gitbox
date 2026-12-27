@@ -51,6 +51,8 @@
  * - `PORTFOLIO_SAVE_UNCONFIRMED`: {@link saveRepositoryPortfolio} got no
  *   answer from the database, so the change may be stored; the client leaves
  *   it on screen, says so and offers "Reload page"
+ * - `MEMORY_NAME_TAKEN`: what is saved for another repository has the name of
+ *   this one, so nothing was written; the MCP tools say how to free the name
  * - `V1_PLAN_CHANGED`: the v1 plan the card drew is not the stored one any
  *   more, so nothing was written; the client says so and fetches the board
  *   again
@@ -65,6 +67,7 @@ export type ActionErrorCode =
   | 'BOARD_CREATION_UNCONFIRMED'
   | 'MOVE_UNCONFIRMED'
   | 'CARD_NOT_FOUND'
+  | 'MEMORY_NAME_TAKEN'
   | 'V1_PLAN_CHANGED'
   | 'PORTFOLIO_SAVE_UNCONFIRMED'
 

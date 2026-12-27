@@ -1,5 +1,6 @@
 import { memo } from 'react'
 
+import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
 import { CockpitCardSkeletons } from '@/components/Portfolio/CockpitCardSkeletons'
 import {
   COCKPIT_GRID_CLASS,
@@ -13,12 +14,12 @@ import { Skeleton } from '@/components/ui/skeleton'
  */
 const Loading = memo(function Loading() {
   return (
-    <div className="@container container mx-auto px-4 py-8">
+    <div className={`@container ${PAGE_FRAME_CLASS}`}>
       <p role="status" className="sr-only">
         Loading your repositories…
       </p>
       <CockpitHeader />
-      <div className="mt-6 flex gap-6 overflow-hidden border-b py-3">
+      <div className="flex gap-6 overflow-hidden border-b py-3">
         <Skeleton className="h-4 w-16 shrink-0" />
         <Skeleton className="h-4 w-32 shrink-0" />
         <Skeleton className="h-4 w-20 shrink-0" />
