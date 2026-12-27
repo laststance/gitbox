@@ -1,0 +1,7 @@
+{
+  "setup-worktree": [
+    "cp \"$ROOT_WORKTREE_PATH/.env\" .env",
+    "cp \"$ROOT_WORKTREE_PATH/supabase/.env\" supabase/.env",
+    "pnpm install --frozen-lockfile"
+  ]
+}

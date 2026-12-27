@@ -2,7 +2,7 @@
  * Supabase Direct Query Helper for E2E Tests
  *
  * Provides direct database access for CRUD verification in tests.
- * Connects to local Supabase instance (127.0.0.1:54321).
+ * Connects to the Supabase stack of the run ({@link E2E_SUPABASE_URL}).
  *
  * @example
  * ```ts
@@ -17,12 +17,8 @@
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
-// Local Supabase configuration
-// In parallel mode, each shard has its own PostgREST instance via nginx proxy.
-// The NEXT_PUBLIC_SUPABASE_URL env var points to the shard's proxy (e.g., http://127.0.0.1:54400).
-// In single-shard mode, falls back to main Supabase at port 54321.
-const LOCAL_SUPABASE_URL =
-  process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'
+import { E2E_SUPABASE_URL } from './supabase-url'
+
 // Local Supabase service_role key (from `supabase status`)
 // This is a well-known test key for local development.
 // service_role bypasses RLS, which is required for E2E setup/teardown helpers.
@@ -40,8 +36,8 @@ const LOCAL_SUPABASE_ANON_KEY =
  * so a spec that creates or deletes users through the admin API, signs a user
  * in with a password or connects an AI agent passes this as the second
  * argument of `test()` or `test.describe()`. `scripts/e2e-parallel.sh` leaves
- * `@real-auth` out of the shards and runs it once against the main local
- * stack, with a server of its own; `pnpm e2e` and CI run it like any spec.
+ * `@real-auth` out of the shards and runs it once against the E2E stack
+ * itself, with a server of its own; `pnpm e2e` and CI run it like any spec.
  *
  * @example
  * test('a new account gets one First Board', REAL_AUTH, async () => {
@@ -72,7 +68,7 @@ const E2E_TEST_USER_JWT =
  * expect(data).toEqual([])
  */
 export function createTestUserSupabaseClient(): SupabaseClient {
-  return createClient(LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, {
+  return createClient(E2E_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: `Bearer ${E2E_TEST_USER_JWT}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   })
@@ -95,7 +91,7 @@ export function createTestUserSupabaseClient(): SupabaseClient {
 export function createAuthenticatedSupabaseClient(
   accessToken: string,
 ): SupabaseClient {
-  return createClient(LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, {
+  return createClient(E2E_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, {
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   })
@@ -117,7 +113,7 @@ export function createAuthenticatedSupabaseClient(
  * expect(data).toEqual([])
  */
 export function createAnonSupabaseClient(): SupabaseClient {
-  return createClient(LOCAL_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, {
+  return createClient(E2E_SUPABASE_URL, LOCAL_SUPABASE_ANON_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
 }
@@ -138,7 +134,7 @@ export function createAnonSupabaseClient(): SupabaseClient {
  * expect(error?.code).toBe('23505')
  */
 export function createServiceRoleSupabaseClient(): SupabaseClient {
-  return createClient(LOCAL_SUPABASE_URL, LOCAL_SUPABASE_SERVICE_ROLE_KEY)
+  return createClient(E2E_SUPABASE_URL, LOCAL_SUPABASE_SERVICE_ROLE_KEY)
 }
 
 /**
@@ -153,7 +149,7 @@ export function createServiceRoleSupabaseClient(): SupabaseClient {
  * await listRestRelations() // => ['board', 'projectinfo', ...]
  */
 export async function listRestRelations(): Promise<string[]> {
-  const response = await fetch(`${LOCAL_SUPABASE_URL}/rest/v1/`, {
+  const response = await fetch(`${E2E_SUPABASE_URL}/rest/v1/`, {
     headers: {
       apikey: LOCAL_SUPABASE_SERVICE_ROLE_KEY,
       authorization: `Bearer ${LOCAL_SUPABASE_SERVICE_ROLE_KEY}`,
@@ -341,7 +337,7 @@ export async function resetStatusListPositions(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetStatusListPositions: UPDATE matched 0 rows for id=${pos.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -399,7 +395,7 @@ export async function resetProjectInfoComments(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetProjectInfoComments: UPDATE matched 0 rows for id=${item.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
     const returned = data[0] as { comment: string; comment_color: string }
@@ -446,7 +442,7 @@ export async function resetProjectInfoNotes(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetProjectInfoNotes: UPDATE matched 0 rows for id=${item.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -484,7 +480,7 @@ export async function resetCardPositions(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetCardPositions: UPDATE matched 0 rows for id=${pos.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -724,7 +720,7 @@ export async function resetBoardNames(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetBoardNames: UPDATE matched 0 rows for id=${item.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -761,7 +757,7 @@ export async function resetBoardSubtitles(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetBoardSubtitles: UPDATE matched 0 rows for id=${item.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -795,7 +791,7 @@ export async function resetBoardSettings(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetBoardSettings: UPDATE matched 0 rows for id=${id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -835,7 +831,7 @@ export async function resetStatusListNames(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetStatusListNames: UPDATE matched 0 rows for id=${item.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -876,7 +872,7 @@ export async function resetBoardPositions(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetBoardPositions: UPDATE matched 0 rows for id=${item.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
@@ -911,7 +907,7 @@ export async function resetProjectInfoLinks(): Promise<void> {
     if (!data || data.length === 0) {
       throw new Error(
         `resetProjectInfoLinks: UPDATE matched 0 rows for id=${item.id}. ` +
-          `URL=${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}`,
+          `URL=${E2E_SUPABASE_URL}`,
       )
     }
   }
