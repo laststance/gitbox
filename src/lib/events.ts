@@ -23,3 +23,40 @@ export const OPEN_SHORTCUTS_HELP = 'gitbox:open-shortcuts-help' as const
 export function openShortcutsHelp(): void {
   window.dispatchEvent(new CustomEvent(OPEN_SHORTCUTS_HELP))
 }
+
+/**
+ * Event name for opening the command palette.
+ * Dispatched from Sidebar, listened by CommandPalette component.
+ */
+export const OPEN_COMMAND_PALETTE = 'gitbox:open-command-palette' as const
+
+/** What the event carries. */
+export interface OpenCommandPaletteDetail {
+  /** Finds the element that gets the focus when the palette is dismissed. */
+  findOpener: () => HTMLElement | null
+}
+
+declare global {
+  interface WindowEventMap {
+    [OPEN_COMMAND_PALETTE]: CustomEvent<OpenCommandPaletteDetail>
+  }
+}
+
+/**
+ * Dispatch event to open the command palette, which searches repositories and
+ * commands. Called by the "Search" row of {@link Sidebar}.
+ *
+ * @param findOpener - Asked when the palette is dismissed, not now: on a phone
+ *   the sidebar closes as the palette opens, and its rows are mounted anew.
+ * @example
+ * openCommandPalette(() => searchRowRef.current)
+ */
+export function openCommandPalette(
+  findOpener: OpenCommandPaletteDetail['findOpener'],
+): void {
+  window.dispatchEvent(
+    new CustomEvent<OpenCommandPaletteDetail>(OPEN_COMMAND_PALETTE, {
+      detail: { findOpener },
+    }),
+  )
+}

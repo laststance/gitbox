@@ -9,6 +9,7 @@ import {
   Settings,
   Keyboard,
   Plug,
+  Search,
   ExternalLink,
   User,
   LogOut,
@@ -33,13 +34,14 @@ import {
 import { useSidebar } from '@/hooks/use-sidebar'
 import { signOut } from '@/lib/actions/auth'
 import { ROUTES } from '@/lib/constants/routes'
-import { openShortcutsHelp } from '@/lib/events'
+import { openCommandPalette, openShortcutsHelp } from '@/lib/events'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
 import { store } from '@/lib/redux/store'
 import { cn } from '@/lib/utils'
 
 import { sidebarRowClass } from './sidebar-row'
 
+const ICON_SEARCH = <Search className="h-4 w-4 shrink-0" />
 const ICON_INBOX = <Inbox className="h-4 w-4 shrink-0" />
 const ICON_FOCUS = <Crosshair className="h-4 w-4 shrink-0" />
 const ICON_COCKPIT = <Gauge className="h-4 w-4 shrink-0" />
@@ -149,25 +151,46 @@ interface NavButtonProps {
   label: string
   onClick: () => void
   isRail: boolean
+  /** Keys that do the same: as the row shows them, and as ARIA names them. */
+  shortcut?: { hint: string; ariaKeys: string }
+  /** The button element, so the keyboard focus can be put on it. */
+  ref?: React.Ref<HTMLButtonElement>
 }
 
-/** A row of the sidebar that does something: Shortcuts and Sign Out. */
+/** Keys of the row "Search". The palette takes either, on every system. */
+const SEARCH_SHORTCUT = { hint: '⌘K', ariaKeys: 'Meta+K Control+K' }
+
+/** A row of the sidebar that does something: Search, Shortcuts, Sign Out. */
 const NavButton = memo(function NavButton({
   icon,
   label,
   onClick,
   isRail,
+  shortcut,
+  ref,
 }: NavButtonProps) {
   return (
     <RailTooltip isRail={isRail} label={label}>
       <button
+        ref={ref}
         type="button"
         onClick={onClick}
         className={sidebarRowClass()}
         aria-label={isRail ? label : undefined}
+        aria-keyshortcuts={shortcut?.ariaKeys}
       >
         {icon}
         {!isRail && <span>{label}</span>}
+        {/* Not on a touch screen, which has no such keys. Not read out: the
+            row is named "Search", and aria-keyshortcuts names the keys */}
+        {!isRail && shortcut && (
+          <kbd
+            aria-hidden="true"
+            className="ml-auto font-sans text-xs font-normal pointer-coarse:hidden"
+          >
+            {shortcut.hint}
+          </kbd>
+        )}
       </button>
     </RailTooltip>
   )
@@ -227,6 +250,7 @@ interface SidebarProps {
  *
  * A collapsible navigation sidebar for authenticated users.
  * - GitBox logo, a link to the boards
+ * - Search, which opens the command palette: it finds a repository on any board
  * - Repository Inbox, Focus Board, Project Cockpit, Boards and Favorites
  * - Settings and Shortcuts
  * - MCP Server guide, in a new tab: that page has no sidebar to come back by
@@ -248,6 +272,9 @@ export const Sidebar = memo(function Sidebar({
   const pathname = usePathname()
   const { isCollapsed, isOverPage, toggle, closeOverPage, mounted } =
     useSidebar()
+  // The row "Search", which gets the focus back when the palette is dismissed.
+  // The rail and the open sidebar each mount a button of their own for it.
+  const searchRowRef = useRef<HTMLButtonElement>(null)
   // The toggle button, one element for both layouts
   const toggleButtonRef = useRef<HTMLButtonElement>(null)
   // The sidebar's place in the row of the page: what stands beside it there
@@ -290,6 +317,11 @@ export const Sidebar = memo(function Sidebar({
     // The write lands before the redirect, which would cancel a save still waiting
     await forgetAccountOnThisBrowser(store)
     await signOut()
+  }
+
+  const handleOpenSearch = (): void => {
+    closeOverPage()
+    openCommandPalette(() => searchRowRef.current)
   }
 
   const handleOpenShortcuts = (): void => {
@@ -425,6 +457,14 @@ export const Sidebar = memo(function Sidebar({
             className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-3"
           >
             <div className="space-y-0.5">
+              <NavButton
+                ref={searchRowRef}
+                icon={ICON_SEARCH}
+                label="Search"
+                onClick={handleOpenSearch}
+                isRail={isRail}
+                shortcut={SEARCH_SHORTCUT}
+              />
               <NavItem
                 href={ROUTES.INBOX}
                 icon={ICON_INBOX}

@@ -17,7 +17,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { Sidebar } from '@/components/Sidebar/Sidebar'
 import { NARROW_VIEWPORT_MEDIA_QUERY } from '@/lib/constants/breakpoints'
-import { openShortcutsHelp } from '@/lib/events'
+import { openCommandPalette, openShortcutsHelp } from '@/lib/events'
 import settingsReducer from '@/lib/redux/slices/settingsSlice'
 
 vi.mock('next/navigation', () => ({
@@ -48,6 +48,7 @@ vi.mock('@/lib/actions/auth', () => ({
 }))
 
 vi.mock('@/lib/events', () => ({
+  openCommandPalette: vi.fn(),
   openShortcutsHelp: vi.fn(),
 }))
 
@@ -245,6 +246,26 @@ describe('Sidebar on a narrow viewport', () => {
     expect(openShortcutsHelp).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('complementary')).toHaveClass('w-16')
     expect(screen.queryByTestId('sidebar-backdrop')).toBeNull()
+  })
+
+  // Value: protects=the search on a phone is not covered by the sidebar it was opened from, and the focus comes back to a row that is there; fails_when=the sidebar stays open over it, or the palette is given the row that went with the open sidebar; why_new=new row (#170); seam=the event is a stand-in; no_claim=the palette itself
+  test('is the rail again when Search is chosen, and the row of the rail gets the focus back', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    stubViewportWidth(375)
+    renderOpenSidebar()
+    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Search' }))
+
+    // Assert
+    expect(openCommandPalette).toHaveBeenCalledTimes(1)
+    expect(screen.getByRole('complementary')).toHaveClass('w-16')
+    expect(screen.queryByTestId('sidebar-backdrop')).toBeNull()
+    const findOpener = vi.mocked(openCommandPalette).mock.calls[0]![0]
+    expect(findOpener()).toBe(screen.getByRole('button', { name: 'Search' }))
+    expect(findOpener()).toBeVisible()
   })
 
   test('closes on Escape and hands the keyboard back to the button that opened it', async () => {

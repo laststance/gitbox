@@ -90,7 +90,7 @@ const shortcuts: ShortcutItem[] = [
   },
   {
     key: '⌘ K',
-    description: 'Open command palette',
+    description: 'Search repositories and commands',
     icon: <Command className="h-4 w-4" />,
     category: 'Navigation',
   },

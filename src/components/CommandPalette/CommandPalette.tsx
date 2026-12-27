@@ -19,11 +19,13 @@ import {
   LogOut,
   Keyboard,
   FolderGit2,
+  X,
 } from 'lucide-react'
 import { usePathname, useRouter } from 'next/navigation'
 import type React from 'react'
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -35,7 +37,11 @@ import { signOut } from '@/lib/actions/auth'
 import { getUserRepoPlacements } from '@/lib/actions/board-data'
 import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
 import { ROUTES } from '@/lib/constants/routes'
-import { openShortcutsHelp } from '@/lib/events'
+import {
+  OPEN_COMMAND_PALETTE,
+  openShortcutsHelp,
+  type OpenCommandPaletteDetail,
+} from '@/lib/events'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
 import { store } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
@@ -44,12 +50,12 @@ import { linkedCardHref } from '@/lib/utils/linked-card'
 
 import { useNavigationShortcuts } from './useNavigationShortcuts'
 
-/** How many repositories a search shows. A shorter query narrows the rest. */
+/** How many repositories a search shows. A longer query narrows the rest. */
 const REPOSITORY_RESULT_LIMIT = 8
 
 /** Base styles for command item button */
 const COMMAND_BUTTON_BASE =
-  'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors'
+  'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors pointer-coarse:min-h-11'
 const COMMAND_BUTTON_SELECTED = 'bg-primary text-primary-foreground'
 const COMMAND_BUTTON_UNSELECTED = 'hover:bg-muted'
 
@@ -82,11 +88,82 @@ interface Command {
 }
 
 /**
+ * Finds the cards a search means, the likeliest first.
+ *
+ * Exists because only the first {@link REPOSITORY_RESULT_LIMIT} are listed:
+ * in the order they arrive, `laststance/next` could stay hidden behind eight
+ * repositories whose names begin with it, whatever the user types. Called by
+ * {@link CommandPalette} when the search or the list changes.
+ *
+ * @param placements - The cards on all boards of the user.
+ * @param query - What the user typed, trimmed and in lower case.
+ * @returns The matches: the exact name, names that begin with the search,
+ * other names, then cards that match by their board alone. Each by name.
+ * @example
+ * findPlacements(placements, 'next') // => next, next-msw-integration, my-next
+ */
+function findPlacements(
+  placements: readonly BoardPlacement[],
+  query: string,
+): BoardPlacement[] {
+  const rank = ({ identifier, boardName }: BoardPlacement): number => {
+    const name = identifier.slice(identifier.indexOf('/') + 1)
+    if (name === query || identifier === query) return 0
+    if (name.startsWith(query)) return 1
+    if (identifier.includes(query)) return 2
+    return boardName.toLowerCase().includes(query) ? 3 : Infinity
+  }
+
+  return placements
+    .map((placement) => ({ placement, rank: rank(placement) }))
+    .filter((match) => match.rank !== Infinity)
+    .sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        a.placement.identifier.localeCompare(b.placement.identifier),
+    )
+    .map(({ placement }) => placement)
+}
+
+/**
+ * What the search says about the repositories besides those it lists.
+ *
+ * Exists so an empty list is not taken for "there is none": the repositories
+ * arrive after the palette has opened, may not arrive at all, and only the
+ * first {@link REPOSITORY_RESULT_LIMIT} are listed. Called by
+ * {@link CommandPalette} while a search is typed.
+ *
+ * @param loadState - How far loading the repositories is.
+ * @param matchCount - How many repositories match the search.
+ * @returns
+ * - A sentence to show under the results
+ * - `null` when the list says it all
+ * @example
+ * describeRepositoryResults('loading', 0) // => 'Loading repositories…'
+ * describeRepositoryResults('loaded', 23) // => 'Showing 8 of 23 repositories. …'
+ * describeRepositoryResults('loaded', 3) // => null
+ */
+function describeRepositoryResults(
+  loadState: 'loading' | 'loaded' | 'failed',
+  matchCount: number,
+): string | null {
+  if (loadState === 'loading') return 'Loading repositories…'
+  if (loadState === 'failed') {
+    return 'Your repositories could not be loaded. Close the search and open it again.'
+  }
+  return matchCount > REPOSITORY_RESULT_LIMIT
+    ? `Showing ${REPOSITORY_RESULT_LIMIT} of ${matchCount} repositories. Type more of the name to narrow them.`
+    : null
+}
+
+/**
  * Command Palette Component
  *
- * A global command palette accessible via ⌘K (Cmd+K on Mac, Ctrl+K on Windows/Linux).
- * - Global command search
- * - Keyboard navigation with proper focus management
+ * Finds a repository on any board, and a command. It opens with ⌘K (Cmd+K on
+ * Mac, Ctrl+K on Windows/Linux) and from the row "Search" of the sidebar.
+ * - Search over repositories, by owner, name and board, and over commands
+ * - Keyboard navigation; what opened it has the focus again when it is
+ *   dismissed
  * - Quick access to navigation, actions, and settings
  * - Categorized commands with shortcuts display
  */
@@ -97,10 +174,15 @@ export const CommandPalette = memo(function CommandPalette() {
   const [search, setSearch] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [placements, setPlacements] = useState<BoardPlacement[]>([])
+  const [loadState, setLoadState] = useState<'loading' | 'loaded' | 'failed'>(
+    'loading',
+  )
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  // What had the focus when the palette opened: the help dialog hands it back
-  const openerRef = useRef<Element | null>(null)
+  // Finds what opened the palette: it gets the focus back
+  const findOpenerRef = useRef<OpenCommandPaletteDetail['findOpener']>(
+    () => null,
+  )
   const areKeysShown = hasNavigationShortcuts(usePathname())
   useNavigationShortcuts()
 
@@ -163,8 +245,7 @@ export const CommandPalette = memo(function CommandPalette() {
           setIsOpen(false)
           // The dialog remembers what has the focus as it opens, and the
           // search field of the palette is about to go
-          if (openerRef.current instanceof HTMLElement)
-            openerRef.current.focus()
+          findOpenerRef.current()?.focus()
           openShortcutsHelp()
         },
         category: 'settings',
@@ -201,14 +282,16 @@ export const CommandPalette = memo(function CommandPalette() {
     if (!isOpen) return
     let cancelled = false
     setPlacements([])
+    setLoadState('loading')
     const loadPlacements = async (): Promise<void> => {
       try {
         const result = await getUserRepoPlacements()
         if (cancelled) return
         setPlacements(result.success ? result.data.placements : [])
+        setLoadState(result.success ? 'loaded' : 'failed')
       } catch {
         // The request never answered. The list was already cleared.
-        if (!cancelled) setPlacements([])
+        if (!cancelled) setLoadState('failed')
       }
     }
     void loadPlacements()
@@ -219,15 +302,18 @@ export const CommandPalette = memo(function CommandPalette() {
 
   // Repositories appear only while a search matches. An empty query keeps
   // the command list as it was.
+  const query = search.trim().toLowerCase()
+  const matchingPlacements = useMemo(
+    () => (query.length === 0 ? [] : findPlacements(placements, query)),
+    [placements, query],
+  )
+  const repositoryNote =
+    query.length === 0
+      ? null
+      : describeRepositoryResults(loadState, matchingPlacements.length)
+
   const repositoryCommands = useMemo((): Command[] => {
-    const query = search.trim().toLowerCase()
-    if (query.length === 0) return []
-    return placements
-      .filter(
-        (placement) =>
-          placement.identifier.includes(query) ||
-          placement.boardName.toLowerCase().includes(query),
-      )
+    return matchingPlacements
       .slice(0, REPOSITORY_RESULT_LIMIT)
       .map((placement) => ({
         id: `repo-${placement.cardId}`,
@@ -239,7 +325,7 @@ export const CommandPalette = memo(function CommandPalette() {
         },
         category: 'repositories',
       }))
-  }, [placements, router, search])
+  }, [matchingPlacements, router])
 
   // Filter commands based on search
   const filteredCommands = useMemo(
@@ -335,27 +421,59 @@ export const CommandPalette = memo(function CommandPalette() {
     setSelectedIndex(0)
   }
 
-  // Open/close with ⌘K
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent): void => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
-        e.preventDefault()
-        // Its own search field has the focus while the palette is open
-        if (document.activeElement !== inputRef.current) {
-          openerRef.current = document.activeElement
-        }
-        setIsOpen((prev) => !prev)
-        setSearch('')
-        setSelectedIndex(0)
-      }
+  /**
+   * Opens the palette with an empty search.
+   * @param findOpener - Finds the element that gets the focus back.
+   */
+  const open = (findOpener: OpenCommandPaletteDetail['findOpener']): void => {
+    findOpenerRef.current = findOpener
+    setSearch('')
+    setSelectedIndex(0)
+    setIsOpen(true)
+  }
 
-      if (e.key === 'Escape') {
-        setIsOpen(false)
+  /**
+   * Closes the palette without a command and hands the focus back. A command
+   * leads elsewhere, so it closes the palette without this.
+   */
+  const dismiss = (): void => {
+    setIsOpen(false)
+    findOpenerRef.current()?.focus()
+  }
+
+  // The row "Search" of the sidebar opens it
+  const handleOpenRequest = useEffectEvent(
+    (event: CustomEvent<OpenCommandPaletteDetail>): void =>
+      open(event.detail.findOpener),
+  )
+
+  // ⌘K opens and closes it, Escape closes it
+  const handleKeyDown = useEffectEvent((e: KeyboardEvent): void => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+      e.preventDefault()
+      if (isOpen) {
+        dismiss()
+        return
       }
+      const focused = document.activeElement
+      open(() => (focused instanceof HTMLElement ? focused : null))
     }
 
-    window.addEventListener('keydown', handleKeyDown)
-    return (): void => window.removeEventListener('keydown', handleKeyDown)
+    if (e.key === 'Escape' && isOpen) dismiss()
+  })
+
+  useEffect(() => {
+    const onOpenRequest = (
+      event: CustomEvent<OpenCommandPaletteDetail>,
+    ): void => handleOpenRequest(event)
+    const onKeyDown = (event: KeyboardEvent): void => handleKeyDown(event)
+
+    window.addEventListener(OPEN_COMMAND_PALETTE, onOpenRequest)
+    window.addEventListener('keydown', onKeyDown)
+    return (): void => {
+      window.removeEventListener(OPEN_COMMAND_PALETTE, onOpenRequest)
+      window.removeEventListener('keydown', onKeyDown)
+    }
   }, [])
 
   // Focus is handled by autoFocus on the input element
@@ -397,11 +515,6 @@ export const CommandPalette = memo(function CommandPalette() {
     }
   }, [selectedIndex])
 
-  const handleClose = (): void => {
-    setIsOpen(false)
-    setSearch('')
-  }
-
   return (
     <LazyMotion features={domAnimation}>
       <AnimatePresence>
@@ -415,7 +528,7 @@ export const CommandPalette = memo(function CommandPalette() {
               transition={{ duration: prefersReducedMotion ? 0 : undefined }}
               className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
               data-testid="command-palette-backdrop"
-              onClick={handleClose}
+              onClick={dismiss}
             />
 
             {/* Palette */}
@@ -446,13 +559,27 @@ export const CommandPalette = memo(function CommandPalette() {
                   value={search}
                   onChange={handleSearchChange}
                   onKeyDown={handleInputKeyDown}
-                  placeholder="Search commands..."
-                  className="text-foreground placeholder:text-muted-foreground h-14 flex-1 bg-transparent focus:outline-none"
+                  placeholder="Search repositories and commands…"
+                  className="text-foreground placeholder:text-muted-foreground h-14 min-w-0 flex-1 bg-transparent focus:outline-none"
+                  // The name of a repository is no word to correct
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
                   autoFocus
                 />
-                <kbd className="bg-muted text-muted-foreground hidden rounded px-2 py-1 text-xs sm:inline-block">
+                <kbd className="bg-muted text-muted-foreground hidden rounded px-2 py-1 text-xs sm:pointer-fine:inline-block">
                   ESC
                 </kbd>
+                {/* In place of the key: a touch screen has none, and on a phone
+                    little of the page is left beside the palette to press */}
+                <button
+                  type="button"
+                  onClick={dismiss}
+                  aria-label="Close search"
+                  className="text-muted-foreground hover:text-foreground focus-visible:ring-ring -mr-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none sm:pointer-fine:hidden"
+                >
+                  <X className="h-5 w-5" />
+                </button>
               </div>
 
               {/* Command List. As high as its commands, so Sign Out, the last
@@ -463,9 +590,9 @@ export const CommandPalette = memo(function CommandPalette() {
                 ref={listRef}
                 className="max-h-[calc(90dvh-7rem)] overflow-y-auto p-2 sm:max-h-[calc(85dvh-7rem)]"
               >
-                {flatCommands.length === 0 ? (
+                {flatCommands.length === 0 && repositoryNote === null ? (
                   <div className="text-muted-foreground py-8 text-center">
-                    No commands found
+                    No repositories or commands found
                   </div>
                 ) : (
                   Object.entries(groupedCommands).map(([category, cmds]) => (
@@ -507,10 +634,17 @@ export const CommandPalette = memo(function CommandPalette() {
                     </div>
                   ))
                 )}
+                {/* Always there, so a screen reader hears the text change */}
+                <p
+                  role="status"
+                  className="text-muted-foreground px-3 text-sm not-empty:py-2"
+                >
+                  {repositoryNote}
+                </p>
               </div>
 
-              {/* Footer */}
-              <div className="border-border border-t px-4 py-2">
+              {/* Footer. Not on a touch screen, which has no such keys */}
+              <div className="border-border border-t px-4 py-2 pointer-coarse:hidden">
                 <div className="text-muted-foreground flex items-center gap-4 text-xs">
                   <span className="flex items-center gap-1">
                     <kbd className="bg-muted rounded px-1.5 py-0.5">↑↓</kbd>

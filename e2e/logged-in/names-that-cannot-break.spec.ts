@@ -545,7 +545,9 @@ test.describe('Names without a place to break', () => {
     await page.keyboard.press(
       `${process.platform === 'darwin' ? 'Meta' : 'Control'}+k`,
     )
-    await page.getByPlaceholder('Search commands...').fill('test-repo')
+    await page
+      .getByPlaceholder('Search repositories and commands…')
+      .fill('test-repo')
 
     // Assert
     const row = page.locator('[data-index="0"]')
@@ -584,7 +586,9 @@ test.describe('Names without a place to break', () => {
     await page.keyboard.press(
       `${process.platform === 'darwin' ? 'Meta' : 'Control'}+k`,
     )
-    await page.getByPlaceholder('Search commands...').fill('test-repo')
+    await page
+      .getByPlaceholder('Search repositories and commands…')
+      .fill('test-repo')
 
     // Assert
     const row = page.locator('[data-index="0"]')

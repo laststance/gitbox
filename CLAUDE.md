@@ -468,7 +468,7 @@ The colors are those of the theme. `:root` in `globals.css` says `--sidebar: var
 
 ### Sidebar below 768px
 
-Below 768px the sidebar is a 64px icon rail fixed to the left edge, whatever the user stored for a wide window, and the page lies beside it. The toggle opens the full sidebar over the page (`isOverPage` of `useSidebar`); the backdrop, Escape, a link and Shortcuts close it. That state is component state and is never stored. `NARROW_VIEWPORT_MEDIA_QUERY` (`src/lib/constants/breakpoints.ts`) is written in rem, as the `max-md:` classes of `Sidebar` are compiled: those classes draw the rail before the page has hydrated, and the two must agree.
+Below 768px the sidebar is a 64px icon rail fixed to the left edge, whatever the user stored for a wide window, and the page lies beside it. The toggle opens the full sidebar over the page (`isOverPage` of `useSidebar`); the backdrop, Escape, a link, Search and Shortcuts close it. That state is component state and is never stored. `NARROW_VIEWPORT_MEDIA_QUERY` (`src/lib/constants/breakpoints.ts`) is written in rem, as the `max-md:` classes of `Sidebar` are compiled: those classes draw the rail before the page has hydrated, and the two must agree.
 
 While the sidebar lies over the page, `Sidebar` sets `inert` on every sibling of its own place element (`data-testid="sidebar-place"`), so the keyboard and a screen reader stay in the sidebar. It is `z-50` then, and its backdrop `z-40`; what the page fixes in place itself stays below both, as the Add Repositories panel does with `z-30`. On the sidebar's own level the panel, which comes later in the page, was drawn over it between 640px and 767px. A layout therefore renders `<Sidebar />` and the page (`<main>`) as children of one element, as the layouts of `/boards`, `/board/[id]` and `/account` and `AuthenticatedLayout` do; wrapped in an element of its own, the sidebar would find no page to set aside. `e2e/logged-in/sidebar-narrow-viewport.spec.ts` measures the layout at 375px, which the unit tests cannot, and opens the sidebar over each of those three pages.
 
@@ -771,6 +771,8 @@ Compact Mode is `data-density="compact"` on `<html>`: the script in the root lay
 | `N`             | New board                                  |
 | `/`             | Search, on the three pages over all boards |
 | `?`             | Help                                       |
+
+The command palette is the search over all boards. ⌘K opens it, and so does the row Search of the sidebar, through `openCommandPalette(findOpener)` (`src/lib/events.ts`). Every way of dismissing it hands the focus back (`dismiss`); a chosen command does not, because it leads elsewhere. The event carries a function that finds the opener, not the element: on a phone the open sidebar closes as the palette opens, and the rail mounts a button of its own.
 
 `useNavigationShortcuts` (called by `CommandPalette`) listens for G B, G S and N on the pages of a signed-in user. A key the palette or `ShortcutsHelp` names has to have a listener: those three were shown for a year without one. A new bare-letter shortcut asks `isTypingTarget` and `isOverlayOpen` first.
 
