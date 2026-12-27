@@ -30,7 +30,7 @@ import type { NoteAndLinks } from '@/lib/utils/merge-note-edits'
 type Answer = Parameters<typeof useNoteModalDraft>[0]['onSave']
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn() },
+  toast: { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() },
 }))
 
 /**
@@ -325,8 +325,13 @@ describe('useNoteModalDraft', () => {
       // Act
       await dialog.typeAndSave('typed here')
 
-      // Assert
+      // Assert: the draft knows them too, when the dialog is closed now
       expect(dialog.result.current.links).toEqual([sentry, docs])
+      expect(dialog.readDraft()).toMatchObject({
+        content: 'typed here',
+        links: [sentry, docs],
+        base: { note: 'old note', links: [sentry] },
+      })
     })
 
     test('keeps a text on the screen and in the draft that is too long to save, and says by how much', () => {
@@ -546,7 +551,7 @@ describe('useNoteModalDraft', () => {
 
       // Assert 1
       expect(dialog.result.current.problem).toBe(
-        'The server has not answered yet. Your text is kept, so you can close this and open the note again.',
+        'The server has not answered yet. Your text is kept: wait, or reload the page and open the note again.',
       )
 
       // Act 2

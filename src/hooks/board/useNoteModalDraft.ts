@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 
 import { type ProjectLink } from '@/components/ui/editable-url-item'
+import { LINK_DELETED_TOAST_ID } from '@/hooks/ui/useEditableUrl'
 import type { NoteSave } from '@/lib/actions/project-info'
 import { ActionUserError } from '@/lib/actions/types'
 import { NEAR_LIMIT_COUNTER_TEXT_CLASS } from '@/lib/constants/character-counter'
@@ -320,6 +321,8 @@ export function useNoteModalDraft({
    * there when the note is opened again, whatever becomes of the save.
    */
   const handleSave = useCallback(async () => {
+    // "Undo" of a deleted link would change what is on its way
+    toast.dismiss(LINK_DELETED_TOAST_ID)
     setIsSaving(true)
     setProblem(null)
     const closings = closingsRef.current
@@ -391,7 +394,17 @@ export function useNoteModalDraft({
       typed: { note: noteToSave, links: typedLinks },
       saved: save,
     })
-    const { note: savedNote } = save
+    const { note: savedNote, links: savedLinks } = save
+    dispatch(
+      updateDraftNote({
+        repoKey: draftKey,
+        legacyCardId: cardId,
+        content: noteToSave,
+        links: merged.links,
+        // The links are merged. The note is not: the user is asked again
+        base: { note: initialNote, links: savedLinks },
+      }),
+    )
     flushSync(() => {
       setIsSaving(false)
       // It can say by now that there is no answer
@@ -490,7 +503,7 @@ export function useNoteModalDraft({
 
 /** Shown while a save has no answer for 15 seconds. */
 const NO_ANSWER_MESSAGE =
-  'The server has not answered yet. Your text is kept, so you can close this and open the note again.'
+  'The server has not answered yet. Your text is kept: wait, or reload the page and open the note again.'
 
 /**
  * Says what to do after a save that failed while the dialog is open.

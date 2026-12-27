@@ -139,6 +139,7 @@ test.describe('A note that is changed elsewhere while its dialog is open', () =>
     await expect(swap).toBeFocused()
     // It is there to read and to copy from
     await expect(editorOf(page)).toHaveAttribute('contenteditable', 'false')
+    await expect(dialog.getByRole('toolbar')).toHaveCount(0)
 
     // Act 3
     await expect(swap).toHaveText('Show my text')

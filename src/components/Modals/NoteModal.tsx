@@ -142,15 +142,9 @@ export const NoteModal = memo(function NoteModal({
   const handleSavePress = async (): Promise<void> => {
     const nextStep = await handleSave()
     if (nextStep === 'nothing') return
-    // Save was disabled while it ran and lost the focus. Not from a user who
-    // went to Cancel meanwhile
-    const focused = document.activeElement
-    if (
-      focused instanceof HTMLButtonElement &&
-      focused !== saveButtonRef.current
-    ) {
-      return
-    }
+    // Save was disabled while it ran and lost the focus, to the page or to the
+    // dialog around it. A user who went to Cancel or to a toast keeps it
+    if (!document.activeElement?.contains(saveButtonRef.current)) return
     const nextButton = nextStep === 'choose' ? swapButtonRef : saveButtonRef
     nextButton.current?.focus()
   }
@@ -206,7 +200,7 @@ export const NoteModal = memo(function NoteModal({
         {/* Nothing is typed into a note that is on its way */}
         <div className="space-y-6" inert={isSaving}>
           <NoteSection
-            key={editorVersion}
+            key={`note-${editorVersion}`}
             hasAutoFocus={editorVersion === 0}
             isReadOnly={shownVersion === 'saved'}
             note={note}
@@ -217,7 +211,7 @@ export const NoteModal = memo(function NoteModal({
           />
 
           <LinkManager
-            key={linksVersion}
+            key={`links-${linksVersion}`}
             links={links}
             onLinksChange={handleLinksChange}
           />
