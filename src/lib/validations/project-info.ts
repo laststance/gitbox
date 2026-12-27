@@ -139,6 +139,18 @@ export const noteSchema = z.string().superRefine((val, ctx) => {
 })
 
 /**
+ * Schema for the note and the links a dialog started from. They are compared
+ * with the stored ones and never written, so only their shape is checked.
+ *
+ * @example
+ * noteAndLinksSchema.safeParse({ note: '', links: [] }) // => { success: true }
+ */
+export const noteAndLinksSchema = z.object({
+  note: z.string(),
+  links: z.array(z.object({ type: z.string(), url: z.string() })),
+})
+
+/**
  * Schema for the text an agent adds to a note. It is plain text; the length of
  * the whole note is checked by the tool, which knows what is saved.
  *

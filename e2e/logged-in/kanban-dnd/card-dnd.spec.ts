@@ -11,10 +11,12 @@
  * - 10.2.2 カラム間移動 (Cross-column card movement)
  *
  * @see Spec/PRD.md Section 10.2
+ * @see e2e/helpers/board-at-rest.ts for the board at rest before and after a drag
  * @see e2e/helpers/cdp-drag.ts for CDP drag helper implementation
  */
 
 import { test, expect } from '../../fixtures/coverage'
+import { dropOnBoard, openTestBoard } from '../../helpers/board-at-rest'
 import {
   cdpCardToColumnDragAndDrop,
   cdpCardDragAndDrop,
@@ -23,41 +25,19 @@ import {
   querySingle,
   CARD_IDS,
   STATUS_IDS,
-  BOARD_IDS,
   resetCardPositions,
 } from '../../helpers/db-query'
-
-const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
-/**
- * Navigate to board page with a guaranteed fresh server render.
- *
- * Next.js production mode (next start) caches RSC payloads aggressively.
- * Neither query-param busting, page.reload(), nor route-switch reliably
- * invalidates this cache. The only reliable approach: navigate with
- * cache-control headers disabled via JavaScript, then verify the page
- * reflects the expected DB state.
- */
-async function gotoFreshBoard(page: import('@playwright/test').Page) {
-  // Navigate with cache-busting param, then hard-reload to bypass RSC cache
-  await page.goto(`${BOARD_URL}?_=${Date.now()}`)
-  await page.waitForLoadState('networkidle')
-  await page.evaluate(() => {
-    window.location.reload()
-  })
-  await page.waitForLoadState('networkidle')
-  // Wait for at least one repo card to render (CI can be slow)
-  await page
-    .locator('[data-testid^="repo-card-"]')
-    .first()
-    .waitFor({ state: 'visible', timeout: 10000 })
-}
 
 test.describe('10.2 Card Drag & Drop', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
   // Reset card positions before each test to ensure clean state (real DB persists mutations)
   test.beforeEach(async () => {
+    await resetCardPositions()
+  })
+
+  // The files that run after this one in the shard expect the cards of the seed
+  test.afterAll(async () => {
     await resetCardPositions()
   })
 
@@ -91,8 +71,7 @@ test.describe('10.2 Card Drag & Drop', () => {
      * This establishes the baseline for drag and drop tests.
      */
     test('should display cards in columns', async ({ page }) => {
-      await gotoFreshBoard(page)
-      await page.waitForTimeout(500)
+      await openTestBoard(page)
 
       // Check for repo cards in columns
       const cards = await page.locator('[data-testid^="repo-card-"]').all()
@@ -135,8 +114,7 @@ test.describe('10.2 Card Drag & Drop', () => {
      * @see Spec/PRD.md Section 10.2.1 - 同一カラム内カード並び替え
      */
     test('should reorder cards within same column @slow', async ({ page }) => {
-      await gotoFreshBoard(page)
-      await page.waitForTimeout(800)
+      await openTestBoard(page)
 
       /**
        * Gets the order of card IDs within a specific column.
@@ -158,7 +136,6 @@ test.describe('10.2 Card Drag & Drop', () => {
       }
 
       // Find a column with 2+ cards for intra-column reorder test
-      // (RSC cache may place cards in unexpected columns)
       const columnIds = [
         STATUS_IDS.planning,
         STATUS_IDS.focusDevelopment,
@@ -181,13 +158,13 @@ test.describe('10.2 Card Drag & Drop', () => {
 
       // Drag first card below second card (same column reorder)
       // @dnd-kit sortable swap requires drag PAST the midpoint of target card
-      await cdpCardDragAndDrop(page, dragCard, targetCard, {
-        steps: 15,
-        stepDelay: 50,
-        dropDelay: 150,
-      })
-
-      await page.waitForTimeout(600)
+      await dropOnBoard(page, `repo-card-${dragCard}`, async () =>
+        cdpCardDragAndDrop(page, dragCard, targetCard, {
+          steps: 15,
+          stepDelay: 50,
+          dropDelay: 150,
+        }),
+      )
 
       // Get new card order from any column that contains the dragged card
       let newOrder: string[] = []
@@ -243,8 +220,7 @@ test.describe('10.2 Card Drag & Drop', () => {
      * @slow This test uses CDP which has higher overhead
      */
     test('should move card to different column @slow', async ({ page }) => {
-      await gotoFreshBoard(page)
-      await page.waitForTimeout(800)
+      await openTestBoard(page)
 
       // Get initial card location
       const getCardStatusId = async (cardId: string) => {
@@ -261,7 +237,7 @@ test.describe('10.2 Card Drag & Drop', () => {
         }, cardId)
       }
 
-      // Read actual initial status (may be stale due to Next.js RSC cache)
+      // Read actual initial status
       const initialStatus = await getCardStatusId(CARD_IDS.card1)
       expect(initialStatus).not.toBeNull()
 
@@ -272,13 +248,13 @@ test.describe('10.2 Card Drag & Drop', () => {
           : STATUS_IDS.focusDevelopment
 
       // Drag card1 to the target column
-      await cdpCardToColumnDragAndDrop(page, CARD_IDS.card1, targetStatus, {
-        steps: 15,
-        stepDelay: 40,
-        dropDelay: 200,
-      })
-
-      await page.waitForTimeout(500)
+      await dropOnBoard(page, `repo-card-${CARD_IDS.card1}`, async () =>
+        cdpCardToColumnDragAndDrop(page, CARD_IDS.card1, targetStatus, {
+          steps: 15,
+          stepDelay: 40,
+          dropDelay: 200,
+        }),
+      )
 
       // Verify card moved to new column
       const newStatus = await getCardStatusId(CARD_IDS.card1)
@@ -294,8 +270,7 @@ test.describe('10.2 Card Drag & Drop', () => {
     test('should update card statusId after cross-column move @slow', async ({
       page,
     }) => {
-      await gotoFreshBoard(page)
-      await page.waitForTimeout(800)
+      await openTestBoard(page)
 
       // Get initial card data
       const getCardInfo = async (cardId: string) => {
@@ -314,7 +289,7 @@ test.describe('10.2 Card Drag & Drop', () => {
         }, cardId)
       }
 
-      // Read actual initial state (may differ from seed due to RSC cache)
+      // Read actual initial state
       const initialInfo = await getCardInfo(CARD_IDS.card1)
       expect(initialInfo?.statusId).not.toBeNull()
 
@@ -329,13 +304,13 @@ test.describe('10.2 Card Drag & Drop', () => {
           : 'MVP Release'
 
       // Move card to the target column
-      await cdpCardToColumnDragAndDrop(page, CARD_IDS.card1, targetStatusId, {
-        steps: 20,
-        stepDelay: 35,
-        dropDelay: 250,
-      })
-
-      await page.waitForTimeout(600)
+      await dropOnBoard(page, `repo-card-${CARD_IDS.card1}`, async () =>
+        cdpCardToColumnDragAndDrop(page, CARD_IDS.card1, targetStatusId, {
+          steps: 20,
+          stepDelay: 35,
+          dropDelay: 250,
+        }),
+      )
 
       const newInfo = await getCardInfo(CARD_IDS.card1)
 
@@ -361,8 +336,7 @@ test.describe('10.2 Card Drag & Drop', () => {
       expect(cardBefore).not.toBeNull()
       const initialStatusId = cardBefore?.status_id
 
-      await gotoFreshBoard(page)
-      await page.waitForTimeout(800)
+      await openTestBoard(page)
 
       // Move card4 to a different column (Production Release)
       await cdpCardToColumnDragAndDrop(

@@ -210,7 +210,12 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - **Auto draft save**: Auto-save during editing (Redux + localStorage persistence). A draft is kept per account and repository until it is saved
   - A comment, a v1 plan or a link that is saved meanwhile does not touch the typed text, whoever saves it. The half of the draft the user left alone (the note or the links) shows what the server has
   - Paragraphs that were added after the saved note meanwhile, as an AI agent does (3.13), come after the typed text
-  - When the note itself was changed elsewhere in another way, the later one of the two opens
+  - When the note itself was changed elsewhere in another way, the typed text opens with the choice of the next point
+- **Save** ([#425](https://github.com/laststance/gitbox/issues/425)): the dialog stays open until the server has answered and closes when the note is stored. It sends the note and the links it started from, so nothing that was saved elsewhere meanwhile is lost
+  - Links that were added or removed on either side stay so, and paragraphs that were added after the saved note come after the typed text. The toast says so
+  - When the note was changed in another way, nothing is written. The dialog says it and shows the typed text, with **Show the saved note** beside it; the same button brings **my text** back. The saved note is there to read and to copy from. Save stores the version on the screen. The same when the typed and the added text are too long together
+  - A save that fails leaves the text in the dialog, with the reason above the buttons. The same after 15 seconds without an answer. Cancel works while a save runs; its result comes as a toast then
+  - A text over the limit stays in the dialog and in the draft. The counter turns red, the dialog says how many characters are too many, and Save waits
 
 #### Supported Formats
 
@@ -576,7 +581,7 @@ The id of a request goes into a path at Supabase Auth, and the client library do
 | `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                            |
 | `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.              |
 
-`append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines as plain paragraphs, nothing is added (`appended: false`), so a call can be repeated when its answer got lost. A note dialog that was opened before the call does not show the text, and its Save writes over it.
+`append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines as plain paragraphs, nothing is added (`appended: false`), so a call can be repeated when its answer got lost. A note dialog that was opened before the call does not show the text, and Save keeps it (3.4).
 
 `move_card` leaves a card that already is in the column where it is (`moved: false`), so a repeated call does not undo the order the owner gave the column.
 
@@ -750,7 +755,7 @@ The same rule says what a deployment is for **Deploy** and for the view No deplo
 #### Note and Links
 
 - "Edit Note & Links", "Add link" and "Add deploy" open the note dialog of the board (3.4), which reads the note each time it opens. A draft that was typed here is there on the board, and the other way around
-- A save shows the new note, links and number at once. When it is refused or breaks off, the old ones are back, a notice says so and the typed text stays a draft. Without an answer in 15 seconds the new ones stay, with "Reload page"
+- A save shows the new note, links and number at once, and then what the server stored. When it is refused or breaks off, the old ones are back, the dialog says so and the typed text stays. When the note was changed elsewhere, that note is shown until the user has chosen in the dialog. Without an answer in 15 seconds the new ones stay, with "Reload page"
 - Closing the dialog gives the focus back to the control that opened it, with the details still open. When that control is gone, because the link it added stands in its place, "Edit Note & Links" or "Note & links" of the card has it
 
 ---
@@ -1584,10 +1589,10 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | Card: statusId update        | ✅ Verified in above tests                                     |
 | Column: Grid position verify | ✅ Added (`should have correct initial column grid positions`) |
 | Column: Swap operation       | ✅ Added (`should execute column drag operation successfully`) |
-| Column: Vertical Swap        | ✅ Added (11.3.5 - 2 tests in `column-dnd.spec.ts`)            |
-| Column: Diagonal Swap        | ✅ Added (11.3.6 - 3 tests in `column-dnd.spec.ts`)            |
-| Column: NewRowDropZone       | ✅ Added (6 test cases in `column-dnd.spec.ts`)                |
-| Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-dnd.spec.ts`)                |
+| Column: Vertical Swap        | ✅ Added (2 tests in `board-column-swap-two-rows.spec.ts`)     |
+| Column: Diagonal Swap        | ✅ Added (3 tests in `board-column-swap-two-rows.spec.ts`)     |
+| Column: NewRowDropZone       | ✅ Added (7 test cases in `column-drop-zones.spec.ts`)         |
+| Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-drop-zones.spec.ts`)         |
 | Column: Auto-Height          | ✅ Added (`e2e/kanban.spec.ts` - 6 tests)                      |
 | Column: Width constraint     | ✅ Added (`e2e/kanban-column-width.spec.ts` - 4 tests)         |
 | Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 4 tests)                       |
@@ -1654,7 +1659,9 @@ export async function cdpBoardDragAndDrop(
 | Category   | File                                       | Description                                  |
 | ---------- | ------------------------------------------ | -------------------------------------------- |
 | Kanban D&D | `kanban-dnd/card-dnd.spec.ts`              | Card drag & drop                             |
-| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column drag & drop                           |
+| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column swaps within a row                    |
+| Kanban D&D | `board-column-swap-two-rows.spec.ts`       | Column swaps between rows                    |
+| Kanban D&D | `column-drop-zones.spec.ts`                | New row and empty cells for a dragged column |
 | Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag        |
 | Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations                      |
 | Kanban     | `kanban-scroll.spec.ts`                    | Scroll behavior                              |

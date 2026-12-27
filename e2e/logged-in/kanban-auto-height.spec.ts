@@ -11,7 +11,7 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
-import { BOARD_IDS } from '../helpers/db-query'
+import { openTestBoard } from '../helpers/board-at-rest'
 
 test.describe('Kanban Board Column Auto-Height', () => {
   // Use larger viewport to ensure columns have room to expand
@@ -20,13 +20,10 @@ test.describe('Kanban Board Column Auto-Height', () => {
     viewport: { width: 1920, height: 1200 },
   })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test('should have KanbanBoard container without height constraints', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find the outer KanbanBoard container (should not have h-full or min-h-0)
     const kanbanContainer = page.getByTestId('board-frame')
@@ -40,8 +37,7 @@ test.describe('Kanban Board Column Auto-Height', () => {
   test('should have grid container without h-full min-h-0 classes', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     const gridContainer = page.locator('.grid.gap-4.pb-4').first()
@@ -56,8 +52,7 @@ test.describe('Kanban Board Column Auto-Height', () => {
   test('should have grid with correct gridTemplateRows style using minmax(min-content, auto)', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -81,8 +76,7 @@ test.describe('Kanban Board Column Auto-Height', () => {
   test('should have SortableColumn without height constraints', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find sortable columns by their data-testid pattern
     const sortableColumn = page
@@ -98,8 +92,7 @@ test.describe('Kanban Board Column Auto-Height', () => {
   test('should have StatusColumn container without min-h-0 constraint', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find status columns by their data-testid pattern
     const statusColumn = page.locator('[data-testid^="status-column-"]').first()
@@ -112,8 +105,7 @@ test.describe('Kanban Board Column Auto-Height', () => {
   test('should have card container without overflow-y-auto (no internal scroll)', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find the card container inside a column
     const cardContainer = page.getByTestId('column-cards').first()
@@ -125,8 +117,7 @@ test.describe('Kanban Board Column Auto-Height', () => {
   })
 
   test('should expand column height to fit all cards', async ({ page }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - cards render after isMounted is true
     await expect(page.getByTestId('column-cards').first()).toBeVisible({
@@ -189,13 +180,10 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
     viewport: { width: 1920, height: 1200 },
   })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test('should show all cards without internal column scrollbar', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - card containers render after isMounted is true
     await expect(page.getByTestId('column-cards').first()).toBeVisible({
@@ -233,8 +221,7 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
   })
 
   test('should maintain all cards visible at all times', async ({ page }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - card containers render after isMounted is true
     await expect(page.getByTestId('column-cards').first()).toBeVisible({
@@ -273,8 +260,7 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
   test('should have proper flex hierarchy for auto-height to work', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -338,8 +324,7 @@ test.describe('Kanban Board Column Auto-Height - Many Cards', () => {
   test('should have column height matching content height', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for at least one column to be visible
     await expect(
