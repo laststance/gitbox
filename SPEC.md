@@ -115,9 +115,10 @@
 - Combobox search (owner/repo, topics, visibility)
 - Batch addition / duplicate detection
 - **Organization Filter**: Filter repositories by user/org (persisted to Redux/localStorage)
-- **One repository, one card per user** ([#215](https://github.com/laststance/gitbox/issues/215)): a repository can sit on at most one of a user's boards. Identity is `owner/name`, case-insensitive. The database enforces it.
+- **One repository, one card per user** ([#215](https://github.com/laststance/gitbox/issues/215)): a repository can sit on at most one of a user's boards. Identity is GitHub's repository id, and `owner/name` without regard to letter case. The database enforces both.
 - **Already placed elsewhere**: the combobox lists repos held by another board (`On <board name>`) under their own heading, each with a link to that board, instead of offering them. Repos on the current board stay hidden. Placements are fetched every time the combobox opens.
 - **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board), and whether its card shows the comment. Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color or a hidden comment alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
+  - The card and its memory follow their repository through a rename or a transfer on GitHub ([#347](https://github.com/laststance/gitbox/issues/347), [#368](https://github.com/laststance/gitbox/issues/368)). They are known by GitHub's repository id. The card gets the new name when its repository is added under that name, or when another repository is added that has the old name now, and its memory gets the name in the same step. A card from before 2026-10-16 can be without an id: it gets the id and the new name once GitHub redirects its name, which GitBox asks for when the combobox opens or a repository is added, at most once an hour for each card
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
 - **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
 - **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance, and No Columns, whose cards stand side by side
@@ -995,9 +996,12 @@ repocard {
   order integer,
   meta jsonb,  -- GitHub API metadata cache (stars, language, etc.)
   user_id uuid NOT NULL REFERENCES auth.users,  -- always the board owner (trigger set_repocard_user_id)
+  github_repo_id bigint,  -- Id GitHub gives the repository. NULL: a card from before 2026-10-16 that is not confirmed
+  github_identity_checked_at timestamptz,  -- When GitHub was last asked about a card without an id
   created_at, updated_at,
   UNIQUE (board_id, repo_owner, repo_name),                  -- unique_repo_per_board
-  UNIQUE (user_id, lower(repo_owner), lower(repo_name))      -- repocard_unique_repo_per_user (#215)
+  UNIQUE (user_id, lower(repo_owner), lower(repo_name)),     -- repocard_unique_repo_per_user (#215)
+  UNIQUE (user_id, github_repo_id)                           -- repocard_unique_github_repo_per_user, where the id is set
 }
 
 -- ProjectInfo: Extended Project Details
@@ -1009,7 +1013,9 @@ projectinfo {
   repo_key text GENERATED ALWAYS AS (lower(repo_owner) || '/' || lower(repo_name)) STORED,
   -- one row per user and repository (projectinfo_unique_repo_per_user, #216): it stays when the card goes.
   -- A card reads it through projectinfo(repocard), a computed relationship: repocard(..., projectinfo(...)).
-  -- RLS: a user reads and writes their own rows, and writes only for a repository that has a card of theirs.
+  -- RLS: a user reads and writes their own rows, and writes one without a GitHub id only for a repository that has a card of theirs.
+  github_repo_id bigint,  -- The id of its card, unique per user where it is set. The trigger keep_memory_with_card
+  -- keeps it and the name equal to those of the card (#347)
   links jsonb,  -- {type, url, icon}[] - 55 built-in types
   note text,  -- Rich text (Plate Editor, max 20,000 chars)
   comment text,  -- Inline comment (max 2,000 chars)

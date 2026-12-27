@@ -427,9 +427,11 @@ describe('CommentInlineEdit', () => {
       const textarea = screen.getByTestId('comment-textarea')
       fireEvent.change(textarea, { target: { value: 'given up' } })
       fireEvent.keyDown(textarea, { key: 'Escape' })
+      fireEvent.blur(textarea)
       const shownAfterEscape = (textarea as HTMLTextAreaElement).value
 
       // Act
+      fireEvent.focus(textarea)
       fireEvent.change(textarea, { target: { value: 'typed later' } })
       fireEvent.blur(textarea)
 
@@ -437,6 +439,22 @@ describe('CommentInlineEdit', () => {
       expect(shownAfterEscape).toBe('Original')
       expect(mockOnSave.mock.calls).toEqual([
         ['typed later', { closeOnSave: false }],
+      ])
+    })
+
+    test('saves once when Enter closes the editor and the field loses the focus', () => {
+      // Arrange
+      render(<CommentInlineEdit {...defaultProps} initialValue="Original" />)
+      const textarea = screen.getByTestId('comment-textarea')
+      fireEvent.change(textarea, { target: { value: 'typed here' } })
+
+      // Act: the card has not drawn the new comment yet
+      fireEvent.keyDown(textarea, { key: 'Enter' })
+      fireEvent.blur(textarea)
+
+      // Assert
+      expect(mockOnSave.mock.calls).toEqual([
+        ['typed here', { closeOnSave: true }],
       ])
     })
 
