@@ -71,6 +71,11 @@ interface LinkTypeComboboxProps {
   userPresets?: UserPresetOption[]
   /** Callback when "Add Custom" is clicked */
   onAddCustomClick?: () => void
+  /**
+   * Gets the focus when a type was picked, so that the user can type on. The
+   * trigger gets it otherwise.
+   */
+  focusAfterPickRef?: React.RefObject<HTMLElement | null>
   /** Optional className for the trigger button */
   className?: string
   /** Disable the combobox */
@@ -147,10 +152,12 @@ export const LinkTypeCombobox = memo(function LinkTypeCombobox({
   onValueChange,
   userPresets = [],
   onAddCustomClick,
+  focusAfterPickRef,
   className,
   disabled = false,
 }: LinkTypeComboboxProps) {
   const [open, setOpen] = useState(false)
+  const wasPickedRef = useRef(false)
 
   const presetsByCategory = useMemo(() => getPresetsByCategory(), [])
 
@@ -162,10 +169,20 @@ export const LinkTypeCombobox = memo(function LinkTypeCombobox({
   const handleSelect = useCallback(
     (selectedValue: string) => {
       onValueChange(selectedValue)
+      wasPickedRef.current = true
       setOpen(false)
     },
     [onValueChange],
   )
+
+  const handleCloseAutoFocus = (event: Event): void => {
+    // Closed with Escape or a press elsewhere: the trigger, as always
+    if (wasPickedRef.current && focusAfterPickRef?.current) {
+      event.preventDefault()
+      focusAfterPickRef.current.focus()
+    }
+    wasPickedRef.current = false
+  }
 
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -201,7 +218,11 @@ export const LinkTypeCombobox = memo(function LinkTypeCombobox({
           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[280px] p-0" align="start">
+      <PopoverContent
+        className="w-[280px] p-0"
+        align="start"
+        onCloseAutoFocus={handleCloseAutoFocus}
+      >
         <Command>
           <CommandInput placeholder="Search link types..." />
 
