@@ -256,6 +256,14 @@ test.describe('A toast over an open dialog', () => {
           type: 'touchMove',
           touchPoints: [{ x: box.x + x, y }],
         })
+        // A finger takes several frames. Sonner learns the direction from the
+        // first move and counts those after the next render only
+        await page.evaluate(
+          async () =>
+            new Promise((resolve) => {
+              requestAnimationFrame(resolve)
+            }),
+        )
       }
       await client.send('Input.dispatchTouchEvent', {
         type: 'touchEnd',

@@ -424,7 +424,7 @@ interface BoardSettings {
 | `mcpCall`             | 120          | 1 min  | Every MCP tool call             |
 | `agentConnection`     | 20           | 1 min  | Allow, Deny, Disconnect         |
 | `userSettings`        | 20           | 1 min  | User settings                   |
-| `sentryTunnel`        | 120          | 1 min  | Error reports (edge)            |
+| `sentryTunnel`        | 120          | 1 min  | Error and CSP reports (edge)    |
 
 #### Integration
 
@@ -443,7 +443,7 @@ interface BoardSettings {
 | `Strict-Transport-Security`           | `max-age=63072000; includeSubDomains; preload`                               |
 | `X-Frame-Options`                     | `SAMEORIGIN`                                                                 |
 | `X-Content-Type-Options`              | `nosniff`                                                                    |
-| `Referrer-Policy`                     | `strict-origin-when-cross-origin`                                            |
+| `Referrer-Policy`                     | `strict-origin`                                                              |
 | `Permissions-Policy`                  | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=()` |
 | `Content-Security-Policy-Report-Only` | Report-only CSP (see below)                                                  |
 
@@ -454,10 +454,18 @@ default-src 'self'; script-src 'self' 'unsafe-inline' https://va.vercel-scripts.
 style-src 'self' 'unsafe-inline'; img-src 'self' https://avatars.githubusercontent.com https://github.com data: blob:;
 connect-src 'self' https://*.supabase.co http://127.0.0.1:* https://api.github.com https://*.ingest.us.sentry.io https://vitals.vercel-insights.com;
 font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
-upgrade-insecure-requests; report-uri <SENTRY_CSP_REPORT_URI>
+upgrade-insecure-requests; report-uri /api/csp-report
 ```
 
-`SENTRY_CSP_REPORT_URI` is the security endpoint of this app's Sentry project, derived from `SENTRY_DSN` in `src/lib/constants/sentry.ts`. `upgrade-insecure-requests` has no effect while the policy is report-only.
+`/api/csp-report` takes the names of repositories out of a report and sends it on to the security endpoint of this app's Sentry project (`SENTRY_CSP_REPORT_URI`, derived from `SENTRY_DSN` in `src/lib/constants/sentry.ts`). `upgrade-insecure-requests` has no effect while the policy is report-only.
+
+#### Names of Repositories in Reports
+
+`/inbox`, `/focus` and `/cockpit` keep the search text and the open repository in the address (§3.14 to §3.16), and the repository can be a private one. What GitBox reports about itself holds no such name:
+
+- **Sentry** (errors, spans, logs, replays, CSP reports): addresses without query and hash, `/repos/[owner]/[repo]` for a request to GitHub, no label of a pressed element, no body of a request.
+- **Vercel Web Analytics**: a page view counts the path only.
+- **`Referer`**: the origin only, also for requests to GitBox itself.
 
 #### Security Event Logging
 
@@ -771,20 +779,19 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ┌───────────────────────────────┐
 │ [Logo] GitBox             [«]  │  ← Collapse toggle button, beside the name
 │ ───────────────────────────── │
-│ Repository Inbox               │  ← Every GitHub repository (3.14)
-│ Focus Board                    │  ← What to work on now (3.15)
-│ Project Cockpit                │  ← Every repository on a board (3.16)
-│ Boards                    [▼]  │  ← Collapsible
-│  • All Boards                  │
-│  • Favorites                   │
+│ [📥] Repository Inbox          │  ← Every GitHub repository (3.14)
+│ [🎯] Focus Board               │  ← What to work on now (3.15)
+│ [🧭] Project Cockpit           │  ← Every repository on a board (3.16)
+│ [📋] Boards                    │  ← Marked on a board too
+│ [⭐] Favorites                 │
 │ ───────────────────────────── │
-│ Settings                       │
-│ Shortcuts                      │
-│ MCP Server                [↗]  │  ← Guide (3.13), in a new tab
-│ Theme: [Sunrise ▾]             │  ← Global theme selector (14 themes + System)
+│ [⚙️] Settings                  │
+│ [⌨️] Shortcuts                 │
+│ [🔌] MCP Server           [↗]  │  ← Guide (3.13), in a new tab
+│ [🎨] Theme            Sunrise  │  ← Global theme selector (14 themes + System)
 │ ───────────────────────────── │
-│ [Avatar] User name             │  ← Account: profile, stats, deletion
-│ Sign Out                       │
+│ [👤] User name                 │  ← Account: profile, stats, deletion
+│ [🚪] Sign Out                  │
 └───────────────────────────────┘
 ```
 
@@ -799,7 +806,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
 │  [🧭]  │  ← Project Cockpit (Tooltip: "Project Cockpit")
-│  [📋]  │  ← All Boards (Tooltip: "All Boards")
+│  [📋]  │  ← Boards (Tooltip: "Boards")
 │  [⭐]  │  ← Favorites (Tooltip: "Favorites")
 │ ────── │
 │  [⚙️]  │  ← Settings (Tooltip: "Settings")
@@ -818,15 +825,19 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 | ------------- | ------------------------------ | ---------------------------- |
 | Width         | 256px (w-64)                   | 64px (w-16)                  |
 | Text          | Full display                   | Hidden                       |
-| Icons         | Left of text                   | Centered                     |
+| Icons         | Left of text                   | At the same place            |
 | Tooltip       | None                           | Right side on hover          |
 | Toggle button | Icon, named "Collapse sidebar" | Icon, named "Expand sidebar" |
+
+- **Rows**: all alike, 36px high (44px where a finger is the pointer), 14px text, 8px corners. Icons and texts each stand on one line, from the logo to Sign Out
+- **Where the user is**: the row of the page is filled and carries `aria-current="page"`. A board and the page that creates one fill Boards (`aria-current="true"`), the account page fills the row with the user's name
+- **Logo**: a link to the boards
+- **Colors**: those of the theme. The sidebar has the fill of a column
 
 #### Animation
 
 - **Transition**: `transition-[width] duration-300 ease-out`
-- **Content**: Text fades with opacity
-- **Icons**: Smooth position movement
+- **Icons**: stay where they are
 
 ### 5.2 Board (Kanban with Overflow Menus)
 
@@ -1659,6 +1670,7 @@ export async function cdpBoardDragAndDrop(
 | Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
 | Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
 | Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
+| Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |
 | Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
 | SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
 | Page       | `page-titles.spec.ts`                      | Page titles                                  |

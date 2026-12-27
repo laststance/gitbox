@@ -122,8 +122,8 @@ test.describe('SSR Hydration - Board Page (Authenticated)', () => {
     await page.waitForLoadState('networkidle')
 
     // Header elements should be visible
-    const allBoardsLink = page.getByRole('link', { name: /all boards/i })
-    await expect(allBoardsLink).toBeVisible({ timeout: 10000 })
+    const boardsLink = page.getByRole('link', { name: 'Boards', exact: true })
+    await expect(boardsLink).toBeVisible({ timeout: 10000 })
 
     // No hydration errors
     expect(hydrationErrors).toHaveLength(0)
