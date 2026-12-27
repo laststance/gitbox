@@ -15,7 +15,7 @@ import { isHTMLElement } from './dom'
 const REPO_CARD_ID_ATTRIBUTE = 'data-repo-card-id'
 /** On the root element of a column ({@link StatusColumn}); the value is the column id. */
 const STATUS_COLUMN_ID_ATTRIBUTE = 'data-status-column-id'
-/** On the "Add Repo" button at the bottom of a column ({@link StatusColumn}). */
+/** On the "Add Repositories" button at the bottom of a column ({@link StatusColumn}). */
 const COLUMN_ADD_REPO_ATTRIBUTE = 'data-column-add-repo'
 
 /**
@@ -48,7 +48,7 @@ export function findRepoCardElement(cardId: RepoCardId): HTMLElement | null {
  * @returns
  * - The card below it in the same column
  * - The card above it, when it is the last card of the column
- * - The column's "Add Repo" button, when it is the only card
+ * - The column's "Add Repositories" button, when it is the only card
  * - `null` when the card is not on the page, or nothing of the above exists
  * @example
  * // Column "Planning" shows card-1, card-4, card-5

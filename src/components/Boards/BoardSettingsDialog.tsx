@@ -587,6 +587,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                     </div>
                     <Button
                       type="button"
+                      variant="outline"
                       disabled={isSavingSubtitle}
                       onClick={handleSaveSubtitle}
                       data-testid="save-subtitle"

@@ -286,14 +286,14 @@ export const StatusColumn = memo<StatusColumnProps>(
               <div className="flex flex-col items-center gap-2 py-8 text-center">
                 <Inbox className="text-muted-foreground/40 h-8 w-8" />
                 <p className="text-muted-foreground text-xs">
-                  Drop repos here or click &quot;Add Repo&quot; below
+                  Drop a card here, or press Add Repositories
                 </p>
               </div>
             )}
           </div>
         </SortableContext>
 
-        {/* Add Repo button at column bottom (Trello-style) */}
+        {/* The button of the board's header, for this column */}
         {onAddCard && (
           <Button
             variant="ghost"
@@ -303,11 +303,13 @@ export const StatusColumn = memo<StatusColumnProps>(
             }}
             className="text-muted-foreground hover:text-foreground hover:bg-foreground/10 mt-3 w-full justify-start"
             data-testid="add-repo-button"
+            // The visible words first: what is said is what can be spoken
+            aria-label={`Add Repositories to ${status.title}`}
             // Read by card-focus-target.ts: takes the focus when the column empties
             data-column-add-repo
           >
             <Plus className="h-4 w-4" />
-            Add Repo
+            Add Repositories
           </Button>
         )}
       </div>

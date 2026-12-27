@@ -163,7 +163,7 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
   // State - supports both controlled and uncontrolled modes
   const [internalIsOpen, setInternalIsOpen] = useState(false)
   // Bumped on every close. Cancel stays enabled while an add runs, and the
-  // column's Add Repo button opens the picker again without clearing state,
+  // column's Add Repositories button opens the picker again without clearing state,
   // so a result from an earlier number must not be kept.
   const addAttempt = useRef(0)
 
@@ -578,7 +578,8 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
           // (z-50) and under its backdrop (z-40). From 640px the panel
           // begins right of the rail, whose toggle stays in reach; on the
           // sidebar's own level it was drawn over the opened sidebar.
-          className="border-border bg-background fixed top-(--panel-top) right-6 z-30 flex max-h-[calc(100dvh-var(--panel-top)-1rem)] w-120 flex-col overflow-y-auto rounded-lg border p-4 shadow-xl [--panel-top:max(0.5rem,min(calc(var(--button-bottom,4rem)+0.5rem),calc(100dvh-27rem)))] max-sm:inset-x-2 max-sm:top-2 max-sm:max-h-[calc(100dvh-1rem)] max-sm:w-auto"
+          // bg-popover, and --background with it: as a dialog (ui/dialog.tsx)
+          className="border-border bg-popover fixed top-(--panel-top) right-6 z-30 flex max-h-[calc(100dvh-var(--panel-top)-1rem)] w-120 flex-col overflow-y-auto rounded-lg border p-4 shadow-xl [--background:var(--popover)] [--panel-top:max(0.5rem,min(calc(var(--button-bottom,4rem)+0.5rem),calc(100dvh-27rem)))] max-sm:inset-x-2 max-sm:top-2 max-sm:max-h-[calc(100dvh-1rem)] max-sm:w-auto"
           role="combobox"
           aria-expanded={isOpen}
           aria-controls="repository-listbox"
@@ -594,7 +595,7 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
             value={searchQuery}
             onChange={(e) => updateSearch(e.target.value)}
             placeholder="Search repositories..."
-            className="border-input bg-background text-foreground focus:ring-primary w-full rounded-md border px-3 py-2 text-sm focus:ring-1 focus:outline-none"
+            className="border-input bg-background text-foreground focus:ring-primary h-9 w-full rounded-md border px-3 text-sm focus:ring-1 focus:outline-none"
             aria-label="Search repositories"
             autoFocus
           />
@@ -608,7 +609,8 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
               disabled={isLoadingCatalog}
             >
               <SelectTrigger
-                className="h-9 flex-1 text-sm"
+                // The longer names are here; the other one needs a word
+                className="h-9 min-w-0 flex-1 text-sm"
                 aria-label="Organization filter"
               >
                 {/* Persisted filters need a label before their catalog options load. */}
@@ -649,7 +651,7 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
               }
             >
               <SelectTrigger
-                className="h-9 text-sm"
+                className="h-9 w-28 shrink-0 text-sm"
                 aria-label="Visibility filter"
                 data-testid="visibility-filter"
               >

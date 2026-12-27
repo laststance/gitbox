@@ -197,7 +197,7 @@ const ColumnReopenedPicker = memo(function ColumnReopenedPicker({
   return (
     <>
       <button type="button" onClick={() => setIsOpen(true)}>
-        Add Repo
+        Add Repositories to Pending
       </button>
       <Provider store={store}>
         <AddRepositoryCombobox
@@ -1599,12 +1599,12 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
   })
 
   // Value: protects=an add that finishes after Cancel does not leave its
-  //   "not added" notice for the column's next Add Repo;
+  //   "not added" notice for the next time the column opens the picker;
   //   fails_when=the result is stored after the picker has closed;
-  //   why_new=Cancel stays enabled while the add runs, and Add Repo does not
+  //   why_new=Cancel stays enabled while the add runs, and the column's button does not
   //   clear the notice the way the header button does;
   //   seam=none
-  test('a not-added notice that arrives after Cancel is absent when Add Repo opens the picker', async () => {
+  test('a not-added notice that arrives after Cancel is absent when a column opens the picker again', async () => {
     // Arrange
     const user = userEvent.setup()
     const pending = holdTheAdd()
@@ -1640,7 +1640,9 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
         },
       })
     })
-    await user.click(screen.getByRole('button', { name: 'Add Repo' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Add Repositories to Pending' }),
+    )
     await findRepositoryOptions()
 
     // Assert
@@ -1650,13 +1652,13 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     expect(onRepositoriesAdded).not.toHaveBeenCalled()
   })
 
-  // Value: protects=a repository the server skipped after Add Repo reopened
+  // Value: protects=a repository the server skipped after a column reopened
   //   moves to "Already placed elsewhere", without the not-added notice;
   //   fails_when=the late zero-add result returns without refreshing placements;
   //   why_new=the opening's own fetch can finish before that result, and it
   //   does not know the repository was placed;
   //   seam=none
-  test('a repository skipped after Add Repo reopens moves to the held list', async () => {
+  test('a repository skipped after a column reopened the picker moves to the held list', async () => {
     // Arrange
     const user = userEvent.setup()
     const pending = holdTheAdd()
@@ -1684,7 +1686,9 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     await user.click(screen.getByRole('button', { name: 'Add (1)' }))
     await screen.findByText('Adding repositories…')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: 'Add Repo' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Add Repositories to Pending' }),
+    )
 
     // Act
     await act(async () => {
@@ -1726,7 +1730,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
   //   why_new=the "not added" notice and the error are stored on different
   //   paths, and only the notice was cleared on close;
   //   seam=none
-  test('an add error that arrives after Cancel is absent when Add Repo opens the picker', async () => {
+  test('an add error that arrives after Cancel is absent when a column opens the picker again', async () => {
     // Arrange
     const user = userEvent.setup()
     const pending = holdTheAdd()
@@ -1749,7 +1753,9 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
         error: 'Could not add the repositories',
       })
     })
-    await user.click(screen.getByRole('button', { name: 'Add Repo' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Add Repositories to Pending' }),
+    )
     await findRepositoryOptions()
 
     // Assert
@@ -1764,7 +1770,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
   //   why_new=an error result and a rejected promise are stored in different
   //   places;
   //   seam=none
-  test('a rejected add that arrives after Cancel is absent when Add Repo opens the picker', async () => {
+  test('a rejected add that arrives after Cancel is absent when a column opens the picker again', async () => {
     // Arrange
     const user = userEvent.setup()
     const pending = holdTheRejectedAdd()
@@ -1784,7 +1790,9 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     await act(async () => {
       pending.fail(new Error('The add request failed'))
     })
-    await user.click(screen.getByRole('button', { name: 'Add Repo' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Add Repositories to Pending' }),
+    )
     await findRepositoryOptions()
 
     // Assert
@@ -1797,9 +1805,9 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
   //   fails_when=the success path closes whatever picker is on screen, or
   //   drops the cards because the attempt had been cancelled;
   //   why_new=Cancel starts a new opening, and the old request can finish
-  //   after Add Repo has opened it;
+  //   after a column has opened it;
   //   seam=none
-  test('repositories added after Add Repo reopens the picker still reach the board and leave it open', async () => {
+  test('repositories added after a column reopened the picker still reach the board and leave it open', async () => {
     // Arrange
     const user = userEvent.setup()
     const pending = holdTheAdd()
@@ -1815,7 +1823,9 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     await user.click(screen.getByRole('button', { name: 'Add (1)' }))
     await screen.findByText('Adding repositories…')
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: 'Add Repo' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Add Repositories to Pending' }),
+    )
     expect(screen.getByText('Adding repositories…')).toBeVisible()
     const card = makeCreatedFreeRepoCard()
 
@@ -1914,7 +1924,9 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
 
     // Act
     await user.click(screen.getByRole('button', { name: 'Cancel' }))
-    await user.click(screen.getByRole('button', { name: 'Add Repo' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Add Repositories to Pending' }),
+    )
 
     // Assert
     await screen.findByRole('list', { name: 'Already placed elsewhere' })

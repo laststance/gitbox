@@ -18,10 +18,10 @@ import {
 
 /**
  * A column the way the board renders one: its cards top to bottom, each in a
- * wrapper element, and optionally the "Add Repo" button below them.
+ * wrapper element, and optionally the "Add Repositories" button below them.
  * @param columnId - Id of the column.
  * @param cardIds - Ids of its cards, top to bottom.
- * @param hasAddRepoButton - Whether the column ends with an "Add Repo" button.
+ * @param hasAddRepoButton - Whether the column ends with an "Add Repositories" button.
  * @returns The column element.
  */
 function buildColumn(
@@ -47,7 +47,7 @@ function buildColumn(
     const addRepoButton = document.createElement('button')
     addRepoButton.setAttribute('data-column-add-repo', '')
     addRepoButton.id = `${columnId}-add-repo`
-    addRepoButton.textContent = 'Add Repo'
+    addRepoButton.textContent = 'Add Repositories'
     columnElement.append(addRepoButton)
   }
 
@@ -56,7 +56,7 @@ function buildColumn(
 
 /**
  * Put two columns on the page: "planning" with the given cards and "done"
- * with card-9, each with an "Add Repo" button.
+ * with card-9, each with an "Add Repositories" button.
  * @param planningCardIds - Ids of the cards in planning, top to bottom.
  */
 function renderBoard(planningCardIds: string[]): void {
@@ -122,7 +122,7 @@ describe('findCardFocusSuccessor()', () => {
     expect(successor?.getAttribute('data-repo-card-id')).toBe('card-4')
   })
 
-  test('hands the focus to the "Add Repo" button of the column when its only card leaves, not to a card of another column', () => {
+  test('hands the focus to the "Add Repositories" button of the column when its only card leaves, not to a card of another column', () => {
     // Arrange
     renderBoard(['card-1'])
 
@@ -144,7 +144,7 @@ describe('findCardFocusSuccessor()', () => {
     expect(successor).toBeNull()
   })
 
-  test('answers null when the only card of a column without an "Add Repo" button leaves', () => {
+  test('answers null when the only card of a column without an "Add Repositories" button leaves', () => {
     // Arrange
     document.body.replaceChildren(buildColumn('planning', ['card-1'], false))
 

@@ -3,7 +3,7 @@
  *
  * Regression test for the design review of issue #213 (FINDING-008): every
  * dialog rendered a hidden title in front of its own one, both with the same
- * id, so "Add Status Column" and three more dialogs were announced as
+ * id, so "Add Column" and three more dialogs were announced as
  * "Dialog".
  */
 
@@ -25,7 +25,7 @@ describe('Dialog title', () => {
       <Dialog open>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add Status Column</DialogTitle>
+            <DialogTitle>Add Column</DialogTitle>
             <DialogDescription>
               Create a new status column for your Kanban board.
             </DialogDescription>
@@ -35,9 +35,7 @@ describe('Dialog title', () => {
     )
 
     // Assert
-    expect(
-      screen.getByRole('dialog', { name: 'Add Status Column' }),
-    ).toBeVisible()
+    expect(screen.getByRole('dialog', { name: 'Add Column' })).toBeVisible()
   })
 
   test('a dialog with a visible title has that one heading and no duplicate id', () => {

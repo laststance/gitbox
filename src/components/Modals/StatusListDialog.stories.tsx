@@ -234,7 +234,7 @@ export const SuccessfulCreate: Story = {
 
     // Type a name
     const input = document.querySelector('input') as HTMLInputElement
-    await userEvent.type(input, 'New Status Column')
+    await userEvent.type(input, 'New Column')
 
     // Click submit
     const submitButton = Array.from(document.querySelectorAll('button')).find(
@@ -246,7 +246,7 @@ export const SuccessfulCreate: Story = {
 
     await waitFor(() => {
       expect(args.onSave).toHaveBeenCalledWith({
-        name: 'New Status Column',
+        name: 'New Column',
         color: expect.any(String),
       })
     })

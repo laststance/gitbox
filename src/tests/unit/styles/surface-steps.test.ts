@@ -68,7 +68,7 @@ describe('the surfaces of a board', () => {
     },
   )
 
-  // Value: protects=the name of a column, its card count and "Add Repo" can be read; fails_when=a column gets a fill too close to muted text; why_new=they stood on the page before the column had a fill; seam=none; no_claim=that the elements carry the color
+  // Value: protects=the name of a column, its card count and "Add Repositories" can be read; fails_when=a column gets a fill too close to muted text; why_new=they stood on the page before the column had a fill; seam=none; no_claim=that the elements carry the color
   test.each(THEME_SELECTORS)(
     'muted text can be read on a column: %s',
     (themeSelector) => {

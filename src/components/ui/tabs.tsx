@@ -75,7 +75,8 @@ const TabsTrigger = memo(function TabsTrigger({
       className={cn(
         'text-muted-foreground hover:text-foreground hover:bg-muted flex items-center gap-2 rounded-md px-4 py-2.5 text-sm font-medium transition-colors pointer-coarse:min-h-11',
         'focus-visible:ring-ring ring-offset-background focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none',
-        'data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm',
+        // Not the filled look of a button: a panel has its own main action
+        'data-[state=active]:bg-accent data-[state=active]:text-accent-foreground',
         className,
       )}
       {...props}

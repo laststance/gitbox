@@ -166,14 +166,15 @@ export const AccountClient = memo(function AccountClient({
             <p className="text-foreground mt-2 text-sm font-medium">
               Your GitHub repositories will NOT be affected.
             </p>
+            <Button
+              variant="destructive"
+              className="mt-4"
+              onClick={handleOpenDeleteDialog}
+              data-testid="delete-account-button"
+            >
+              Delete Account
+            </Button>
           </div>
-          <Button
-            variant="destructive"
-            onClick={handleOpenDeleteDialog}
-            data-testid="delete-account-button"
-          >
-            Delete Account
-          </Button>
         </section>
 
         {/* Actions */}

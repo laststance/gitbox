@@ -20,8 +20,10 @@ type Props = React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
     ref?: Ref<HTMLLabelElement>
   }
 
+// block: a label is inline by itself, and the space a form puts between its
+// parts (`space-y-2`) does nothing to an inline element
 const labelVariants = cva(
-  'text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+  'block text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
 )
 
 /**

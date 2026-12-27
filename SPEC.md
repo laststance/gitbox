@@ -932,8 +932,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 **Editor visibility & height**:
 
-- The editor is **hidden when the note is empty and shown when it has content** (saved note or a newer draft), until the switch next to the `Note` label is toggled.
-- The switch position is **remembered per repository** (`settings.noteEditorOpenByRepo`, localStorage) — a remembered OFF hides even a note with content; a small character count next to the switch keeps hidden text discoverable.
+- The editor is there at once and has the cursor, for an empty note too. The dialog is 720px wide at most.
 - Dragging the editor's **bottom-edge handle** (or ArrowUp/ArrowDown on it) resizes between 160px and 70vh; the height is persisted globally (`settings.noteEditorHeight`, default 400px).
 
 #### Toolbar Buttons
@@ -1148,7 +1147,7 @@ interface RepoCardMeta {
 ### Accessibility
 
 - All 14 themes meet **4.5:1** for body text, **3:1+** for UI elements (includes automated tests)
-- The keyboard focus stays on the board when a dialog opened from a card's menu closes: on the card after Cancel, and after Move to Another Board or Remove from Board on the next card of the column (the card above when it was the last one, the column's "Add Repo" button when it was the only one). The same holds when a move without a confirmation went through all the same and the card is gone by the time its dialog is closed
+- The keyboard focus stays on the board when a dialog opened from a card's menu closes: on the card after Cancel, and after Move to Another Board or Remove from Board on the next card of the column (the card above when it was the last one, the column's "Add Repositories" button when it was the only one). The same holds when a move without a confirmation went through all the same and the card is gone by the time its dialog is closed
 
 ---
 

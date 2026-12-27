@@ -506,17 +506,17 @@ test.describe('AddRepositoryCombobox - Optimistic Update', () => {
 })
 
 /**
- * AddRepositoryCombobox E2E Tests - Column Add Repo Button
+ * AddRepositoryCombobox E2E Tests - Column Add Repositories Button
  *
- * Tests for the "Add Repo" button at the bottom of each column.
+ * Tests for the "Add Repositories" button at the bottom of each column.
  * This feature allows users to add repositories directly to a specific column
  * rather than always adding to the first column.
  *
  * Bug Fix: todo_add_repo_button_bug (2025-12-28)
- * - Previously, clicking the column "Add Repo" button did nothing
+ * - Previously, clicking the column "Add Repositories" button did nothing
  * - Now it opens the AddRepositoryCombobox targeting that specific column
  */
-test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
+test.describe('AddRepositoryCombobox - Column Add Repositories Button', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
   const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
@@ -526,12 +526,12 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
   })
 
   /**
-   * Verifies that clicking "Add Repo" button in a column opens the combobox
+   * Verifies that clicking "Add Repositories" button in a column opens the combobox
    *
    * This test validates the fix for todo_add_repo_button_bug where
    * the button click was not wired up to any action.
    */
-  test('should open combobox when clicking Add Repo button in column', async ({
+  test('should open combobox when clicking Add Repositories button in column', async ({
     page,
   }) => {
     // Navigate to board page
@@ -543,8 +543,8 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
 
-    // Find the Add Repo button in the Pending column (using data-testid)
-    // Each column has an "Add Repo" button at the bottom
+    // Find the Add Repositories button in the Pending column (using data-testid)
+    // Each column has an "Add Repositories" button at the bottom
     const addRepoButtonInColumn = page.getByTestId('add-repo-button').first()
 
     await expect(addRepoButtonInColumn).toBeVisible({ timeout: 10000 })
@@ -560,12 +560,12 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
   })
 
   /**
-   * Verifies that clicking different column's Add Repo buttons works
+   * Verifies that clicking different column's Add Repositories buttons works
    *
-   * Tests that multiple columns each have working Add Repo buttons,
+   * Tests that multiple columns each have working Add Repositories buttons,
    * ensuring the fix is universal across all columns.
    */
-  test('should open combobox from any column Add Repo button', async ({
+  test('should open combobox from any column Add Repositories button', async ({
     page,
   }) => {
     // Navigate to board page
@@ -577,7 +577,7 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
 
-    // Get all Add Repo buttons in columns
+    // Get all Add Repositories buttons in columns
     const addRepoButtons = page.getByTestId('add-repo-button')
     const buttonCount = await addRepoButtons.count()
 
@@ -633,7 +633,7 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
 
-    // Find and click Add Repo button in column
+    // Find and click Add Repositories button in column
     const addRepoButtonInColumn = page.getByTestId('add-repo-button').first()
     await expect(addRepoButtonInColumn).toBeVisible({ timeout: 10000 })
     await addRepoButtonInColumn.click()
@@ -649,14 +649,14 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
     // Verify combobox is closed
     await expect(searchInput).not.toBeVisible({ timeout: 5000 })
 
-    // Verify the Add Repo button in column is still visible and functional
+    // Verify the Add Repositories button in column is still visible and functional
     await expect(addRepoButtonInColumn).toBeVisible()
   })
 
   /**
    * Verifies that both header button and column buttons open the same combobox
    *
-   * The header "Add Repositories" button and column "Add Repo" buttons
+   * The header "Add Repositories" button and column "Add Repositories" buttons
    * should both open the same AddRepositoryCombobox component.
    */
   test('should open same combobox from header and column buttons', async ({
@@ -703,10 +703,10 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
    * Verifies that repository added via column button appears in that column
    *
    * This is the most important test - it verifies that when opening the combobox
-   * from a specific column's "Add Repo" button, selected repositories are
+   * from a specific column's "Add Repositories" button, selected repositories are
    * actually added to that column (not the first column).
    */
-  test('should add repository to the correct column when using column Add Repo button', async ({
+  test('should add repository to the correct column when using column Add Repositories button', async ({
     page,
   }) => {
     // Navigate to board page
@@ -718,7 +718,7 @@ test.describe('AddRepositoryCombobox - Column Add Repo Button', () => {
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
 
-    // Click Add Repo button in a non-first column (second button if available)
+    // Click Add Repositories button in a non-first column (second button if available)
     const addRepoButtons = page.getByTestId('add-repo-button')
     const buttonCount = await addRepoButtons.count()
 
@@ -1292,7 +1292,7 @@ test.describe('AddRepositoryCombobox - Escape', () => {
 
   const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
 
-  // Value: protects=Escape in the open list of organizations closes that list only, and the picker keeps what was typed in it; the next Escape closes the picker; fails_when=the panel takes the Escape of the list for its own and the picker is gone with the search, as it was; why_new=no browser test pressed Escape in the picker; seam=none; no_claim=where focus goes after this list's Escape, which leaves the picker open (shipped-todo-coverage.spec.ts covers the header button's Escape and a column Add Repo button's Cancel)
+  // Value: protects=Escape in the open list of organizations closes that list only, and the picker keeps what was typed in it; the next Escape closes the picker; fails_when=the panel takes the Escape of the list for its own and the picker is gone with the search, as it was; why_new=no browser test pressed Escape in the picker; seam=none; no_claim=where focus goes after this list's Escape, which leaves the picker open (shipped-todo-coverage.spec.ts covers the header button's Escape and a column Add Repositories button's Cancel)
   test('Escape in the open list of organizations closes the list, and the next Escape closes the picker', async ({
     page,
   }) => {

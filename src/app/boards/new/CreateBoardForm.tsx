@@ -228,7 +228,6 @@ export const CreateBoardForm = memo(function CreateBoardForm() {
           variant="outline"
           onClick={() => router.back()}
           disabled={isPending}
-          className="flex-1"
         >
           Cancel
         </Button>
