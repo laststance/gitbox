@@ -28,7 +28,7 @@ export const CiText = memo(function CiText({
   defaultBranch,
 }: DefaultBranchTextProps) {
   if (defaultBranch.status === 'loading')
-    return <Skeleton className="h-4 w-20" />
+    return <Skeleton className="h-4 w-20 max-w-full" />
   return (
     <span className="whitespace-nowrap">
       {describeCi(
@@ -51,7 +51,7 @@ export const LastHumanCommitText = memo(function LastHumanCommitText({
   defaultBranch,
 }: DefaultBranchTextProps) {
   if (defaultBranch.status === 'loading')
-    return <Skeleton className="h-4 w-32" />
+    return <Skeleton className="h-4 w-32 max-w-full" />
   return (
     <span>
       {defaultBranch.status === 'known'

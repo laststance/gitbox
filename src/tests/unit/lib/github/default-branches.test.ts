@@ -330,14 +330,48 @@ describe('readDefaultBranches', () => {
     )
   })
 
-  test('looks at ten commits, the number the pages name', async () => {
+  test('failing CI is kept when GitHub leaves out one of the commits', async () => {
+    // Arrange
+    answerWith([
+      {
+        databaseId: 7,
+        defaultBranchRef: {
+          target: {
+            statusCheckRollup: { state: 'FAILURE' },
+            history: {
+              nodes: [
+                null,
+                { committedDate: '2026-12-26T09:00:00Z', author: RYOTA },
+              ],
+            },
+          },
+        },
+      },
+    ])
+
+    // Act
+    const facts = await readDefaultBranches('fake-token', ['R_7'])
+
+    // Assert
+    expect(facts[7]).toEqual({
+      ci: 'failing',
+      hasCommits: true,
+      lastHumanCommitAt: '2026-12-26T09:00:00Z',
+    })
+  })
+
+  test('asks for the checks, and for the authors of ten commits, the number the pages name', async () => {
     // Arrange
     answerWith([toNode(7)])
 
     // Act
     await readDefaultBranches('fake-token', ['R_7'])
 
-    // Assert
-    expect(post.mock.calls[0]?.[1].query).toContain('history(first: 10)')
+    // Assert: the mock GitHub of the E2E tests answers these unasked
+    const query = post.mock.calls[0]?.[1].query.replace(/\s+/g, ' ')
+    expect(query).toContain('statusCheckRollup { state }')
+    expect(query).toContain(
+      'history(first: 10) { nodes { committedDate author { name email user { login } } } }',
+    )
   })
 })

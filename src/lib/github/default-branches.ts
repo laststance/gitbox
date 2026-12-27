@@ -68,7 +68,10 @@ const defaultBranchNodeSchema = z.object({
         statusCheckRollup: z.object({ state: z.string() }).nullable(),
         history: z.object({
           nodes: z.array(
-            z.object({ committedDate: z.string(), author: authorSchema }),
+            z
+              .object({ committedDate: z.string(), author: authorSchema })
+              // One commit GitHub could not read does not hide failing CI
+              .nullable(),
           ),
         }),
       }),
@@ -127,7 +130,8 @@ export async function readDefaultBranches(
             : 'none',
         hasCommits: commits.length > 0,
         lastHumanCommitAt:
-          commits.find(({ author }) => !isBot(author))?.committedDate ?? null,
+          commits.find((commit) => commit && !isBot(commit.author))
+            ?.committedDate ?? null,
       }
     },
   )
