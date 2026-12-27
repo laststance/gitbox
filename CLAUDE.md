@@ -640,6 +640,10 @@ To check that a page was not loaded again, listen for a `request` with `isNaviga
 
 A drag helper measures its target after the lift, not before it: a lifted column adds a free cell to every row, the columns get narrower and the rows below move down (`cdpColumnDragAndDrop` in `e2e/helpers/cdp-drag.ts`).
 
+A spec that opens the test board to use its columns, or that drags on it, takes `e2e/helpers/board-at-rest.ts`: `openTestBoard` waits until the columns have their drag listeners, and `dropOnBoard` until the server has answered the save and what was dragged lies in its place. A fixed time and `networkidle` say neither.
+
+Each shard of CI gets about the same number of tests, whatever a test takes, and whole files in the order of their paths. The column drags are the longest tests, so they are in three files far apart: `board-column-swap-two-rows.spec.ts`, `column-drop-zones.spec.ts` and `kanban-dnd/column-dnd.spec.ts`. In one file they made one shard take 473 s and the others 222 to 329 s (#429).
+
 The reports name the test: download the artifact `playwright-report` of the run (30 days).
 
 ### Test Configuration
