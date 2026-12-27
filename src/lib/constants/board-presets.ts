@@ -3,8 +3,6 @@
  *
  * Status List preset patterns for board creation.
  * Shared between client (CreateBoardForm) and server (board creation).
- * Two lists exist: SELECTABLE_PRESET_IDS is what `/boards/new` shows, and
- * PRESET_IDS is what the server accepts.
  *
  * @example
  * import { BOARD_PRESETS, DEFAULT_PRESET_ID } from '@/lib/constants/board-presets'
@@ -35,10 +33,16 @@ export interface BoardPreset {
 }
 
 /**
- * The presets a user can pick, in the order of their cards on `/boards/new`.
- * Rendered by {@link PresetSelector}.
+ * The presets a user can pick, in the order of their cards on `/boards/new`
+ * ({@link PresetSelector}), and every preset {@link createBoard} accepts:
+ * {@link presetIdSchema} validates against this list.
+ *
+ * `single-column` is also what {@link MoveToAnotherBoardDialog} creates when
+ * the user makes the destination board inside the dialog: a board that only
+ * has to hold cards. A board with one column shows no column at all
+ * ({@link CardGrid}).
  */
-export const SELECTABLE_PRESET_IDS = [
+export const PRESET_IDS = [
   'software-release',
   'web-app',
   'electron-desktop',
@@ -46,31 +50,15 @@ export const SELECTABLE_PRESET_IDS = [
   'mobile',
   'macos',
   'tiers',
+  'single-column',
 ] as const
-
-/**
- * Every preset {@link createBoard} accepts: the selectable ones plus
- * `single-column`. {@link presetIdSchema} validates against this list.
- *
- * `single-column` has no card on `/boards/new`. It is what
- * {@link MoveToAnotherBoardDialog} creates when the user makes the
- * destination board inside the dialog: a board that only has to hold cards.
- */
-export const PRESET_IDS = [...SELECTABLE_PRESET_IDS, 'single-column'] as const
-
-/** A preset offered on `/boards/new`. */
-export type SelectablePresetId = (typeof SELECTABLE_PRESET_IDS)[number]
 
 /** Any preset {@link createBoard} accepts. */
 export type PresetId = (typeof PRESET_IDS)[number]
 
-export const DEFAULT_PRESET_ID: SelectablePresetId = 'web-app'
+export const DEFAULT_PRESET_ID: PresetId = 'web-app'
 
-/**
- * Column definitions of every preset, keyed by id. Covers {@link PRESET_IDS},
- * so it also holds `single-column`, which {@link SELECTABLE_PRESET_IDS} leaves
- * out.
- */
+/** Column definitions of every preset, keyed by id. */
 export const BOARD_PRESETS: Record<PresetId, BoardPreset> = {
   'software-release': {
     id: 'software-release',
@@ -157,8 +145,8 @@ export const BOARD_PRESETS: Record<PresetId, BoardPreset> = {
   },
   'single-column': {
     id: 'single-column',
-    label: 'Single Column',
-    description: 'One column that holds repositories',
+    label: 'No Columns',
+    description: 'Cards side by side on the whole board',
     // Name and color of the column the migration of issue #213 gave the
     // board it created, so a board made in the move dialog looks the same
     columns: [{ name: 'Repositories', color: '#6B7280' }],

@@ -8,7 +8,7 @@
  * - Redux integration
  */
 
-import { configureStore } from '@reduxjs/toolkit'
+import { configureStore, type Store } from '@reduxjs/toolkit'
 import * as Sentry from '@sentry/nextjs'
 import { renderHook, act } from '@testing-library/react'
 import React from 'react'
@@ -24,6 +24,7 @@ import {
 } from '@/lib/actions/board'
 import type { RepoCardForRedux, StatusListDomain } from '@/lib/models/domain'
 import boardSlice from '@/lib/redux/slices/boardSlice'
+import boardSyncReducer from '@/lib/redux/slices/boardSyncSlice'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
 // Mock server actions
@@ -106,7 +107,7 @@ const createTestStore = (statusLists: StatusListDomain[] = []) => {
 /**
  * Wrapper component for Redux Provider
  */
-const createWrapper = (store: ReturnType<typeof createTestStore>) => {
+const createWrapper = (store: Store) => {
   return function Wrapper({ children }: { children: React.ReactNode }) {
     // Type assertion needed for React 19 compatibility
     return React.createElement(
@@ -423,7 +424,10 @@ describe('useStatusListDialog', () => {
         title: 'Deleted Status',
       })
       const store = createTestStore([existingStatus])
-      mockDeleteStatusList.mockResolvedValueOnce(undefined)
+      mockDeleteStatusList.mockResolvedValueOnce({
+        success: true,
+        data: undefined,
+      })
 
       const { result } = renderHook(
         () => useStatusListDialog({ boardId: toBoardId('board-1') }),
@@ -474,7 +478,10 @@ describe('useStatusListDialog', () => {
           },
         },
       })
-      mockDeleteStatusList.mockResolvedValueOnce(undefined)
+      mockDeleteStatusList.mockResolvedValueOnce({
+        success: true,
+        data: undefined,
+      })
       const { result } = renderHook(
         () => useStatusListDialog({ boardId: toBoardId('board-1') }),
         { wrapper: createWrapper(store) },
@@ -496,6 +503,46 @@ describe('useStatusListDialog', () => {
       expect(state.board.repoCards.map((card) => card.id)).toEqual([
         'card-in-kept-column',
       ])
+    })
+
+    test('keeps the column and says why when it is the last one of the board', async () => {
+      // Arrange: another tab has deleted the other column
+      const store = configureStore({
+        reducer: { board: boardSlice, boardSync: boardSyncReducer },
+        preloadedState: {
+          board: {
+            statusLists: [
+              createMockStatus({ id: toStatusListId('status-1') }),
+              createMockStatus({ id: toStatusListId('status-2') }),
+            ],
+            repoCards: [],
+          },
+        },
+      })
+      mockDeleteStatusList.mockResolvedValueOnce({
+        success: false,
+        error: 'A board keeps its last column.',
+      })
+      const { result } = renderHook(
+        () => useStatusListDialog({ boardId: toBoardId('board-1') }),
+        { wrapper: createWrapper(store) },
+      )
+      act(() => {
+        result.current.requestDelete(toStatusListId('status-1'))
+      })
+
+      // Act
+      await act(async () => {
+        await result.current.confirmDelete()
+      })
+
+      // Assert: the page is out of date, so the board is fetched
+      expect(toast.error).toHaveBeenCalledWith('Failed to delete column', {
+        description: 'A board keeps its last column.',
+      })
+      expect(store.getState().board.statusLists).toHaveLength(2)
+      expect(store.getState().boardSync.isRefreshWanted).toBe(true)
+      expect(result.current.isDeleteConfirmOpen).toBe(false)
     })
 
     test('should handle delete error', async () => {

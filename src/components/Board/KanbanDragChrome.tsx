@@ -32,12 +32,15 @@ interface KanbanDragViewProps {
   emptyCards: RepoCardForRedux[]
   /** Every card, for the card overlay's title. */
   cards: RepoCardForRedux[]
+  /** The board has one column and shows its cards alone, without a grid of columns. */
+  isCardGrid?: boolean
   /** What dnd-kit is moving, or null. */
   subject: DragSubject | null
 }
 
 /**
- * The grid, the drop zones, and the overlay for one drag subject.
+ * The grid, the drop zones, and the overlay for one drag subject. A board
+ * whose cards stand alone has no columns to arrange: it gets the overlay only.
  *
  * Rendered by {@link KanbanDragChrome}. The subject comes from dnd-kit, so a
  * null subject draws the resting board even when no drag handler ran.
@@ -53,6 +56,7 @@ function KanbanDragViewComponent({
   cardsByStatus,
   emptyCards,
   cards,
+  isCardGrid = false,
   subject,
 }: KanbanDragViewProps): React.ReactElement {
   const draggingColumn = subject?.kind === 'column'
@@ -70,32 +74,36 @@ function KanbanDragViewComponent({
 
   return (
     <>
-      <SortableContext items={columnIds} strategy={rectSortingStrategy}>
-        <div
-          className="compact:gap-3 grid w-fit min-w-full gap-4 pb-4"
-          suppressHydrationWarning
-          style={{
-            gridTemplateColumns: `repeat(${gridDimensions.maxCol + 1 + extraTrack}, minmax(280px, var(--column-width)))`,
-            gridTemplateRows: `repeat(${gridDimensions.maxRow + 1 + extraTrack}, minmax(min-content, auto))`,
-          }}
-        >
-          {children}
-          {zones.map((zone) => (
-            <ColumnInsertZone
-              key={`insert-${zone.gridRow}-${zone.gridCol}`}
-              gridRow={zone.gridRow}
-              gridCol={zone.gridCol}
-              activeColumnId={subject?.id}
-            />
-          ))}
-          {draggingColumn && (
-            <NewRowDropZone
-              targetRow={gridDimensions.maxRow + 1}
-              columnCount={gridDimensions.maxCol + 2}
-            />
-          )}
-        </div>
-      </SortableContext>
+      {isCardGrid ? (
+        children
+      ) : (
+        <SortableContext items={columnIds} strategy={rectSortingStrategy}>
+          <div
+            className="compact:gap-3 grid w-fit min-w-full gap-4 pb-4"
+            suppressHydrationWarning
+            style={{
+              gridTemplateColumns: `repeat(${gridDimensions.maxCol + 1 + extraTrack}, minmax(280px, var(--column-width)))`,
+              gridTemplateRows: `repeat(${gridDimensions.maxRow + 1 + extraTrack}, minmax(min-content, auto))`,
+            }}
+          >
+            {children}
+            {zones.map((zone) => (
+              <ColumnInsertZone
+                key={`insert-${zone.gridRow}-${zone.gridCol}`}
+                gridRow={zone.gridRow}
+                gridCol={zone.gridCol}
+                activeColumnId={subject?.id}
+              />
+            ))}
+            {draggingColumn && (
+              <NewRowDropZone
+                targetRow={gridDimensions.maxRow + 1}
+                columnCount={gridDimensions.maxCol + 2}
+              />
+            )}
+          </div>
+        </SortableContext>
+      )}
       <DragOverlay>
         {draggingColumn && activeColumn && (
           <div className="bg-background/80 border-primary w-70 max-w-full rotate-2 rounded-xl border-2 p-4 opacity-90 shadow-2xl backdrop-blur-sm">

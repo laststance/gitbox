@@ -23,6 +23,7 @@ import {
   GRID_POSITION_REFUSED,
   isGridPositionConstraintViolation,
 } from '@/lib/constants/grid-position'
+import { LAST_COLUMN_REFUSED } from '@/lib/constants/last-column'
 import type { StatusListDomain } from '@/lib/models/domain'
 import { createClient } from '@/lib/supabase/server'
 import type { TablesUpdate } from '@/lib/supabase/types'
@@ -176,13 +177,38 @@ export async function updateStatusList(
 }
 
 /**
- * Delete a status list
+ * Deletes a column with its cards, but never the last column of a board: a
+ * card needs one to stand in, and the page has nothing to show without it
+ * (issue #169). The page offers no Delete Column for the last one, but two
+ * tabs can each delete one of two.
+ *
+ * A column that is left alone moves to the first cell of the grid. Its board
+ * shows no column then, so nobody sees where it stands, and the next column
+ * is made beside it instead of screens to the right.
+ *
+ * @param statusId - The column.
+ * @param boardId - Its board.
+ * @returns Nothing on success, or a failure whose `error` is
+ *   {@link LAST_COLUMN_REFUSED} when it is the only column.
  */
 export async function deleteStatusList(
   statusId: string,
   boardId: string,
-): Promise<void> {
-  return withAuthRateLimit('boardCrud', async (supabase) => {
+): Promise<ActionResult<void>> {
+  return withAuthResultRateLimit('boardCrud', async (supabase) => {
+    const { data: columns, error: readError } = await supabase
+      .from('statuslist')
+      .select('id, grid_row, grid_col')
+      .eq('board_id', boardId)
+    if (readError) {
+      Sentry.captureException(readError, {
+        extra: { context: 'Read columns for deleteStatusList', boardId },
+      })
+      throw new Error('Failed to delete status list')
+    }
+    const columnsLeft = columns.filter((column) => column.id !== statusId)
+    if (columnsLeft.length === 0) throw new ActionUserError(LAST_COLUMN_REFUSED)
+
     const { error } = await supabase
       .from('statuslist')
       .delete()
@@ -193,6 +219,20 @@ export async function deleteStatusList(
         extra: { context: 'Delete status list', statusId, boardId },
       })
       throw new Error('Failed to delete status list')
+    }
+
+    const [onlyColumn, ...otherColumns] = columnsLeft
+    const isFirstCell = onlyColumn?.grid_row === 0 && onlyColumn.grid_col === 0
+    if (!onlyColumn || otherColumns.length > 0 || isFirstCell) return
+    const { error: moveError } = await supabase
+      .from('statuslist')
+      .update({ order: 0, grid_row: 0, grid_col: 0 })
+      .eq('id', onlyColumn.id)
+    // The column is deleted all the same: only the place of the other is off
+    if (moveError) {
+      Sentry.captureException(moveError, {
+        extra: { context: 'Move the only column to the first cell', boardId },
+      })
     }
   })
 }

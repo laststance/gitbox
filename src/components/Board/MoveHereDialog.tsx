@@ -59,7 +59,7 @@ interface MoveHereDialogProps {
  *
  * Opened from a held row of {@link HeldRepositoryList}. The destination board
  * is the one on screen; the user picks the column, starting from the column
- * the picker was opened for. {@link moveCardToBoard} keeps the note, links
+ * the picker was opened for. A board with one column asks for none. {@link moveCardToBoard} keeps the note, links
  * and comment. A move nobody could confirm offers "Reload page", the same
  * way {@link MoveToAnotherBoardDialog} does. While that outcome is unknown,
  * Move Here stays disabled: the first request may still finish, and a second
@@ -161,41 +161,52 @@ export const MoveHereDialog = memo(function MoveHereDialog({
         </DialogHeader>
 
         <div className="space-y-2 py-2">
-          <Label htmlFor="move-here-column" className="flex items-center gap-2">
-            <Columns3 className="text-muted-foreground h-4 w-4" aria-hidden />
-            Column
-          </Label>
-          <Select
-            value={columnId}
-            onValueChange={setColumnId}
-            disabled={isBusy || orderedColumns.length === 0}
-          >
-            <SelectTrigger id="move-here-column" className="w-full">
-              <SelectValue
-                placeholder={
-                  orderedColumns.length === 0
-                    ? 'No columns available'
-                    : 'Select a column'
-                }
-              />
-            </SelectTrigger>
-            <SelectContent>
-              {orderedColumns.map((column) => (
-                <SelectItem key={column.id} value={column.id}>
-                  <span className="flex items-center gap-2">
-                    {column.color && (
-                      <span
-                        className="inline-block h-3 w-3 shrink-0 rounded-full"
-                        style={{ backgroundColor: column.color }}
-                        aria-hidden
-                      />
-                    )}
-                    {column.title}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          {/* A board with one column shows none, so there is nothing to pick */}
+          {orderedColumns.length !== 1 && (
+            <>
+              <Label
+                htmlFor="move-here-column"
+                className="flex items-center gap-2"
+              >
+                <Columns3
+                  className="text-muted-foreground h-4 w-4"
+                  aria-hidden
+                />
+                Column
+              </Label>
+              <Select
+                value={columnId}
+                onValueChange={setColumnId}
+                disabled={isBusy || orderedColumns.length === 0}
+              >
+                <SelectTrigger id="move-here-column" className="w-full">
+                  <SelectValue
+                    placeholder={
+                      orderedColumns.length === 0
+                        ? 'No columns available'
+                        : 'Select a column'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {orderedColumns.map((column) => (
+                    <SelectItem key={column.id} value={column.id}>
+                      <span className="flex items-center gap-2">
+                        {column.color && (
+                          <span
+                            className="inline-block h-3 w-3 shrink-0 rounded-full"
+                            style={{ backgroundColor: column.color }}
+                            aria-hidden
+                          />
+                        )}
+                        {column.title}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
           {orderedColumns.length === 0 && (
             <p className="text-muted-foreground text-sm">
               This board has no columns. Add a column before moving a repository

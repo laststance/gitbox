@@ -109,6 +109,13 @@ export const boardSlice = createSlice({
       state.repoCards = state.repoCards.filter(
         (card) => card.statusId !== action.payload,
       )
+      // A column that is left alone moves to the first cell, as
+      // deleteStatusList stores it: the next one is made beside it
+      const [onlyColumn, ...otherColumns] = state.statusLists
+      if (onlyColumn && otherColumns.length === 0) {
+        onlyColumn.gridRow = 0
+        onlyColumn.gridCol = 0
+      }
     },
   },
 })

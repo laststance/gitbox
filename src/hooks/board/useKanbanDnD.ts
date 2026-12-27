@@ -94,6 +94,35 @@ export const forgivingCollisionDetection: CollisionDetection = (args) => {
 }
 
 /**
+ * Where a card is dropped on a board that shows its cards alone.
+ *
+ * Between two cards and under a short one there is nothing to drop on, and a
+ * grid has much of both. The card nearest to the pointer counts there.
+ * `closestCenter` would measure from the middle of the dragged card: one that
+ * is held at its edge stayed where it was. A keyboard drag has no pointer and
+ * is measured that way. Passed to the `DndContext` by {@link KanbanBoard}.
+ *
+ * @param args - Collision detection arguments from @dnd-kit
+ * @returns The card under the pointer, else the nearest one.
+ */
+export const cardGridCollisionDetection: CollisionDetection = (args) => {
+  const { pointerCoordinates, droppableContainers, droppableRects } = args
+  if (pointerCoordinates === null) return closestCenter(args)
+
+  const collisions = droppableContainers.flatMap((droppableContainer) => {
+    const { id } = droppableContainer
+    const rect = droppableRects.get(id)
+    if (!rect) return []
+    const { x, y } = pointerCoordinates
+    // 0 on an axis on which the pointer lies within the card
+    const gapX = Math.max(rect.left - x, 0, x - rect.right)
+    const gapY = Math.max(rect.top - y, 0, y - rect.bottom)
+    return [{ id, data: { droppableContainer, value: Math.hypot(gapX, gapY) } }]
+  })
+  return collisions.sort((near, far) => near.data.value - far.data.value)
+}
+
+/**
  * Whether a column can be dropped on this: another column, a free cell or a
  * new row. The list of cards in a column has the type of a column too, for
  * the cards that are dropped on it, but no `status`.

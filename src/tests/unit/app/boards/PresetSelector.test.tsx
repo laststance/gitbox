@@ -1,10 +1,9 @@
 /**
  * Unit Tests: PresetSelector
  *
- * The preset cards of `/boards/new`. `createBoard` accepts one preset more
- * than the page offers: `single-column`, which the Move to Another Board
- * dialog uses for a board made on the spot. These tests pin that the page
- * keeps offering its seven presets and that the extra one gets no card.
+ * The preset cards of `/boards/new`. A board with one column shows its cards
+ * without a column, so the card of that preset is named No Columns and names
+ * no column.
  *
  * @see src/app/boards/new/PresetSelector.tsx
  */
@@ -16,7 +15,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { PresetSelector } from '@/app/boards/new/PresetSelector'
 
 describe('PresetSelector', () => {
-  test('offers the seven presets a board can start from, and no card for the one-column preset of the move dialog', () => {
+  test('offers the eight presets a board can start from, and names no column on the one without columns', () => {
     // Arrange & Act
     render(<PresetSelector value="web-app" onChange={vi.fn()} />)
 
@@ -32,8 +31,11 @@ describe('PresetSelector', () => {
       'Mobile',
       'macOS',
       'Tiers',
+      'No Columns',
     ])
-    expect(screen.queryByText('Single Column')).toBeNull()
+    expect(
+      screen.getByRole('radio', { name: /^No Columns/ }),
+    ).toHaveAccessibleName('No Columns Cards side by side on the whole board')
   })
 
   test('marks the current preset as the chosen one', () => {
