@@ -233,6 +233,9 @@ test.describe('A toast over an open dialog', () => {
       await page.goto(`/board/${BOARD_IDS.testBoard}`)
       await openBoardSettings(page)
       const dialog = page.getByRole('dialog', { name: 'Board Settings' })
+      // The name is selected when the dialog opens, and Sonner takes no swipe
+      // while text is selected: a tap puts the cursor in its place
+      await dialog.getByPlaceholder('Board name').tap()
       await dialog.getByTestId('toggle-show-subtitle').click()
       const toast = toastWith(page, 'Subtitle is now hidden')
       await expect(toast).toBeVisible()
