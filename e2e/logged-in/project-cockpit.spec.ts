@@ -395,8 +395,10 @@ test.describe('Project Cockpit', () => {
     await noteDialog(page)
       .getByTestId('url-input-0')
       .fill('https://another-repo.vercel.app')
+    // By keyboard, over Save URL, Delete and Cancel: leaving the row stores it
+    for (let stop = 0; stop < 4; stop++) await page.keyboard.press('Tab')
+    await expect(noteDialog(page).getByTestId('save-button')).toBeFocused()
     await page.keyboard.press('Enter')
-    await noteDialog(page).getByTestId('save-button').click()
 
     // Assert: the button is a link now, and the focus went to the next control
     await expect(

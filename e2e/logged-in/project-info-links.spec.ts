@@ -15,6 +15,7 @@
 
 import { test, expect } from '../fixtures/coverage'
 import {
+  createServiceRoleSupabaseClient,
   querySingle,
   PROJECT_INFO_IDS,
   BOARD_IDS,
@@ -432,6 +433,192 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
 
     // Note: In MSW mock environment, data won't persist across page reloads.
     // Actual persistence is verified in integration tests with real database.
+  })
+
+  test.describe('An address that is typed and not confirmed', () => {
+    let storedLinks: unknown
+
+    test.beforeEach(async () => {
+      const row = await querySingle<{ links: unknown }>('projectinfo', {
+        id: PROJECT_INFO_IDS.projinfo1,
+      })
+      storedLinks = row?.links ?? []
+    })
+    // The other tests expect the links of the seed on this card
+    test.afterEach(async () => {
+      const { error } = await createServiceRoleSupabaseClient()
+        .from('projectinfo')
+        .update({ links: storedLinks })
+        .eq('id', PROJECT_INFO_IDS.projinfo1)
+      if (error) throw new Error(`links not restored: ${error.message}`)
+    })
+
+    /** The addresses of the links that are stored for card 1. */
+    async function readAddresses(): Promise<string[]> {
+      const row = await querySingle<{ links: { url: string }[] }>(
+        'projectinfo',
+        { id: PROJECT_INFO_IDS.projinfo1 },
+      )
+      // The seed has an object there, from before links were a list
+      return Array.isArray(row?.links) ? row.links.map(({ url }) => url) : []
+    }
+
+    /** Presses Tab until the control has the focus, and names what it passed. */
+    async function tabTo(
+      page: import('@playwright/test').Page,
+      testId: string,
+    ): Promise<(string | null)[]> {
+      const passed: (string | null)[] = []
+      while (passed.length < 12) {
+        await page.keyboard.press('Tab')
+        const focused = await page.evaluate(
+          () => document.activeElement?.getAttribute('data-testid') ?? null,
+        )
+        passed.push(focused)
+        if (focused === testId) return passed
+      }
+      throw new Error(`Tab did not reach ${testId}: ${passed.join(', ')}`)
+    }
+
+    test('an address is saved when only the keyboard is used, over Save URL and Delete to Save', async ({
+      page,
+    }) => {
+      // Arrange
+      const dialog = await openNoteModal(page)
+      const stored = await readAddresses()
+      const row = stored.length
+      await dialog.getByTestId('add-url-button').focus()
+      await page.keyboard.press('Enter')
+      await expect(dialog.getByTestId(`url-input-${row}`)).toBeFocused()
+      await page.keyboard.type('https://gitbox.example.com/by-keyboard')
+
+      // Act
+      const passed = await tabTo(page, 'save-button')
+      await page.keyboard.press('Enter')
+
+      // Assert
+      expect(passed).toEqual([
+        `url-save-${row}`,
+        `url-delete-${row}`,
+        'cancel-button',
+        'save-button',
+      ])
+      await expect(dialog).toBeHidden()
+      expect(await readAddresses()).toEqual([
+        ...stored,
+        'https://gitbox.example.com/by-keyboard',
+      ])
+    })
+
+    test('an address is saved when Shift+Tab leads out of its row', async ({
+      page,
+    }) => {
+      // Arrange
+      const dialog = await openNoteModal(page)
+      const stored = await readAddresses()
+      const row = stored.length
+      await dialog.getByTestId('add-url-button').click()
+      await page.keyboard.type('https://gitbox.example.com/backwards')
+
+      // Act: over the menu of the type
+      await page.keyboard.press('Shift+Tab')
+      await expect(
+        dialog.getByTestId('link-type-combobox-trigger').nth(row),
+      ).toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+
+      // Assert: the row is stored, and the focus is where the user went
+      await expect(dialog.getByTestId(`url-link-${row}`)).toHaveAttribute(
+        'href',
+        'https://gitbox.example.com/backwards',
+      )
+      await expect(dialog.getByTestId(`url-edit-${row}`)).not.toBeFocused()
+      await tabTo(page, 'save-button')
+      await page.keyboard.press('Enter')
+      await expect(dialog).toBeHidden()
+      expect(await readAddresses()).toEqual([
+        ...stored,
+        'https://gitbox.example.com/backwards',
+      ])
+    })
+
+    test('an address that is not valid keeps the dialog open and has the focus after Save', async ({
+      page,
+    }) => {
+      // Arrange
+      const dialog = await openNoteModal(page)
+      const stored = await readAddresses()
+      const field = dialog.getByTestId(`url-input-${stored.length}`)
+      await dialog.getByTestId('add-url-button').click()
+      await page.keyboard.type('gitbox.example.com')
+
+      // Act 1
+      await tabTo(page, 'save-button')
+      await page.keyboard.press('Enter')
+
+      // Assert 1
+      await expect(field).toBeFocused()
+      await expect(field).toHaveValue('gitbox.example.com')
+      await expect(field).toHaveAccessibleDescription(
+        'URL must start with http:// or https://',
+      )
+      await expect(dialog).toBeVisible()
+      expect(await readAddresses()).toEqual(stored)
+
+      // Act 2: corrected where the focus is, and saved with the mouse at once
+      await page.keyboard.press('Home')
+      await page.keyboard.type('https://')
+      await dialog.getByTestId('save-button').click()
+
+      // Assert 2
+      await expect(dialog).toBeHidden()
+      expect(await readAddresses()).toEqual([
+        ...stored,
+        'https://gitbox.example.com',
+      ])
+    })
+
+    test('Delete by keyboard throws the typed address away', async ({
+      page,
+    }) => {
+      // Arrange
+      const dialog = await openNoteModal(page)
+      const stored = await readAddresses()
+      const row = stored.length
+      await dialog.getByTestId('add-url-button').click()
+      await page.keyboard.type('https://gitbox.example.com/thrown-away')
+
+      // Act
+      await tabTo(page, `url-delete-${row}`)
+      await page.keyboard.press('Enter')
+      await expect(dialog.getByTestId(`url-input-${row}`)).toBeHidden()
+      await dialog.getByTestId('save-button').click()
+
+      // Assert
+      await expect(dialog).toBeHidden()
+      expect(await readAddresses()).toEqual(stored)
+    })
+
+    test('Escape in the field throws the typed address away', async ({
+      page,
+    }) => {
+      // Arrange
+      const dialog = await openNoteModal(page)
+      const row = (await readAddresses()).length
+      await dialog.getByTestId('add-url-button').click()
+      await page.keyboard.type('https://gitbox.example.com/thrown-away')
+
+      // Act
+      await page.keyboard.press('Escape')
+
+      // Assert: it is not in the draft either
+      await expect(dialog).toBeHidden()
+      await openNoteModal(page)
+      await expect(
+        dialog.getByText('https://gitbox.example.com/thrown-away'),
+      ).toBeHidden()
+      await expect(dialog.getByTestId(`url-input-${row}`)).toBeHidden()
+    })
   })
 
   test.describe('Database Verification', () => {

@@ -265,12 +265,12 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
      - Custom (user-created presets)
    - **Custom Presets**: User-defined link types (Lucide icon selection, stored in `user_link_presets` table)
    - **EditableUrlItem UI**: Inline editing component
-     - **Single-Edit Coordination**: Only one URL editable at a time (others auto-save)
+     - **The typed address is stored** with Enter, with "Save URL", and when the focus leaves the row, wherever it leaves from ([#432](https://github.com/laststance/gitbox/issues/432)). Escape and "Delete" throw it away
+     - **An address that is not valid** stays in its field with the reason, also while another row is edited. **Save** of the dialog sends nothing then and gives that field the focus
      - **URL Validation**: Max 2083 chars, http/https only
      - **Debounced Validation**: 300ms delay for input validation
      - **Change the type while typing**: the address that is typed stays, and the field has the focus again
      - **Delete with Undo**: an address that is being typed in another row stays. The message "Link deleted" offers "Undo" for eight seconds, for the last deleted link, while the dialog is open
-     - **Blur Handler**: Prevent accidental save on Combobox/Dropdown click
 
 3. **Note** (rich text, max 20,000 chars. Edited with Plate Editor via NoteModal)
 

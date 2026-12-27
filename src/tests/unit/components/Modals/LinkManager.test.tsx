@@ -7,10 +7,10 @@
  * @see src/components/Modals/LinkManager.tsx
  */
 
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { memo, useState } from 'react'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { LinkManager } from '@/components/Modals/LinkManager'
 import type { ProjectLink } from '@/components/ui/editable-url-item'
@@ -146,4 +146,154 @@ test('"Undo" goes with the dialog, which holds the list the link would go back t
 
   // Assert
   expect(toast.dismiss).toHaveBeenCalledWith('link-deleted')
+})
+
+describe('leaving a row', () => {
+  const addressField = (): HTMLElement =>
+    screen.getByRole('textbox', { name: 'vercel URL' })
+
+  /** Adds a row and types an address into it. */
+  async function typeIntoNewRow(address: string): Promise<void> {
+    await userEvent.click(screen.getByRole('button', { name: 'Add URL' }))
+    await userEvent.type(addressField(), address)
+  }
+
+  test('Tab over Save URL and Delete stores the address, and the focus goes on to the next control', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([])
+    await typeIntoNewRow('https://gitbox.example')
+
+    // Act
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Save URL' })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Delete vercel' })).toHaveFocus()
+    expect(addressField()).toBeVisible()
+    await userEvent.tab()
+
+    // Assert
+    expect(onLinksChange).toHaveBeenLastCalledWith([
+      { type: 'vercel', url: 'https://gitbox.example' },
+    ])
+    expect(
+      screen.getByRole('link', { name: /^https:\/\/gitbox\.example/ }),
+    ).toBeVisible()
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(
+      screen.getByRole('button', { name: 'Edit vercel URL' }),
+    ).not.toHaveFocus()
+  })
+
+  test('Shift+Tab over the type menu stores the address too', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([])
+    await typeIntoNewRow('https://gitbox.example')
+
+    // Act
+    await userEvent.tab({ shift: true })
+    expect(
+      screen.getByRole('combobox', { name: 'Select link type' }),
+    ).toHaveFocus()
+    await userEvent.tab({ shift: true })
+
+    // Assert
+    expect(screen.getByRole('button', { name: 'Add URL' })).toHaveFocus()
+    expect(onLinksChange).toHaveBeenLastCalledWith([
+      { type: 'vercel', url: 'https://gitbox.example' },
+    ])
+  })
+
+  test('an address that was just corrected is stored, although the error is still shown', async () => {
+    // Arrange: the error appears 300 ms after the last key
+    const { onLinksChange } = renderLinks([])
+    await typeIntoNewRow('gitbox.example')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'URL must start with http:// or https://',
+    )
+    await userEvent.clear(addressField())
+    await userEvent.type(addressField(), 'https://gitbox.example')
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Add URL' }))
+
+    // Assert
+    expect(onLinksChange).toHaveBeenCalledWith([
+      { type: 'vercel', url: 'https://gitbox.example' },
+    ])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  test('an address that is not valid stays in its field with the reason, also when another row is edited', async () => {
+    // Arrange
+    renderLinks([{ type: 'docs', url: 'https://docs.example' }])
+    await typeIntoNewRow('gitbox.example')
+
+    // Act
+    await userEvent.click(screen.getByRole('button', { name: 'Edit docs URL' }))
+
+    // Assert
+    expect(screen.getByRole('textbox', { name: 'docs URL' })).toHaveFocus()
+    expect(addressField()).toHaveValue('gitbox.example')
+    expect(addressField()).toHaveAccessibleDescription(
+      'URL must start with http:// or https://',
+    )
+  })
+
+  test('Delete throws the typed address away, by keyboard and by mouse', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([])
+    await typeIntoNewRow('https://gitbox.example')
+
+    // Act 1
+    await userEvent.tab()
+    await userEvent.tab()
+    await userEvent.keyboard('{Enter}')
+
+    // Assert 1
+    expect(onLinksChange).toHaveBeenLastCalledWith([])
+
+    // Act 2
+    await typeIntoNewRow('https://gitbox.example')
+    await userEvent.click(screen.getByRole('button', { name: 'Delete vercel' }))
+
+    // Assert 2
+    expect(onLinksChange).toHaveBeenLastCalledWith([])
+    expect(onLinksChange).not.toHaveBeenCalledWith([
+      { type: 'vercel', url: 'https://gitbox.example' },
+    ])
+  })
+
+  test('Escape throws the typed address away and leaves the saved one', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([
+      { type: 'vercel', url: 'https://gitbox.example' },
+    ])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Edit vercel URL' }),
+    )
+    await userEvent.type(addressField(), '/other')
+
+    // Act
+    await userEvent.keyboard('{Escape}')
+
+    // Assert
+    expect(
+      screen.getByRole('link', { name: /^https:\/\/gitbox\.example \(/ }),
+    ).toBeVisible()
+    expect(onLinksChange).not.toHaveBeenCalled()
+  })
+
+  test('the address stays in its field when the browser window loses the focus', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([])
+    await typeIntoNewRow('https://gitbox')
+    onLinksChange.mockClear()
+
+    // Act: the field stays the active element then
+    fireEvent.blur(addressField(), { relatedTarget: null })
+
+    // Assert
+    expect(addressField()).toHaveValue('https://gitbox')
+    expect(onLinksChange).not.toHaveBeenCalled()
+  })
 })

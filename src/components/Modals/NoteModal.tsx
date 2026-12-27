@@ -138,8 +138,19 @@ export const NoteModal = memo(function NoteModal({
   const { handleCloseAutoFocus } = useCardDialogFocusReturn(cardId)
   const swapButtonRef = useRef<HTMLButtonElement>(null)
   const saveButtonRef = useRef<HTMLButtonElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
 
   const handleSavePress = async (): Promise<void> => {
+    // The press left the row of a link, which stored its address or says what
+    // is wrong with it. Save would leave that one out
+    const wrongAddress = contentRef.current?.querySelector<HTMLElement>(
+      'input[aria-invalid="true"]',
+    )
+    if (wrongAddress) {
+      wrongAddress.focus()
+      return
+    }
+
     const nextStep = await handleSave()
     if (nextStep === 'nothing') return
     // Save was disabled while it ran and lost the focus, to the page or to the
@@ -198,7 +209,7 @@ export const NoteModal = memo(function NoteModal({
         )}
 
         {/* Nothing is typed into a note that is on its way */}
-        <div className="space-y-6" inert={isSaving}>
+        <div ref={contentRef} className="space-y-6" inert={isSaving}>
           <NoteSection
             key={`note-${editorVersion}`}
             hasAutoFocus={editorVersion === 0}

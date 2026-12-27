@@ -7,7 +7,7 @@
  * - Display mode: Clickable URL link with tooltip
  * - Edit mode: Input field with save/delete buttons
  * - Pen icon triggers edit (URL click opens link in new tab)
- * - Single-edit coordination via forceExitEdit prop
+ * - The typed address is stored when the focus leaves the row
  * - Delete with undo toast (8s duration)
  * - Save success animation
  * - Protocol whitelist (http/https only)
@@ -19,7 +19,7 @@
 'use client'
 
 import { Check, Loader2, Pencil, X } from 'lucide-react'
-import { memo } from 'react'
+import { memo, type MouseEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
@@ -66,11 +66,10 @@ export interface EditableUrlItemProps {
   disabled?: boolean
   /** Auto-enter edit mode (for newly added items) */
   autoEdit?: boolean
-  /** Callback when edit mode starts (for single-edit coordination) */
-  onEditStart?: () => void
-  /** Force exit edit mode (when another item starts editing) */
-  forceExitEdit?: boolean
 }
+
+/** A press on a button of the row leaves the focus, and the typing, in the field. */
+const keepFocusInField = (event: MouseEvent): void => event.preventDefault()
 
 export const EditableUrlItem = memo(function EditableUrlItem({
   link,
@@ -83,8 +82,6 @@ export const EditableUrlItem = memo(function EditableUrlItem({
   onAddCustomClick,
   disabled = false,
   autoEdit = false,
-  onEditStart,
-  forceExitEdit = false,
 }: EditableUrlItemProps) {
   const {
     isEditing,
@@ -99,8 +96,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
     handleSave,
     handleEditStart,
     handleKeyDown,
-    handleBlur,
-    handleSavePointerDown,
+    handleRowBlur,
     handleDelete,
   } = useEditableUrl({
     link,
@@ -108,8 +104,6 @@ export const EditableUrlItem = memo(function EditableUrlItem({
     onDelete,
     onUndoDelete,
     autoEdit,
-    onEditStart,
-    forceExitEdit,
   })
 
   return (
@@ -125,7 +119,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
       </div>
 
       {isEditing ? (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2" onBlur={handleRowBlur}>
           <LinkTypeCombobox
             value={link.type}
             onValueChange={onTypeChange}
@@ -146,7 +140,6 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             value={editValue}
             onChange={(e) => handleInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            onBlur={handleBlur}
             placeholder="https://example.com"
             className={cn('min-w-0 flex-1', error && 'border-destructive')}
             disabled={disabled || isSaving}
@@ -160,7 +153,8 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             size="icon"
             className={`${COARSE_HIT_TARGET_CLASS} shrink-0`}
             onClick={handleSave}
-            onPointerDown={handleSavePointerDown}
+            onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={keepFocusInField}
             disabled={!!error || isSaving}
             data-testid={`url-save-${index}`}
             data-role="url-save-button"
@@ -180,6 +174,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             className={`${COARSE_HIT_TARGET_CLASS} shrink-0`}
             onClick={handleDelete}
             onPointerDown={(e) => e.stopPropagation()}
+            onMouseDown={keepFocusInField}
             disabled={disabled || isSaving}
             data-testid={`url-delete-${index}`}
             aria-label={`Delete ${link.type || 'link'}`}
