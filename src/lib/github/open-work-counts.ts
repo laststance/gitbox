@@ -7,26 +7,20 @@
  * list is known and does not wait for it.
  */
 
-import { isAxiosError } from 'axios'
 import { z } from 'zod'
 
-import { createGitHubAxios } from '@/lib/axios-github'
-import { createModuleLogger } from '@/lib/logger'
-import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
-
-const log = createModuleLogger('open-work-counts')
+import {
+  readRepositoryNodes,
+  type RepositoryQuery,
+} from './read-repository-nodes'
 
 /**
- * Repositories in one GraphQL request. Measured on 2026-12-27 with 247
- * repositories: 25 at a time in 10 requests took 1.7 s, 60 at a time in 3
- * requests 5.6 s. GitHub counts inside a request one after another.
+ * Measured on 2026-12-27 with 247 repositories: 25 at a time in 10 requests
+ * took 1.7 s, 60 at a time in 3 requests 5.6 s.
  */
-const REPOSITORIES_PER_REQUEST = 25
-
-/** GraphQL requests on their way at once. GitHub allows 100. */
-const REQUESTS_AT_ONCE = 10
-
-const OPEN_WORK_QUERY = `query OpenWork($ids: [ID!]!) {
+const OPEN_WORK: RepositoryQuery = {
+  subject: 'open work',
+  query: `query OpenWork($ids: [ID!]!) {
   nodes(ids: $ids) {
     ... on Repository {
       databaseId
@@ -35,18 +29,16 @@ const OPEN_WORK_QUERY = `query OpenWork($ids: [ID!]!) {
       pullRequests(states: OPEN) { totalCount }
     }
   }
-}`
+}`,
+  repositoriesPerRequest: 25,
+  requestsAtOnce: 10,
+}
 
 const openWorkNodeSchema = z.object({
   databaseId: z.number(),
   pushedAt: z.string().nullable(),
   issues: z.object({ totalCount: z.number() }),
   pullRequests: z.object({ totalCount: z.number() }),
-})
-
-/** GitHub answers 200 with `null` for a repository this token cannot count. */
-const openWorkResponseSchema = z.object({
-  data: z.object({ nodes: z.array(z.unknown()) }),
 })
 
 /** What GitHub counts for one repository right now. */
@@ -75,58 +67,17 @@ export async function readOpenWorkCounts(
   token: string,
   nodeIds: readonly string[],
 ): Promise<Record<number, OpenWorkCounts>> {
-  const api = createGitHubAxios({
-    token,
-    clearTokenCookieOnUnauthorized: false,
-  })
   const countsById: Record<number, OpenWorkCounts> = {}
-
-  await mapWithConcurrency(
-    toRequests(nodeIds),
-    REQUESTS_AT_ONCE,
-    async (ids) => {
-      try {
-        const { data } = await api.post<unknown>('/graphql', {
-          query: OPEN_WORK_QUERY,
-          variables: { ids },
-        })
-        for (const node of openWorkResponseSchema.parse(data).data.nodes) {
-          const counted = openWorkNodeSchema.safeParse(node)
-          // One repository GitHub does not count takes no other with it
-          if (!counted.success) continue
-          const { databaseId, pushedAt, issues, pullRequests } = counted.data
-          countsById[databaseId] = {
-            issues: issues.totalCount,
-            pullRequests: pullRequests.totalCount,
-            pushedAt,
-          }
-        }
-      } catch (error) {
-        // The error itself holds the Authorization header: only its status is logged
-        log.warn(
-          {
-            status: isAxiosError(error)
-              ? (error.response?.status ?? null)
-              : null,
-            repositories: ids.length,
-          },
-          'GitHub did not count the open work of a batch',
-        )
-      }
-    },
-  )
-
+  await readRepositoryNodes(token, nodeIds, OPEN_WORK, (node) => {
+    const counted = openWorkNodeSchema.safeParse(node)
+    // One repository GitHub does not count takes no other with it
+    if (!counted.success) return
+    const { databaseId, pushedAt, issues, pullRequests } = counted.data
+    countsById[databaseId] = {
+      issues: issues.totalCount,
+      pullRequests: pullRequests.totalCount,
+      pushedAt,
+    }
+  })
   return countsById
-}
-
-/** Splits the ids into the lists of one request each. */
-function toRequests(nodeIds: readonly string[]): string[][] {
-  return Array.from(
-    { length: Math.ceil(nodeIds.length / REPOSITORIES_PER_REQUEST) },
-    (_, index) =>
-      nodeIds.slice(
-        index * REPOSITORIES_PER_REQUEST,
-        (index + 1) * REPOSITORIES_PER_REQUEST,
-      ),
-  )
 }

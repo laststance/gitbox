@@ -151,12 +151,13 @@
   - The link **Proof** opens the CI run in the first three states, and in the same three a pencil button, **Edit v1 Plan**, opens the dialog below. **Edit v1 Plan** in the card's menu opens it in every state
   - **The dialog** (Add v1 Plan, Edit v1 Plan): the v1 definition with a character counter, three inputs for the steps (an empty one is no step), the proof link, and **State**: Draft, Approved or v1 done. State starts at the state of the plan (Draft for a new one), and **Save** stores the text in the state that is chosen, from any state to any other. Saved as Approved, a changed text or a reopened plan gets a new approval. Saved as v1 done, every step counts as done, and a plan that was done keeps its date and its release. Saved as Draft, the approval, the done date and the release go. A step keeps its done mark while its text stays, and the same text in the same state changes nothing. What is wrong stands under its input until it is right, and the first wrong input has the focus. While an input or the state differs from what the dialog opened with, Escape and a press outside leave it open; Cancel and Close close it. When the plan changes while the dialog is open, it says what is new (the definition, the steps, the proof link, the state), and Save replaces that plan. When the card has left the board, it says that Save may be refused
   - A press and a save send the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed and the board is fetched again: the owner never approves, replaces or clears a plan the card did not show. After a press the card has the keyboard focus; after a save the dialog stays open and Save has it
-  - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A change without an answer by then gets the notice of a save without an answer (below)
+  - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A press without an answer by then gets the notice of a save without an answer (below). A save of the dialog without an answer is told in the dialog, which stays open with the text in it: **Reload page** has the focus there, and the message says to copy the text first. When the answer comes after all, the dialog says that the plan is saved
   - A plan an agent writes shows when the board is loaded the next time
   - **In Compact Mode** an approved plan is one button on the card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the block on that card, a second press closes it. It stays open after a change made in it; that it is open is not stored. A draft is always whole, because it waits for Approve, and a done plan is one line already
 - **⋯ (Overflow menu)**: external links, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo, a removal or a comment edit that gets no answer from the server within 15 seconds stays on screen until the board has been fetched again, which happens at once and a second time when the answer comes late. A notice says that the change could not be confirmed and offers **Reload page**
 - **Back and Forward**: a board that the browser's Back or Forward button brings shows the cards, comments and v1 plans as they are stored. The page opens at once with what the app still has, and the board is read again behind it
+- **Notifications**: a notification lies above an open dialog and can be used there: its buttons take a press of the mouse or a finger, and Alt+T leads the keyboard to it. A press on it and Escape on it leave the dialog open; after Escape the focus is back in the dialog
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
@@ -627,8 +628,10 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 - **Stage**: `Inbox`, `Active`, `Polish`, `Waiting`, `Someday`, `Paused`, `Maintenance`, `Done`, `Archived`. A repository without a row in `repository_portfolio` is in `Inbox`. A stage is kept in GitBox: nothing on this page writes to GitHub, and the menu says so. What GitHub calls archived is written "Archived on GitHub"
 - **Priority**: `High`, `Normal`, `Low`. **Next action**: one sentence, 280 characters
-- **Signals**: archived on GitHub, no push in 90 days, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
-- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts of a repository without a signal are missing
+- **CI**: what all checks and statuses of the last commit on the default branch say together (`statusCheckRollup` of GitHub): `CI failing`, `CI pending`, `CI passing`, `No CI`, or `CI unavailable` when GitHub does not say
+- **Last human commit**: the newest commit on the default branch whose author is no bot, among the last 10. A bot has GitHub's mark `[bot]` in its name, its login or its address, or commits as `github-actions@github.com`. A person who merges the pull request of a bot with a merge commit has committed, one who squashes it has not: the bot stays the author
+- **Signals**: archived on GitHub, no push in 90 days, CI failing, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
+- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts or CI of a repository without a signal are missing
 - **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website given on GitHub
 
 #### The Page
@@ -639,17 +642,20 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 - **Filter**: open PRs, open issues, forks, archived on GitHub, no description, private, public, or a stage (in All repositories). **Sort**: recently pushed, oldest push, needs attention, priority, name
 - **Address**: `view`, `q`, `filter`, `sort` and `repo` (the open repository, `owner/name`). A reload and a shared link show the same
 - **Rows**: 50, then "Show 50 more", which puts the focus on the first new row. The whole row opens the details
+- **CI and last human commit in a row**: a badge "CI failing" behind the name, and nothing for the other states. Under "Pushed 2d ago" stands "Human commit 8mo ago" when it is a day or more older than the push and the two ages read differently, or "No human commit in the last 10": a push of a bot, or to another branch, makes a repository look fresher than it is. `Sleeping` and Active this month still go by the last push
 - **Selection**: a checkbox for each row, and one for every match, also those that are not shown, 5,000 at most. "Move selected to" moves them with one request. Another view, search or filter clears the selection, another order does not
 - **After a new stage** a row can leave the view. The focus then goes to the stage of the row that took its place, so a list can be sorted with the keyboard alone
 
 #### Details Panel
 
-Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
+Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, CI in every state, last push, last human commit, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
 
 #### Loading
 
 - The list waits for the catalog and the database only. The counts of open issues and pull requests come from GitHub's GraphQL API, 25 repositories in a request and 10 requests at once, and stream in behind the list in the same response. They also bring the last push, which is newer than the catalog of the day
-- Until then Needs attention, Open PRs, Open issues and the order "Needs attention" show "Loading counts…". A count that could not be read says "Counts unavailable" and is never a 0
+- CI and the last human commit are a query of their own beside the counts, 15 repositories in a request and 17 requests at once. The counts do not wait for it
+- Until the counts are there, Open PRs and Open issues show "Loading counts…". Needs attention, the view and the order, waits for CI too. A count that could not be read says "Counts unavailable" and is never a 0
+- Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub did not name the author of a commit newer than any human one
 - Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/inbox`
 
 #### Saving
@@ -683,7 +689,7 @@ A repository is on Focus Board when it has a card on a board, or when its stage 
 
 #### A Card
 
-Owner and name, the next action or "Set next action", health, last push, priority, the stage where the column does not say it (`Polish`, `Inbox`, `Paused`, `Maintenance`), `Compare`, "Details", and one button for the next step: `Start` (to Active), `Polish` (Active to Polish), `Ship` (Polish to Done), `Reopen` (Done to Active). The whole card opens the details.
+Owner and name, the next action or "Set next action", health, the badge "CI failing", last push, the last human commit where a row of Repository Inbox has it, priority, the stage where the column does not say it (`Polish`, `Inbox`, `Paused`, `Maintenance`), `Compare`, "Details", and one button for the next step: `Start` (to Active), `Polish` (Active to Polish), `Ship` (Polish to Done), `Reopen` (Done to Active). The whole card opens the details.
 
 #### Moving a Card
 
@@ -702,13 +708,13 @@ A repository can ship without a v1 plan, and one that reached v1 can stay active
 - The message of the next save takes its place, and the offer goes with it. The card on the board has the button too
 - Mark v1 Done saves the plan as the v1 plan dialog does with the state v1 done: every step counts as done. "… marked v1 done" confirms it, and the stage stays
 - A plan that changed since the move is refused: "The v1 plan has changed". Nothing is marked, the stage stays `Done`, and the page loads the current plan
-- `Reopen` and "Undo" leave the plan alone. A stage chosen in the details offers nothing
+- `Reopen` and "Undo" leave the plan alone.
 - The two buttons stand under the text, 44px high for a finger
 
 #### Search, Filter, Sort and Compare
 
 - Search and sort as on Repository Inbox, sorted by priority at first, and a filter for one priority. `q`, `priority`, `sort` and `repo` stand in the address
-- `Compare` takes two or three repositories. A bar at the bottom of the window says how many are picked, opens the comparison and clears it. Side by side: stage, priority, next action, health, last push, open issues and PRs, steps of the v1 plan. What is picked survives a search, a filter and a move, and ends when the user leaves the page
+- `Compare` takes two or three repositories. A bar at the bottom of the window says how many are picked, opens the comparison and clears it. Side by side: stage, priority, next action, health, last push, last human commit, CI, open issues and PRs, steps of the v1 plan. What is picked survives a search, a filter and a move, and ends when the user leaves the page
 
 #### Data That Is Too Old
 
@@ -722,7 +728,7 @@ Back shows the page with the data it had before, and a visit can begin before a 
 
 - **Views** with counts: Active (`Active`, `Polish`, `Waiting`, `Maintenance`), Needs attention, All cards. The page opens on Active, or on All cards when nothing is active. That is decided once: a repository that is done leaves the view, and the view stays
 - **Search** and **Sort** as in Repository Inbox, `Compare` as on Focus Board. `view`, `q`, `sort` and `repo` stand in the address
-- **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), open issues and PRs, last push, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
+- **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), the badge "CI failing", open issues and PRs, last push, the last human commit where a row of Repository Inbox has it, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
 - **A card whose repository GitHub does not return** (deleted, out of the user's reach, or no answer) stands in All cards too: its name, the board it is on, and **Edit Note & Links**. So All cards has the number of the cards on the boards. Nothing else is known, so it has no stage
 - **`?repo=<owner>/<name>`** opens the details, by the name GitHub uses now or the one the card has, in any letter case. A repository on no board gets a message with a link to Repository Inbox, and one GitHub does not return a message with a link to its card
 
@@ -776,6 +782,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - `.` — Focused card's Overflow menu
 - `Enter` — Open card
 - `⌘K` / `Ctrl+K` — Command Palette
+- `⌥T` / `Alt+T` — Go to the notifications, also from an open dialog
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
 - `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
 - `/` — Search the repositories, on Repository Inbox, Focus Board and Project Cockpit. With the same exceptions

@@ -10,13 +10,32 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  describeLastHumanCommit,
   describeLastPush,
+  isPushWithoutHuman,
   listSignals,
   needsAttention,
   readHealth,
 } from '@/lib/portfolio/health'
-import { stages } from '@/lib/portfolio/model'
+import {
+  stages,
+  type DefaultBranch,
+  type LastHumanCommit,
+} from '@/lib/portfolio/model'
 import { buildRepository } from '@/tests/unit/portfolio-repository'
+
+/** A default branch a person committed to yesterday. */
+const withCi = (
+  ci: Extract<DefaultBranch, { status: 'known' }>['ci'],
+): DefaultBranch => ({
+  status: 'known',
+  ci,
+  lastHumanCommit: {
+    status: 'found',
+    at: '2026-12-26T12:00:00Z',
+    hoursAgo: 24,
+  },
+})
 
 const PUSHED_89_DAYS_AGO = { at: '2026-09-29T12:00:00Z', hoursAgo: 89 * 24 }
 const PUSHED_90_DAYS_AGO = { at: '2026-09-28T12:00:00Z', hoursAgo: 90 * 24 }
@@ -73,6 +92,48 @@ describe('the state of a repository', () => {
     },
   )
 
+  test('is Review when CI fails, and only then: pending, passing and no CI ask for nothing', () => {
+    // Arrange
+    const failing = buildRepository({ defaultBranch: withCi('failing') })
+
+    // Assert
+    expect(listSignals(failing)).toEqual(['CI failing'])
+    expect(readHealth(failing)).toBe('Review')
+    for (const ci of ['pending', 'passing', 'none'] as const) {
+      const repository = buildRepository({ defaultBranch: withCi(ci) })
+      expect(listSignals(repository), ci).toEqual([])
+      expect(readHealth(repository), ci).toBe('Clear')
+    }
+  })
+
+  test('stays Sleeping when CI fails after 90 days without a push, and names both', () => {
+    // Arrange
+    const repository = buildRepository({
+      lastPush: PUSHED_90_DAYS_AGO,
+      defaultBranch: withCi('failing'),
+    })
+
+    // Assert
+    expect(readHealth(repository)).toBe('Sleeping')
+    expect(listSignals(repository)).toEqual([
+      'No push in 90 days',
+      'CI failing',
+    ])
+  })
+
+  test.each<[string, DefaultBranch]>([
+    ['is on its way', { status: 'loading' }],
+    ['has no answer', { status: 'unavailable' }],
+    ['may not be read', withCi('unavailable')],
+  ])('is Unknown, not Clear, while CI %s', (_reason, defaultBranch) => {
+    // Arrange
+    const repository = buildRepository({ defaultBranch })
+
+    // Assert
+    expect(readHealth(repository)).toBe('Unknown')
+    expect(listSignals(repository)).toEqual([])
+  })
+
   test('is Review for a repository in work without a next action', () => {
     // Arrange
     const active = buildRepository({ stage: 'Active' })
@@ -108,6 +169,17 @@ describe('what needs attention', () => {
   test('leaves out a repository without a stage when nothing is open', () => {
     expect(needsAttention(buildRepository({ stage: 'Inbox' }))).toBe(false)
   })
+
+  test('lists a repository for its failing CI alone, unless it was set aside', () => {
+    // Arrange
+    const failing = { defaultBranch: withCi('failing') }
+
+    // Assert
+    expect(needsAttention(buildRepository(failing))).toBe(true)
+    expect(needsAttention(buildRepository({ ...failing, stage: 'Done' }))).toBe(
+      false,
+    )
+  })
 })
 
 describe('the age of the last push', () => {
@@ -130,4 +202,96 @@ describe('the age of the last push', () => {
   test('a repository nobody pushed to says so', () => {
     expect(describeLastPush(null)).toBe('Never pushed')
   })
+})
+
+describe('the last human commit', () => {
+  test.each<[LastHumanCommit, string]>([
+    [
+      { status: 'found', at: '2026-12-27T12:00:00Z', hoursAgo: 0 },
+      'Human commit <1h ago',
+    ],
+    [
+      { status: 'found', at: '2026-05-01T12:00:00Z', hoursAgo: 240 * 24 },
+      'Human commit 8mo ago',
+    ],
+    [{ status: 'not-found' }, 'No human commit in the last 10'],
+    [{ status: 'no-commits' }, 'No commits'],
+    [{ status: 'unavailable' }, 'Human commit unavailable'],
+  ])('%o reads "%s"', (lastHumanCommit, text) => {
+    expect(describeLastHumanCommit(lastHumanCommit)).toBe(text)
+  })
+
+  test.each<[string, LastHumanCommit, boolean]>([
+    [
+      '23 hours older',
+      { status: 'found', at: '2026-12-26T11:00:00Z', hoursAgo: 25 },
+      false,
+    ],
+    [
+      'a day older',
+      { status: 'found', at: '2026-12-26T10:00:00Z', hoursAgo: 26 },
+      true,
+    ],
+    [
+      '8 months older',
+      { status: 'found', at: '2026-05-01T12:00:00Z', hoursAgo: 240 * 24 },
+      true,
+    ],
+    ['not among the last 10', { status: 'not-found' }, true],
+    ['missing with every other commit', { status: 'no-commits' }, false],
+    ['unknown', { status: 'unavailable' }, false],
+  ])(
+    'is set against a push of 2 hours ago when it is %s: %o, %s',
+    (_age, lastHumanCommit, isShown) => {
+      expect(
+        isPushWithoutHuman({
+          lastPush: { at: '2026-12-27T10:00:00Z', hoursAgo: 2 },
+          defaultBranch: { status: 'known', ci: 'none', lastHumanCommit },
+        }),
+      ).toBe(isShown)
+    },
+  )
+
+  test('is not set against the push of itself, when the page was sent again and the two ages are of different days', () => {
+    expect(
+      isPushWithoutHuman({
+        lastPush: { at: '2026-12-25T10:00:00Z', hoursAgo: 2 },
+        defaultBranch: {
+          status: 'known',
+          ci: 'none',
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-12-25T10:00:00Z',
+            hoursAgo: 50,
+          },
+        },
+      }),
+    ).toBe(false)
+  })
+
+  test('is not set against a push of the same age in words: 4mo ago and 4mo ago', () => {
+    expect(
+      isPushWithoutHuman({
+        lastPush: { at: '2026-08-29T12:00:00Z', hoursAgo: 120 * 24 },
+        defaultBranch: {
+          status: 'known',
+          ci: 'none',
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-08-24T12:00:00Z',
+            hoursAgo: 125 * 24,
+          },
+        },
+      }),
+    ).toBe(false)
+  })
+
+  test.each(['loading', 'unavailable'] as const)(
+    'is not set against the push while GitHub has not said: %s',
+    (status) => {
+      expect(
+        isPushWithoutHuman(buildRepository({ defaultBranch: { status } })),
+      ).toBe(false)
+    },
+  )
 })

@@ -33,15 +33,28 @@ const BOARD_SAVE_UNCONFIRMED_TOAST_ID = 'board-save-unconfirmed'
  * // to see what was saved now." with the action "Reload page"
  */
 export const reportUnconfirmedBoardSave = (action: string): void => {
-  Sentry.captureMessage('A board save got no answer in time', {
-    level: 'warning',
-    tags: { action },
-  })
+  captureUnconfirmedBoardSave(action)
   toast.warning('Could not confirm that the change was saved', {
     id: BOARD_SAVE_UNCONFIRMED_TOAST_ID,
     description:
       'The board reloads when the server answers. Reload the page to see what was saved now.',
     duration: TOAST_WITH_ACTION_DURATION_MS,
     action: { label: 'Reload page', onClick: reloadPage },
+  })
+}
+
+/**
+ * Leaves the trace in Sentry only, for a save whose dialog is still open and
+ * tells the user itself. Called by {@link useV1PlanState} for a save of the
+ * v1 plan dialog, and by {@link reportUnconfirmedBoardSave}.
+ *
+ * @param action - Name of the save, as the failure reports of the caller tag it.
+ * @example
+ * captureUnconfirmedBoardSave('v1Plan.write')
+ */
+export function captureUnconfirmedBoardSave(action: string): void {
+  Sentry.captureMessage('A board save got no answer in time', {
+    level: 'warning',
+    tags: { action },
   })
 }

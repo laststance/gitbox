@@ -35,7 +35,7 @@ const meta = {
     isCardOnBoard: true,
     plan: null,
     isPending: false,
-    onSave: fn(async () => true),
+    onSave: fn(async () => 'stored' as const),
     onClose: fn(),
   },
   tags: ['autodocs'],
