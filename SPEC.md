@@ -1498,65 +1498,65 @@ export async function cdpBoardDragAndDrop(
 
 ### 12.4 E2E Test Spec Files
 
-| Category   | File                                       | Description                                                            |
-| ---------- | ------------------------------------------ | ---------------------------------------------------------------------- |
-| Kanban D&D | `kanban-dnd/card-dnd.spec.ts`              | Card drag & drop                                                       |
-| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column drag & drop                                                     |
-| Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag                                  |
-| Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations                                                |
-| Kanban     | `kanban-scroll.spec.ts`                    | Scroll behavior                                                        |
-| Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                                                     |
-| Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                                                |
-| Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                                                 |
-| Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                                                 |
-| Board      | `board-settings.spec.ts`                   | Board settings dialog                                                  |
-| Board      | `board-settings-card-display.spec.ts`      | Card display settings                                                  |
-| Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                                             |
-| Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone                                        |
-| Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                                           |
-| Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                                                |
-| Board      | `create-board.spec.ts`                     | Board creation                                                         |
-| Board      | `boards.spec.ts`                           | Board list                                                             |
-| Board      | `favorites.spec.ts`                        | Favorites feature                                                      |
-| Account    | `account-deletion.spec.ts`                 | Account deletion flow                                                  |
-| MCP        | `agent-connection.spec.ts`                 | Sign-in, Allow, Deny, Disconnect of an agent                           |
-| Repo       | `add-repository-combobox.spec.ts`          | Add repository combobox                                                |
-| Repo       | `add-repository-pagination.spec.ts`        | Repository pagination                                                  |
-| Repo       | `repo-card-display.spec.ts`                | Card display                                                           |
-| Repo       | `repo-card-description.spec.ts`            | Card description                                                       |
-| Repo       | `remove-from-board.spec.ts`                | Remove card from board                                                 |
-| Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)                                               |
-| Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)                                       |
-| Repo       | `move-to-another-board.spec.ts`            | Move card between boards                                               |
-| Comment    | `comment-display.spec.ts`                  | Comment display                                                        |
-| Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                                                 |
-| Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                                               |
-| Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)                                           |
-| Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card                                    |
-| Note       | `note-modal.spec.ts`                       | Note modal (rich text)                                                 |
-| Links      | `project-info-links.spec.ts`               | Project info links                                                     |
-| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear                                    |
-| V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan                                    |
-| Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks                           |
-| Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, selection, address, details, keyboard, phone |
-| MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route                                     |
-| Settings   | `settings.spec.ts`                         | Settings page                                                          |
-| Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                                           |
-| Theme      | `theme-persistence.spec.ts`                | Theme persistence                                                      |
-| Theme      | `theme-visual-application.spec.ts`         | Theme visual application                                               |
-| Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                                                       |
-| Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                                                    |
-| Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                                          |
-| SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                                                  |
-| Page       | `page-titles.spec.ts`                      | Page titles                                                            |
-| Unauth     | `landing.spec.ts`                          | Landing page                                                           |
-| Unauth     | `login.spec.ts`                            | Login page                                                             |
-| Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it                                     |
-| Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles                                            |
-| Unauth     | `board-data-access.spec.ts`                | Board database access                                                  |
-| Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                                                 |
-| Security   | `xss-smoke.spec.ts`                        | XSS injection prevention                                               |
-| Coverage   | `shipped-todo-coverage.spec.ts`            | Playwright for shipped TODO fixes                                      |
+| Category   | File                                       | Description                                  |
+| ---------- | ------------------------------------------ | -------------------------------------------- |
+| Kanban D&D | `kanban-dnd/card-dnd.spec.ts`              | Card drag & drop                             |
+| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column drag & drop                           |
+| Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag        |
+| Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations                      |
+| Kanban     | `kanban-scroll.spec.ts`                    | Scroll behavior                              |
+| Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                           |
+| Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
+| Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
+| Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
+| Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
+| Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
+| Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |
+| Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone              |
+| Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                 |
+| Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                      |
+| Board      | `create-board.spec.ts`                     | Board creation                               |
+| Board      | `boards.spec.ts`                           | Board list                                   |
+| Board      | `favorites.spec.ts`                        | Favorites feature                            |
+| Account    | `account-deletion.spec.ts`                 | Account deletion flow                        |
+| MCP        | `agent-connection.spec.ts`                 | Sign-in, Allow, Deny, Disconnect of an agent |
+| Repo       | `add-repository-combobox.spec.ts`          | Add repository combobox                      |
+| Repo       | `add-repository-pagination.spec.ts`        | Repository pagination                        |
+| Repo       | `repo-card-display.spec.ts`                | Card display                                 |
+| Repo       | `repo-card-description.spec.ts`            | Card description                             |
+| Repo       | `remove-from-board.spec.ts`                | Remove card from board                       |
+| Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)                     |
+| Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)             |
+| Repo       | `move-to-another-board.spec.ts`            | Move card between boards                     |
+| Comment    | `comment-display.spec.ts`                  | Comment display                              |
+| Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                       |
+| Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |
+| Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)                 |
+| Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card          |
+| Note       | `note-modal.spec.ts`                       | Note modal (rich text)                       |
+| Links      | `project-info-links.spec.ts`               | Project info links                           |
+| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |
+| V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
+| Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
+| Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, search, details    |
+| MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
+| Settings   | `settings.spec.ts`                         | Settings page                                |
+| Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
+| Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
+| Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
+| Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
+| Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
+| Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
+| SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
+| Page       | `page-titles.spec.ts`                      | Page titles                                  |
+| Unauth     | `landing.spec.ts`                          | Landing page                                 |
+| Unauth     | `login.spec.ts`                            | Login page                                   |
+| Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it           |
+| Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles                  |
+| Unauth     | `board-data-access.spec.ts`                | Board database access                        |
+| Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                       |
+| Security   | `xss-smoke.spec.ts`                        | XSS injection prevention                     |
+| Coverage   | `shipped-todo-coverage.spec.ts`            | Playwright for shipped TODO fixes            |
 
 ---
 

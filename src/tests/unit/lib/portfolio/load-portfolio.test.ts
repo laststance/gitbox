@@ -22,7 +22,7 @@ const USER_ID = '00000000-0000-0000-0000-000000000001'
 
 const harness = vi.hoisted(() => ({
   /** What each table answers, page by page of 1,000 rows. */
-  rows: {},
+  rows: new Map<string, unknown[]>(),
   databaseError: null as { message: string } | null,
   getGitHubToken: vi.fn<() => Promise<string | null>>(),
   getCatalog: vi.fn<(token: string) => Promise<unknown>>(),
@@ -45,7 +45,7 @@ vi.mock('@/lib/auth/require-claims', () => ({
           eq: () => query,
           order: () => query,
           range: async (from: number, to: number) => ({
-            data: harness.rows[table]?.slice(from, to + 1) ?? [],
+            data: harness.rows.get(table)?.slice(from, to + 1) ?? [],
             error: harness.databaseError,
           }),
         }
@@ -134,7 +134,7 @@ async function loadFirst(): Promise<PortfolioRepository> {
 describe('loadPortfolio', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW })
-    harness.rows = {}
+    harness.rows.clear()
     harness.databaseError = null
     harness.getGitHubToken.mockResolvedValue('fake-token')
     harness.getCatalog.mockResolvedValue({
@@ -174,7 +174,7 @@ describe('loadPortfolio', () => {
 
   test('the decision of the user belongs to the repository with that GitHub id', async () => {
     // Arrange
-    harness.rows.repository_portfolio = [
+    harness.rows.set('repository_portfolio', [
       {
         github_repo_id: 8,
         stage: 'Done',
@@ -187,7 +187,7 @@ describe('loadPortfolio', () => {
         priority: 'High',
         next_action: 'Publish the guide',
       },
-    ]
+    ])
 
     // Assert
     expect(await loadFirst()).toMatchObject({
@@ -199,14 +199,14 @@ describe('loadPortfolio', () => {
 
   test('a user with more than 1,000 decisions gets the last one too', async () => {
     // Arrange
-    harness.rows.repository_portfolio = Array.from(
-      { length: 1001 },
-      (_, index) => ({
+    harness.rows.set(
+      'repository_portfolio',
+      Array.from({ length: 1001 }, (_, index) => ({
         github_repo_id: index === 1000 ? 7 : 10_000 + index,
         stage: 'Paused',
         priority: 'Normal',
         next_action: '',
-      }),
+      })),
     )
 
     // Assert
@@ -215,7 +215,7 @@ describe('loadPortfolio', () => {
 
   test('a card shows its board, note, links that open and v1 plan', async () => {
     // Arrange
-    harness.rows.repocard = [buildCard()]
+    harness.rows.set('repocard', [buildCard()])
 
     // Assert
     expect(await loadFirst()).toMatchObject({
@@ -231,7 +231,7 @@ describe('loadPortfolio', () => {
 
   test('a repository renamed on GitHub keeps its card', async () => {
     // Arrange
-    harness.rows.repocard = [buildCard({ repo_name: 'the-old-name' })]
+    harness.rows.set('repocard', [buildCard({ repo_name: 'the-old-name' })])
 
     // Assert
     expect((await loadFirst()).card?.id).toBe('card-1')
@@ -239,9 +239,9 @@ describe('loadPortfolio', () => {
 
   test('a card without a GitHub id is found by its name in any letter case', async () => {
     // Arrange
-    harness.rows.repocard = [
+    harness.rows.set('repocard', [
       buildCard({ github_repo_id: null, repo_owner: 'LastStance' }),
-    ]
+    ])
 
     // Assert
     expect((await loadFirst()).card?.id).toBe('card-1')
@@ -249,7 +249,7 @@ describe('loadPortfolio', () => {
 
   test('a card of another repository that had this name before is not taken', async () => {
     // Arrange
-    harness.rows.repocard = [buildCard({ github_repo_id: 99 })]
+    harness.rows.set('repocard', [buildCard({ github_repo_id: 99 })])
 
     // Assert
     expect(await loadFirst()).toMatchObject({ card: null, note: '' })
@@ -257,12 +257,12 @@ describe('loadPortfolio', () => {
 
   test('the note of another repository that had this name before is not shown', async () => {
     // Arrange
-    harness.rows.repocard = [
+    harness.rows.set('repocard', [
       buildCard({
         github_repo_id: null,
         projectinfo: { github_repo_id: 99, note: 'Not mine', links: [] },
       }),
-    ]
+    ])
 
     // Assert
     expect(await loadFirst()).toMatchObject({
