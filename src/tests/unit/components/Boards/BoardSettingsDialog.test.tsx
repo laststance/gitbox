@@ -124,7 +124,7 @@ describe('BoardSettingsDialog', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
       const cardsTab = screen.getByRole('tab', { name: /cards/i })
-      fireEvent.click(cardsTab)
+      fireEvent.mouseDown(cardsTab)
 
       expect(cardsTab).toHaveAttribute('aria-selected', 'true')
       expect(screen.getByRole('tab', { name: /general/i })).toHaveAttribute(
@@ -137,7 +137,7 @@ describe('BoardSettingsDialog', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
       const dangerTab = screen.getByRole('tab', { name: /danger zone/i })
-      fireEvent.click(dangerTab)
+      fireEvent.mouseDown(dangerTab)
 
       expect(dangerTab).toHaveAttribute('aria-selected', 'true')
       // Look for the h3 heading in danger zone panel
@@ -153,11 +153,11 @@ describe('BoardSettingsDialog', () => {
       expect(screen.getByText('Rename Board')).toBeInTheDocument()
 
       // Switch to Cards tab
-      fireEvent.click(screen.getByRole('tab', { name: /cards/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /cards/i }))
       expect(screen.getByText('Card Visibility')).toBeInTheDocument()
 
       // Switch to Danger Zone tab
-      fireEvent.click(screen.getByRole('tab', { name: /danger zone/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /danger zone/i }))
       expect(screen.getByText(/Once you delete this board/)).toBeInTheDocument()
     })
   })
@@ -236,15 +236,13 @@ describe('BoardSettingsDialog', () => {
       expect(renameButton).not.toBeDisabled()
     })
 
-    test('should have autoFocus on name input', () => {
+    // Value: protects=the dialog opens ready to rename the board; fails_when=the focus stays on the first control, a tab; why_new=the test before asked only whether the field is there; seam=none; no_claim=none
+    test('opens with the focus in the board name', () => {
+      // Act
       render(<BoardSettingsDialog {...defaultProps} />)
 
-      const input = screen.getByPlaceholderText('Board name')
-      // The autoFocus attribute is present on the Input component
-      // In React, autoFocus is a prop that triggers focus behavior
-      // We verify the input is in the document and can receive focus
-      expect(input).toBeInTheDocument()
-      expect(input.tagName).toBe('INPUT')
+      // Assert
+      expect(screen.getByPlaceholderText('Board name')).toHaveFocus()
     })
   })
 
@@ -252,7 +250,7 @@ describe('BoardSettingsDialog', () => {
     test('should display delete warning', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
-      fireEvent.click(screen.getByRole('tab', { name: /danger zone/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /danger zone/i }))
 
       expect(
         screen.getByText(/Once you delete this board, there is no going back/),
@@ -265,7 +263,7 @@ describe('BoardSettingsDialog', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
       // Act
-      fireEvent.click(screen.getByRole('tab', { name: /danger zone/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /danger zone/i }))
 
       // Assert
       const dangerZone = screen.getByRole('tabpanel')
@@ -278,7 +276,7 @@ describe('BoardSettingsDialog', () => {
     test('should display delete button', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
-      fireEvent.click(screen.getByRole('tab', { name: /danger zone/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /danger zone/i }))
 
       const deleteButton = screen.getByRole('button', { name: /delete board/i })
       expect(deleteButton).toBeInTheDocument()
@@ -287,7 +285,7 @@ describe('BoardSettingsDialog', () => {
     test('should open confirmation dialog when delete is clicked', async () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
-      fireEvent.click(screen.getByRole('tab', { name: /danger zone/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /danger zone/i }))
 
       const deleteButton = screen.getByRole('button', { name: /delete board/i })
       fireEvent.click(deleteButton)
@@ -302,7 +300,7 @@ describe('BoardSettingsDialog', () => {
     test('should show board name in confirmation dialog', async () => {
       render(<BoardSettingsDialog {...defaultProps} boardName="My Board" />)
 
-      fireEvent.click(screen.getByRole('tab', { name: /danger zone/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /danger zone/i }))
 
       const deleteButton = screen.getByRole('button', { name: /delete board/i })
       fireEvent.click(deleteButton)
@@ -317,7 +315,7 @@ describe('BoardSettingsDialog', () => {
     test('should close confirmation dialog when Cancel is clicked', async () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
-      fireEvent.click(screen.getByRole('tab', { name: /danger zone/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /danger zone/i }))
 
       const deleteButton = screen.getByRole('button', { name: /delete board/i })
       fireEvent.click(deleteButton)
@@ -351,7 +349,7 @@ describe('BoardSettingsDialog', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
       // Switch to Cards tab
-      fireEvent.click(screen.getByRole('tab', { name: /cards/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /cards/i }))
       expect(screen.getByRole('tab', { name: /cards/i })).toHaveAttribute(
         'aria-selected',
         'true',
@@ -389,17 +387,29 @@ describe('BoardSettingsDialog', () => {
       expect(tabpanel).toBeInTheDocument()
     })
 
-    test('should have aria-controls on tabs', () => {
+    // Value: protects=a screen reader gets from a tab to its panel and back; fails_when=a tab names a panel that is not on the page; why_new=the ids were fixed strings before, and the test compared the strings; seam=none; no_claim=none
+    test('every tab names the panel it opens', () => {
+      // Arrange
       render(<BoardSettingsDialog {...defaultProps} />)
 
-      const generalTab = screen.getByRole('tab', { name: /general/i })
-      expect(generalTab).toHaveAttribute('aria-controls', 'panel-general')
+      // Act
+      const panels = screen.getAllByRole('tab').map((tab) => {
+        const panel = document.getElementById(
+          tab.getAttribute('aria-controls') ?? '',
+        )
+        return {
+          tab: tab.textContent,
+          role: panel?.getAttribute('role'),
+          isLabelledByTab: panel?.getAttribute('aria-labelledby') === tab.id,
+        }
+      })
 
-      const cardsTab = screen.getByRole('tab', { name: /cards/i })
-      expect(cardsTab).toHaveAttribute('aria-controls', 'panel-card-display')
-
-      const dangerTab = screen.getByRole('tab', { name: /danger zone/i })
-      expect(dangerTab).toHaveAttribute('aria-controls', 'panel-danger')
+      // Assert
+      expect(panels).toEqual([
+        { tab: 'General', role: 'tabpanel', isLabelledByTab: true },
+        { tab: 'Cards', role: 'tabpanel', isLabelledByTab: true },
+        { tab: 'Danger Zone', role: 'tabpanel', isLabelledByTab: true },
+      ])
     })
 
     test('should have proper aria-selected for tabs', () => {
@@ -410,6 +420,38 @@ describe('BoardSettingsDialog', () => {
 
       expect(generalTab).toHaveAttribute('aria-selected', 'true')
       expect(cardsTab).toHaveAttribute('aria-selected', 'false')
+    })
+
+    // Value: protects=the row of tabs is one stop for the Tab key, on the chosen tab; fails_when=every tab is a stop of its own again; why_new=no test looked at tabIndex; seam=none; no_claim=the keys themselves, which board-settings.spec.ts presses in a browser
+    test('only the chosen tab can be reached with the Tab key', () => {
+      // Arrange
+      render(<BoardSettingsDialog {...defaultProps} />)
+
+      // Act
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cards' }))
+
+      // Assert
+      expect(
+        screen.getAllByRole('tab').map((tab) => tab.getAttribute('tabindex')),
+      ).toEqual(['-1', '0', '-1'])
+    })
+
+    // Value: protects=a board name that is typed and not saved stays when the user looks at another tab; fails_when=the text lives in the panel, which is taken away with its tab; why_new=no test left General with a changed name; seam=none; no_claim=none
+    test('a typed name stays when another tab was open in between', () => {
+      // Arrange
+      render(<BoardSettingsDialog {...defaultProps} />)
+      fireEvent.change(screen.getByPlaceholderText('Board name'), {
+        target: { value: 'Half a new name' },
+      })
+
+      // Act
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Danger Zone' }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'General' }))
+
+      // Assert
+      expect(screen.getByPlaceholderText('Board name')).toHaveValue(
+        'Half a new name',
+      )
     })
 
     test('should have aria-invalid on name input when empty', () => {
@@ -473,7 +515,7 @@ describe('BoardSettingsDialog', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
       // Act
-      fireEvent.click(screen.getByRole('tab', { name: /cards/i }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: /cards/i }))
 
       // Assert: Small and Normal are the choices of a board without settings
       const chosenSize = screen.getByRole('button', { name: 'Small' })
@@ -527,7 +569,7 @@ describe('BoardSettingsDialog', () => {
           },
         }))
       render(<BoardSettingsDialog {...defaultProps} />)
-      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cards' }))
 
       // Act
       fireEvent.click(screen.getByRole('button', { name: 'Large' }))
@@ -559,7 +601,7 @@ describe('BoardSettingsDialog', () => {
         error: 'Failed to update board settings',
       })
       render(<BoardSettingsDialog {...defaultProps} />)
-      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cards' }))
 
       // Act
       fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
@@ -595,7 +637,7 @@ describe('BoardSettingsDialog', () => {
           onShowSubtitleChange={onShowSubtitleChange}
         />,
       )
-      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cards' }))
 
       // Act
       fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
@@ -616,7 +658,7 @@ describe('BoardSettingsDialog', () => {
     test('closes without a request when nothing was changed', async () => {
       // Arrange
       render(<BoardSettingsDialog {...defaultProps} />)
-      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cards' }))
       // There and back again is no change either
       fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
       fireEvent.click(screen.getByRole('button', { name: 'Normal' }))
@@ -643,7 +685,7 @@ describe('BoardSettingsDialog', () => {
           boardSettings={{ cardDisplay, showSubtitle: true }}
         />,
       )
-      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cards' }))
       fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
 
       // Act
@@ -669,7 +711,7 @@ describe('BoardSettingsDialog', () => {
       render(<BoardSettingsDialog {...defaultProps} />)
 
       // Act
-      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      fireEvent.mouseDown(screen.getByRole('tab', { name: 'Cards' }))
 
       // Assert
       const headings = within(screen.getByRole('dialog')).getAllByRole(
@@ -688,7 +730,7 @@ describe('BoardSettingsDialog', () => {
         render(<BoardSettingsDialog {...defaultProps} />)
 
         // Act
-        fireEvent.click(screen.getByRole('tab', { name: tabName }))
+        fireEvent.mouseDown(screen.getByRole('tab', { name: tabName }))
 
         // Assert: only the panel of the chosen tab is rendered
         expect(screen.getByRole('tabpanel')).toHaveAccessibleName(tabName)

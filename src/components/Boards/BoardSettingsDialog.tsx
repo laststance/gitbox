@@ -51,6 +51,7 @@ import { FormError } from '@/components/ui/form-error'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   deleteBoardAction,
   renameBoardAction,
@@ -74,9 +75,6 @@ import {
   BOARD_NAME_MAX_LENGTH,
   BOARD_SUBTITLE_MAX_LENGTH,
 } from '@/lib/validations/board'
-
-/** Tab navigation options */
-type SettingsTab = 'general' | 'card-display' | 'danger'
 
 interface BoardSettingsDialogProps {
   /** Whether the dialog is open */
@@ -106,13 +104,6 @@ interface BoardSettingsDialogProps {
   /** Where the focus goes when the dialog closes (Radix `onCloseAutoFocus`) */
   onCloseAutoFocus?: (event: Event) => void
 }
-
-/** Tab button styles */
-const TAB_BASE =
-  'flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-colors rounded-md'
-const TAB_ACTIVE = 'bg-primary text-primary-foreground shadow-sm'
-const TAB_INACTIVE =
-  'text-muted-foreground hover:text-foreground hover:bg-muted'
 
 const initialRenameState: RenameBoardState = {}
 const initialSettingsState: UpdateBoardSettingsState = {}
@@ -189,8 +180,10 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
 }: BoardSettingsDialogProps) {
   const router = useRouter()
 
+  const nameInputRef = useRef<HTMLInputElement>(null)
+
   // Tab state
-  const [activeTab, setActiveTab] = useState<SettingsTab>('general')
+  const [activeTab, setActiveTab] = useState('general')
 
   // Delete confirmation dialog state
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false)
@@ -434,6 +427,22 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   }
 
   /**
+   * Put the focus into the board name when the dialog opens.
+   *
+   * Not `autoFocus` on the field: the General panel is drawn again whenever
+   * its tab is chosen, and an arrow key that reached the tab would throw the
+   * focus out of the row of tabs.
+   *
+   * @param event - Radix' event, before it takes the first control itself
+   */
+  function focusNameOnOpen(event: Event): void {
+    // Another tab is still open after a save: the first control is right then
+    if (!nameInputRef.current) return
+    event.preventDefault()
+    nameInputRef.current.focus()
+  }
+
+  /**
    * Reset tab state when dialog closes
    * Uses ref to ensure stable callback (prevents unnecessary re-renders)
    */
@@ -451,6 +460,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
       <Dialog open={isOpen} onOpenChange={handleClose}>
         <DialogContent
           className="sm:max-w-140"
+          onOpenAutoFocus={focusNameOnOpen}
           onCloseAutoFocus={onCloseAutoFocus}
         >
           <DialogHeader>
@@ -463,68 +473,43 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
             </DialogDescription>
           </DialogHeader>
 
-          {/* Tab Navigation. In one row the tabs are wider than a phone,
-              so they take a second row there (at 375px Danger Zone stands
-              alone in it): a row that does not wrap made the whole dialog
-              scroll sideways. Each tab has the id its panel is labelled by. */}
-          <nav
-            className="border-border flex flex-wrap gap-1 border-b pb-2"
-            role="tablist"
+          <Tabs
+            value={activeTab}
+            onValueChange={(tab) => setActiveTab(tab)}
+            className="flex min-w-0 flex-col gap-4"
           >
-            <button
-              type="button"
-              role="tab"
-              id="tab-general"
-              aria-selected={activeTab === 'general'}
-              aria-controls="panel-general"
-              onClick={() => setActiveTab('general')}
-              className={`${TAB_BASE} ${activeTab === 'general' ? TAB_ACTIVE : TAB_INACTIVE}`}
-            >
-              <Settings className="h-4 w-4" />
-              General
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-card-display"
-              aria-selected={activeTab === 'card-display'}
-              aria-controls="panel-card-display"
-              onClick={() => setActiveTab('card-display')}
-              className={`${TAB_BASE} ${activeTab === 'card-display' ? TAB_ACTIVE : TAB_INACTIVE}`}
-              data-testid="tab-card-display"
-            >
-              <CreditCard className="h-4 w-4" />
-              Cards
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-danger"
-              aria-selected={activeTab === 'danger'}
-              aria-controls="panel-danger"
-              onClick={() => setActiveTab('danger')}
-              className={`${TAB_BASE} ${activeTab === 'danger' ? TAB_ACTIVE : TAB_INACTIVE} ${activeTab === 'danger' ? '' : 'hover:text-destructive'}`}
-            >
-              <Trash2 className="h-4 w-4" />
-              Danger Zone
-            </button>
-          </nav>
-
-          {/* Tab Panels */}
-          <div className="min-h-70 py-4">
-            {/* General Tab: Rename */}
-            {activeTab === 'general' && (
-              <div
-                id="panel-general"
-                role="tabpanel"
-                aria-labelledby="tab-general"
+            {/* In one row the tabs are wider than a phone, so they take a second
+              row there (at 375px Danger Zone stands alone in it): a row that
+              does not wrap made the whole dialog scroll sideways. */}
+            <TabsList aria-label="Board settings">
+              <TabsTrigger value="general">
+                <Settings className="h-4 w-4" />
+                General
+              </TabsTrigger>
+              <TabsTrigger value="card-display" data-testid="tab-card-display">
+                <CreditCard className="h-4 w-4" />
+                Cards
+              </TabsTrigger>
+              <TabsTrigger
+                value="danger"
+                className="data-[state=inactive]:hover:text-destructive"
               >
+                <Trash2 className="h-4 w-4" />
+                Danger Zone
+              </TabsTrigger>
+            </TabsList>
+
+            {/* Tab Panels */}
+            <div className="min-h-70 py-4">
+              {/* General Tab: Rename */}
+              <TabsContent value="general">
                 <h3 className="mb-4 text-lg font-semibold">Rename Board</h3>
                 <form action={renameFormAction} className="space-y-4">
                   <input type="hidden" name="boardId" value={boardId} />
 
                   <div className="space-y-2">
                     <Input
+                      ref={nameInputRef}
                       name="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -534,7 +519,6 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                       aria-describedby={
                         hasRenameError ? 'name-error' : 'name-char-count'
                       }
-                      autoFocus
                       autoComplete="off"
                       data-1p-ignore
                       data-lpignore="true"
@@ -635,15 +619,11 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                     />
                   </div>
                 </div>
-              </div>
-            )}
+              </TabsContent>
 
-            {/* Card Display Tab: Visibility & Style Settings */}
-            {activeTab === 'card-display' && (
-              <div
-                id="panel-card-display"
-                role="tabpanel"
-                aria-labelledby="tab-card-display"
+              {/* Card Display Tab: Visibility & Style Settings */}
+              <TabsContent
+                value="card-display"
                 className="space-y-6"
                 data-testid="panel-card-display"
               >
@@ -792,17 +772,10 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                     {isSettingsPending ? 'Saving…' : 'Save Settings'}
                   </Button>
                 </form>
-              </div>
-            )}
+              </TabsContent>
 
-            {/* Danger Zone Tab: Delete */}
-            {activeTab === 'danger' && (
-              <div
-                id="panel-danger"
-                role="tabpanel"
-                aria-labelledby="tab-danger"
-                className="space-y-4"
-              >
+              {/* Danger Zone Tab: Delete */}
+              <TabsContent value="danger" className="space-y-4">
                 <div className="border-destructive/30 bg-destructive/5 rounded-lg border p-4">
                   <h3 className="text-destructive mb-2 text-lg font-semibold">
                     Delete Board
@@ -822,9 +795,9 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                     Delete Board
                   </Button>
                 </div>
-              </div>
-            )}
-          </div>
+              </TabsContent>
+            </div>
+          </Tabs>
 
           <DialogFooter>
             <Button
