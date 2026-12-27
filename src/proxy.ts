@@ -173,11 +173,8 @@ export async function proxy(request: NextRequest) {
   if (!hasValidClaims) {
     logSecurityEvent('unauthorized_access', { path: pathname })
     const loginUrl = new URL('/login', request.url)
-    // An agent opened this page and waits for the answer: the sign-in has to
-    // lead back to it, with the id of the request
-    if (pathname === ROUTES.OAUTH_CONSENT) {
-      loginUrl.searchParams.set('next', `${pathname}${request.nextUrl.search}`)
-    }
+    const requestedPage = findRequestedPage(request)
+    if (requestedPage) loginUrl.searchParams.set('next', requestedPage)
     // Copy cookies to redirect response
     const redirectResponse = NextResponse.redirect(loginUrl)
     supabaseResponse.cookies.getAll().forEach((cookie) => {
@@ -187,6 +184,27 @@ export async function proxy(request: NextRequest) {
   }
 
   return supabaseResponse
+}
+
+/**
+ * Names the page a signed-out visitor asked for, so that the sign-in can lead
+ * back to it: a link to a board, or the request of an agent, which nobody can
+ * find again from the boards. The login page reads it as `next`.
+ *
+ * Called by {@link proxy} for each request it sends to `/login`.
+ *
+ * @param request - The request without a session.
+ * @returns
+ * - The path with its query, as `/board/<id>?card=<id>`
+ * - `null` for `/boards`, where a sign-in ends anyway
+ * - `null` for anything but a `GET`: a refused Server Action is no page
+ * @example
+ * findRequestedPage(new NextRequest('https://gitbox.example/settings')) // => '/settings'
+ */
+function findRequestedPage(request: NextRequest): string | null {
+  const { pathname, search } = request.nextUrl
+  if (request.method !== 'GET' || pathname === ROUTES.BOARDS) return null
+  return `${pathname}${search}`
 }
 
 /**
