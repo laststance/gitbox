@@ -874,8 +874,12 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
       element.scrollTop = element.scrollHeight
     })
 
-    // Assert
+    // Assert: and the search box has kept its height
     await expect(addButton).toBeInViewport({ ratio: 1 })
+    expect(
+      (await panel.getByPlaceholder(/search repositories/i).boundingBox())
+        ?.height,
+    ).toBe(36)
   })
 
   // Value: protects=Cancel and Add are on screen wherever the header puts the button the panel stands under; fails_when=the panel's height is capped by a constant again (the window less 6rem), which is right only while the panel starts 5rem down; why_new=the other tests of this group have the header at its usual height; seam=none; no_claim=which title and subtitle make the header that high (the test pushes its content down itself)

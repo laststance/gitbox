@@ -595,7 +595,8 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
             value={searchQuery}
             onChange={(e) => updateSearch(e.target.value)}
             placeholder="Search repositories..."
-            className="border-input bg-background text-foreground focus:ring-primary h-9 w-full rounded-md border px-3 text-sm focus:ring-1 focus:outline-none"
+            // shrink-0: on a short window the lists give up height, not this
+            className="border-input bg-background text-foreground focus:ring-primary h-9 w-full shrink-0 rounded-md border px-3 text-sm focus:ring-1 focus:outline-none"
             aria-label="Search repositories"
             autoFocus
           />
