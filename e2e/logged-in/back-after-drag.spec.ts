@@ -36,7 +36,7 @@ test.describe('Back after a drag', () => {
     await cdpCardToColumnDragAndDrop(page, cardId, betaId)
     await expect(cardIn(page, betaId, cardId)).toBeVisible()
     await expect.poll(() => cardColumnId(cardId)).toBe(betaId)
-    await page.getByRole('link', { name: 'All Boards' }).click()
+    await page.getByRole('link', { name: 'Boards', exact: true }).click()
     await expect(page).toHaveURL(/\/boards$/)
     const settled = page.waitForLoadState('networkidle')
     await page.goBack()

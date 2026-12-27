@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.37.0] - 2026-12-28
+
+### Changed
+
+- The sidebar has the colors of the theme you chose, in all 14 themes. It was gray in every one of them.
+- The sidebar marks where you are on a board (**Boards**) and on the account page (your name) too.
+- All rows of the sidebar have one size, and icons and texts each stand on one line. The icons stay where they are when the sidebar opens or closes. **Boards** and **Favorites** stand beside the other pages; the heading that folded them is gone, and "All Boards" is called **Boards**, as in the command palette.
+- The logo of the sidebar opens your boards, and has the color of the theme.
+- The links of Favorites back to your boards look like the other buttons of the app.
+
 ## [0.7.36.0] - 2026-12-28
 
 ### Changed

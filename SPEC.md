@@ -777,20 +777,19 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ┌───────────────────────────────┐
 │ [Logo] GitBox             [«]  │  ← Collapse toggle button, beside the name
 │ ───────────────────────────── │
-│ Repository Inbox               │  ← Every GitHub repository (3.14)
-│ Focus Board                    │  ← What to work on now (3.15)
-│ Project Cockpit                │  ← Every repository on a board (3.16)
-│ Boards                    [▼]  │  ← Collapsible
-│  • All Boards                  │
-│  • Favorites                   │
+│ [📥] Repository Inbox          │  ← Every GitHub repository (3.14)
+│ [🎯] Focus Board               │  ← What to work on now (3.15)
+│ [🧭] Project Cockpit           │  ← Every repository on a board (3.16)
+│ [📋] Boards                    │  ← Marked on a board too
+│ [⭐] Favorites                 │
 │ ───────────────────────────── │
-│ Settings                       │
-│ Shortcuts                      │
-│ MCP Server                [↗]  │  ← Guide (3.13), in a new tab
-│ Theme: [Sunrise ▾]             │  ← Global theme selector (14 themes + System)
+│ [⚙️] Settings                  │
+│ [⌨️] Shortcuts                 │
+│ [🔌] MCP Server           [↗]  │  ← Guide (3.13), in a new tab
+│ [🎨] Theme            Sunrise  │  ← Global theme selector (14 themes + System)
 │ ───────────────────────────── │
-│ [Avatar] User name             │  ← Account: profile, stats, deletion
-│ Sign Out                       │
+│ [👤] User name                 │  ← Account: profile, stats, deletion
+│ [🚪] Sign Out                  │
 └───────────────────────────────┘
 ```
 
@@ -805,7 +804,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
 │  [🧭]  │  ← Project Cockpit (Tooltip: "Project Cockpit")
-│  [📋]  │  ← All Boards (Tooltip: "All Boards")
+│  [📋]  │  ← Boards (Tooltip: "Boards")
 │  [⭐]  │  ← Favorites (Tooltip: "Favorites")
 │ ────── │
 │  [⚙️]  │  ← Settings (Tooltip: "Settings")
@@ -824,15 +823,19 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 | ------------- | ------------------------------ | ---------------------------- |
 | Width         | 256px (w-64)                   | 64px (w-16)                  |
 | Text          | Full display                   | Hidden                       |
-| Icons         | Left of text                   | Centered                     |
+| Icons         | Left of text                   | At the same place            |
 | Tooltip       | None                           | Right side on hover          |
 | Toggle button | Icon, named "Collapse sidebar" | Icon, named "Expand sidebar" |
+
+- **Rows**: all alike, 36px high (44px where a finger is the pointer), 14px text, 8px corners. Icons and texts each stand on one line, from the logo to Sign Out
+- **Where the user is**: the row of the page is filled and carries `aria-current="page"`. A board and the page that creates one fill Boards (`aria-current="true"`), the account page fills the row with the user's name
+- **Logo**: a link to the boards
+- **Colors**: those of the theme. The sidebar has the fill of a column
 
 #### Animation
 
 - **Transition**: `transition-[width] duration-300 ease-out`
-- **Content**: Text fades with opacity
-- **Icons**: Smooth position movement
+- **Icons**: stay where they are
 
 ### 5.2 Board (Kanban with Overflow Menus)
 
@@ -1664,6 +1667,7 @@ export async function cdpBoardDragAndDrop(
 | Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
 | Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
 | Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
+| Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |
 | Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
 | SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
 | Page       | `page-titles.spec.ts`                      | Page titles                                  |
