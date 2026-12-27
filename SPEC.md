@@ -157,7 +157,7 @@
 - **Names without a space**: a board name, a column name, a repository name, a subtitle or the title of the boards page that is one long word (snake_case, no hyphen) breaks where its line ends: in the header of a board, in a column header, on a card, on a board's card in the boards list, in a dialog and in the lists of boards and columns of the move dialog. The controls beside it stay in reach (the buttons of the board header, "Board options" among them, "Column options", the menu of a card, "Create Board"), and a dialog and its lists stay as wide as the screen on a phone. A select shows one line of the chosen name. An ordinary word is not broken to make room: a board name of one word that fits its card stays on one line there (it may run on under the star and the menu of the card), and so does a title of the boards page that fits the line
 - **Boards page header**: the title and the subtitle are click-to-edit. From 640px on "Create Board" stands at the right end of their row; below 640px it stands under them, as the buttons of a board's header do
 - **Board header**: **Add Repositories**, the main action, is the only filled button. **Add Column** stands beside it, and **Board options** (⋯) holds Board Settings, Copy Link and Refresh from GitHub. While GitHub is asked, the button turns into a spinner. On a phone it stands beside the title
-- **Board Settings**: 3-tab dialog (General, Cards, Danger Zone), opened from Board options, which has the keyboard focus again when it closes. On a phone, where the dialog is as wide as the screen, tabs that do not fit in one row take a second row, so the dialog does not scroll sideways
+- **Board Settings**: 3-tab dialog (General, Cards, Danger Zone), opened from Board options, which has the keyboard focus again when it closes. On a phone, where the dialog is as wide as the screen, tabs that do not fit in one row take a second row, so the dialog does not scroll sideways. The row of tabs is one stop for the Tab key; Left, Right, Home and End go through the tabs in the order of the page, and the panel follows. A tab is 44px high for a finger. The dialog opens with the focus in the board name
   - **General**: Rename board, subtitle edit form, "Show Subtitle" visibility toggle
   - **Cards**: Card display settings (description, comment, font size/weight)
   - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links, comments and v1 plans of their repositories are kept (see Repository memory in 3.1)
@@ -307,6 +307,8 @@ interface BoardSettings {
   showSubtitle?: boolean // default: true — controls subtitle visibility in header
 }
 ```
+
+**Saving:** a save sends the settings the user changed and no other, and the database function `merge_board_settings(p_board_id, p_patch)` writes only those, on all three levels, in one statement. Two tabs that show the same board do not undo each other's choice. The function answers with the stored settings, and the board shows them, so a choice another tab saved appears with the next save. It fails when it changed no board. Save Settings without a change closes the dialog and sends nothing.
 
 #### Data Model
 
@@ -1609,6 +1611,8 @@ export async function cdpBoardDragAndDrop(
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
 | Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |
 | Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone              |
+| Board      | `board-settings-two-tabs.spec.ts`          | Settings of one board saved in two tabs      |
+| Board      | `board-settings-data-access.spec.ts`       | What `merge_board_settings` does by itself   |
 | Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                 |
 | Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                      |
 | Board      | `create-board.spec.ts`                     | Board creation                               |
