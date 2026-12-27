@@ -19,6 +19,7 @@ import {
   REAL_AUTH,
   TEST_USER_ID,
   createServiceRoleSupabaseClient,
+  querySingle,
   resetProjectInfoNotes,
 } from '../helpers/db-query'
 
@@ -103,6 +104,47 @@ test.describe('An agent adds to a note', REAL_AUTH, () => {
       'v1 is live.',
       'Next: **the export**',
     ])
+  })
+
+  test('text the user typed and did not save stays, with the added line after it, and Save keeps both', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    await page.waitForLoadState('networkidle')
+    const openNote = page
+      .getByTestId(`repo-card-${CARD_IDS.card4}`)
+      .getByRole('button', { name: 'Open note' })
+    const dialog = page.getByTestId('note-modal')
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await openNote.click()
+    await editor.click()
+    await page.keyboard.type('Typed and not saved. ')
+    await expect(editor).toContainText('Typed and not saved. ')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+
+    // Act
+    await callMcpTool(
+      'append_project_note',
+      { repo: 'laststance/nsx', text: 'v1 is live.' },
+      agent.accessToken,
+    )
+    await openNote.click()
+
+    // Assert
+    const lines = editor.locator('[data-slate-node="element"]')
+    await expect(lines).toHaveCount(2)
+    await expect(lines.nth(0)).toContainText('Typed and not saved. ')
+    await expect(lines.nth(0)).toContainText('CLI tool documentation')
+    await expect(lines.nth(1)).toHaveText('v1 is live.')
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(dialog).toBeHidden()
+    const stored = await querySingle<{ note: string }>('projectinfo', {
+      id: PROJECT_INFO_IDS.projinfo4,
+    })
+    expect(stored?.note).toContain('Typed and not saved. ')
+    expect(stored?.note).toContain('v1 is live.')
   })
 
   test('a note takes text up to 20,000 characters and not one more', async () => {

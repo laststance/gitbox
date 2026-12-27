@@ -204,7 +204,8 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - **Character count**: Maximum 20,000 characters, real-time display
 - **Auto draft save**: Auto-save during editing (Redux + localStorage persistence). A draft is kept per account and repository until it is saved
   - A comment, a v1 plan or a link that is saved meanwhile does not touch the typed text, whoever saves it. The half of the draft the user left alone (the note or the links) shows what the server has
-  - When the note itself was saved elsewhere too, the later one of the two opens
+  - Text that was added to the end of the saved note meanwhile, as an AI agent does (3.13), comes after the typed text
+  - When the note itself was changed elsewhere in another way, the later one of the two opens
 
 #### Supported Formats
 

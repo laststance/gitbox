@@ -562,6 +562,64 @@ describe('useNoteModalDraft', () => {
       expect(second.result.current.links).toEqual([DOCS, SENTRY])
     })
 
+    test.each([
+      {
+        start: 'a note',
+        before: 'the saved note',
+        typed: 'the saved note, and more',
+        after:
+          '[{"type":"p","children":[{"text":"the saved note"}]},{"type":"p","children":[{"text":"v1 is live."}]}]',
+      },
+      {
+        start: 'an empty note',
+        before: '',
+        typed: 'the saved note, and more',
+        after: '[{"type":"p","children":[{"text":"v1 is live."}]}]',
+      },
+    ])(
+      'shows the typed text and after it the line an agent added to $start since, so Save keeps both',
+      ({ before, typed, after }) => {
+        // Arrange
+        const { openNote } = createBrowser()
+        const first = openNote({ note: before, savedAt: BEFORE })
+        act(() => {
+          first.result.current.handleNoteChange(typed)
+        })
+        first.unmount()
+
+        // Act: the dialog is opened twice, and closed without Save between
+        openNote({ note: after, savedAt: LATER }).unmount()
+        const third = openNote({ note: after, savedAt: LATER })
+
+        // Assert
+        expect(JSON.parse(third.result.current.note)).toEqual([
+          { type: 'p', children: [{ text: 'the saved note, and more' }] },
+          { type: 'p', children: [{ text: 'v1 is live.' }] },
+        ])
+        expect(third.result.current.hasChanges).toBe(true)
+      },
+    )
+
+    test('shows the saved note once when it holds the typed text and more after it', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: '', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('typed here')
+      })
+      first.unmount()
+
+      // Act: another tab saved the same text, and an agent added a line
+      const second = openNote({
+        note: 'typed here\nv1 is live.',
+        savedAt: LATER,
+      })
+
+      // Assert
+      expect(second.result.current.note).toBe('typed here\nv1 is live.')
+      expect(second.result.current.hasChanges).toBe(false)
+    })
+
     test('shows a link that was added and not saved with the note that was written since', () => {
       // Arrange
       const { openNote } = createBrowser()

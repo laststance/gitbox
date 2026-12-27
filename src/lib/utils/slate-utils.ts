@@ -111,6 +111,35 @@ export function notesAreTheSame(left: string, right: string): boolean {
 }
 
 /**
+ * What was added to the end of a note, when that is all that changed.
+ *
+ * An AI agent adds text to a note while the user has typed another version and
+ * not saved it. Called by {@link useNoteModalDraft} to show the added lines
+ * after the typed ones.
+ *
+ * @param before - The earlier note, plain text or Slate JSON.
+ * @param after - The later one, in either of those forms.
+ * @returns The added nodes, or `null` when anything else changed too.
+ * @example
+ * nodesAddedToTheEnd('One', 'One\nTwo')
+ * // => [{ type: 'p', children: [{ text: 'Two' }] }]
+ * nodesAddedToTheEnd('One', 'Two') // => null
+ */
+export function nodesAddedToTheEnd(
+  before: string,
+  after: string,
+): SlateValue | null {
+  const earlier = parseSlateValue(before)
+  const later = parseSlateValue(after)
+  // An empty note is one empty paragraph, and the first text takes its place
+  if (isSlateValueEmpty(earlier)) return later
+  const isBeginning =
+    later.length > earlier.length &&
+    notesAreTheSame(before, JSON.stringify(later.slice(0, earlier.length)))
+  return isBeginning ? later.slice(earlier.length) : null
+}
+
+/**
  * Drops editor ids and sorts keys so two serializations of one document match.
  *
  * Plate puts an id on the node it reports. The saved note has none.
