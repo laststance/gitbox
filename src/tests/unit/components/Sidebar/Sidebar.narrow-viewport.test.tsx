@@ -192,7 +192,7 @@ describe('Sidebar on a narrow viewport', () => {
     expect(sidebar).toHaveClass('max-md:fixed')
     expect(sidebar).not.toHaveClass('max-md:w-16')
     expect(screen.getByText('GitBox')).toBeVisible()
-    expect(screen.getByText('All Boards')).toBeVisible()
+    expect(screen.getByText('Boards')).toBeVisible()
     expect(screen.getByText('Settings')).toBeVisible()
     expect(screen.getByText('Sign Out')).toBeVisible()
     expect(screen.getByTestId('sidebar-backdrop')).toBeVisible()
@@ -349,7 +349,7 @@ describe('Sidebar on a narrow viewport', () => {
     renderOpenSidebar()
 
     // Assert
-    expect(screen.getByRole('link', { name: 'All Boards' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Boards' })).toHaveAttribute(
       'href',
       '/boards',
     )
@@ -382,7 +382,7 @@ describe('Sidebar on a narrow viewport', () => {
 
     // Assert
     expect(screen.getByRole('complementary')).toHaveClass('w-64')
-    expect(screen.getByText('All Boards')).toBeVisible()
+    expect(screen.getByText('Boards')).toBeVisible()
     expect(
       screen.getByRole('button', { name: 'Collapse sidebar' }),
     ).toBeVisible()
@@ -493,7 +493,7 @@ describe('Sidebar on a narrow viewport', () => {
 
     // Assert: open again, because that is what the user chose
     expect(screen.getByRole('complementary')).toHaveClass('w-64')
-    expect(screen.getByText('All Boards')).toBeVisible()
+    expect(screen.getByText('Boards')).toBeVisible()
     expect(
       screen.getByRole('button', { name: 'Collapse sidebar' }),
     ).toBeVisible()
