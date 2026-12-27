@@ -56,16 +56,73 @@ describe('proxy() for a signed-out visitor', () => {
     // Assert
     expect(response.status).toBe(307)
     expect(response.headers.get('location')).toBe(
+      'https://gitbox.example/login?next=%2Fpublic%2Fa1b2c3d4e5f6',
+    )
+  })
+
+  // Value: protects=a link opened without a session ends on its page after the
+  //   sign-in, with the card or the repository it names; fails_when=the login
+  //   address loses the page or its query; why_new=E2E test mode bypasses the
+  //   sign-in check; seam=none; no_claim=the rest of the way, see
+  //   sign-in-redirect.test.ts
+  test.each([
+    [
+      'a board',
+      '/board/00000000-0000-0000-0000-000000000100',
+      '/login?next=%2Fboard%2F00000000-0000-0000-0000-000000000100',
+    ],
+    [
+      'a card on a board',
+      '/board/00000000-0000-0000-0000-000000000100?card=00000000-0000-4000-8000-000000000001',
+      '/login?next=%2Fboard%2F00000000-0000-0000-0000-000000000100%3Fcard%3D00000000-0000-4000-8000-000000000001',
+    ],
+    [
+      'a repository on Project Cockpit',
+      '/cockpit?repo=laststance%2Fgitbox',
+      '/login?next=%2Fcockpit%3Frepo%3Dlaststance%252Fgitbox',
+    ],
+    ['Repository Inbox', '/inbox', '/login?next=%2Finbox'],
+    ['Settings', '/settings', '/login?next=%2Fsettings'],
+  ])(
+    'remembers a link to %s on the way to the login page',
+    async (_page, link, loginAddress) => {
+      // Arrange
+      const linkRequest = new NextRequest(`https://gitbox.example${link}`)
+
+      // Act
+      const response = await proxy(linkRequest)
+
+      // Assert
+      expect(response.status).toBe(307)
+      expect(response.headers.get('location')).toBe(
+        `https://gitbox.example${loginAddress}`,
+      )
+    },
+  )
+
+  test('keeps the login address short for the boards, where a sign-in ends anyway', async () => {
+    // Arrange
+    const boardsRequest = new NextRequest('https://gitbox.example/boards')
+
+    // Act
+    const response = await proxy(boardsRequest)
+
+    // Assert
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
       'https://gitbox.example/login',
     )
   })
 
-  test('sends a visitor of Repository Inbox to login', async () => {
+  test('remembers no page for a refused Server Action', async () => {
     // Arrange
-    const inboxRequest = new NextRequest('https://gitbox.example/inbox')
+    const actionRequest = new NextRequest('https://gitbox.example/settings', {
+      method: 'POST',
+      body: '[]',
+    })
 
     // Act
-    const response = await proxy(inboxRequest)
+    const response = await proxy(actionRequest)
 
     // Assert
     expect(response.status).toBe(307)
@@ -154,22 +211,6 @@ describe('proxy() for a signed-out visitor', () => {
 
     // Assert
     expect(response.headers.get('set-cookie')).toBeNull()
-  })
-
-  test('sends the visitor to login for a board page', async () => {
-    // Arrange
-    const boardRequest = new NextRequest(
-      'https://gitbox.example/board/00000000-0000-0000-0000-000000000100',
-    )
-
-    // Act
-    const response = await proxy(boardRequest)
-
-    // Assert
-    expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe(
-      'https://gitbox.example/login',
-    )
   })
 
   test('does not forward a path below the Sentry tunnel route to Sentry', async () => {

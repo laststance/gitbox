@@ -122,6 +122,23 @@ export function readThemeColor(themeSelector: string, tokenName: string): Srgb {
 }
 
 /**
+ * Reads the fill of a column in a theme, which is the fill of the sidebar too
+ * (`--sidebar: var(--column)`). A light theme takes its muted fill
+ * (`--column: var(--muted)` in globals.css), a dark one sets a value.
+ *
+ * @param themeSelector - Selector of the theme's block.
+ * @returns The color.
+ * @example
+ * readColumnColor(':root') // the --muted of :root
+ */
+export function readColumnColor(themeSelector: string): Srgb {
+  return readThemeColor(
+    themeSelector,
+    DARK_THEME_SELECTORS.includes(themeSelector) ? 'column' : 'muted',
+  )
+}
+
+/**
  * Reads one color of the Tailwind palette from the installed package, so a
  * test follows the palette the build uses.
  *

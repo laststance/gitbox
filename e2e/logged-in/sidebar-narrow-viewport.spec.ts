@@ -91,7 +91,7 @@ test.describe('Sidebar below 768px', () => {
     await expect
       .poll(async () => (await measureHorizontally(sidebar))?.width)
       .toBe(256)
-    await expect(sidebar.getByText('All Boards')).toBeVisible()
+    await expect(sidebar.getByText('Boards')).toBeVisible()
     await expect(page.getByTestId('sidebar-backdrop')).toBeVisible()
     // ... and the page under it is where it was, out of reach of the
     // keyboard and of a screen reader
@@ -146,10 +146,10 @@ test.describe('Sidebar below 768px', () => {
     const collapseButton = page.getByRole('button', {
       name: 'Collapse sidebar',
     })
-    const allBoardsLink = sidebar.getByRole('link', { name: 'All Boards' })
-    await expect(allBoardsLink).toBeAttached()
+    const boardsLink = sidebar.getByRole('link', { name: 'Boards' })
+    await expect(boardsLink).toBeAttached()
     const widthWhileOpeningPx = (await measureHorizontally(sidebar))?.width
-    const linkHeightWhileOpeningPx = (await allBoardsLink.boundingBox())?.height
+    const linkHeightWhileOpeningPx = (await boardsLink.boundingBox())?.height
     const toggleBoxWhileOpening = await collapseButton.boundingBox()
     const testIdBeyondTheEdge = await page.evaluate(() =>
       // A point in the row of the logo, where the name beside it is laid
@@ -157,10 +157,9 @@ test.describe('Sidebar below 768px', () => {
       document.elementFromPoint(90, 28)?.getAttribute('data-testid'),
     )
 
-    // Assert: still narrow, "All Boards" is one line (20px of text and 8px
-    // above and below it), right of the edge lies the backdrop, and the
-    // toggle is the 32px button in the middle of the rail's 64px, under the
-    // logo and the divider
+    // Assert: still narrow, "Boards" is one line in its row of 36px, right of
+    // the edge lies the backdrop, and the toggle is the 32px button in the
+    // middle of the rail's 64px, under the logo and the divider
     expect(widthWhileOpeningPx).toBeLessThan(80)
     expect(linkHeightWhileOpeningPx).toBe(36)
     expect(testIdBeyondTheEdge).toBe('sidebar-backdrop')
@@ -182,7 +181,7 @@ test.describe('Sidebar below 768px', () => {
     await expect
       .poll(async () => (await measureHorizontally(sidebar))?.width)
       .toBe(256)
-    expect((await allBoardsLink.boundingBox())?.height).toBe(36)
+    expect((await boardsLink.boundingBox())?.height).toBe(36)
     expect(await collapseButton.boundingBox()).toEqual({
       x: 16,
       y: 65,
@@ -274,7 +273,7 @@ test.describe('Sidebar below 768px', () => {
     // Assert: the list is gone, the sidebar still lies over the page
     await expect(themeList).toHaveCount(0)
     await expect(page.getByTestId('sidebar-backdrop')).toBeVisible()
-    await expect(sidebar.getByText('All Boards')).toBeVisible()
+    await expect(sidebar.getByText('Boards')).toBeVisible()
 
     // Act
     await page.keyboard.press('Escape')

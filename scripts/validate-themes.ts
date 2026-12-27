@@ -57,7 +57,7 @@ const REQUIRED_THEME_VARIABLES = [
 /**
  * CSS variables that :root and .dark base selectors must define.
  * These exclude --theme-accent (only for named themes) but include
- * component-specific variables (sidebar, header, chart, etc.).
+ * component-specific variables (chart).
  */
 const REQUIRED_BASE_VARIABLES = [
   '--background',
@@ -89,14 +89,19 @@ const REQUIRED_BASE_VARIABLES = [
   '--chart-3',
   '--chart-4',
   '--chart-5',
+] as const
+
+/**
+ * CSS variables that only :root defines, from tokens of the theme that is on
+ * (`--sidebar: var(--column)`). A theme that wrote one of them would take the
+ * sidebar out of step with its other surfaces; sidebar-label-contrast.test.ts
+ * checks that none does.
+ */
+const REQUIRED_ROOT_VARIABLES = [
+  ...REQUIRED_BASE_VARIABLES,
   '--sidebar',
   '--sidebar-foreground',
-  '--sidebar-primary',
-  '--sidebar-primary-foreground',
-  '--sidebar-accent',
-  '--sidebar-accent-foreground',
   '--sidebar-border',
-  '--sidebar-ring',
 ] as const
 
 interface ThemeBlock {
@@ -204,6 +209,19 @@ function discoverThemeFiles(): string[] {
 }
 
 /**
+ * The variables a block has to define, by its selector.
+ *
+ * @example
+ *   requiredVariablesOf('.dark') // REQUIRED_BASE_VARIABLES
+ */
+function requiredVariablesOf(blockName: string): readonly string[] {
+  if (blockName === ':root') return REQUIRED_ROOT_VARIABLES
+  return blockName === '.dark'
+    ? REQUIRED_BASE_VARIABLES
+    : REQUIRED_THEME_VARIABLES
+}
+
+/**
  * Validates a theme block against the required variables list.
  */
 function validateBlock(
@@ -252,9 +270,7 @@ function main(): void {
   // Validate each block
   const results: ValidationResult[] = []
   for (const block of allBlocks) {
-    const isBase = block.name === ':root' || block.name === '.dark'
-    const required = isBase ? REQUIRED_BASE_VARIABLES : REQUIRED_THEME_VARIABLES
-    results.push(validateBlock(block, required))
+    results.push(validateBlock(block, requiredVariablesOf(block.name)))
   }
 
   // Report results
@@ -264,10 +280,7 @@ function main(): void {
     const label = `${basename(theme.file)} - ${theme.name}`
 
     if (missing.length === 0) {
-      const requiredCount =
-        theme.name === ':root' || theme.name === '.dark'
-          ? REQUIRED_BASE_VARIABLES.length
-          : REQUIRED_THEME_VARIABLES.length
+      const requiredCount = requiredVariablesOf(theme.name).length
       console.log(`✅ ${label}: All ${requiredCount} variables defined`)
     } else {
       hasErrors = true

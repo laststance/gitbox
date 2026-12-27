@@ -69,8 +69,8 @@ test.describe('Kanban Board (Authenticated)', () => {
     // Wait for page to stabilize
     await page.waitForLoadState('networkidle')
 
-    // Look for All Boards link in navigation
-    const boardsLink = page.getByRole('link', { name: /all boards/i })
+    // Look for the Boards link in navigation
+    const boardsLink = page.getByRole('link', { name: 'Boards', exact: true })
     await expect(boardsLink).toBeVisible({ timeout: 10000 })
 
     // Click to navigate back

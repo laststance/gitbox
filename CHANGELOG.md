@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.37.2] - 2026-12-28
+
+### Fixed
+
+- A link you open without being signed in leads to its page after the sign-in: a board, a card, a repository on Project Cockpit, Settings. It ended on the list of boards.
+
+## [0.7.37.1] - 2026-12-28
+
+### Fixed
+
+- The browser's Back button shows a board with its comments and v1 plans as they are stored, also after a visit to another board and after a change by an AI agent or in another tab. Before, it showed those of the first visit until a reload.
+- A comment or a v1 plan you changed is no longer replaced on the card by an older copy that was still on its way, and one whose save got no answer shows what is stored once the board has loaded again.
+- **Comment saved** is said once the comment is stored, not before. A text that could not be saved stays in the editor.
+- After Escape in a comment, the editor saves again when you leave it the next time. Escape drops what you typed.
+
+## [0.7.37.0] - 2026-12-28
+
+### Changed
+
+- The sidebar has the colors of the theme you chose, in all 14 themes. It was gray in every one of them.
+- The sidebar marks where you are on a board (**Boards**) and on the account page (your name) too.
+- All rows of the sidebar have one size, and icons and texts each stand on one line. The icons stay where they are when the sidebar opens or closes. **Boards** and **Favorites** stand beside the other pages; the heading that folded them is gone, and "All Boards" is called **Boards**, as in the command palette.
+- The logo of the sidebar opens your boards, and has the color of the theme.
+- The links of Favorites back to your boards look like the other buttons of the app.
+
+## [0.7.36.0] - 2026-12-28
+
+### Changed
+
+- In Compact Mode an approved v1 plan is one button on its card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the plan on that card, a second press closes it. A draft stays whole, because it waits for you.
+- A draft of a v1 plan has a solid frame and a badge **Draft**, in place of the dashed box.
+
 ## [0.7.35.4] - 2026-12-28
 
 ### Fixed

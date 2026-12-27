@@ -229,6 +229,14 @@ function holdSaveOpen(): {
   return { finishSave, pendingSave }
 }
 
+/**
+ * Leave the board as a navigation does: the page is gone for longer than the
+ * task that took it down.
+ */
+async function leavePage(unmount: () => void): Promise<void> {
+  await act(async () => unmount())
+}
+
 /** Make the browser report that it is online or offline, and announce the change. */
 function setBrowserOnline(isOnline: boolean): void {
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(isOnline)
@@ -626,6 +634,251 @@ describe('board data from the server', () => {
 
     // Assert
     expect(store.getState().board.repoCards).toEqual([makeCard('status-done')])
+  })
+
+  // Back and Forward hand the page the same objects again, however often:
+  // these tests mount one page data object more than once (issue #351)
+  test('reads the board again when Back restores its page, also when nothing was changed here', async () => {
+    // Arrange: an agent or another tab may have changed it
+    const { store, wrapper } = createAppStore()
+    const page = makePageData('status-todo')
+    const { unmount } = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+    const readsOfTheFirstVisit = readBoard.mock.calls.length
+    await leavePage(unmount)
+
+    // Act
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: page,
+    })
+    await act(async () => {
+      answerFetch(makePageData('status-done'))
+    })
+
+    // Assert
+    expect(readsOfTheFirstVisit).toBe(0)
+    expect(readBoard.mock.calls).toEqual([['board-1']])
+    expect(store.getState().board.repoCards).toEqual([makeCard('status-done')])
+  })
+
+  test('keeps the board of the last read when Back restores the first page a second time, and reads again', async () => {
+    // Arrange: a drag, Back, and the read that brought the board up to date
+    const { store, wrapper } = createAppStore()
+    const page = makePageData('status-todo')
+    const first = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+    await act(async () => {
+      store.dispatch(boardSliceModule.setRepoCards([makeCard('status-done')]))
+      await trackBoardWrite(store.dispatch, Promise.resolve())
+    })
+    await leavePage(first.unmount)
+    const second = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+    await act(async () => {
+      answerFetch(makePageData('status-done'))
+    })
+    await leavePage(second.unmount)
+
+    // Act
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: page,
+    })
+
+    // Assert
+    expect(store.getState().board.repoCards).toEqual([makeCard('status-done')])
+    expect(readBoard).toHaveBeenCalledTimes(2)
+  })
+
+  test('reads the board Back leads to, not the one that was open before, and shows its saved drag', async () => {
+    // Arrange: a drag on board-1, then board-2 is opened
+    const { store, wrapper } = createAppStore()
+    const page = makePageData('status-todo')
+    const first = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+    await act(async () => {
+      store.dispatch(boardSliceModule.setRepoCards([makeCard('status-done')]))
+      await trackBoardWrite(store.dispatch, Promise.resolve())
+    })
+    await leavePage(first.unmount)
+    const other = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      {
+        wrapper,
+        initialProps: {
+          boardId: toBoardId('board-2'),
+          statusLists: makeColumns('board-2'),
+          repoCards: [makeCard('status-todo', 'board-2')],
+        },
+      },
+    )
+    await leavePage(other.unmount)
+
+    // Act: the store has nothing of board-1, so the old page shows first
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: page,
+    })
+    const cardsFromThePage = store.getState().board.repoCards
+    await act(async () => {
+      answerFetch(makePageData('status-done'))
+    })
+
+    // Assert
+    expect(cardsFromThePage).toEqual([makeCard('status-todo')])
+    expect(readBoard.mock.calls).toEqual([['board-1']])
+    expect(store.getState().board.repoCards).toEqual([makeCard('status-done')])
+  })
+
+  test('shows the read of the second Back when the first one was left before its read answered', async () => {
+    // Arrange: the read of the first Back is still on its way
+    const { store, wrapper } = createAppStore()
+    const page = makePageData('status-todo')
+    const first = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+    await leavePage(first.unmount)
+    const second = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+    await leavePage(second.unmount)
+
+    // Act
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: page,
+    })
+    await act(async () => {
+      answerFetch(makePageData('status-todo'))
+    })
+    await act(async () => {
+      answerFetch(makePageData('status-done'))
+    })
+
+    // Assert
+    expect(readBoard).toHaveBeenCalledTimes(2)
+    expect(store.getState().board.repoCards).toEqual([makeCard('status-done')])
+  })
+
+  // The E2E build takes the page down once while it hydrates (MSWProvider)
+  test('sends no read for a page that is taken down and built again at once', async () => {
+    // Arrange
+    const { wrapper } = createAppStore()
+    const page = makePageData('status-todo')
+    const { unmount } = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+
+    // Act
+    unmount()
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: page,
+    })
+    await act(async () => undefined)
+
+    // Assert
+    expect(readBoard).not.toHaveBeenCalled()
+  })
+
+  test('reads the board on screen again when its fetch was dropped, although a board that was left asked for one last', async () => {
+    // Arrange: a save on board-1 passed its limit, board-2 is being read, and
+    // the late answer of board-1 asks for a read of board-1
+    const { store, wrapper } = createAppStore()
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: {
+        boardId: toBoardId('board-2'),
+        statusLists: makeColumns('board-2'),
+        repoCards: [makeCard('status-todo', 'board-2')],
+      },
+    })
+    act(() => {
+      store.dispatch(boardRefreshRequested())
+    })
+    act(() => {
+      store.dispatch(
+        boardRefreshRequested({
+          boardId: toBoardId('board-1'),
+          invalidateInFlight: true,
+        }),
+      )
+    })
+
+    // Act: a comment is saved on board-2, then its read answers
+    await act(async () => {
+      await trackBoardWrite(store.dispatch, Promise.resolve())
+    })
+    await act(async () => {
+      answerFetch(makePageData('status-todo'))
+    })
+
+    // Assert
+    expect(readBoard.mock.calls).toEqual([['board-2'], ['board-2']])
+  })
+
+  test('waits for a save on its way before it reads the board of a restored page', async () => {
+    // Arrange: the board is left while a comment is being saved
+    const { store, wrapper } = createAppStore()
+    const page = makePageData('status-todo')
+    const { unmount } = renderHook(
+      (pageData: PageData) => useBoardServerSync(pageData),
+      { wrapper, initialProps: page },
+    )
+    const { finishSave, pendingSave } = holdSaveOpen()
+    act(() => {
+      void trackBoardWrite(store.dispatch, pendingSave)
+    })
+    await leavePage(unmount)
+
+    // Act
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: page,
+    })
+    const readsBeforeTheSaveEnds = readBoard.mock.calls.length
+    await act(async () => finishSave())
+
+    // Assert
+    expect(readsBeforeTheSaveEnds).toBe(0)
+    expect(readBoard).toHaveBeenCalledTimes(1)
+  })
+
+  test('does not hand over the v1 plans of a fetch that was sent before a step was ticked, and reads the board again', async () => {
+    // Arrange: a fetch is on its way
+    const { store, wrapper } = createAppStore()
+    const onAppliedDetails = vi.fn<(details: FetchedBoardDetails) => void>()
+    renderHook((pageData: PageData) => useBoardServerSync(pageData), {
+      wrapper,
+      initialProps: { ...makePageData('status-todo'), onAppliedDetails },
+    })
+    act(() => {
+      store.dispatch(boardRefreshRequested())
+    })
+
+    // Act: the tick is saved, then the fetch answers with the plan before it
+    await act(async () => {
+      await trackBoardWrite(store.dispatch, Promise.resolve())
+    })
+    await act(async () => {
+      answerFetch(makePageData('status-todo'))
+    })
+
+    // Assert
+    expect(onAppliedDetails).not.toHaveBeenCalled()
+    expect(readBoard).toHaveBeenCalledTimes(2)
   })
 
   // The store outlives the page: a board that is left and opened again is
