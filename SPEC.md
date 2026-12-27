@@ -199,7 +199,9 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - **Slash Commands**: `/` input shows command menu (/h1, /code, /table, etc.)
 - **Markdown Autoformat**: `# `→H1, `* `→bullet, `1. `→numbered, `> `→quote
 - **Character count**: Maximum 20,000 characters, real-time display
-- **Auto draft save**: Auto-save during editing (Redux + localStorage persistence)
+- **Auto draft save**: Auto-save during editing (Redux + localStorage persistence). A draft is kept per account and repository until it is saved
+  - A comment, a v1 plan or a link that is saved meanwhile does not touch the typed text, whoever saves it. The half of the draft the user left alone (the note or the links) shows what the server has
+  - When the note itself was saved elsewhere too, the later one of the two opens
 
 #### Supported Formats
 
@@ -1073,14 +1075,15 @@ interface BoardState {
 
 // Draft Slice (Persistence: localStorage)
 interface DraftState {
-  notes: Record<string, DraftNote> // Map of cardId -> DraftNote
+  notes: Record<string, DraftNote> // Map of <user id>/<owner>/<name> -> DraftNote
 }
 
 interface DraftNote {
-  cardId: string
+  repoKey: string // Same as the key of the map
   content: string // Rich text JSON string
   links: ProjectLink[] // Draft links
   lastModified: number // Timestamp
+  base?: { note: string; links: ProjectLink[] } // What the server had when it was typed
 }
 ```
 
