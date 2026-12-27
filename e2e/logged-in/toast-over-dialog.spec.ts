@@ -221,6 +221,37 @@ test.describe('A toast over an open dialog', () => {
     await resetBoardSettings()
   })
 
+  // Value: protects=a link that was deleted by mistake comes back with its address, and the note is still open; fails_when=the toast over the note dialog cannot be pressed, or a press on it closes the dialog and the link with it; why_new=LinkManager.test.tsx has no toast on a page and no layer over it; seam=none; no_claim=what Save stores
+  test('"Undo" of a deleted link puts it back while the note dialog stays open', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    await page
+      .getByTestId(`repo-card-${CARD_IDS.card5}`)
+      .getByRole('button', { name: 'Open note' })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    await dialog.getByTestId('add-url-button').click()
+    await dialog
+      .getByTestId('url-input-0')
+      .pressSequentially('https://example.com/docs')
+    await page.keyboard.press('Enter')
+    const link = dialog.getByTestId('url-link-0')
+    await expect(link).toHaveAttribute('href', 'https://example.com/docs')
+    await dialog.getByTestId('url-delete-0').click()
+    await expect(link).toHaveCount(0)
+
+    // Act
+    await toastWith(page, 'Link deleted')
+      .getByRole('button', { name: 'Undo' })
+      .click()
+
+    // Assert
+    await expect(link).toHaveAttribute('href', 'https://example.com/docs')
+    await expect(dialog).toBeVisible()
+  })
+
   test.describe('with a finger on a phone', () => {
     test.use({ hasTouch: true, viewport: { width: 375, height: 667 } })
 
