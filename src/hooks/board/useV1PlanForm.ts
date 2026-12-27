@@ -51,6 +51,8 @@ export type V1PlanSaveOutcome = 'stored' | 'not stored' | 'unconfirmed'
 /** The last save this dialog sent, and the plan it was to replace. */
 interface SentSave {
   edit: V1PlanEdit
+  /** The inputs as they stood then: the edit holds them trimmed. */
+  fields: V1PlanFields
   replacedPlan: V1Plan | null
 }
 
@@ -63,7 +65,10 @@ interface UseV1PlanFormReturn {
    * was right then is not named before the next Save.
    */
   errors: V1PlanFieldErrors
-  /** The inputs or the state differ from what the dialog opened with. */
+  /**
+   * The inputs or the state differ from what the dialog opened with, or from
+   * what it sent once that is stored ({@link isSentSaveStored}).
+   */
   hasUnsavedChanges: boolean
   /**
    * The plan on the card is another one than the dialog opened with, and not
@@ -146,7 +151,7 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     edit: V1PlanEdit,
     save: (edit: V1PlanEdit) => Promise<V1PlanSaveOutcome>,
   ): Promise<V1PlanSaveOutcome> => {
-    setSentSave({ edit, replacedPlan: plan })
+    setSentSave({ edit, fields, replacedPlan: plan })
     return save(edit)
   }
 
@@ -157,7 +162,10 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     openedPlan,
     fields,
     errors: recheckWrongInputs(errorsAtSave, fields),
-    hasUnsavedChanges: !isSameFields(fields, toV1PlanFields(openedPlan)),
+    hasUnsavedChanges: !isSameFields(
+      fields,
+      isOwnSave ? sentSave.fields : toV1PlanFields(openedPlan),
+    ),
     hasPlanChanged: !isOwnSave && !isSameV1Plan(openedPlan, plan),
     isSentSaveStored: isOwnSave,
     editDefinition,

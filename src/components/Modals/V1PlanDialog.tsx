@@ -216,7 +216,11 @@ export const V1PlanDialog = memo(function V1PlanDialog({
           ...describeNewPlan(openedPlan, plan),
         ]
       : isUnconfirmed && isSentSaveStored
-        ? ['The v1 plan is saved now. You can close this dialog.']
+        ? [
+            hasUnsavedChanges
+              ? 'The v1 plan is saved as you sent it. What you changed since is not.'
+              : 'The v1 plan is saved now. You can close this dialog.',
+          ]
         : []
 
   return (
