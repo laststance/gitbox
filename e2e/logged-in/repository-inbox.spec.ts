@@ -231,6 +231,24 @@ test.describe('Repository Inbox', () => {
     await expect(page.getByText(/\d+ issues? · \d+ PRs?/)).toHaveCount(0)
   })
 
+  test('"Try again" brings the repositories when GitHub answers again', async ({
+    page,
+  }) => {
+    // Arrange
+    await useGitHubScenario(page, 'list-failing')
+    await page.goto('/inbox')
+    await expect(
+      page.getByRole('heading', { name: 'Failed to load your repositories' }),
+    ).toBeVisible()
+    await useGitHubScenario(page, 'counts-failing')
+
+    // Act
+    await page.getByRole('button', { name: 'Try again' }).click()
+
+    // Assert: the list arrived, without loading the page again
+    await expect(rowNames(page)).toHaveCount(5)
+  })
+
   test('offers to sign in when GitHub refuses the token, and leads back here', async ({
     page,
   }) => {
