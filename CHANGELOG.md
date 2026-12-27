@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.44.0] - 2026-12-28
+
+### Added
+
+- The header of a column has a handle for the keyboard and screen readers, beside its color. Space picks the column up, the arrow keys move it. The mouse and a finger drag by the whole header, as before.
+
+### Changed
+
+- With a finger every item of a menu is 44px high, and a list that does not fit a low screen scrolls.
+- On a phone the title and the first column of a board begin where the title of every page does.
+- A board card gets a soft border under the pointer instead of a near white one, and the description of a card has closer lines.
+
+### Fixed
+
+- The frame of the control that has the focus no longer has a white line in the dark themes.
+- The theme menu shows the swatch of Dark on a dark menu.
+
 ## [0.7.43.0] - 2026-12-28
 
 ### Changed
