@@ -195,6 +195,8 @@ test.describe('Mark v1 Done on Focus Board', () => {
     await expect(page.getByRole('button', { name: 'Undo' })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(markDone).toBeFocused()
+    // Two buttons: the frame tells which one Enter presses
+    await expect(markDone).toHaveCSS('outline-style', 'solid')
     await page.keyboard.press('Enter')
 
     // Assert
@@ -322,20 +324,28 @@ test.describe('Mark v1 Done on Focus Board', () => {
         const toast = toastWith(page, `${repository} moved to Done`)
         const markDone = toast.getByRole('button', { name: 'Mark v1 Done' })
         await expect(markDone).toBeVisible()
-        const title = (await toast.locator('[data-title]').boundingBox())!
-        const undo = (await toast
-          .getByRole('button', { name: 'Undo' })
-          .boundingBox())!
-        const mark = (await markDone.boundingBox())!
+        // In one step: the toast is still sliding in
+        const { title, undo, mark } = await toast.evaluate((element) => {
+          const measure = (selector: string): DOMRect =>
+            element.querySelector(selector)!.getBoundingClientRect().toJSON()
+          return {
+            title: measure('[data-title]'),
+            undo: measure('[data-cancel]'),
+            mark: measure('[data-action]'),
+          }
+        })
         // An ordinary name is read in one line of 19.5px
         if (repository !== longName) expect(title.height).toBeLessThan(26)
-        expect(undo.y).toBeGreaterThanOrEqual(title.y + title.height)
-        expect(undo.y).toBe(mark.y)
+        expect(undo.top).toBeGreaterThanOrEqual(title.bottom)
+        expect(undo.top).toBe(mark.top)
         expect(undo.height).toBeGreaterThanOrEqual(44)
         expect(mark.height).toBeGreaterThanOrEqual(44)
-        expect(undo.x).toBeGreaterThan(0)
-        expect(undo.x + undo.width).toBeLessThan(mark.x)
-        expect(mark.x + mark.width).toBeLessThanOrEqual(375 - 16)
+        // Beside each other at the right end
+        expect(undo.left).toBeGreaterThan(0)
+        expect(mark.left - undo.right).toBeGreaterThan(0)
+        expect(mark.left - undo.right).toBeLessThanOrEqual(12)
+        expect(mark.right).toBeGreaterThan(375 - 48)
+        expect(mark.right).toBeLessThanOrEqual(375 - 16)
       }
 
       // Act: with a finger, on the toast of the long name

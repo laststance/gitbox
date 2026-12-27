@@ -46,15 +46,23 @@ const PLAIN_SAVED_TOAST = {
 } satisfies ExternalToast
 
 /**
- * Two buttons go under the text: beside them a phone leaves it 130px. `!`,
- * because Sonner's own styles stand in no layer and win over the utilities.
+ * A size for a finger, and a frame that tells which of the two has the focus:
+ * Sonner's is a shadow that nobody sees on a dark toast.
+ */
+const TOAST_BUTTON_CLASS =
+  'pointer-coarse:h-11! pointer-coarse:px-3! focus-visible:outline-solid! focus-visible:outline-2! focus-visible:outline-offset-2! focus-visible:outline-foreground!'
+
+/**
+ * Two buttons go under the text, at its right end: beside them a phone leaves
+ * the text 130px. `!`, because Sonner's own styles stand in no layer and win
+ * over the utilities.
  */
 const TWO_BUTTON_TOAST_CLASSES = {
   toast: 'flex-wrap!',
   // All but the icon and its gap
   content: 'basis-[calc(100%-1.75rem)]!',
-  cancelButton: 'ml-auto! pointer-coarse:h-11! pointer-coarse:px-3!',
-  actionButton: 'pointer-coarse:h-11! pointer-coarse:px-3!',
+  cancelButton: `ml-auto! ${TOAST_BUTTON_CLASS}`,
+  actionButton: `ml-0! ${TOAST_BUTTON_CLASS}`,
 } satisfies ExternalToast['classNames']
 
 /** One toast for the saves without an answer, however many wait behind the first. */
