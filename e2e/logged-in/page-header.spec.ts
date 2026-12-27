@@ -111,10 +111,21 @@ test.describe('Page header', () => {
 
   // Value: protects=the boards do not jump when they replace their skeleton; fails_when=the skeleton has a grid, a padding or a header of its own, as it had (gaps of 16px for 24px); why_new=no test looked at the skeleton; seam=the answer of the server is held; no_claim=the height of a card, which depends on its columns
   test('the first board stands where its skeleton stood', async ({ page }) => {
-    // Arrange: the pages are asked for ahead of a click. Only the answer to
-    // the click itself is held, which brings the boards
+    // Arrange: the skeleton is asked for ahead of a click, in the second of
+    // two requests of the link. A click before it is there shows none: the
+    // router then waits for the answer to the click, which this test holds
+    const skeletonLoaded = page.waitForResponse((response) => {
+      const headers = response.request().headers()
+      return (
+        /\/boards\?_rsc=/.test(response.url()) &&
+        headers['next-router-prefetch'] !== undefined &&
+        headers['next-router-segment-prefetch'] === undefined
+      )
+    })
     await page.goto('/settings')
     await expect(page.getByRole('switch')).toBeVisible()
+    await (await skeletonLoaded).finished()
+    // Only the answer to the click itself is held, which brings the boards
     let releaseBoards = (): void => {}
     const boardsReleased = new Promise<void>((resolve) => {
       releaseBoards = resolve
