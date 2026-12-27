@@ -66,6 +66,7 @@ import {
   type CardDisplaySettings,
   type CommentTextSettings,
   DEFAULT_CARD_DISPLAY_SETTINGS,
+  findCardDisplayChanges,
   parseBoardSettings,
 } from '@/lib/types/board-settings'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
@@ -213,18 +214,30 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
     updateBoardSettingsAction,
     initialSettingsState,
   )
-  const parsedSettings = parseBoardSettings(boardSettings)
-  const [cardDisplay, setCardDisplay] = useState<CardDisplaySettings>(
-    parsedSettings.cardDisplay ?? DEFAULT_CARD_DISPLAY_SETTINGS,
-  )
+  const savedCardDisplay =
+    parseBoardSettings(boardSettings).cardDisplay ??
+    DEFAULT_CARD_DISPLAY_SETTINGS
+  const [cardDisplay, setCardDisplay] =
+    useState<CardDisplaySettings>(savedCardDisplay)
   const [lastBoardSettings, setLastBoardSettings] = useState(boardSettings)
 
-  // Sync card display from props
+  // Sync card display from props. The subtitle switch brings a new object with
+  // the same card settings: choices that are not saved yet stay then.
   if (boardSettings !== lastBoardSettings) {
     setLastBoardSettings(boardSettings)
-    const newParsed = parseBoardSettings(boardSettings)
-    setCardDisplay(newParsed.cardDisplay ?? DEFAULT_CARD_DISPLAY_SETTINGS)
+    const lastSavedCardDisplay =
+      parseBoardSettings(lastBoardSettings).cardDisplay ??
+      DEFAULT_CARD_DISPLAY_SETTINGS
+    if (findCardDisplayChanges(lastSavedCardDisplay, savedCardDisplay)) {
+      setCardDisplay(savedCardDisplay)
+    }
   }
+
+  // Only what the user changed: another tab may have saved the rest since
+  const cardDisplayChanges = findCardDisplayChanges(
+    savedCardDisplay,
+    cardDisplay,
+  )
 
   // Subtitle form state
   const [subtitle, setSubtitle] = useState(initialBoardSubtitle ?? '')
@@ -307,6 +320,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   // ========================================
   const onRenameSuccessRef = useRef(onRenameSuccess)
   const onCardDisplayChangeRef = useRef(onCardDisplayChange)
+  const onShowSubtitleChangeRef = useRef(onShowSubtitleChange)
   const onDeleteSuccessRef = useRef(onDeleteSuccess)
   const onCloseRef = useRef(onClose)
 
@@ -314,6 +328,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   useEffect(() => {
     onRenameSuccessRef.current = onRenameSuccess
     onCardDisplayChangeRef.current = onCardDisplayChange
+    onShowSubtitleChangeRef.current = onShowSubtitleChange
     onDeleteSuccessRef.current = onDeleteSuccess
     onCloseRef.current = onClose
   })
@@ -330,12 +345,19 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   }, [renameState.success, renameState.newName])
 
   // Handle card display settings success
-  // Uses ref to avoid callback in deps (prevents infinite loops)
-  // Note: cardDisplay is also removed from deps since we use the current state via ref
+  // Uses refs to avoid callbacks in deps (prevents infinite loops)
   useEffect(() => {
     if (settingsState.success) {
       toast.success('Card display settings updated')
-      onCardDisplayChangeRef.current?.(cardDisplay)
+      // As stored, not as chosen here: what another tab saved shows up too
+      const { cardDisplay: storedCardDisplay, showSubtitle: storedVisibility } =
+        settingsState.settings
+      if (storedCardDisplay) {
+        onCardDisplayChangeRef.current?.(storedCardDisplay)
+      }
+      if (storedVisibility !== undefined) {
+        onShowSubtitleChangeRef.current?.(storedVisibility)
+      }
       onCloseRef.current() // Close modal after successful save
     } else if (settingsState.error) {
       toast.error('Failed to update settings', {
@@ -344,7 +366,6 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
     }
     // The whole answer, not its fields: a second save answers with the same
     // `success: true`, and the board and the dialog have to hear of it too
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- cardDisplay accessed via closure is intentional
   }, [settingsState])
 
   // Handle delete success - navigate away
@@ -369,6 +390,19 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   // When deletion succeeds, we navigate away so the dialog closes naturally
   // This avoids calling setState in an effect
   const shouldShowDeleteConfirm = isDeleteConfirmOpen && !deleteState.success
+
+  /**
+   * Send the changed card display settings, or close when nothing changed.
+   *
+   * @param formData - The form of the Cards tab: board id and changes
+   */
+  function handleSaveCardDisplay(formData: FormData): void {
+    if (cardDisplayChanges === null) {
+      onClose()
+      return
+    }
+    settingsFormAction(formData)
+  }
 
   /**
    * Update card display visibility toggle
@@ -741,12 +775,14 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                 )}
 
                 {/* Save Settings Form */}
-                <form action={settingsFormAction} className="pt-2">
+                <form action={handleSaveCardDisplay} className="pt-2">
                   <input type="hidden" name="boardId" value={boardId} />
                   <input
                     type="hidden"
                     name="settings"
-                    value={JSON.stringify({ cardDisplay })}
+                    value={JSON.stringify({
+                      cardDisplay: cardDisplayChanges ?? {},
+                    })}
                   />
                   <Button
                     type="submit"

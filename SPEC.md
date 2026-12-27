@@ -307,6 +307,8 @@ interface BoardSettings {
 }
 ```
 
+**Saving:** a save sends the settings the user changed and no other, and the database function `merge_board_settings(p_board_id, p_patch)` writes only those, on all three levels, in one statement. Two tabs that show the same board do not undo each other's choice. The function answers with the stored settings, and the board shows them, so a choice another tab saved appears with the next save. It fails when it changed no board. Save Settings without a change closes the dialog and sends nothing.
+
 #### Data Model
 
 | Column                      | Type    | Limit       | Description                                           |
@@ -1608,6 +1610,8 @@ export async function cdpBoardDragAndDrop(
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
 | Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |
 | Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone              |
+| Board      | `board-settings-two-tabs.spec.ts`          | Settings of one board saved in two tabs      |
+| Board      | `board-settings-data-access.spec.ts`       | What `merge_board_settings` does by itself   |
 | Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                 |
 | Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                      |
 | Board      | `create-board.spec.ts`                     | Board creation                               |
