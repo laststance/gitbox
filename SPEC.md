@@ -423,7 +423,7 @@ interface BoardSettings {
 | `mcpCall`             | 120          | 1 min  | Every MCP tool call             |
 | `agentConnection`     | 20           | 1 min  | Allow, Deny, Disconnect         |
 | `userSettings`        | 20           | 1 min  | User settings                   |
-| `sentryTunnel`        | 120          | 1 min  | Error reports (edge)            |
+| `sentryTunnel`        | 120          | 1 min  | Error and CSP reports (edge)    |
 
 #### Integration
 
@@ -442,7 +442,7 @@ interface BoardSettings {
 | `Strict-Transport-Security`           | `max-age=63072000; includeSubDomains; preload`                               |
 | `X-Frame-Options`                     | `SAMEORIGIN`                                                                 |
 | `X-Content-Type-Options`              | `nosniff`                                                                    |
-| `Referrer-Policy`                     | `strict-origin-when-cross-origin`                                            |
+| `Referrer-Policy`                     | `strict-origin`                                                              |
 | `Permissions-Policy`                  | `camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=()` |
 | `Content-Security-Policy-Report-Only` | Report-only CSP (see below)                                                  |
 
@@ -453,10 +453,18 @@ default-src 'self'; script-src 'self' 'unsafe-inline' https://va.vercel-scripts.
 style-src 'self' 'unsafe-inline'; img-src 'self' https://avatars.githubusercontent.com https://github.com data: blob:;
 connect-src 'self' https://*.supabase.co http://127.0.0.1:* https://api.github.com https://*.ingest.us.sentry.io https://vitals.vercel-insights.com;
 font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';
-upgrade-insecure-requests; report-uri <SENTRY_CSP_REPORT_URI>
+upgrade-insecure-requests; report-uri /api/csp-report
 ```
 
-`SENTRY_CSP_REPORT_URI` is the security endpoint of this app's Sentry project, derived from `SENTRY_DSN` in `src/lib/constants/sentry.ts`. `upgrade-insecure-requests` has no effect while the policy is report-only.
+`/api/csp-report` takes the names of repositories out of a report and sends it on to the security endpoint of this app's Sentry project (`SENTRY_CSP_REPORT_URI`, derived from `SENTRY_DSN` in `src/lib/constants/sentry.ts`). `upgrade-insecure-requests` has no effect while the policy is report-only.
+
+#### Names of Repositories in Reports
+
+`/inbox`, `/focus` and `/cockpit` keep the search text and the open repository in the address (§3.14 to §3.16), and the repository can be a private one. What GitBox reports about itself holds no such name:
+
+- **Sentry** (errors, spans, logs, replays, CSP reports): addresses without query and hash, `/repos/[owner]/[repo]` for a request to GitHub, no label of a pressed element, no body of a request.
+- **Vercel Web Analytics**: a page view counts the path only.
+- **`Referer`**: the origin only, also for requests to GitBox itself.
 
 #### Security Event Logging
 

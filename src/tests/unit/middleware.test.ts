@@ -109,6 +109,8 @@ describe('Middleware (middleware.ts)', () => {
             'content-type': 'text/plain;charset=UTF-8',
             'user-agent': 'gitbox-test',
             authorization: 'Bearer secret',
+            // The address of the page, with the open repository in it
+            referer: 'https://gitbox.example/cockpit?repo=org%2Fsecret',
             'x-vercel-oidc-token': 'platform-token',
             'x-forwarded-for': '203.0.113.41',
           },
@@ -130,6 +132,7 @@ describe('Middleware (middleware.ts)', () => {
         response.headers.get('x-middleware-request-x-vercel-oidc-token'),
       ).toBeNull()
       expect(response.headers.get('x-middleware-request-cookie')).toBeNull()
+      expect(response.headers.get('x-middleware-request-referer')).toBeNull()
     })
 
     // Value: protects=a report without Content-Length is still forwarded; fails_when=the tunnel answers 411 and the browser stops delivering reports; why_new=refusing that case was considered and rejected; seam=the proxy status; no_claim=that the body size was measured
