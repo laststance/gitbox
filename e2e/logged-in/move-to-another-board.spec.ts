@@ -392,7 +392,7 @@ test.describe('Move to Another Board Feature', () => {
     })
   })
 
-  test('moves a card to a board created inside the dialog, which has the one column "Repositories"', async ({
+  test('moves a card to a board created inside the dialog, which shows its cards without columns', async ({
     page,
   }) => {
     // Arrange
@@ -406,12 +406,13 @@ test.describe('Move to Another Board Feature', () => {
     await dialog.getByLabel('Board Name').fill(BOARD_CREATED_IN_DIALOG)
     await dialog.getByRole('button', { name: 'Create Board' }).click()
 
-    // ... which selects the new board and its column, with Move under the keyboard
+    // ... which selects the new board and asks for no column, with Move under
+    // the keyboard
     await expect(dialog.locator('#board-select')).toHaveText(
       BOARD_CREATED_IN_DIALOG,
       { timeout: 10000 },
     )
-    await expect(dialog.locator('#status-select')).toHaveText('Repositories')
+    await expect(dialog.locator('#status-select')).toHaveCount(0)
     const moveButton = dialog.getByRole('button', { name: 'Move', exact: true })
     await expect(moveButton).toBeFocused()
     await page.keyboard.press('Enter')
@@ -427,13 +428,13 @@ test.describe('Move to Another Board Feature', () => {
       { timeout: 15000 },
     )
 
-    // Assert: that board has exactly one column, and the card is in it
-    const columns = page.locator('[data-testid^="status-column-"]')
-    await expect(columns).toHaveCount(1)
-    await expect(columns.locator('h2')).toHaveText('Repositories')
+    // Assert: that board shows the card and no column
     await expect(
-      columns.locator(`[data-testid="repo-card-${cardId}"]`),
+      page
+        .getByTestId('card-grid')
+        .locator(`[data-testid="repo-card-${cardId}"]`),
     ).toBeVisible()
+    await expect(page.locator('[data-testid^="status-column-"]')).toHaveCount(0)
 
     // Assert: one board of that name exists, with one column
     const createdBoards = await querySupabase<{ id: string }>('board', {
@@ -466,7 +467,10 @@ test.describe('Move to Another Board Feature', () => {
       'create_board_with_status_lists',
       {
         p_name: BOARD_CREATED_LAST,
-        p_columns: [{ name: 'Parked', color: '#111111' }],
+        p_columns: [
+          { name: 'Parked', color: '#111111' },
+          { name: 'Archived', color: '#222222' },
+        ],
       },
     )
     expect(created.error).toBeNull()
@@ -481,7 +485,7 @@ test.describe('Move to Another Board Feature', () => {
     // Act
     const dialog = await openMoveDialog(page, CARD_IDS.card1)
 
-    // Assert: the newest board and its one column are selected, and the list
+    // Assert: the newest board and its first column are selected, and the list
     // has the newest board first
     await expect(dialog.locator('#board-select')).toHaveText(BOARD_CREATED_LAST)
     await expect(dialog.locator('#status-select')).toHaveText('Parked')
