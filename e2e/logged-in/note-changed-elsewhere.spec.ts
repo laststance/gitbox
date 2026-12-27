@@ -32,15 +32,20 @@ const editorOf = (page: Page): Locator =>
 const saveButton = (page: Page): Locator =>
   noteDialog(page).getByTestId('save-button')
 
-/** Opens the note of card 1 on the board. */
-async function openNote(page: Page): Promise<void> {
-  await page.goto(`/board/${BOARD_IDS.testBoard}`)
-  await page.waitForLoadState('networkidle')
+/** Presses "Open note" on card 1 of the board that is open. */
+async function pressOpenNote(page: Page): Promise<void> {
   await page
     .getByTestId(`repo-card-${CARD_IDS.card1}`)
     .getByRole('button', { name: 'Open note' })
     .click()
   await expect(editorOf(page)).toBeVisible()
+}
+
+/** Opens the board and the note of card 1. */
+async function openNote(page: Page): Promise<void> {
+  await page.goto(`/board/${BOARD_IDS.testBoard}`)
+  await page.waitForLoadState('networkidle')
+  await pressOpenNote(page)
 }
 
 /** Replaces the text of the open note. */
@@ -132,6 +137,8 @@ test.describe('A note that is changed elsewhere while its dialog is open', () =>
       'This is the saved note. Save keeps it and drops your text.',
     )
     await expect(swap).toBeFocused()
+    // It is there to read and to copy from
+    await expect(editorOf(page)).toHaveAttribute('contenteditable', 'false')
 
     // Act 3
     await expect(swap).toHaveText('Show my text')
@@ -162,7 +169,7 @@ test.describe('A note that is changed elsewhere while its dialog is open', () =>
     // Assert: no draft of the other text is left
     await expect(noteDialog(page)).toBeHidden()
     expect((await readStored()).note).toBe('Written in another tab')
-    await openNote(page)
+    await pressOpenNote(page)
     await expect(editorOf(page)).toHaveText('Written in another tab')
     await expect(
       noteDialog(page).getByTestId('swap-note-versions'),
@@ -184,10 +191,7 @@ test.describe('A note that is changed elsewhere while its dialog is open', () =>
     // Act
     await page.keyboard.press('Escape')
     await expect(noteDialog(page)).toBeHidden()
-    await page
-      .getByTestId(`repo-card-${CARD_IDS.card1}`)
-      .getByRole('button', { name: 'Open note' })
-      .click()
+    await pressOpenNote(page)
 
     // Assert
     await expect(editorOf(page)).toHaveText('Typed here')
@@ -251,6 +255,7 @@ test.describe('A note that is changed elsewhere while its dialog is open', () =>
     ).toBeFocused()
     await expect(editorOf(page)).toHaveText('Typed on Project Cockpit')
     expect((await readStored()).note).toBe('Written on the board')
+    await expect(details.getByText('Written on the board')).toBeVisible()
 
     // Act 2
     await saveButton(page).click()

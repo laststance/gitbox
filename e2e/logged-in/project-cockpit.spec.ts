@@ -97,7 +97,7 @@ const detailsOf = (page: Page, repository: string): Locator =>
 const noteDialog = (page: Page): Locator => page.getByTestId('note-modal')
 
 /** Replaces the text of the open note dialog and saves it. */
-async function saveNoteText(page: Page, text: string): Promise<void> {
+async function typeNoteAndPressSave(page: Page, text: string): Promise<void> {
   const editor = noteDialog(page).locator('[data-slate-editor="true"]')
   await editor.click()
   await page.keyboard.press(SELECT_ALL)
@@ -105,6 +105,11 @@ async function saveNoteText(page: Page, text: string): Promise<void> {
   await page.keyboard.type(text)
   await expect(editor).toHaveText(text)
   await noteDialog(page).getByTestId('save-button').click()
+}
+
+/** Replaces the text of the open note and saves it. */
+async function saveNoteText(page: Page, text: string): Promise<void> {
+  await typeNoteAndPressSave(page, text)
   await expect(noteDialog(page)).toBeHidden()
 }
 
@@ -291,10 +296,15 @@ test.describe('Project Cockpit', () => {
       )
 
     // Act
-    await saveNoteText(page, 'Lost on the way')
+    await typeNoteAndPressSave(page, 'Lost on the way')
 
     // Assert
-    await expect(page.getByText('Failed to save project info')).toBeVisible()
+    await expect(noteDialog(page).getByTestId('note-problem')).toContainText(
+      'Your text is still here: press Save to try again.',
+    )
+    await expect(noteDialog(page)).toContainText('Lost on the way')
+    await expect(noteDialog(page).getByTestId('save-button')).toBeFocused()
+    await page.keyboard.press('Escape')
     await expect(
       details.getByText('Important project notes here'),
     ).toBeVisible()

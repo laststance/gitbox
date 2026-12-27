@@ -209,8 +209,8 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
   - Paragraphs that were added after the saved note meanwhile, as an AI agent does (3.13), come after the typed text
   - When the note itself was changed elsewhere in another way, the typed text opens with the choice of the next point
 - **Save** ([#425](https://github.com/laststance/gitbox/issues/425)): the dialog stays open until the server has answered and closes when the note is stored. It sends the note and the links it started from, so nothing that was saved elsewhere meanwhile is lost
-  - Links that were added or removed on either side are, and paragraphs that were added after the saved note come after the typed text. The toast says so
-  - When the note was changed in another way, nothing is written. The dialog says it and shows the typed text, with **Show the saved note** beside it; the same button brings **my text** back. Save stores the version on the screen
+  - Links that were added or removed on either side stay so, and paragraphs that were added after the saved note come after the typed text. The toast says so
+  - When the note was changed in another way, nothing is written. The dialog says it and shows the typed text, with **Show the saved note** beside it; the same button brings **my text** back. The saved note is there to read and to copy from. Save stores the version on the screen. The same when the typed and the added text are too long together
   - A save that fails leaves the text in the dialog, with the reason above the buttons. The same after 15 seconds without an answer. Cancel works while a save runs; its result comes as a toast then
   - A text over the limit stays in the dialog and in the draft. The counter turns red, the dialog says how many characters are too many, and Save waits
 
@@ -746,7 +746,7 @@ The same rule says what a deployment is for **Deploy** and for the view No deplo
 #### Note and Links
 
 - "Edit Note & Links", "Add link" and "Add deploy" open the note dialog of the board (3.4), which reads the note each time it opens. A draft that was typed here is there on the board, and the other way around
-- A save shows the new note, links and number at once, and then what the server stored. When it is refused or breaks off, or the note was changed elsewhere, the old ones are back, the dialog says so and the typed text stays. Without an answer in 15 seconds the new ones stay, with "Reload page"
+- A save shows the new note, links and number at once, and then what the server stored. When it is refused or breaks off, the old ones are back, the dialog says so and the typed text stays. When the note was changed elsewhere, that note is shown until the user has chosen in the dialog. Without an answer in 15 seconds the new ones stay, with "Reload page"
 - Closing the dialog gives the focus back to the control that opened it, with the details still open. When that control is gone, because the link it added stands in its place, "Edit Note & Links" or "Note & links" of the card has it
 
 ---
