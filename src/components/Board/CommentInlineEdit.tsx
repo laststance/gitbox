@@ -94,28 +94,16 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     className,
     autoFocus = true,
   }) => {
-    const [editValue, setEditValue] = useState(initialValue)
-    // The comment as this editor last saw it, and the number of its last save
-    // while the server has not stored that one: `null` once it has
-    const [knownValue, setKnownValue] = useState(initialValue)
-    const [unstoredSave, setUnstoredSave] = useState<number | null>(null)
-    if (initialValue !== knownValue) {
-      setKnownValue(initialValue)
-      // The editor stays on the page while it is closed or hidden. Without
-      // unsaved text it follows the comment: leaving it would otherwise save
-      // the old text over one that another tab wrote. A text whose save was
-      // refused or got no answer is unsaved and stays, whatever the card
-      // shows instead.
-      if (editValue === knownValue && unstoredSave === null) {
-        setEditValue(initialValue)
-      }
-    }
+    // What was typed and is not stored yet, `null` without it. The editor
+    // stays on the page while it is closed: without a draft it shows the
+    // comment as it is by now, also one that another tab wrote. A draft stays
+    // until the server has stored it, whatever the card shows meanwhile
+    const [draft, setDraft] = useState<string | null>(null)
+    const editValue = draft ?? initialValue
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     // Ties the counter to the field, so a screen reader reads it with the field
     const counterId = useId()
     const saveCountRef = useRef(0)
-    // Track if cancel is in progress to prevent blur from auto-saving
-    const isCancellingRef = useRef(false)
 
     // Merge with default styles
     const mergedStyle = { ...DEFAULT_COMMENT_STYLE, ...style }
@@ -139,6 +127,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
 
         // Don't save if value hasn't changed
         if (editValue === initialValue) {
+          setDraft(null)
           if (closeOnSave) {
             onCancel()
           }
@@ -147,11 +136,13 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
 
         saveCountRef.current += 1
         const save = saveCountRef.current
-        setUnstoredSave(save)
         const isStored = await onSave(editValue, { closeOnSave })
         if (!isStored) return
-        // A later save may still be on its way
-        setUnstoredSave((lastSave) => (lastSave === save ? null : lastSave))
+        // Typed on since, or a later save is still on its way: that text is
+        // the draft now
+        if (save === saveCountRef.current) {
+          setDraft((current) => (current === editValue ? null : current))
+        }
         // Show toast only on explicit save (Enter/button), not on blur auto-save
         if (closeOnSave) toast.success('Comment saved')
       },
@@ -160,10 +151,10 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
 
     /**
      * Handle cancel action
-     * Sets isCancellingRef to prevent blur from auto-saving
+     * Drops the draft, so the blur that follows has nothing to save
      */
     const handleCancel = useCallback(() => {
-      isCancellingRef.current = true
+      setDraft(null)
       onCancel()
     }, [onCancel])
 
@@ -198,24 +189,17 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
      */
     const handleChange = useCallback(
       (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        setEditValue(e.target.value)
+        setDraft(e.target.value)
       },
       [],
     )
 
     /**
      * Handle blur event - auto-save when focus is lost
-     * Skips save if:
-     * - Focus moves to cancel/save buttons (they handle their own actions)
-     * - Cancel is in progress (Escape key was pressed)
+     * Skips save if focus moves to the save button, which saves itself
      */
     const handleBlur = useCallback(
       (e: React.FocusEvent<HTMLTextAreaElement>) => {
-        // Skip auto-save if cancel is in progress (Escape key race condition)
-        if (isCancellingRef.current) {
-          return
-        }
-
         const relatedTarget = e.relatedTarget as HTMLElement | null
         // Skip auto-save if focus is moving to the save button
         if (relatedTarget?.closest('[data-testid="comment-save-btn"]')) {
