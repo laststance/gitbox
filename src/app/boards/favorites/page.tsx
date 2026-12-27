@@ -6,12 +6,14 @@
  */
 
 import * as Sentry from '@sentry/nextjs'
-import { ArrowLeft, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { BoardGrid } from '@/components/Boards'
+import { Button } from '@/components/ui/button'
 import { requireClaims } from '@/lib/auth/require-claims'
+import { ROUTES } from '@/lib/constants/routes'
 
 import { loadBoardSummaries } from '../load-board-summaries'
 
@@ -52,13 +54,9 @@ export default async function FavoritesPage() {
           </p>
         </div>
 
-        {/* Back to All Boards */}
-        <Link
-          href="/boards"
-          className="border-input bg-background text-foreground hover:bg-accent focus:ring-primary inline-flex items-center gap-2 rounded-lg border px-4 py-2 transition-colors focus:ring-2 focus:ring-offset-2 focus:outline-none"
-        >
-          View All Boards
-        </Link>
+        <Button asChild variant="outline">
+          <Link href={ROUTES.BOARDS}>Back to Boards</Link>
+        </Button>
       </div>
 
       {/* Empty State */}
@@ -88,15 +86,11 @@ function FavoritesEmptyState() {
         No favorite boards yet
       </h2>
       <p className="text-muted-foreground mt-2 max-w-md text-center">
-        Star boards from the All Boards page to add them here for quick access.
+        Press the star of a board in Boards to see it here.
       </p>
-      <Link
-        href="/boards"
-        className="mt-8 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-white transition-colors hover:bg-blue-700"
-      >
-        <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-        Go to All Boards
-      </Link>
+      <Button asChild className="mt-6">
+        <Link href={ROUTES.BOARDS}>Go to Boards</Link>
+      </Button>
     </div>
   )
 }

@@ -377,10 +377,12 @@ describe('a late save of a board that was left', () => {
     // Act
     await vi.advanceTimersByTimeAsync(15_000)
 
-    // Assert
+    // Assert: that fetch goes past the save, which still holds the queue of
+    // the Server Actions
     expect(store.getState().boardSync).toMatchObject({
       isRefreshWanted: true,
       refreshForBoardId: 'board-2',
+      refreshBypassesActionQueue: true,
     })
     vi.useRealTimers()
   })
