@@ -246,7 +246,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
         </div>
       )}
 
-      <FormError id={`url-error-${index}`} message={error} />
+      <FormError id={`url-error-${index}`} testId="url-error" message={error} />
     </div>
   )
 })

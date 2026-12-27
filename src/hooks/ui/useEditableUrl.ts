@@ -97,13 +97,13 @@ export function useEditableUrl({
   // ----------------------------------------
   // A draft can hold an address that is not valid: it is corrected in the field
   const [isEditing, setIsEditing] = useState(autoEdit || !isAddressValid)
-  const [addressBeforeEdit, setAddressBeforeEdit] = useState(
-    isAddressValid ? link.url : '',
-  )
+  const [addressBeforeEdit, setAddressBeforeEdit] = useState(link.url)
   const [isReasonShown, setIsReasonShown] = useState(!isAddressValid)
   const [showSaveSuccess, setShowSaveSuccess] = useState(false)
   const [announcement, setAnnouncement] = useState('')
 
+  // Not for a wrong address of a draft or of "Undo": the user is elsewhere
+  const isFocusWantedRef = useRef(autoEdit)
   const isMountedRef = useRef(true)
   const inputRef = useRef<HTMLInputElement>(null)
   const penButtonRef = useRef<HTMLButtonElement>(null)
@@ -136,7 +136,7 @@ export function useEditableUrl({
   // ----------------------------------------
   useEffect(() => {
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- Imperative DOM focus requires effect
-    if (isEditing && inputRef.current) {
+    if (isEditing && isFocusWantedRef.current && inputRef.current) {
       inputRef.current.focus()
       inputRef.current.select()
     }
@@ -201,15 +201,20 @@ export function useEditableUrl({
   // Escape
   const handleCancel = useCallback(() => {
     showReasonSoon.cancel()
-    setIsReasonShown(false)
+    onUrlChange(addressBeforeEdit)
+    // One from a draft was wrong before this edit: only its field can show it
+    const isWrongAgain = !isValidUrl(addressBeforeEdit).valid
+    setIsReasonShown(isWrongAgain)
+    if (isWrongAgain) return
+
     setIsEditing(false)
     setAnnouncement('Edit cancelled')
-    onUrlChange(addressBeforeEdit)
     restoreFocus()
   }, [addressBeforeEdit, onUrlChange, restoreFocus, showReasonSoon])
 
   const handleEditStart = useCallback(() => {
     setAddressBeforeEdit(link.url)
+    isFocusWantedRef.current = true
     setShowSaveSuccess(false)
     setIsEditing(true)
   }, [link.url])
@@ -303,7 +308,9 @@ export function useEditableUrl({
   // Input change handler
   // ----------------------------------------
   const handleInputChange = useCallback(
-    (value: string) => {
+    (typed: string) => {
+      // The browser takes plain spaces off, and not the one a formatted text has
+      const value = typed.trim()
       onUrlChange(value)
       if (isValidUrl(value).valid) {
         showReasonSoon.cancel()

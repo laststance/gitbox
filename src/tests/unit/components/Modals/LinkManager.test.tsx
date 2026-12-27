@@ -308,6 +308,39 @@ describe('leaving a row', () => {
       'URL must start with http:// or https://',
     )
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    // The user has not come to it yet
+    expect(addressField()).not.toHaveFocus()
+  })
+
+  test('Escape leaves a wrong address of a draft in its field, and does not empty the link', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([
+      { type: 'vercel', url: 'gitbox.example' },
+    ])
+    await userEvent.type(addressField(), '/other')
+
+    // Act
+    await userEvent.keyboard('{Escape}')
+
+    // Assert
+    expect(addressField()).toHaveValue('gitbox.example')
+    expect(onLinksChange).toHaveBeenLastCalledWith([
+      { type: 'vercel', url: 'gitbox.example' },
+    ])
+  })
+
+  test('an address that is pasted with a space of a formatted text is right', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([])
+    await userEvent.click(screen.getByRole('button', { name: 'Add URL' }))
+
+    // Act
+    await userEvent.paste('\u00a0https://gitbox.example\u00a0')
+
+    // Assert
+    expect(onLinksChange).toHaveBeenLastCalledWith([
+      { type: 'vercel', url: 'https://gitbox.example' },
+    ])
   })
 
   test('the address stays in its field when the browser window loses the focus', async () => {

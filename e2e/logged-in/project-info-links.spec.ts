@@ -23,6 +23,9 @@ import {
   resetProjectInfoLinks,
 } from '../helpers/db-query'
 
+/** Moves the caret to the start of a line, on the Mac and on CI. */
+const LINE_START = process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home'
+
 test.describe('ProjectInfo Links (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
@@ -570,7 +573,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
 
       // Act 2: corrected where the focus is, and saved with the mouse at once.
       // At the lower edge: the dialog got lower when the message went
-      await page.keyboard.press('Home')
+      await page.keyboard.press(LINE_START)
       await page.keyboard.type('https://')
       await dialog.getByTestId('save-button').click({
         position: { x: 8, y: 34 },
@@ -635,8 +638,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       // Arrange
       const dialog = await openNoteModal(page)
       await dialog.getByTestId('url-edit-0').click()
-      await page.keyboard.press('End')
-      await page.keyboard.type('/thrown-away')
+      await page.keyboard.type('https://gitbox.example.com/thrown-away')
 
       // Act
       await page.keyboard.press('Escape')
@@ -661,6 +663,12 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       // Act
       await page.mouse.click(5, 5)
       await expect(dialog).toBeHidden()
+      await expect
+        .poll(async () =>
+          page.evaluate(() => localStorage.getItem('gitbox-state')),
+        )
+        .toContain('gitbox.example.com')
+      await openTestBoard(page)
       await openNoteModal(page)
 
       // Assert: with the reason, and Save waits for a right one
@@ -848,14 +856,12 @@ test.describe('ProjectInfo Links - Edge Cases (Authenticated)', () => {
     const urlInput = dialog.locator('[data-testid^="url-input-"]').last()
     await expect(urlInput).toBeVisible({ timeout: 10000 })
     await urlInput.fill('http://localhost:3000/api/test')
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
 
-    // Should be valid (no error)
-    const errorMessage = dialog.locator('[data-testid="url-error"]')
-    await expect(errorMessage).not.toBeVisible()
-
-    const saveButton = dialog.locator('[data-testid="save-button"]')
-    await expect(saveButton).not.toBeDisabled()
+    // Should be valid: the row shows a link again
+    await expect(
+      dialog.locator('[data-testid^="url-link-"]').last(),
+    ).toHaveAttribute('href', 'http://localhost:3000/api/test')
   })
 
   test('should handle URLs with special characters', async ({ page }) => {
@@ -870,11 +876,15 @@ test.describe('ProjectInfo Links - Edge Cases (Authenticated)', () => {
     await urlInput.fill(
       'https://example.com/path?key=value&name=test%20user#section',
     )
-    await page.keyboard.press('Tab')
+    await page.keyboard.press('Enter')
 
     // Should be valid
-    const errorMessage = dialog.locator('[data-testid="url-error"]')
-    await expect(errorMessage).not.toBeVisible()
+    await expect(
+      dialog.locator('[data-testid^="url-link-"]').last(),
+    ).toHaveAttribute(
+      'href',
+      'https://example.com/path?key=value&name=test%20user#section',
+    )
   })
 
   test('should close combobox by clicking outside', async ({ page }) => {
