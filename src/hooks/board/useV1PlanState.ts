@@ -37,7 +37,6 @@ import { useAppDispatch } from '@/lib/redux/store'
 import { toRepoCardId } from '@/lib/types/brands'
 import { findRepoCardElement } from '@/lib/utils/card-focus-target'
 import { isHTMLElement } from '@/lib/utils/dom'
-import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { reportThrownBoardSave } from '@/lib/utils/notify-failed-board-save'
 import { reportUnconfirmedBoardSave } from '@/lib/utils/report-unconfirmed-board-save'
 
@@ -132,14 +131,9 @@ export function useV1PlanState(
   params: UseV1PlanStateParams,
 ): UseV1PlanStateReturn {
   const dispatch = useAppDispatch()
-  const {
-    values: v1Plans,
-    setValue: setV1Plan,
-    forgetServerCopy,
-  } = useServerValuesByCard({
+  const { values: v1Plans, setValue: setV1Plan } = useServerValuesByCard({
     initialValues: params.initialV1Plans,
     fetchedValues: params.fetchedV1Plans,
-    isSame: isSameV1Plan,
   })
   const [pendingV1PlanCardIds, setPendingV1PlanCardIds] = useState<
     ReadonlySet<string>
@@ -196,9 +190,6 @@ export function useV1PlanState(
           }
           if (result.errorCode === 'V1_PLAN_CHANGED') {
             giveControlsBack(request.focusTargetWhenChanged)
-            // The plan on the card is known to be old, whatever the last copy
-            // from the server was
-            forgetServerCopy(cardId)
             dispatch(boardRefreshRequested())
             toast.warning(result.error, {
               description:
@@ -224,7 +215,7 @@ export function useV1PlanState(
       setPendingV1PlanCardIds((previous) => new Set(previous).add(cardId))
       return Promise.race([readAnswer(), overdue])
     },
-    [pendingV1PlanCardIds, dispatch, setV1Plan, forgetServerCopy],
+    [pendingV1PlanCardIds, dispatch, setV1Plan],
   )
 
   const handleV1PlanAction = useCallback(
