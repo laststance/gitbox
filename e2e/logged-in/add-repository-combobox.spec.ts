@@ -850,11 +850,11 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
   test('scrolls the whole panel on a window too short for a row of the list, so Add can still be reached', async ({
     page,
   }) => {
-    // Arrange: a window of 256px leaves the panel 230px (it starts at the
-    // top edge, 8px down), less than the 248px the search box, the filters,
-    // one row of the list and the buttons need (measured on 2026-10-16).
-    // 256px is as low as this case goes: the height WCAG 1.4.10 Reflow uses
-    await page.setViewportSize({ width: 1280, height: 256 })
+    // Arrange: a window of 240px leaves the panel 214px (it starts at the
+    // top edge, 8px down), less than the 246px the search box, the filters,
+    // one row of the list and the buttons need (measured on 2026-12-28).
+    // At 256px, the height WCAG 1.4.10 Reflow uses, Add is just in view
+    await page.setViewportSize({ width: 1280, height: 240 })
     await page.goto(BOARD_URL)
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
