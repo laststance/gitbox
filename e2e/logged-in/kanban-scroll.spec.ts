@@ -50,8 +50,9 @@ test.describe('Kanban Board Horizontal Scroll', () => {
     await page.waitForLoadState('networkidle')
 
     // Find the outer KanbanBoard container (auto-height: no h-full constraint)
-    const kanbanContainer = page.locator('.w-fit.min-w-full.p-6').first()
+    const kanbanContainer = page.getByTestId('board-frame')
     await expect(kanbanContainer).toBeVisible({ timeout: 10000 })
+    await expect(kanbanContainer).toHaveClass(/w-fit min-w-full/)
   })
 
   test('should enable horizontal scroll when content overflows viewport', async ({

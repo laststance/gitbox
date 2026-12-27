@@ -702,7 +702,7 @@ export async function cdpColumnToInsertZone(
       const ROW_GAP = 16
       const GRID_PADDING = 24
 
-      const gridContainer = page.locator('.w-fit.min-w-full.p-6').first()
+      const gridContainer = page.getByTestId('board-frame')
       const gridBox = await gridContainer.boundingBox()
       if (!gridBox) throw new Error('Grid container not found')
 
@@ -875,7 +875,7 @@ async function cdpColumnToGridPosition(
     const GRID_PADDING = 24 // p-6 = 1.5rem = 24px
 
     // Get grid container position
-    const gridContainer = page.locator('.w-fit.min-w-full.p-6').first()
+    const gridContainer = page.getByTestId('board-frame')
     const gridBox = await gridContainer.boundingBox()
     if (!gridBox) throw new Error('Grid container not found')
 

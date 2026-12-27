@@ -29,7 +29,7 @@ test.describe('Kanban Board Column Auto-Height', () => {
     await page.waitForLoadState('networkidle')
 
     // Find the outer KanbanBoard container (should not have h-full or min-h-0)
-    const kanbanContainer = page.locator('.w-fit.min-w-full.p-6').first()
+    const kanbanContainer = page.getByTestId('board-frame')
     await expect(kanbanContainer).toBeVisible({ timeout: 10000 })
 
     // Verify container exists and is visible

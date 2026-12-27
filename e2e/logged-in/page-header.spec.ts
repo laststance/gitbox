@@ -12,7 +12,7 @@
  */
 
 import { expect, test, type Page } from '../fixtures/coverage'
-import { BOARD_IDS } from '../helpers/db-query'
+import { BOARD_IDS, STATUS_IDS } from '../helpers/db-query'
 
 /** Every page with the header, by the title it shows. */
 const PAGES = [
@@ -77,10 +77,19 @@ test.describe('Page header', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } })
 
-    // Value: protects=on a phone too all pages begin alike, and none is wider than the screen; fails_when=a header does not give way to its action, or a page has a padding of its own; why_new=as above; seam=none; no_claim=the title of a board, whose page has 24px of padding also on a phone
-    test('every title begins 16px beside the rail, and no page scrolls sideways', async ({
+    // Value: protects=on a phone too all pages begin alike, and none is wider than the screen; fails_when=a header does not give way to its action, or a page has a padding of its own; why_new=as above; seam=none; no_claim=whether a board scrolls sideways, which its columns may
+    test('every title begins 16px beside the rail, that of a board and its first column too, and no page scrolls sideways', async ({
       page,
     }) => {
+      // Act & Assert: a board has a header of its own
+      expect(
+        await measureTitle(page, `/board/${BOARD_IDS.testBoard}`),
+      ).toMatchObject({ x: 80, y: 16, fontSize: '20px' })
+      const firstColumn = page.getByTestId(
+        `sortable-column-${STATUS_IDS.pending}`,
+      )
+      expect((await firstColumn.boundingBox())!.x).toBe(80)
+
       for (const { url, title } of PAGES) {
         // Act
         const measured = await measureTitle(page, url)
@@ -102,10 +111,21 @@ test.describe('Page header', () => {
 
   // Value: protects=the boards do not jump when they replace their skeleton; fails_when=the skeleton has a grid, a padding or a header of its own, as it had (gaps of 16px for 24px); why_new=no test looked at the skeleton; seam=the answer of the server is held; no_claim=the height of a card, which depends on its columns
   test('the first board stands where its skeleton stood', async ({ page }) => {
-    // Arrange: the pages are asked for ahead of a click. Only the answer to
-    // the click itself is held, which brings the boards
+    // Arrange: the skeleton is asked for ahead of a click, in the second of
+    // two requests of the link. A click before it is there shows none: the
+    // router then waits for the answer to the click, which this test holds
+    const skeletonLoaded = page.waitForResponse((response) => {
+      const headers = response.request().headers()
+      return (
+        /\/boards\?_rsc=/.test(response.url()) &&
+        headers['next-router-prefetch'] !== undefined &&
+        headers['next-router-segment-prefetch'] === undefined
+      )
+    })
     await page.goto('/settings')
     await expect(page.getByRole('switch')).toBeVisible()
+    await (await skeletonLoaded).finished()
+    // Only the answer to the click itself is held, which brings the boards
     let releaseBoards = (): void => {}
     const boardsReleased = new Promise<void>((resolve) => {
       releaseBoards = resolve

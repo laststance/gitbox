@@ -372,7 +372,9 @@ export const BoardPageClient = memo(function BoardPageClient({
           main region of the document (BoardLayoutClient) */}
       <div className="flex h-screen flex-col">
         {/* Header */}
-        <header className="border-border bg-background border-b px-6 py-4">
+        {/* px-4 sm:px-6: the title begins where that of every page does
+            (PAGE_FRAME_CLASS) */}
+        <header className="border-border bg-background border-b px-4 py-4 sm:px-6">
           <div className="relative flex flex-wrap items-center justify-between gap-3">
             {/* basis-64: the title shares the row with the buttons while it
                 has 16rem there. Else the buttons go below it, all of them:

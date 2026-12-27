@@ -97,7 +97,7 @@ describe('KanbanBoard Horizontal Scroll Tests', () => {
       await waitFor(() => {
         // Check the outer container has w-fit min-w-full classes (auto-height: no h-full)
         const outerContainer = container.querySelector(
-          '.w-fit.min-w-full.p-6.relative',
+          '[data-testid="board-frame"].w-fit.min-w-full',
         )
         expect(outerContainer).toBeInTheDocument()
       })
@@ -216,10 +216,10 @@ describe('BoardPageClient Wrapper Tests (Overflow)', () => {
 
   test('should document expected classes for KanbanBoard container (auto-height)', () => {
     // Expected classes in KanbanBoard.tsx line 613:
-    // className="w-fit min-w-full p-6 relative"
+    // className="w-fit min-w-full px-4 py-6 sm:px-6 relative"
     // Note: h-full removed for auto-height expansion
 
-    const expectedClasses = ['w-fit', 'min-w-full', 'p-6', 'relative']
+    const expectedClasses = ['w-fit', 'min-w-full', 'py-6', 'relative']
 
     // w-fit allows container to grow beyond viewport
     // min-w-full ensures it's at least as wide as viewport
@@ -367,7 +367,7 @@ describe('KanbanBoard Column Auto-Height Tests', () => {
       await waitFor(() => {
         // Check the outer container exists (without h-full min-h-0)
         const outerContainer = container.querySelector(
-          '.w-fit.min-w-full.p-6.relative',
+          '[data-testid="board-frame"].w-fit.min-w-full',
         )
         expect(outerContainer).toBeInTheDocument()
       })
