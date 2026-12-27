@@ -70,6 +70,7 @@ import { useCompare } from './useCompare'
 import { useFocusFollowsCard } from './useFocusFollowsCard'
 import { usePortfolio } from './usePortfolio'
 import { useRefreshWhenOutdated } from './useRefreshWhenOutdated'
+import { useV1DoneOffer } from './useV1DoneOffer'
 
 /** Travel that tells a drag from a press on the handle. */
 const DRAG_START = { activationConstraint: { distance: 6 } }
@@ -87,7 +88,8 @@ interface FocusBoardProps {
  * Search (`q`), priority (`priority`), sort (`sort`) and the open repository
  * (`repo`) stand in the address. A move is shown at once and saved behind it
  * ({@link usePortfolio}): a refused one goes back by itself, and nothing else
- * waits for it.
+ * waits for it. The toast of a move to `Shipped` offers "Mark v1 Done"
+ * ({@link useV1DoneOffer}).
  *
  * @example
  * <FocusBoard portfolio={load.portfolio} leftOutCount={0} />
@@ -150,10 +152,17 @@ export const FocusBoard = memo(function FocusBoard({
       .length
   const overLimit = countInColumn('Now') - NOW_LIMIT
 
+  const offerV1Done = useV1DoneOffer()
   const moveToStage = useCallback(
     (repository: PortfolioRepository, stage: Stage): void =>
-      void saveChange([repository], { stage }),
-    [saveChange],
+      void saveChange(
+        [repository],
+        { stage },
+        // Only here: the details panel is modal, and no toast behind it can
+        // be pressed
+        stage === 'Done' ? offerV1Done(repository) : undefined,
+      ),
+    [saveChange, offerV1Done],
   )
 
   const openDetails = useCallback(

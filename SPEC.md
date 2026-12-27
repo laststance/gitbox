@@ -567,7 +567,7 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 - **Approving is the owner's act.** No tool sets `v1_approved_at`, and no tool rewrites or clears a plan past `draft`, so an agent that drafts again never undoes an approval or a done date.
 - **`set_v1_definition`** replaces the whole draft: every step starts not done, and a call without `proofUrl` removes the stored link. A plan without steps needs `proofUrl`, the CI run that built and tested the default branch. `definition: null` clears the draft and takes nothing else.
 - **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
-- **The owner's changes on a card** (3.2) go through the same rules. The five Server Actions `approveV1Plan`, `writeV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`.
+- **The owner's changes on a card** (3.2) go through the same rules. The five Server Actions `approveV1Plan`, `writeV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`. "Mark v1 Done" on Focus Board (3.15) calls `writeV1Plan`.
 - **`writeV1Plan`** stores what the owner typed in the state the owner chose, over a plan in any state. `draft` takes the approval, the done date and the release link away. `approved` sets a new approval and takes the other two away, so an agent that read the plan from before is refused, and a repeated `mark_v1_done` does not close a reopened plan. `done` marks every step done and keeps the dates and the release link a done plan has. A step keeps its done flag when its text stays. The same text in the same state writes nothing. An agent may rewrite a draft until the owner approves it.
 - **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`updateMemoryIfUnchanged`), up to three times. Then it answers `CONFLICT`.
 - **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
@@ -661,6 +661,17 @@ Owner and name, the next action or "Set next action", health, last push, priorit
 - A drop into the column a card stands in changes nothing and sends nothing: a card in `Polish` stays there. A drop far from every column puts the card back
 - The card stands in its new column at once. For a mouse and a finger the page stays where it is, for the keyboard it scrolls to the card. Other cards can be moved meanwhile. A refused move puts its card back with the message of the server
 - The focus goes with the card: after a button, a drop and a refusal it is on the same control. When a search hides the card there, it is on the search field
+
+#### Shipping a Repository with a v1 Plan
+
+A repository can ship without a v1 plan, and one that reached v1 can stay active, so the stage `Done` and a v1 plan that is done (3.13) never set each other.
+
+- After `Ship` or a drag to Shipped, the message "… moved to Done" offers **Mark v1 Done** beside "Undo" when the repository has a card and its v1 plan is approved, with steps left or ready. Without a plan, with a draft, with a done plan and on no board it offers "Undo" only
+- The message comes when the server has stored the move. A move that was refused or got no answer offers nothing
+- Mark v1 Done saves the plan as the v1 plan dialog does with the state v1 done: every step counts as done. "… marked v1 done" confirms it, and the stage stays
+- A plan that changed since the move is refused: "The v1 plan has changed". Nothing is marked, the stage stays `Done`, and the page loads the current plan
+- `Reopen` and "Undo" leave the plan alone. A stage chosen in the details offers nothing
+- The two buttons stand under the text, 44px high for a finger
 
 #### Search, Filter, Sort and Compare
 
@@ -1623,6 +1634,7 @@ export async function cdpBoardDragAndDrop(
 | Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
 | Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, search, details    |
 | Portfolio  | `focus-board.spec.ts`                      | Focus Board: drags, the limit, Compare       |
+| Portfolio  | `mark-v1-done-on-ship.spec.ts`             | Focus Board: Mark v1 Done after a move       |
 | Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |

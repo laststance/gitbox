@@ -1,9 +1,9 @@
 /**
  * Portfolio Slice
  *
- * The stages, priorities, next actions and notes saved since the browser
- * loaded the app, in the order they were made. A page shows them over what the server
- * sent. They live here and not in the page, because Back shows a page with
+ * The stages, priorities, next actions and notes saved, and the v1 plans marked
+ * done, since the browser loaded the app, in the order they were made. A page
+ * shows them over what the server sent. They live here and not in the page, because Back shows a page with
  * the data it had before: a stage saved on another page, or on this one
  * before leaving it, would be the old one again.
  *
@@ -19,11 +19,11 @@ import type {
 } from '@/lib/portfolio/model'
 
 /**
- * What a save changes on the page: the entry of a repository, or its note and
- * its links ({@link useRepositoryNote}).
+ * What a save changes on the page: the entry of a repository, its note and its
+ * links ({@link useRepositoryNote}), or its v1 plan ({@link useV1DoneOffer}).
  */
 type ShownChange = PortfolioChange &
-  Partial<Pick<PortfolioRepository, 'note' | 'links'>>
+  Partial<Pick<PortfolioRepository, 'note' | 'links' | 'v1Plan'>>
 
 /** One change for one or many repositories. */
 export interface PortfolioSave {
@@ -122,10 +122,12 @@ export function collectChanges(
 
 /**
  * Names the queue a save was sent in. One is sent after the one before it was
- * answered: all entries in one queue, and the notes of each repository in one
- * of their own. So a stored stage says nothing about a note on its way.
+ * answered: all entries in one queue, and the notes and the v1 plan of each
+ * repository in one of their own. So a stored stage says nothing about a note
+ * on its way.
  */
 function readQueue({ change, repositoryIds }: PortfolioSave): string {
+  if (change.v1Plan !== undefined) return `v1 plan of ${repositoryIds[0]}`
   return change.note === undefined ? 'entries' : `note of ${repositoryIds[0]}`
 }
 

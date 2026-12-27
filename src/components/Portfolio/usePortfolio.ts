@@ -9,7 +9,7 @@
 import { nanoid } from '@reduxjs/toolkit'
 import * as Sentry from '@sentry/nextjs'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { toast } from 'sonner'
+import { toast, type ExternalToast } from 'sonner'
 
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
 import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
@@ -31,8 +31,32 @@ import { isStalePageAction } from '@/lib/utils/is-stale-page-action'
 import { reloadPage } from '@/lib/utils/reload-page'
 import { settleWithin } from '@/lib/utils/settle-within'
 
-/** One toast for the saves that landed: sorting many repositories stacks none. */
-const SAVED_TOAST_ID = 'portfolio-saved'
+/**
+ * One toast for the saves that landed: sorting many repositories stacks none.
+ *
+ * It names what it has not: Sonner lays a toast over the one with the same id,
+ * and the buttons of the move before would stay on it.
+ */
+const PLAIN_SAVED_TOAST = {
+  id: 'portfolio-saved',
+  duration: undefined,
+  action: undefined,
+  cancel: undefined,
+  classNames: undefined,
+} satisfies ExternalToast
+
+/**
+ * Two buttons go under the text: beside them a phone leaves it 130px. `!`,
+ * because Sonner's own styles stand in no layer and win over the utilities.
+ */
+const TWO_BUTTON_TOAST_CLASSES = {
+  toast: 'flex-wrap!',
+  // All but the icon and its gap
+  content: 'basis-[calc(100%-1.75rem)]!',
+  cancelButton: 'ml-auto! pointer-coarse:h-11! pointer-coarse:px-3!',
+  actionButton: 'pointer-coarse:h-11! pointer-coarse:px-3!',
+} satisfies ExternalToast['classNames']
+
 /** One toast for the saves without an answer, however many wait behind the first. */
 const UNCONFIRMED_TOAST_ID = 'portfolio-save-unconfirmed'
 
@@ -44,15 +68,25 @@ const RELOAD_PAGE_ACTION = { label: 'Reload page', onClick: reloadPage }
  */
 export type SaveTarget = Pick<PortfolioRepository, 'id' | 'fullName' | 'stage'>
 
+/** What a toast offers besides "Undo" once the server has stored a stage. */
+export interface SaveOffer {
+  label: string
+  /** Sonner closes the toast with the press. A double-click calls it twice. */
+  onClick: () => void
+}
+
 /**
  * Saves one change for one or many repositories. Shows it at once.
  *
+ * @param offer - Stands in the toast of a stored stage. A save nobody has
+ *   confirmed offers nothing.
  * @returns `true` once the server has stored it. `false` when it was refused
  *   or broke off, and after 15 seconds without an answer; a toast says which.
  */
 export type SaveChange = (
   targets: readonly SaveTarget[],
   change: PortfolioChange,
+  offer?: SaveOffer,
 ) => Promise<boolean>
 
 interface UsePortfolioReturn {
@@ -74,7 +108,8 @@ interface UsePortfolioReturn {
  * save locks nothing, a second change can be made before the first is
  * answered, and a refusal takes back its own change only:
  *
- * - stored: the change stays. A new stage can be undone from its toast
+ * - stored: the change stays. A new stage can be undone from its toast, which
+ *   can offer one thing more ({@link SaveOffer})
  * - refused, or the connection broke off: the change goes, and what was there
  *   before it shows again
  * - no answer in 15 seconds, or none from the database: the change stays, and
@@ -116,7 +151,7 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
 
   const saveChange = useCallback<SaveChange>(
     // Named, because the "Undo" of its toast is a save as well
-    async function save(targets, change) {
+    async function save(targets, change, offer?: SaveOffer) {
       if (targets.length === 0) return false
       const saveId = nanoid()
       const repositoryIds = targets.map(({ id }) => id)
@@ -142,23 +177,27 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
             return false
           }
           dispatch(portfolioSaveStored({ saveId, ...result.data }))
+          const undo = {
+            label: 'Undo',
+            onClick: (): void => {
+              const byOldStage = Map.groupBy(targets, (target) => target.stage)
+              for (const [stage, moved] of byOldStage) {
+                void save(moved, { stage })
+              }
+            },
+          }
           toast.success(describeSavedChange(targets, change), {
-            id: SAVED_TOAST_ID,
+            ...PLAIN_SAVED_TOAST,
             // One press can move hundreds, and they leave the view with it
             ...(change.stage && {
               duration: TOAST_WITH_ACTION_DURATION_MS,
-              action: {
-                label: 'Undo',
-                onClick: (): void => {
-                  const byOldStage = Map.groupBy(
-                    targets,
-                    (target) => target.stage,
-                  )
-                  for (const [stage, moved] of byOldStage) {
-                    void save(moved, { stage })
+              ...(offer
+                ? {
+                    cancel: undo,
+                    action: offer,
+                    classNames: TWO_BUTTON_TOAST_CLASSES,
                   }
-                },
-              },
+                : { action: undo }),
             }),
           })
           return true
@@ -260,18 +299,30 @@ function describeSavedChange(
     : `${subject} saved`
 }
 
-/** The request broke off, or this page is older than the server. */
-function reportBrokenSave(error: unknown): void {
-  Sentry.captureException(error, {
-    tags: { action: 'saveRepositoryPortfolio' },
-  })
+/**
+ * Tells the user that a save had no answer: the request broke off, or this
+ * page is older than the server. Called by {@link usePortfolio} and
+ * {@link useV1DoneOffer}, once the old value is back on the page.
+ *
+ * @param error - What the Server Action threw.
+ * @param title - First line of the toast.
+ * @param action - Name of the Server Action, for Sentry.
+ * @example
+ * reportBrokenSave(error, 'Failed to mark v1 done', 'writeV1Plan')
+ */
+export function reportBrokenSave(
+  error: unknown,
+  title = 'Failed to save the change',
+  action = 'saveRepositoryPortfolio',
+): void {
+  Sentry.captureException(error, { tags: { action } })
   if (!navigator.onLine) {
-    toast.error('Failed to save the change', {
+    toast.error(title, {
       description: "You're offline. Try again when the connection is back.",
     })
     return
   }
-  toast.error('Failed to save the change', {
+  toast.error(title, {
     description: isStalePageAction(error)
       ? PAGE_OUT_OF_DATE_MESSAGE
       : 'The connection broke off. Reload the page to see what was saved.',
@@ -285,7 +336,7 @@ function reportBrokenSave(error: unknown): void {
  * message the stages use, and takes it back when the answer comes after all.
  *
  * It runs beside the save and settles nothing: who waits for the save goes on
- * waiting. Called by {@link useRepositoryNote}.
+ * waiting. Called by {@link useRepositoryNote} and {@link useV1DoneOffer}.
  *
  * @param saveId - The save in the slice `portfolio`.
  * @param answer - Its answer. It may reject: the caller says why it failed.
