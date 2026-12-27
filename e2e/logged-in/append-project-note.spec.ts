@@ -138,13 +138,16 @@ test.describe('An agent adds to a note', REAL_AUTH, () => {
     await expect(lines.nth(0)).toContainText('Typed and not saved. ')
     await expect(lines.nth(0)).toContainText('CLI tool documentation')
     await expect(lines.nth(1)).toHaveText('v1 is live.')
+    // The dialog closes before the server has answered
     await dialog.getByRole('button', { name: 'Save' }).click()
-    await expect(dialog).toBeHidden()
-    const stored = await querySingle<{ note: string }>('projectinfo', {
-      id: PROJECT_INFO_IDS.projinfo4,
-    })
-    expect(stored?.note).toContain('Typed and not saved. ')
-    expect(stored?.note).toContain('v1 is live.')
+    await expect
+      .poll(async () => {
+        const stored = await querySingle<{ note: string }>('projectinfo', {
+          id: PROJECT_INFO_IDS.projinfo4,
+        })
+        return stored?.note
+      })
+      .toMatch(/Typed and not saved\. .*v1 is live\./)
   })
 
   test('a note takes text up to 20,000 characters and not one more', async () => {
