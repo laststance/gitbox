@@ -62,7 +62,7 @@ test.describe('V1 plan on a card', () => {
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
     const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
     const block = card.getByTestId('v1-block')
-    await expect(block).toContainText('v1 · Draft')
+    await expect(block.getByText('Draft', { exact: true })).toBeVisible()
     await expect(block.getByRole('checkbox')).toHaveCount(0)
     await expect(block.getByRole('link', { name: 'Proof' })).toHaveAttribute(
       'href',
@@ -146,7 +146,7 @@ test.describe('V1 plan on a card', () => {
     // Assert: the owner approved no plan the card did not show
     await expect(page.getByText('The v1 plan has changed')).toBeVisible()
     await expect(block).toContainText('A React app shares its state by a link.')
-    await expect(block).toContainText('v1 · Draft')
+    await expect(block.getByText('Draft', { exact: true })).toBeVisible()
     expect((await readV1PlanOfCard5()).v1_approved_at).toBeNull()
 
     // The plan on the card is the stored one now, and can be approved
@@ -176,7 +176,7 @@ test.describe('V1 plan on a card', () => {
     // Assert: the card shows the draft and has the focus
     await expect(dialog).toHaveCount(0)
     const block = card.getByTestId('v1-block')
-    await expect(block).toContainText('v1 · Draft')
+    await expect(block.getByText('Draft', { exact: true })).toBeVisible()
     await expect(
       page.locator(`[data-repo-card-id="${CARD_IDS.card5}"]`),
     ).toBeFocused()
@@ -224,7 +224,7 @@ test.describe('V1 plan on a card', () => {
 
     // Assert
     await expect(dialog).toHaveCount(0)
-    await expect(block).toContainText('v1 · Draft')
+    await expect(block.getByText('Draft', { exact: true })).toBeVisible()
     await expect(block.getByRole('checkbox')).toHaveCount(0)
     await expect(
       block.getByText('README.md shows the install command'),
@@ -334,6 +334,98 @@ test.describe('V1 plan on a card', () => {
       card.getByRole('button', { name: 'Add v1 Plan' }),
     ).toBeVisible()
     expect((await readV1PlanOfCard5()).v1_definition).toBeNull()
+  })
+
+  test.describe('in Compact Mode', () => {
+    test.use({ hasTouch: true })
+    // Before the page's own script reads the stored settings
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem(
+          'gitbox-state',
+          JSON.stringify({ state: { settings: { compactMode: true } } }),
+        ),
+      )
+    })
+
+    // Value: protects=a board in Compact Mode shows an approved plan as one line and still lets the owner tick a step; fails_when=the block is drawn whole, closes when the answer of a change arrives, or a press on its title picks the card up or opens the note; why_new=the stories have no board and no server; seam=none; no_claim=how the line looks
+    test('an approved plan is one button, which opens the rest and keeps it open after a tick', async ({
+      page,
+    }) => {
+      // Arrange
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [
+          { text: 'README.md shows the install command', done: false },
+          { text: 'pnpm test passes', done: false },
+        ],
+        v1_approved_at: '2026-12-26T12:00:00+00:00',
+      })
+      await page.goto(`/board/${BOARD_IDS.testBoard}`)
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-density',
+        'compact',
+      )
+      const block = page
+        .getByTestId(`repo-card-${CARD_IDS.card5}`)
+        .getByTestId('v1-block')
+      const title = block.getByRole('button', { name: /^v1 · / })
+      await expect(title).toHaveText('v1 · 2 left')
+      await expect(title).toHaveAttribute('aria-expanded', 'false')
+      await expect(block.getByRole('checkbox')).toHaveCount(0)
+
+      // Act: a finger opens it, and ticks a step
+      await title.tap()
+      await block.getByRole('checkbox', { name: 'pnpm test passes' }).tap()
+
+      // Assert: stored, and still open
+      await expect(title).toHaveText('v1 · 1 left')
+      await expect(title).toHaveAttribute('aria-expanded', 'true')
+      await expect(block.getByRole('checkbox')).toHaveCount(2)
+      expect((await readV1PlanOfCard5()).v1_steps).toEqual([
+        { text: 'README.md shows the install command', done: false },
+        { text: 'pnpm test passes', done: true },
+      ])
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+
+      // Act + Assert: the second press closes it, with the keyboard
+      await title.focus()
+      await page.keyboard.press('Enter')
+      await expect(title).toHaveAttribute('aria-expanded', 'false')
+      await expect(title).toBeFocused()
+      await expect(block.getByRole('checkbox')).toHaveCount(0)
+
+      // Open or closed is not stored
+      await page.keyboard.press('Enter')
+      await expect(block.getByRole('checkbox')).toHaveCount(2)
+      await page.reload()
+      await expect(title).toHaveAttribute('aria-expanded', 'false')
+    })
+
+    // Value: protects=a draft is not hidden behind a press: it waits for the owner; fails_when=every plan is one button in Compact Mode; why_new=as above; seam=none; no_claim=none
+    test('a draft stays whole and can be approved, which makes it one button', async ({
+      page,
+    }) => {
+      // Arrange
+      await saveV1PlanOfCard5({
+        v1_definition: 'A React app keeps its state in the URL.',
+        v1_steps: [{ text: 'pnpm test passes', done: false }],
+      })
+      await page.goto(`/board/${BOARD_IDS.testBoard}`)
+      const block = page
+        .getByTestId(`repo-card-${CARD_IDS.card5}`)
+        .getByTestId('v1-block')
+      await expect(
+        block.getByText('A React app keeps its state in the URL.'),
+      ).toBeVisible()
+
+      // Act
+      await block.getByRole('button', { name: 'Approve' }).click()
+
+      // Assert
+      await expect(block.getByRole('button')).toHaveText(['v1 · 1 left'])
+      expect((await readV1PlanOfCard5()).v1_approved_at).not.toBeNull()
+    })
   })
 
   test.describe('on a board that fits the window', () => {

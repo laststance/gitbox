@@ -5,6 +5,10 @@
 import * as Sentry from '@sentry/nextjs'
 
 import { SENTRY_DSN as dsn } from '@/lib/constants/sentry'
+import {
+  removeNamesIntegration,
+  SENTRY_DATA_COLLECTION,
+} from '@/lib/telemetry/sentry-privacy'
 
 /**
  * Determines if Sentry should be enabled.
@@ -33,6 +37,10 @@ Sentry.init({
 
   // Only enable Sentry in production environment
   enabled: isSentryEnabled(),
+
+  // Names of repositories stay out of the reports
+  dataCollection: SENTRY_DATA_COLLECTION,
+  integrations: [removeNamesIntegration()],
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: 1,

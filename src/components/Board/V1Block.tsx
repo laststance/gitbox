@@ -1,9 +1,10 @@
 'use client'
 
-import { Check, Pencil } from 'lucide-react'
-import { memo, type ReactNode } from 'react'
+import { Check, ChevronDown, Pencil } from 'lucide-react'
+import { memo, useId, useState, type ReactNode } from 'react'
 
 import { LocalDate } from '@/components/LocalDate'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
@@ -39,6 +40,11 @@ interface V1BlockProps {
  * stays one line: it is read and edited through "Edit v1 Plan" of the card's
  * menu.
  *
+ * In Compact Mode an approved plan is its title only, `v1 · 2 left`, which is
+ * a button there and opens the rest. A draft is always whole: it waits for
+ * Approve. CSS decides which of the two is on the page (`compact:`), so the
+ * server sends the right one without knowing the setting.
+ *
  * Rendered by {@link RepoCard} between the description and the comment, only
  * for a repository that has a plan. The card is draggable: a press on a
  * control never lifts it, because {@link mayStartDrag} knows buttons and links.
@@ -53,6 +59,9 @@ export const V1Block = memo(function V1Block({
   onAction,
   onEdit,
 }: V1BlockProps) {
+  // Compact Mode only: whether the title has been pressed. Not stored
+  const [isOpened, setIsOpened] = useState(false)
+  const restId = useId()
   const state = readV1State(plan)
   const groupProps = {
     role: 'group',
@@ -84,28 +93,53 @@ export const V1Block = memo(function V1Block({
 
   const isDraft = state === 'draft'
   const stepsLeft = countV1StepsLeft(plan)
+  const title = `v1 · ${stepsLeft > 0 ? `${stepsLeft} left` : 'Ready to release'}`
+  const isShort = !isDraft && !isOpened
+  /** Takes a part away while the plan is its title only. */
+  const restClass = isShort && 'compact:hidden'
 
   return (
     <div
       {...groupProps}
-      // Dashed until the owner approves: nobody works on it yet
       className={cn(
         'text-foreground space-y-2 rounded-md border p-2.5 text-sm',
-        isDraft && 'border-dashed',
+        !isDraft && 'compact:pt-0',
+        isShort && 'compact:w-fit compact:space-y-0 compact:pb-0',
       )}
     >
       {/* A card is 238px wide at the least. The state stays on one line, and
           what does not fit beside it goes under it */}
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-2">
-        <p className="font-medium whitespace-nowrap">
-          v1 ·{' '}
-          {isDraft
-            ? 'Draft'
-            : stepsLeft > 0
-              ? `${stepsLeft} left`
-              : 'Ready to release'}
-        </p>
-        <div className="flex items-center gap-2">
+        {isDraft ? (
+          <div className="flex items-center gap-1.5 font-medium">
+            v1 <Badge variant="secondary">Draft</Badge>
+          </div>
+        ) : (
+          <>
+            <p className="compact:hidden font-medium whitespace-nowrap">
+              {title}
+            </p>
+            {/* The same button in both states, so it keeps the focus. As wide
+                as the block while it is short: -mx-2.5 takes its padding */}
+            <button
+              type="button"
+              aria-expanded={isOpened}
+              aria-controls={restId}
+              className="compact:inline-flex focus-visible:ring-ring -mx-2.5 hidden min-h-8 items-center gap-1 rounded-md px-2.5 font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
+              onClick={() => setIsOpened(!isOpened)}
+            >
+              {title}
+              <ChevronDown
+                className={cn(
+                  'text-muted-foreground size-4 transition-transform motion-reduce:transition-none',
+                  isOpened && 'rotate-180',
+                )}
+                aria-hidden
+              />
+            </button>
+          </>
+        )}
+        <div className={cn('flex items-center gap-2', restClass)}>
           {plan.proofUrl && <PlanLink href={plan.proofUrl}>Proof</PlanLink>}
           {/* gap-2 keeps the 44px a finger gets off Proof and Approve */}
           {onEdit && (
@@ -134,72 +168,74 @@ export const V1Block = memo(function V1Block({
         </div>
       </div>
 
-      {/* wrap-anywhere here and on the steps: an agent may write one long
+      <div id={restId} className={cn('space-y-2', restClass)}>
+        {/* wrap-anywhere here and on the steps: an agent may write one long
           word (a path, a command), which would push the tick box or the
           card's menu out of reach */}
-      <p className="wrap-anywhere">{plan.definition}</p>
+        <p className="wrap-anywhere">{plan.definition}</p>
 
-      {plan.steps.length === 0 ? (
-        <p className="text-muted-foreground">No steps left</p>
-      ) : isDraft ? (
-        <ul className="list-disc space-y-1 pl-4">
-          {plan.steps.map((step) => (
-            // Done already: a step an edit kept from an approved plan
-            <li
-              key={step.text}
-              className={cn(
-                'wrap-anywhere',
-                step.done && 'text-muted-foreground line-through',
-              )}
-            >
-              {step.text}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <ul className="space-y-1">
-          {plan.steps.map((step) => (
-            <li key={step.text}>
-              {/* The label makes the whole row the target of a press. The
+        {plan.steps.length === 0 ? (
+          <p className="text-muted-foreground">No steps left</p>
+        ) : isDraft ? (
+          <ul className="list-disc space-y-1 pl-4">
+            {plan.steps.map((step) => (
+              // Done already: a step an edit kept from an approved plan
+              <li
+                key={step.text}
+                className={cn(
+                  'wrap-anywhere',
+                  step.done && 'text-muted-foreground line-through',
+                )}
+              >
+                {step.text}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="space-y-1">
+            {plan.steps.map((step) => (
+              <li key={step.text}>
+                {/* The label makes the whole row the target of a press. The
                   tick box drops its own enlarged one: 44px high, it would
                   reach over the boxes above and below and tick those. */}
-              <label className="flex min-h-6 items-start gap-2">
-                <Checkbox
-                  className="mt-0.5 after:hidden"
-                  checked={step.done}
-                  disabled={isPending}
-                  onCheckedChange={(checked) =>
-                    onAction({
-                      type: 'checkStep',
-                      step: step.text,
-                      done: checked === true,
-                    })
-                  }
-                />
-                <span
-                  className={cn(
-                    'wrap-anywhere',
-                    step.done && 'text-muted-foreground line-through',
-                  )}
-                >
-                  {step.text}
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      )}
+                <label className="flex min-h-6 items-start gap-2">
+                  <Checkbox
+                    className="mt-0.5 after:hidden"
+                    checked={step.done}
+                    disabled={isPending}
+                    onCheckedChange={(checked) =>
+                      onAction({
+                        type: 'checkStep',
+                        step: step.text,
+                        done: checked === true,
+                      })
+                    }
+                  />
+                  <span
+                    className={cn(
+                      'wrap-anywhere',
+                      step.done && 'text-muted-foreground line-through',
+                    )}
+                  >
+                    {step.text}
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        )}
 
-      {state === 'ready' && (
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={isPending}
-          onClick={() => onAction({ type: 'markDone' })}
-        >
-          Mark v1 Done
-        </Button>
-      )}
+        {state === 'ready' && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isPending}
+            onClick={() => onAction({ type: 'markDone' })}
+          >
+            Mark v1 Done
+          </Button>
+        )}
+      </div>
     </div>
   )
 })

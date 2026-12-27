@@ -29,7 +29,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            Last updated: December 27, 2026
+            Last updated: December 28, 2026
           </p>
         </header>
 
@@ -120,7 +120,9 @@ export default function PrivacyPage() {
                 )
               </li>
               <li>
-                <strong>Vercel:</strong> For application hosting (
+                <strong>Vercel:</strong> For application hosting and for
+                counting page views, without search texts and names of
+                repositories (
                 <a
                   href="https://vercel.com/legal/privacy-policy"
                   className="text-blue-600 hover:underline dark:text-blue-400"
@@ -128,6 +130,20 @@ export default function PrivacyPage() {
                   rel="noopener noreferrer"
                 >
                   Vercel Privacy Policy
+                </a>
+                )
+              </li>
+              <li>
+                <strong>Sentry:</strong> For error and performance reports. We
+                take search texts and the names of your repositories out of page
+                addresses before a report is sent (
+                <a
+                  href="https://sentry.io/privacy/"
+                  className="text-blue-600 hover:underline dark:text-blue-400"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Sentry Privacy Policy
                 </a>
                 )
               </li>

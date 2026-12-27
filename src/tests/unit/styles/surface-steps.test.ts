@@ -18,18 +18,11 @@ import { describe, expect, test } from 'vitest'
 import {
   AA_TEXT_CONTRAST,
   contrastRatio,
-  DARK_THEME_SELECTORS,
+  readColumnColor,
   readThemeColor,
   relativeLuminance,
   THEME_SELECTORS,
 } from './theme-color-math'
-
-/** The column of a light theme is its muted fill (`--column` in globals.css). */
-const readColumnColor = (themeSelector: string) =>
-  readThemeColor(
-    themeSelector,
-    DARK_THEME_SELECTORS.includes(themeSelector) ? 'column' : 'muted',
-  )
 
 describe('the surfaces of a board', () => {
   // Value: protects=a card stands out from its column and a column from the page, in every theme; fails_when=a theme gives two of them one color, or makes a card darker than its column; why_new=the other tests compute text on a surface, never two surfaces; seam=none; no_claim=how strong the difference looks on a given screen

@@ -2,8 +2,10 @@ import { withSentryConfig } from '@sentry/nextjs/config'
 import { codeInspectorPlugin } from 'code-inspector-plugin'
 import type { NextConfig } from 'next'
 
-import { SENTRY_TUNNEL_ROUTE } from './src/lib/constants/routes'
-import { SENTRY_CSP_REPORT_URI } from './src/lib/constants/sentry'
+import {
+  CSP_REPORT_ROUTE,
+  SENTRY_TUNNEL_ROUTE,
+} from './src/lib/constants/routes'
 
 // Prevent test-mode environment variables from reaching Vercel deployments.
 // If either is set, ALL authentication is bypassed (proxy.ts, supabase/server.ts).
@@ -52,8 +54,10 @@ const nextConfig: NextConfig = {
             value: 'nosniff',
           },
           {
+            // The origin only, to this app too: the address of a page can
+            // name a private repository, and Sentry records the header
             key: 'Referrer-Policy',
-            value: 'strict-origin-when-cross-origin',
+            value: 'strict-origin',
           },
           {
             // Report-Only mode: logs violations without blocking resources.
@@ -76,12 +80,13 @@ const nextConfig: NextConfig = {
               // upgrade-insecure-requests: no-op in report-only mode;
               // will take effect when policy is switched to enforcement.
               'upgrade-insecure-requests',
-              // Sentry CSP reporting endpoint. Not in the E2E build: every
-              // page of a test would send a report to the real project, and
+              // The route takes the names of repositories out and sends the
+              // report on to Sentry. Not in the E2E build: every page of a
+              // test would send a report to the real project, and
               // `networkidle` waits until Sentry has answered.
               ...(process.env.APP_ENV === 'test'
                 ? []
-                : [`report-uri ${SENTRY_CSP_REPORT_URI}`]),
+                : [`report-uri ${CSP_REPORT_ROUTE}`]),
             ].join('; '),
           },
           {

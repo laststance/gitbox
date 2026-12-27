@@ -14,7 +14,7 @@
 import { Sun, Moon, Monitor, Check, Palette } from 'lucide-react'
 import { memo, useMemo } from 'react'
 
-import { Button } from '@/components/ui/button'
+import { sidebarRowClass } from '@/components/Sidebar/sidebar-row'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,7 +36,6 @@ import {
   THEME_INFO,
   isDarkTheme,
 } from '@/lib/constants/themes'
-import { cn } from '@/lib/utils'
 
 interface ThemeToggleProps {
   /** Whether the sidebar is collapsed (icon-only mode) */
@@ -89,45 +88,34 @@ export const ThemeToggle = memo(function ThemeToggle({
   // Prevent hydration mismatch
   if (!mounted) {
     return (
-      <Button
-        variant="ghost"
-        size={isCollapsed ? 'icon' : 'sm'}
-        className={cn(
-          'text-muted-foreground',
-          isCollapsed ? 'h-8 w-full' : 'w-full justify-start gap-2',
-        )}
-        disabled
-      >
-        <Palette className="h-4 w-4" />
+      <button type="button" className={sidebarRowClass()} disabled>
+        <Palette className="h-4 w-4 shrink-0" />
         {!isCollapsed && <span>Theme</span>}
-      </Button>
+      </button>
     )
   }
 
   // Trigger button - different styles based on collapsed state
   const triggerButton = (
-    <Button
-      variant="ghost"
-      size={isCollapsed ? 'icon' : 'sm'}
-      className={cn(
-        'text-muted-foreground hover:text-foreground',
-        isCollapsed ? 'h-8 w-full' : 'w-full justify-start gap-2',
-      )}
+    <button
+      type="button"
+      className={sidebarRowClass()}
       // The rail shows the icon alone: the name the labels gave is kept
       aria-label={isCollapsed ? `Theme: ${currentThemeName}` : undefined}
     >
-      <ThemeIcon className="h-4 w-4" />
+      <ThemeIcon className="h-4 w-4 shrink-0" />
       {!isCollapsed && (
         <>
-          <span className="flex-1 text-left">Theme</span>
+          <span>Theme</span>
           {/* No color of its own: the name has the button's, muted at rest
-              and the foreground color on the hover fill. Muted on that fill
-              it was between 1.9:1 and 2.4:1 in six dark themes, and dimmed
-              to 70% between 2.6:1 and 4.0:1 on the sidebar in every theme */}
-          <span className="text-xs">{currentThemeName}</span>
+              and the text color of the sidebar under the pointer. Dimmed to
+              70% it was between 2.6:1 and 4.0:1 in every theme */}
+          <span className="ml-auto truncate font-normal">
+            {currentThemeName}
+          </span>
         </>
       )}
-    </Button>
+    </button>
   )
 
   // Dropdown menu content (shared between both modes)
