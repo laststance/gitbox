@@ -6,7 +6,8 @@
  * - Search filtering of commands
  * - Keyboard navigation (ArrowUp/ArrowDown/Enter)
  * - Command execution
- * - "No commands found" empty state
+ * - What an empty, a cut and a failed search says
+ * - Opened from the sidebar, and the focus handed back
  * - Category grouping display
  * - Escape key and backdrop click to close
  */
@@ -16,6 +17,8 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { CommandPalette } from '@/components/CommandPalette/CommandPalette'
 import { getUserRepoPlacements } from '@/lib/actions/board-data'
+import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
+import { openCommandPalette } from '@/lib/events'
 import { isOverlayOpen } from '@/lib/utils/is-overlay-open'
 
 // Mock next/navigation
@@ -98,7 +101,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       expect(
-        screen.queryByPlaceholderText('Search commands...'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -108,7 +111,7 @@ describe('CommandPalette', () => {
       openPalette()
 
       expect(
-        screen.getByPlaceholderText('Search commands...'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
     })
 
@@ -131,7 +134,7 @@ describe('CommandPalette', () => {
       fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
       expect(
-        screen.getByPlaceholderText('Search commands...'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
     })
 
@@ -140,13 +143,13 @@ describe('CommandPalette', () => {
 
       openPalette()
       expect(
-        screen.getByPlaceholderText('Search commands...'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
 
       fireEvent.keyDown(window, { key: 'Escape' })
 
       expect(
-        screen.queryByPlaceholderText('Search commands...'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -155,12 +158,12 @@ describe('CommandPalette', () => {
 
       openPalette()
       expect(
-        screen.getByPlaceholderText('Search commands...'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
 
       openPalette()
       expect(
-        screen.queryByPlaceholderText('Search commands...'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -169,14 +172,14 @@ describe('CommandPalette', () => {
 
       openPalette()
       expect(
-        screen.getByPlaceholderText('Search commands...'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
 
       const backdrop = screen.getByTestId('command-palette-backdrop')
       fireEvent.click(backdrop)
 
       expect(
-        screen.queryByPlaceholderText('Search commands...'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
   })
@@ -277,7 +280,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'board' } })
 
       expect(screen.getByText('Go to Boards')).toBeInTheDocument()
@@ -285,21 +288,23 @@ describe('CommandPalette', () => {
       expect(screen.queryByText('Go to Settings')).not.toBeInTheDocument()
     })
 
-    test('should show "No commands found" when search has no matches', () => {
+    test('should show "No repositories or commands found" when search has no matches', async () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'xyznonexistent' } })
 
-      expect(screen.getByText('No commands found')).toBeInTheDocument()
+      expect(
+        await screen.findByText('No repositories or commands found'),
+      ).toBeVisible()
     })
 
     test('should be case-insensitive', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'SETTINGS' } })
 
       expect(screen.getByText('Go to Settings')).toBeInTheDocument()
@@ -309,14 +314,16 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'board' } })
 
       // Close and reopen
       fireEvent.keyDown(window, { key: 'Escape' })
       openPalette()
 
-      const newInput = screen.getByPlaceholderText('Search commands...')
+      const newInput = screen.getByPlaceholderText(
+        'Find a repository or command',
+      )
       expect(newInput).toHaveValue('')
     })
   })
@@ -326,7 +333,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // First item should be selected by default (index 0)
       const firstButton = screen.getByText('Go to Boards').closest('button')!
@@ -345,7 +352,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Move down first
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -361,12 +368,13 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Get all buttons to know the total count
       const allButtons = screen
         .getAllByRole('button')
-        .filter((btn) => btn.closest('.max-h-80'))
+        .filter((btn) => btn.hasAttribute('data-index'))
+      expect(allButtons).toHaveLength(9)
 
       // Press ArrowDown enough times to wrap around
       for (let i = 0; i < allButtons.length; i++) {
@@ -382,7 +390,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Press ArrowUp from first item should wrap to last
       fireEvent.keyDown(input, { key: 'ArrowUp' })
@@ -397,7 +405,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // First command is selected by default, press Enter
       fireEvent.keyDown(input, { key: 'Enter' })
@@ -433,7 +441,7 @@ describe('CommandPalette', () => {
       fireEvent.click(button)
 
       expect(
-        screen.queryByPlaceholderText('Search commands...'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -441,11 +449,11 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.keyDown(input, { key: 'Enter' })
 
       expect(
-        screen.queryByPlaceholderText('Search commands...'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -453,7 +461,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Fifth, after the boards and the three pages over all boards
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -471,7 +479,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Navigate down
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -489,7 +497,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Search for settings
       fireEvent.change(input, { target: { value: 'settings' } })
@@ -520,7 +528,7 @@ describe('CommandPalette', () => {
       // Arrange
       render(<CommandPalette />)
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Act
       expect(screen.queryByText('laststance/gitbox')).toBeNull()
@@ -535,7 +543,9 @@ describe('CommandPalette', () => {
       expect(mockPush).toHaveBeenCalledWith(
         '/board/board-1?card=00000000-0000-4000-8000-0000000000c2',
       )
-      expect(screen.queryByPlaceholderText('Search commands...')).toBeNull()
+      expect(
+        screen.queryByPlaceholderText('Find a repository or command'),
+      ).toBeNull()
     })
 
     // Value: protects=Enter runs the command the user highlighted when repositories arrive late; fails_when=the arriving repository takes that row and Enter opens it instead; why_new=placements load after the palette is open; seam=none; no_claim=arrow keys after the list has settled
@@ -552,7 +562,7 @@ describe('CommandPalette', () => {
       )
       render(<CommandPalette />)
       openPalette()
-      const input = screen.getByPlaceholderText('Search commands...')
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'settings' } })
 
       // Act
@@ -596,21 +606,27 @@ describe('CommandPalette', () => {
           data: { placements: [gitbox] },
         })
       })
-      fireEvent.change(screen.getByPlaceholderText('Search commands...'), {
-        target: { value: 'gitbox' },
-      })
+      fireEvent.change(
+        screen.getByPlaceholderText('Find a repository or command'),
+        {
+          target: { value: 'gitbox' },
+        },
+      )
       expect(screen.getByText('laststance/gitbox')).toBeVisible()
       fireEvent.keyDown(window, { key: 'Escape' })
       openPalette()
 
       // Act: search again before the new load answers
-      fireEvent.change(screen.getByPlaceholderText('Search commands...'), {
-        target: { value: 'gitbox' },
-      })
+      fireEvent.change(
+        screen.getByPlaceholderText('Find a repository or command'),
+        {
+          target: { value: 'gitbox' },
+        },
+      )
 
       // Assert
       expect(screen.queryByText('laststance/gitbox')).toBeNull()
-      expect(screen.getByText('No commands found')).toBeVisible()
+      expect(screen.getByText('Loading repositories…')).toBeVisible()
     })
 
     // Value: protects=the command list stays usable when the repository request rejects; fails_when=the rejection is unhandled or the palette stays stuck loading; why_new=only a returned failure was handled; seam=none; no_claim=a rejection after the palette has closed
@@ -621,14 +637,24 @@ describe('CommandPalette', () => {
       openPalette()
 
       // Act
-      fireEvent.change(screen.getByPlaceholderText('Search commands...'), {
-        target: { value: 'gitbox' },
-      })
+      fireEvent.change(
+        screen.getByPlaceholderText('Find a repository or command'),
+        {
+          target: { value: 'gitbox' },
+        },
+      )
 
       // Assert
       await waitFor(() => {
-        expect(screen.getByText('No commands found')).toBeVisible()
+        expect(screen.getByRole('status')).toHaveTextContent(
+          'Your repositories could not be loaded. Close the search and open it again.',
+        )
       })
+      fireEvent.change(
+        screen.getByPlaceholderText('Find a repository or command'),
+        { target: { value: 'settings' } },
+      )
+      expect(screen.getByText('Go to Settings')).toBeVisible()
     })
 
     // Value: protects=a board name finds the repository that sits on it; fails_when=only the owner/name is searched; why_new=the question is which board holds the repository; seam=none; no_claim=more than eight matches
@@ -638,14 +664,212 @@ describe('CommandPalette', () => {
       openPalette()
 
       // Act
-      fireEvent.change(screen.getByPlaceholderText('Search commands...'), {
-        target: { value: 'work projects' },
-      })
+      fireEvent.change(
+        screen.getByPlaceholderText('Find a repository or command'),
+        {
+          target: { value: 'work projects' },
+        },
+      )
 
       // Assert
       await waitFor(() => {
         expect(screen.getByText('laststance/gitbox')).toBeVisible()
       })
+    })
+  })
+
+  describe('What a search says about the repositories', () => {
+    /** One card on the board "Work Projects". */
+    const placeRepository = (
+      identifier: `${string}/${string}`,
+      index: number,
+    ): BoardPlacement => ({
+      identifier,
+      boardId: 'board-1',
+      boardName: 'Work Projects',
+      cardId: `00000000-0000-4000-8000-0000000000${10 + index}`,
+      githubRepoId: index,
+    })
+
+    // Value: protects=a repository is found by its exact name however many others begin with it; fails_when=the list is cut in the order the cards arrive, so typing the whole name does not bring it up; why_new=the list was cut before it was ordered (#170); seam=none; no_claim=the order the server sends
+    test('lists the exact name first, then names that begin with it, and says how many more there are', async () => {
+      // Arrange: the exact name arrives last
+      vi.mocked(getUserRepoPlacements).mockResolvedValue({
+        success: true,
+        data: {
+          placements: [
+            'laststance/my-next',
+            'laststance/next-9',
+            'laststance/next-8',
+            'laststance/next-7',
+            'laststance/next-6',
+            'laststance/next-5',
+            'laststance/next-4',
+            'laststance/next-3',
+            'laststance/next',
+          ].map((name, index) =>
+            placeRepository(name as `${string}/${string}`, index),
+          ),
+        },
+      })
+      render(<CommandPalette />)
+      openPalette()
+
+      // Act
+      fireEvent.change(
+        screen.getByPlaceholderText('Find a repository or command'),
+        { target: { value: 'next' } },
+      )
+
+      // Assert
+      await waitFor(() => {
+        expect(screen.getByRole('status')).toHaveTextContent(
+          'Showing 8 of 9 repositories. Type more of the name to narrow them.',
+        )
+      })
+      expect(
+        screen.getAllByText(/^laststance\//).map((name) => name.textContent),
+      ).toEqual([
+        'laststance/next',
+        'laststance/next-3',
+        'laststance/next-4',
+        'laststance/next-5',
+        'laststance/next-6',
+        'laststance/next-7',
+        'laststance/next-8',
+        'laststance/next-9',
+      ])
+    })
+
+    // Value: protects=who searches a repository that is on no board is told so, once that is known; fails_when=the sentence stands there while the repositories still load; why_new=one sentence stood for loading, failed and nothing found (#170); seam=none; no_claim=none beyond protects
+    test('says that nothing was found only when the repositories have arrived', async () => {
+      // Arrange
+      let resolvePlacements: (
+        result: Awaited<ReturnType<typeof getUserRepoPlacements>>,
+      ) => void = () => {}
+      vi.mocked(getUserRepoPlacements).mockImplementation(
+        async () =>
+          new Promise((resolve) => {
+            resolvePlacements = resolve
+          }),
+      )
+      render(<CommandPalette />)
+      openPalette()
+
+      // Act
+      fireEvent.change(
+        screen.getByPlaceholderText('Find a repository or command'),
+        { target: { value: 'nowhere' } },
+      )
+
+      // Assert
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Loading repositories…',
+      )
+      expect(screen.queryByText('No repositories or commands found')).toBeNull()
+
+      // Act
+      await act(async () => {
+        resolvePlacements({ success: true, data: { placements: [] } })
+      })
+
+      // Assert
+      expect(
+        screen.getByText('No repositories or commands found'),
+      ).toBeVisible()
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+  })
+
+  describe('Opened from the row "Search" of the sidebar', () => {
+    /** The palette beside a button that opens it, as the sidebar does. */
+    function renderWithSearchButton(): HTMLElement {
+      render(
+        <>
+          <button
+            type="button"
+            onClick={() =>
+              openCommandPalette(() =>
+                screen.getByRole('button', { name: 'Search' }),
+              )
+            }
+          >
+            Search
+          </button>
+          <CommandPalette />
+        </>,
+      )
+      return screen.getByRole('button', { name: 'Search' })
+    }
+
+    // Value: protects=who opened the search and changed their mind goes on where they were, by keyboard too; fails_when=closing leaves the focus on the page itself; why_new=the palette dropped the focus, and only its shortcuts command handed it back (#170); seam=animations are stand-ins; no_claim=the sidebar over the page on a phone
+    test.each([
+      {
+        way: 'Escape',
+        close: () => fireEvent.keyDown(window, { key: 'Escape' }),
+      },
+      { way: 'a second ⌘K', close: openPalette },
+      {
+        way: 'the page behind it',
+        close: () =>
+          fireEvent.click(screen.getByTestId('command-palette-backdrop')),
+      },
+      {
+        way: 'its close button',
+        close: () =>
+          fireEvent.click(screen.getByRole('button', { name: 'Close search' })),
+      },
+    ])('gives the focus back to the row when $way closes it', ({ close }) => {
+      // Arrange
+      const searchRow = renderWithSearchButton()
+      fireEvent.click(searchRow)
+      const field = screen.getByPlaceholderText('Find a repository or command')
+      field.focus()
+      expect(searchRow).not.toHaveFocus()
+
+      // Act
+      close()
+
+      // Assert
+      expect(
+        screen.queryByPlaceholderText('Find a repository or command'),
+      ).toBeNull()
+      expect(searchRow).toHaveFocus()
+    })
+
+    // Value: protects=⌘K on a card and Escape leave the user on that card; fails_when=only the sidebar gets the focus back; why_new=see above; seam=animations are stand-ins; no_claim=none beyond protects
+    test('⌘K and Escape give the focus back to what had it', () => {
+      // Arrange
+      render(
+        <>
+          <button type="button">laststance/gitbox</button>
+          <CommandPalette />
+        </>,
+      )
+      const card = screen.getByRole('button', { name: 'laststance/gitbox' })
+      card.focus()
+      openPalette()
+      screen.getByPlaceholderText('Find a repository or command').focus()
+
+      // Act
+      fireEvent.keyDown(window, { key: 'Escape' })
+
+      // Assert
+      expect(card).toHaveFocus()
+    })
+
+    // Value: protects=a chosen command leads on and does not pull the focus back to the sidebar; fails_when=every way of closing hands the focus back, also from the card a search has just led to; why_new=see above; seam=the router is a stand-in; no_claim=where the focus is on the new page
+    test('a chosen command does not take the focus back to the row', () => {
+      // Arrange
+      const searchRow = renderWithSearchButton()
+      fireEvent.click(searchRow)
+
+      // Act
+      fireEvent.click(screen.getByText('Go to Settings'))
+
+      // Assert
+      expect(mockPush).toHaveBeenCalledWith('/settings')
+      expect(searchRow).not.toHaveFocus()
     })
   })
 

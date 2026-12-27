@@ -654,7 +654,7 @@ test.describe('Repository Inbox', () => {
 
     // Act
     await page.keyboard.press('ControlOrMeta+k')
-    await page.getByPlaceholder('Search commands...').fill('inbox')
+    await page.getByPlaceholder('Find a repository or command').fill('inbox')
     await page.keyboard.press('Enter')
 
     // Assert

@@ -69,8 +69,10 @@ export const ShortcutsContentDisplayed: Story = {
 
     // Check for some common shortcut keys
     await waitFor(() => {
-      // Open command palette shortcut
-      expect(document.body).toHaveTextContent('Open command palette')
+      // Command palette shortcut
+      expect(document.body).toHaveTextContent(
+        'Search repositories and commands',
+      )
     })
   },
 }

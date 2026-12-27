@@ -23,6 +23,7 @@ import { Provider } from 'react-redux'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { Sidebar } from '@/components/Sidebar/Sidebar'
+import { openCommandPalette } from '@/lib/events'
 import settingsReducer from '@/lib/redux/slices/settingsSlice'
 
 /** Path of the page the sidebar stands beside. A test sets another one. */
@@ -39,6 +40,7 @@ vi.mock('@/lib/actions/auth', () => ({
 
 // Mock lib/events
 vi.mock('@/lib/events', () => ({
+  openCommandPalette: vi.fn(),
   openShortcutsHelp: vi.fn(),
 }))
 
@@ -396,6 +398,36 @@ describe('Sidebar', () => {
         ).toHaveAttribute('href', '/settings')
       },
     )
+  })
+
+  describe('Search row', () => {
+    // Value: protects=a visible way to the search that finds a repository on any board; fails_when=the row is gone, stands below the pages, or opens something else; why_new=only ⌘K opened the palette, and nothing on the page said so (#170); seam=the event is a stand-in; no_claim=the search itself
+    test('is the first row, opens the command palette and is what gets the focus back', () => {
+      // Arrange
+      renderSidebar()
+      const firstRow = screen.getByRole('navigation').querySelector('a, button')
+
+      // Act
+      const search = screen.getByRole('button', { name: 'Search' })
+      fireEvent.click(search)
+
+      // Assert
+      expect(firstRow).toBe(search)
+      expect(openCommandPalette).toHaveBeenCalledTimes(1)
+      const findOpener = vi.mocked(openCommandPalette).mock.calls[0]![0]
+      expect(findOpener()).toBe(search)
+    })
+
+    // Value: protects=the keys that open the search are shown and announced, and are no part of its name; fails_when=the row is read out as "Search ⌘K" or names no keys; why_new=new row; seam=none; no_claim=that the keys work
+    test('shows ⌘K and tells assistive technology both key combinations', () => {
+      // Act
+      renderSidebar()
+
+      // Assert
+      const search = screen.getByRole('button', { name: 'Search' })
+      expect(within(search).getByText('⌘K')).toBeVisible()
+      expect(search).toHaveAttribute('aria-keyshortcuts', 'Meta+K Control+K')
+    })
   })
 
   describe('Shortcuts Button', () => {
