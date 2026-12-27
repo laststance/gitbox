@@ -4,10 +4,11 @@ import { test } from '@playwright/test'
  * Sends one HTTP request from the test runner to the app under test.
  *
  * Why it exists: Playwright's own requests (`request`, `page.request`) read
- * the answer through `node:http`. The test runner runs on Bun, and there the
- * end of a streamed body sometimes never arrives: the answer is `200 OK`
- * within 40 ms and the test then waits until it times out (#362). Bun's own
- * `fetch` does not go through `node:http`.
+ * the answer through `node:http`. The test runner runs on Bun, and on 1.3.10
+ * the end of a streamed body sometimes never arrived: the answer was `200 OK`
+ * within 40 ms and the test then waited until it timed out (#362). On 1.5.0
+ * that was not seen in 2,400 requests (#405). Bun's own `fetch` does not go
+ * through `node:http`, so it does not depend on the version.
  *
  * Specs and helpers that need an answer without a browser page call this.
  * It sends no cookies of its own.

@@ -24,7 +24,7 @@ export const AddButton = memo(function AddButton({
       type="button"
       className={cn(
         LINK_TEXT_CLASS,
-        'focus-visible:ring-link min-h-6 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11',
+        'focus-visible:ring-ring min-h-6 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11',
         className,
       )}
       {...props}

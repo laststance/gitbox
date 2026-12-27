@@ -84,7 +84,7 @@ export const CockpitCard = memo(function CockpitCard({
         aria-label={`Details of ${fullName}`}
         className={cn(
           ABOVE_BAR_CLASS,
-          'peer focus-visible:ring-link absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:outline-none',
+          'peer focus-visible:ring-ring absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:outline-none',
         )}
         onClick={() => onOpenDetails(repository, 'details')}
       />
@@ -182,7 +182,7 @@ export const CockpitCard = memo(function CockpitCard({
           className={cn(
             LINK_TEXT_CLASS,
             ABOVE_BAR_CLASS,
-            'focus-visible:ring-link min-h-6 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11',
+            'focus-visible:ring-ring min-h-6 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11',
           )}
           onClick={() => onOpenDetails(repository, 'note')}
         >

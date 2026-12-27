@@ -18,6 +18,7 @@ import {
   mockManyGitHubRepos,
   mockOpenWork,
   mockPublicRepoOfAnotherUser,
+  mockRenamedRepositories,
   mockRepositoryWithLongName,
 } from './data'
 
@@ -134,8 +135,10 @@ export const githubApiHandlers: HttpHandler[] = [
     if (unauthorized) return unauthorized
 
     const { owner, repo } = params
+    const askedName = `${owner}/${repo}`
+    const fullName = mockRenamedRepositories[askedName] ?? askedName
     const foundRepo = [...mockGitHubRepos, mockPublicRepoOfAnotherUser].find(
-      (r) => r.full_name === `${owner}/${repo}`,
+      (r) => r.full_name === fullName,
     )
 
     if (!foundRepo) {
