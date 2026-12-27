@@ -288,7 +288,7 @@ async function readFirstColumnOfBoard(
   // A failed read is not an empty board — throwing here keeps the
   // "no column" sentence for a successful read that found nothing.
   if (error) {
-    throw new Error('Failed to read the board columns')
+    throw new Error('Failed to read the board columns', { cause: error })
   }
   if (!column) {
     throw new ActionUserError('This board has no column')
@@ -331,7 +331,7 @@ async function readColumnOnBoard(
   // A failed read is not a mismatch — the "not on this board" sentence is
   // for a successful read that found nothing.
   if (error) {
-    throw new Error('Failed to read the board columns')
+    throw new Error('Failed to read the board columns', { cause: error })
   }
   if (!column) {
     throw new ActionUserError('That column is not on this board')

@@ -729,7 +729,7 @@ export async function addProjectLinks(
     if (!urlResult.success) {
       return mcpError(
         'INVALID_LINK_URL',
-        `"${link.url}": ${urlResult.error.issues[0]?.message ?? 'invalid URL'}`,
+        `links[${index}].url: ${urlResult.error.issues[0]?.message ?? 'invalid URL'}`,
       )
     }
   }
