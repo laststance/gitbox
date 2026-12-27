@@ -123,7 +123,7 @@ test.describe('Back after a change on a card', () => {
     await page.getByRole('menuitem', { name: 'Hide Comment' }).click()
     await expect(card1.getByTestId('comment-display')).toBeHidden()
     await expect.poll(readShowCommentOfCard1).toBe(false)
-    await page.getByRole('link', { name: 'All Boards' }).click()
+    await page.getByRole('link', { name: 'Boards', exact: true }).click()
     await page
       .locator(`a[href="/board/${BOARD_IDS.workProjects}"]`)
       .first()
@@ -144,7 +144,7 @@ test.describe('Back after a change on a card', () => {
 
 /** Leaves the board through a link of the app and presses Back. */
 async function leaveAndGoBack(page: Page): Promise<void> {
-  await page.getByRole('link', { name: 'All Boards' }).click()
+  await page.getByRole('link', { name: 'Boards', exact: true }).click()
   await expect(page).toHaveURL(/\/boards$/)
   await page.goBack()
   await expect(page).toHaveURL(`/board/${BOARD_IDS.testBoard}`)
