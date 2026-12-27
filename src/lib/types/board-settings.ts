@@ -113,3 +113,47 @@ export function parseBoardSettings(json: unknown): BoardSettings {
         : DEFAULT_BOARD_SETTINGS.showSubtitle,
   }
 }
+
+/** The card display settings a save changes: any part of them, on both levels. */
+export type CardDisplayChanges = Partial<
+  Omit<CardDisplaySettings, 'commentText'>
+> & { commentText?: Partial<CommentTextSettings> }
+
+/**
+ * The card display settings that differ from the saved ones.
+ *
+ * The Cards tab of Board Settings sends only these. It used to send every
+ * setting it showed, and a tab that was opened earlier put back what another
+ * tab had changed since (issue #371).
+ *
+ * @param saved - The settings the board shows.
+ * @param chosen - The settings the user sees in the dialog.
+ * @returns The settings to save, or `null` when the two are alike.
+ *
+ * @example
+ * findCardDisplayChanges(saved, { ...saved, showComment: false })
+ * // => { showComment: false }
+ */
+export function findCardDisplayChanges(
+  saved: CardDisplaySettings,
+  chosen: CardDisplaySettings,
+): CardDisplayChanges | null {
+  const commentText: Partial<CommentTextSettings> = {}
+  if (chosen.commentText.fontSize !== saved.commentText.fontSize) {
+    commentText.fontSize = chosen.commentText.fontSize
+  }
+  if (chosen.commentText.fontWeight !== saved.commentText.fontWeight) {
+    commentText.fontWeight = chosen.commentText.fontWeight
+  }
+
+  const changes: CardDisplayChanges = {}
+  if (chosen.showGitHubDescription !== saved.showGitHubDescription) {
+    changes.showGitHubDescription = chosen.showGitHubDescription
+  }
+  if (chosen.showComment !== saved.showComment) {
+    changes.showComment = chosen.showComment
+  }
+  if (Object.keys(commentText).length > 0) changes.commentText = commentText
+
+  return Object.keys(changes).length > 0 ? changes : null
+}
