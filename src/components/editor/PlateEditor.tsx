@@ -50,6 +50,8 @@ export interface PlateEditorProps {
   placeholder?: string
   /** Whether the editor is disabled */
   disabled?: boolean
+  /** The text can be selected and copied, and not changed */
+  readOnly?: boolean
   /** Additional className for the editor container */
   className?: string
   /** Minimum height for the editor content area */
@@ -92,6 +94,7 @@ export const PlateEditor = memo(function PlateEditor({
   onChange,
   placeholder = 'Type / for commands...',
   disabled = false,
+  readOnly = false,
   className,
   minHeight = '200px',
   maxHeight,
@@ -147,7 +150,7 @@ export const PlateEditor = memo(function PlateEditor({
         data-testid={testId}
         aria-label="Rich text editor"
       >
-        <Plate editor={editor} onChange={handleChange}>
+        <Plate editor={editor} onChange={handleChange} readOnly={readOnly}>
           <EditorContainer
             ref={focusEditor}
             className={cn(

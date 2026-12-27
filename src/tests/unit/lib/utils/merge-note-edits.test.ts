@@ -83,11 +83,11 @@ describe('mergeNoteEdits', () => {
       merged: ['mine', 'theirs'],
     },
     {
-      what: 'the typed text is stored already with a line after it',
+      what: 'both only added to the note and began with the same line',
       base: 'one',
-      typed: 'two',
-      saved: 'two\nthree',
-      merged: ['two', 'three'],
+      typed: 'one\ntwo\nmine',
+      saved: 'one\ntwo\ntheirs',
+      merged: ['one', 'two', 'mine', 'theirs'],
     },
   ])('$what', ({ base, typed, saved, merged }) => {
     expect(mergeLines(base, typed, saved)).toEqual(merged)
@@ -111,6 +111,18 @@ describe('mergeNoteEdits', () => {
       base: 'one',
       typed: '',
       saved: 'theirs',
+    },
+    {
+      what: 'both deleted a different number of lines',
+      base: 'one\ntwo\nthree',
+      typed: 'one',
+      saved: 'one\ntwo',
+    },
+    {
+      what: 'the typed and the added text are too long together',
+      base: 'one',
+      typed: 'x'.repeat(19_990),
+      saved: `one\n${'y'.repeat(11)}`,
     },
   ])('leaves the choice to the user when $what', ({ base, typed, saved }) => {
     expect(mergeLines(base, typed, saved)).toBeNull()

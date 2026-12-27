@@ -206,6 +206,7 @@ export const NoteModal = memo(function NoteModal({
           <NoteSection
             key={editorVersion}
             hasAutoFocus={editorVersion === 0}
+            isReadOnly={shownVersion === 'saved'}
             note={note}
             onNoteChange={handleNoteChange}
             charCount={charCount}

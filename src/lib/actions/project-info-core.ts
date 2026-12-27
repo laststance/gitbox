@@ -942,8 +942,8 @@ export async function upsertProjectInfoCore(
       typed,
       saved,
     })
-    isUsersChoice = note === null || !noteSchema.safeParse(note).success
-    if (note === null || isUsersChoice) return null
+    isUsersChoice = note === null
+    if (note === null) return null
     // Stored already: a repeated save moves no version
     if (
       data.comment === undefined &&

@@ -115,15 +115,14 @@ export function notesAreTheSame(left: string, right: string): boolean {
  * typed, when that is all that changed in the saved note.
  *
  * An AI agent adds text to a note while the user has typed another version and
- * not saved it. Called by {@link useNoteModalDraft} when the dialog opens.
+ * not saved it. Called by {@link mergeNoteEdits}.
  *
  * @param base - The saved note the user started from.
  * @param typed - What the user made of it.
  * @param saved - The saved note now. All three are plain text or Slate JSON.
  * @returns
- * - The typed note with the added blocks after it. A block that was typed and
- *   added too, in the same place, is there once
- * - The saved note when it begins with the typed one
+ * - The typed note with the added blocks after it. When the user only added
+ *   to the note too, what both added in the same place is there once
  * - `null` when the saved note changed in another way
  * @example
  * addSavedTextToTyped('One', 'One, typed', 'One\nTwo')
@@ -139,12 +138,7 @@ export function addSavedTextToTyped(
   const typedBlocks = toBlocks(typed)
   const savedBlocks = toBlocks(saved)
   if (countSharedBlocks(baseBlocks, savedBlocks) < baseBlocks.length) {
-    // The typed text can be saved already, with text after it: a save whose
-    // answer got lost
-    const isSavedAlready =
-      typedBlocks.length > 0 &&
-      countSharedBlocks(typedBlocks, savedBlocks) === typedBlocks.length
-    return isSavedAlready ? saved : null
+    return null
   }
 
   const added = savedBlocks.slice(baseBlocks.length)

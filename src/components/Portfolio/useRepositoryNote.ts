@@ -178,19 +178,17 @@ export function useRepositoryNote({
     let result: Awaited<ReturnType<typeof save>>
     try {
       result = await answer
-      if (result?.outcome === 'stored') {
-        dispatch(
-          portfolioSaveStored({
-            saveId,
-            // As it is stored: text can have been added elsewhere meanwhile
-            change: toShownMemory(result),
-            savedAt: result.savedAt,
-          }),
-        )
-      } else {
-        // Changed elsewhere: the user chooses in the dialog and saves again
-        dispatch(portfolioSaveDropped(saveId))
-      }
+      dispatch(
+        result
+          ? portfolioSaveStored({
+              saveId,
+              // As it is stored: with text that was added elsewhere, or the
+              // note of somebody else until the user has chosen in the dialog
+              change: toShownMemory(result),
+              savedAt: result.savedAt,
+            })
+          : portfolioSaveDropped(saveId),
+      )
     } catch (error) {
       dispatch(portfolioSaveDropped(saveId))
       // The dialog tells the user, and keeps the text as a draft

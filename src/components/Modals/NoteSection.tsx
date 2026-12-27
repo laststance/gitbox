@@ -32,6 +32,8 @@ interface NoteSectionProps {
   repoKey: RepoIdentifier
   /** `false` when the text was swapped by a button, which keeps the focus */
   hasAutoFocus?: boolean
+  /** The note is only looked at, beside a text of the user */
+  isReadOnly?: boolean
 }
 
 /**
@@ -62,6 +64,7 @@ export const NoteSection = memo(function NoteSection({
   draft,
   repoKey,
   hasAutoFocus = true,
+  isReadOnly = false,
 }: NoteSectionProps) {
   const dispatch = useAppDispatch()
   const rememberedOpen = useAppSelector((state) =>
@@ -120,6 +123,7 @@ export const NoteSection = memo(function NoteSection({
               maxHeight={`${heightPx}px`}
               data-testid="note-editor"
               autoFocus={hasAutoFocus}
+              readOnly={isReadOnly}
             />
             <NoteEditorResizeHandle height={heightPx} />
           </div>

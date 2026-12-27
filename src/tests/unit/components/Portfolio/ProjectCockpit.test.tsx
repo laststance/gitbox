@@ -690,7 +690,7 @@ describe('Project Cockpit', () => {
       expect(servicesOf('Deployment')).toHaveTextContent('Vercel')
     })
 
-    test('is the old one again when the note was changed elsewhere, until the user has chosen', async () => {
+    test('is the one that is stored when it was changed elsewhere, until the user has chosen', async () => {
       // Arrange
       vi.mocked(upsertProjectInfo).mockResolvedValue({
         success: true,
@@ -714,7 +714,7 @@ describe('Project Cockpit', () => {
 
       // Assert
       expect(
-        await within(details()).findByText('Ask about the license'),
+        await within(details()).findByText('Written in another tab'),
       ).toBeVisible()
       expect(
         within(details()).queryByText('Renew the domain'),

@@ -479,7 +479,7 @@ describe('project-info-core', () => {
   })
 
   // Value: protects=deleting the card does not leave the new repository unable to save a note; fails_when=the old memory keeps the name and every save is refused; why_new=the memory outlives the card; seam=none; no_claim=the row level security exception for an orphan memory
-  test('moves an orphaned memory to the name GitHub gives its id, then saves the note', async () => {
+  test('moves an orphaned memory to the name GitHub gives its id, then saves the comment', async () => {
     // Arrange: no card holds repository 99; its memory still spells gitbox
     const { upsert, update } = signInWithStub(
       {

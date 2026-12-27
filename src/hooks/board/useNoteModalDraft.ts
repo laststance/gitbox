@@ -31,6 +31,14 @@ import {
 } from '@/lib/utils/slate-utils'
 import { isValidUrl } from '@/lib/validations'
 
+/** Two versions of the note, while the user has not chosen one. */
+interface NoteConflict {
+  /** The version that is not in the editor */
+  otherNote: string
+  /** The saved note the typed text started from. Neither of the two */
+  baseNote: string
+}
+
 /** Maximum character limit for notes */
 export const NOTE_MAX_LENGTH = 20000
 /** Warning threshold for character count display */
@@ -158,11 +166,11 @@ export function useNoteModalDraft({
   const [isSaving, setIsSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [editorVersion, setEditorVersion] = useState(0)
-  // The version that is not in the editor, while there are two of the note
-  const [otherNote, setOtherNote] = useState(shownDraft?.otherNote ?? null)
+  const [conflict, setConflict] = useState(shownDraft?.conflict ?? null)
   const [isSavedShown, setIsSavedShown] = useState(false)
-  /** The dialog was closed: the answer to a save goes into a toast. */
-  const hasLeftRef = useRef(false)
+  // Counts the times the dialog was closed. The answer to a save of an earlier
+  // opening goes into a toast and leaves the dialog of today alone
+  const closingsRef = useRef(0)
 
   // Track initialization to prevent re-init on every draft update
   const didInitRef = useRef(false)
@@ -173,23 +181,23 @@ export function useNoteModalDraft({
   useEffect(() => {
     if (!isOpen) {
       didInitRef.current = false
-      hasLeftRef.current = true
       return
     }
     if (didInitRef.current) return
     didInitRef.current = true
-    hasLeftRef.current = false
     const opening = draftToShow(draft, initialNote, initialLinks, savedAt)
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
     setNote(opening?.note ?? initialNote)
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
     setLinks(opening?.links ?? initialLinks)
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
-    setOtherNote(opening?.otherNote ?? null)
+    setConflict(opening?.conflict ?? null)
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
     setIsSavedShown(false)
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
     setProblem(null)
+    // eslint-disable-next-line react-you-might-not-need-an-effect/no-adjust-state-on-prop-change
+    setIsSaving(false)
     // The draft that lost (the empty document, or text older than the save)
     // must not be what Save writes the next time this note opens.
     if (draft && opening === null) {
@@ -230,19 +238,17 @@ export function useNoteModalDraft({
    */
   const storeTypedDraft = useCallback(
     (content: string, nextLinks: ProjectLink[]): void => {
-      if (otherNote !== null) {
-        // The saved version is only looked at: the draft keeps the typed one
-        const isUntouched =
-          isSavedShown && notesAreTheSame(content, initialNote)
+      if (conflict) {
         dispatch(
           updateDraftNote({
             repoKey: draftKey,
             legacyCardId: cardId,
-            content: isUntouched ? otherNote : content,
+            // The saved version is only looked at: the draft is the typed one
+            content: isSavedShown ? conflict.otherNote : content,
             links: nextLinks,
             // Not the note of today: the user has not chosen yet, and is asked
-            // again when the draft is opened
-            base: draft?.base ?? { note: initialNote, links: initialLinks },
+            // again when the draft is opened. The links are merged already
+            base: { note: conflict.baseNote, links: initialLinks },
           }),
         )
         return
@@ -266,13 +272,12 @@ export function useNoteModalDraft({
     },
     [
       cardId,
+      conflict,
       dispatch,
-      draft?.base,
       draftKey,
       initialLinks,
       initialNote,
       isSavedShown,
-      otherNote,
     ],
   )
 
@@ -314,22 +319,26 @@ export function useNoteModalDraft({
   const handleSave = useCallback(async () => {
     setIsSaving(true)
     setProblem(null)
+    const closings = closingsRef.current
+    const isStillOpen = (): boolean => closingsRef.current === closings
 
+    // The saved version goes back as it came, without what the editor adds
+    const noteToSave = isSavedShown ? initialNote : note
     const typedLinks = links.filter((link) => link.url)
     // The version Save is sending. An edit that lands while the save is in
     // flight stores a newer lastModified, and that draft has to stay.
     const savedVersion = draft?.lastModified ?? null
     // A second request would wait behind this one, so the wait goes on
     const answerIsLate = setTimeout(
-      () => setProblem(NO_ANSWER_MESSAGE),
+      () => isStillOpen() && setProblem(NO_ANSWER_MESSAGE),
       SERVER_ANSWER_TIME_LIMIT_MS,
     )
 
     let save: NoteSave | null | undefined
     try {
-      save = await onSave(note, typedLinks)
+      save = await onSave(noteToSave, typedLinks)
     } catch (error) {
-      if (hasLeftRef.current) {
+      if (!isStillOpen()) {
         toast.error('Failed to save project info', {
           description: keptDraftMessage(error),
         })
@@ -352,18 +361,22 @@ export function useNoteModalDraft({
           savedVersion,
         }),
       )
-      const hasAddedText = save ? !notesAreTheSame(save.note, note) : false
+      const isWithOthers = save
+        ? !notesAreTheSame(save.note, noteToSave)
+        : false
       toast.success('Project info saved', {
-        description: hasAddedText
-          ? `Text that was added to the note of ${cardTitle} meanwhile is kept.`
+        description: isWithOthers
+          ? `What was changed in the note of ${cardTitle} elsewhere meanwhile is kept.`
           : `Note and links for ${cardTitle} have been saved.`,
       })
-      setIsSaving(false)
-      if (!hasLeftRef.current) onClose()
+      if (isStillOpen()) {
+        setIsSaving(false)
+        onClose()
+      }
       return 'nothing'
     }
 
-    if (hasLeftRef.current) {
+    if (!isStillOpen()) {
       toast.error('Project info not saved', {
         description: `The note of ${cardTitle} was changed elsewhere meanwhile. Your text is kept: open the note again to choose.`,
       })
@@ -371,28 +384,24 @@ export function useNoteModalDraft({
     }
     const merged = mergeNoteEdits({
       base: { note: initialNote, links: initialLinks },
-      typed: { note, links: typedLinks },
+      typed: { note: noteToSave, links: typedLinks },
       saved: save,
     })
     const { note: savedNote } = save
     flushSync(() => {
       setIsSaving(false)
+      // It can say by now that there is no answer
+      setProblem(null)
       setLinks(merged.links)
-      if (merged.note === null) {
-        setOtherNote(savedNote)
-        setIsSavedShown(false)
-        return
-      }
-      // Longer than a note may be, together with the text that was added
-      setNote(merged.note)
-      setEditorVersion((version) => version + 1)
+      setConflict({ otherNote: savedNote, baseNote: initialNote })
     })
-    return merged.note === null ? 'choose' : 'try again'
+    return 'choose'
   }, [
     note,
     links,
     initialNote,
     initialLinks,
+    isSavedShown,
     onSave,
     onClose,
     cardId,
@@ -407,29 +416,29 @@ export function useNoteModalDraft({
    * one that was there takes its place.
    */
   const handleSwapVersions = useCallback(() => {
-    if (otherNote === null) return
-    setNote(otherNote)
-    setOtherNote(note)
+    if (!conflict) return
+    setNote(conflict.otherNote)
+    setConflict({ ...conflict, otherNote: note })
     setIsSavedShown((isShown) => !isShown)
     setEditorVersion((version) => version + 1)
-  }, [note, otherNote])
+  }, [conflict, note])
 
   /**
    * Handle modal close without saving.
    * Draft is preserved in Redux for later.
    */
   const handleClose = useCallback(() => {
-    hasLeftRef.current = true
+    closingsRef.current += 1
     onClose()
   }, [onClose])
 
   // The page can take the dialog away without a press on Cancel
-  useEffect(() => {
-    hasLeftRef.current = false
-    return (): void => {
-      hasLeftRef.current = true
-    }
-  }, [])
+  useEffect(
+    () => (): void => {
+      closingsRef.current += 1
+    },
+    [],
+  )
 
   const charactersOver = charCount - NOTE_MAX_LENGTH
   const charCountClass = cn(
@@ -457,7 +466,7 @@ export function useNoteModalDraft({
     hasChanges,
     isFormValid,
     editorVersion,
-    shownVersion: otherNote === null ? null : isSavedShown ? 'saved' : 'typed',
+    shownVersion: conflict ? (isSavedShown ? 'saved' : 'typed') : null,
     // Before a problem of the last save: this one is there now
     problem:
       charactersOver > 0
@@ -559,15 +568,15 @@ function endWithFullStop(message: string): string {
  * @param initialNote - The note the server sent.
  * @param initialLinks - The links the server sent.
  * @param savedAt - `projectinfo.updated_at`, or null when nothing is saved.
- * @returns The note and links to show, or null for the saved ones. `otherNote`
- *   is the saved note when the user has to choose, else null.
+ * @returns The note and links to show, or null for the saved ones. `conflict`
+ *   holds the saved note when the user has to choose, else it is null.
  */
 function draftToShow(
   draft: ReturnType<ReturnType<typeof selectDraftNote>>,
   initialNote: string,
   initialLinks: ProjectLink[],
   savedAt: string | null,
-): (NoteAndLinks & { otherNote: string | null }) | null {
+): (NoteAndLinks & { conflict: NoteConflict | null }) | null {
   if (!draft) return null
   const saved: NoteAndLinks = { note: initialNote, links: initialLinks }
   const typed: NoteAndLinks = {
@@ -580,7 +589,11 @@ function draftToShow(
   if (draft.base) {
     const merged = mergeNoteEdits({ base: draft.base, typed, saved })
     if (merged.note === null) {
-      return { note: typed.note, links: merged.links, otherNote: saved.note }
+      return {
+        note: typed.note,
+        links: merged.links,
+        conflict: { otherNote: saved.note, baseNote: draft.base.note },
+      }
     }
     shown = { note: merged.note, links: merged.links }
   } else if (
@@ -595,5 +608,5 @@ function draftToShow(
   return notesAreTheSame(shown.note, saved.note) &&
     linksAreTheSame(shown.links, saved.links)
     ? null
-    : { ...shown, otherNote: null }
+    : { ...shown, conflict: null }
 }

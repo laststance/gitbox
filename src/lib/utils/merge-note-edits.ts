@@ -1,4 +1,5 @@
 import type { ProjectLink } from '@/lib/actions/project-info-core'
+import { noteSchema } from '@/lib/validations/project-info'
 
 import { addSavedTextToTyped, notesAreTheSame } from './slate-utils'
 
@@ -27,7 +28,8 @@ export interface NoteAndLinks {
  * - the typed one when the saved note did not change
  * - the saved one when the user did not change the note, or saved the same
  * - the typed one with what was added to the end of the saved note
- * - `null` when both changed in another way: nobody but the user can choose
+ * - `null` when both changed in another way, or the two are too long together:
+ *   nobody but the user can choose
  * @example
  * mergeNoteEdits({
  *   base: { note: 'One', links: [] },
@@ -52,7 +54,8 @@ function mergeNote(base: string, typed: string, saved: string): string | null {
   if (notesAreTheSame(base, typed) || notesAreTheSame(typed, saved)) {
     return saved
   }
-  return addSavedTextToTyped(base, typed, saved)
+  const both = addSavedTextToTyped(base, typed, saved)
+  return both !== null && noteSchema.safeParse(both).success ? both : null
 }
 
 function mergeLinks(

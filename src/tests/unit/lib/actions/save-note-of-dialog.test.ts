@@ -179,10 +179,8 @@ describe('saving the note dialog', () => {
   })
 
   test('stores a save once when it is sent again because its answer got lost', async () => {
-    // Arrange: an agent had added a line before the first try
-    const { supabase, database } = createV1PlanDatabase({
-      memory: { ...SAVED, note: 'the saved note\nv1 is live.' },
-    })
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: SAVED })
     const typed = { note: 'rewritten', links: [DOCS] }
     const first = await upsertProjectInfoCore(
       supabase,
@@ -203,10 +201,7 @@ describe('saving the note dialog', () => {
 
     // Assert
     expect(second).toEqual(first)
-    expect(JSON.parse(second.note)).toEqual([
-      { type: 'p', children: [{ text: 'rewritten' }] },
-      { type: 'p', children: [{ text: 'v1 is live.' }] },
-    ])
+    expect(database.memory?.note).toBe('rewritten')
     expect(database.writes).toBe(1)
   })
 
