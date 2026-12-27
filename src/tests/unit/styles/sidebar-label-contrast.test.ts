@@ -1,126 +1,129 @@
 /**
- * Unit Tests: contrast of the labels in the sidebar
+ * Unit Tests: colors of the sidebar in every theme
  *
- * The sidebar keeps the neutral colors of the system default it stands on,
- * `:root` or `.dark`: no named theme sets a `--sidebar` token. The theme does
- * change `--primary` and `--muted-foreground`, and both are used on the
- * sidebar:
- * - the page the user is on: `bg-primary/10` under `text-sidebar-foreground`.
- *   The label was `text-primary`, which on that tint was between 2.7:1 and
- *   4.45:1 in 11 of the 14 themes.
- * - the other pages, "Theme" and the name of the current theme:
- *   `text-muted-foreground`. The name was dimmed to 70%, which was between
- *   2.6:1 and 4.0:1 in every theme.
- * - the theme button under the pointer: `hover:bg-accent` under
- *   `hover:text-foreground`, for "Theme" and for the name, which has the
- *   button's color. With a muted color of its own the name was between 1.9:1
- *   and 2.4:1 on that fill in six dark themes.
+ * The sidebar has the colors of the theme that is on: the fill of a column,
+ * the text color and the border. Until Issue #369 it kept the neutral colors
+ * of the system default in all 14 themes. On that fill stand:
+ * - the rows at rest: `text-muted-foreground`
+ * - the row under the pointer: `text-sidebar-foreground` on
+ *   `bg-sidebar-foreground/5`
+ * - the row of the page the user is on: `text-sidebar-foreground` on
+ *   `bg-sidebar-foreground/10`
+ * - the logo: `text-link`
  *
- * Sidebar.test.tsx checks that the elements carry these classes.
+ * Sidebar.test.tsx checks that the rows carry these classes, and
+ * sidebar-rows.spec.ts asks a browser what it paints.
  *
- * @see src/components/Sidebar/Sidebar.tsx
- * @see src/components/ThemeToggle/ThemeToggle.tsx
+ * @see src/components/Sidebar/sidebar-row.ts
+ * @see src/styles/globals.css
  * @see src/tests/unit/styles/theme-color-math.ts
  */
+
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 
 import { describe, expect, test } from 'vitest'
 
 import {
+  AA_ICON_CONTRAST,
   AA_TEXT_CONTRAST,
   contrastRatio,
-  DARK_THEME_SELECTORS,
   paintOver,
+  readColumnColor,
   readThemeColor,
-  type Srgb,
   THEME_SELECTORS,
 } from './theme-color-math'
 
-/** The two blocks without a `data-theme`: the system defaults. */
-const SYSTEM_DEFAULT_SELECTORS = [':root', '.dark']
+/** How much of the text color the fill of a row paints over the sidebar. */
+const HOVERED_ROW_OPACITY = 0.05
+const CURRENT_ROW_OPACITY = 0.1
 
-/** The blocks of the 14 named themes. */
-const NAMED_THEME_SELECTORS = THEME_SELECTORS.filter(
-  (themeSelector) => !SYSTEM_DEFAULT_SELECTORS.includes(themeSelector),
-)
-
-/** How much of the primary `bg-primary/10` paints over the sidebar. */
-const CURRENT_PAGE_TINT_ALPHA = 0.1
-
-/**
- * Reads a token of the sidebar as a page in the given theme shows it: from
- * the system default the theme stands on, because the named themes set none.
- * @param themeSelector - Selector of the theme's block.
- * @param tokenName - `sidebar` or `sidebar-foreground`.
- * @returns The color.
- * @example
- * readSidebarColor("html[data-theme='rust']", 'sidebar') // the --sidebar of .dark
- */
-function readSidebarColor(themeSelector: string, tokenName: string): Srgb {
-  return readThemeColor(
-    DARK_THEME_SELECTORS.includes(themeSelector) ? '.dark' : ':root',
-    tokenName,
-  )
-}
-
-describe('the labels of the sidebar', () => {
-  test.each(NAMED_THEME_SELECTORS)(
-    'the sidebar has the colors of the system default, not colors of its own: %s',
-    (themeSelector) => {
-      // Arrange & Act & Assert: readSidebarColor above relies on this. A
-      // theme that gets a sidebar of its own has to be read from its block.
-      expect(() => readThemeColor(themeSelector, 'sidebar')).toThrow(
-        `${themeSelector} has no --sidebar written as oklch(L C H)`,
+describe('the colors of the sidebar', () => {
+  // Value: protects=the sidebar follows the theme, and the tests below compute the colors it has; fails_when=a theme or .dark writes a sidebar color of its own; why_new=the sidebar was neutral in every theme; seam=reads the CSS text; no_claim=what a browser resolves (sidebar-rows.spec.ts)
+  test('come from the tokens of the theme that is on, written once for all themes', () => {
+    // Arrange
+    const styles = ['globals.css', 'themes.css']
+      .map((file) =>
+        readFileSync(join(process.cwd(), 'src/styles', file), 'utf8'),
       )
+      .join('\n')
+
+    // Act: the custom properties, not the names Tailwind gives them
+    const sidebarTokens = styles.match(/^ {2}--sidebar[\w-]*: .+;$/gm)
+
+    // Assert
+    expect(sidebarTokens).toEqual([
+      '  --sidebar: var(--column);',
+      '  --sidebar-foreground: var(--foreground);',
+      '  --sidebar-border: var(--border);',
+    ])
+  })
+
+  test.each(THEME_SELECTORS)(
+    'the row of the page the user is on is readable, and its fill differs from the sidebar: %s',
+    (themeSelector) => {
+      // Arrange
+      const sidebar = readColumnColor(themeSelector)
+      const label = readThemeColor(themeSelector, 'foreground')
+      const currentRow = paintOver(label, sidebar, CURRENT_ROW_OPACITY)
+
+      // Act
+      const labelOnRow = contrastRatio(label, currentRow)
+      const rowOnSidebar = contrastRatio(currentRow, sidebar)
+
+      // Assert: with the theme color at 10% the fill was 1.07:1 in Plum and Rust
+      expect(labelOnRow).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+      expect(rowOnSidebar).toBeGreaterThanOrEqual(1.15)
     },
   )
 
   test.each(THEME_SELECTORS)(
-    'the label of the page the user is on is readable on its tint: %s',
+    'the row under the pointer is readable, and its fill can be told from the sidebar and from the current row: %s',
     (themeSelector) => {
-      // Arrange: bg-primary/10 over the sidebar, text-sidebar-foreground on it
-      const currentPageTint = paintOver(
-        readThemeColor(themeSelector, 'primary'),
-        readSidebarColor(themeSelector, 'sidebar'),
-        CURRENT_PAGE_TINT_ALPHA,
+      // Arrange
+      const sidebar = readColumnColor(themeSelector)
+      const label = readThemeColor(themeSelector, 'foreground')
+      const hoveredRow = paintOver(label, sidebar, HOVERED_ROW_OPACITY)
+      const currentRow = paintOver(label, sidebar, CURRENT_ROW_OPACITY)
+
+      // Act
+      const labelOnRow = contrastRatio(label, hoveredRow)
+      const rowOnSidebar = contrastRatio(hoveredRow, sidebar)
+      const rowOnCurrentRow = contrastRatio(hoveredRow, currentRow)
+
+      // Assert
+      expect(labelOnRow).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+      expect(rowOnSidebar).toBeGreaterThanOrEqual(1.07)
+      expect(rowOnCurrentRow).toBeGreaterThanOrEqual(1.07)
+    },
+  )
+
+  test.each(THEME_SELECTORS)(
+    'the rows at rest are readable on the sidebar: %s',
+    (themeSelector) => {
+      // Act
+      const contrast = contrastRatio(
+        readThemeColor(themeSelector, 'muted-foreground'),
+        readColumnColor(themeSelector),
       )
-      const label = readSidebarColor(themeSelector, 'sidebar-foreground')
-
-      // Act
-      const contrast = contrastRatio(label, currentPageTint)
 
       // Assert
       expect(contrast).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
     },
   )
 
+  // Value: protects=the logo can be seen in every theme; fails_when=it gets a color close to the sidebar, as #1447e6 on the dark one (2.62:1); why_new=no test computed the logo; seam=none; no_claim=that the logo carries the color (sidebar-rows.spec.ts)
   test.each(THEME_SELECTORS)(
-    'the muted labels (the other pages, "Theme", the name of the theme) are readable on the sidebar: %s',
+    'the logo can be seen on the sidebar: %s',
     (themeSelector) => {
-      // Arrange: text-muted-foreground, undimmed
-      const sidebar = readSidebarColor(themeSelector, 'sidebar')
-      const mutedLabel = readThemeColor(themeSelector, 'muted-foreground')
-
       // Act
-      const contrast = contrastRatio(mutedLabel, sidebar)
+      const contrast = contrastRatio(
+        readThemeColor(themeSelector, 'link'),
+        readColumnColor(themeSelector),
+      )
 
       // Assert
-      expect(contrast).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
-    },
-  )
-
-  // Value: protects=the theme button stays readable under the pointer, its label and the name of the current theme; fails_when=a theme's foreground color no longer stands out from its accent fill (the name was muted on that fill and unreadable in six dark themes); why_new=the tests above compute the labels at rest only; seam=none; no_claim=that the name follows the button's color (Sidebar.test.tsx checks that it has none of its own)
-  test.each(THEME_SELECTORS)(
-    'the theme button is readable under the pointer, where its fill is the accent color: %s',
-    (themeSelector) => {
-      // Arrange: hover:bg-accent, hover:text-foreground
-      const hoverFill = readThemeColor(themeSelector, 'accent')
-      const hoverLabel = readThemeColor(themeSelector, 'foreground')
-
-      // Act
-      const contrast = contrastRatio(hoverLabel, hoverFill)
-
-      // Assert
-      expect(contrast).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+      expect(contrast).toBeGreaterThanOrEqual(AA_ICON_CONTRAST)
     },
   )
 })

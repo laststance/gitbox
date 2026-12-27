@@ -76,8 +76,11 @@ interface RepoCardProps {
   onRemove?: (id: RepoCardId) => void
   /** Callback when comment area is clicked (for editing) - deprecated, editing is now built-in */
   onCommentClick?: (id: RepoCardId) => void
-  /** Callback when comment is updated (for optimistic updates in parent) */
-  onCommentChange?: (id: RepoCardId, newComment: string) => void
+  /**
+   * Callback when comment is updated (for optimistic updates in parent).
+   * Resolves whether the server stored it.
+   */
+  onCommentChange?: (id: RepoCardId, newComment: string) => Promise<boolean>
   /** Callback when comment color is changed */
   onCommentColorChange?: (id: RepoCardId, color: CommentColor) => void
   /** Callback when comment is deleted */
@@ -177,12 +180,13 @@ const RepoCardView = memo(function RepoCardView({
   const handleCommentSave = useCallback(
     async (newComment: string, options: CommentSaveOptions) => {
       // Optimistic update - notify parent immediately
-      onCommentChange?.(card.id, newComment)
+      const storing = onCommentChange?.(card.id, newComment)
       // Only close edit mode if explicitly requested (manual save)
       // Auto-save keeps edit mode open so user can continue typing
       if (options.closeOnSave) {
         setIsEditingComment(false)
       }
+      return (await storing) ?? false
     },
     [card.id, onCommentChange],
   )
