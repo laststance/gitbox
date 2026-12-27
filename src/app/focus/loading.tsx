@@ -17,9 +17,9 @@ const Loading = memo(function Loading() {
       </p>
       <FocusBoardHeader />
       <div className="flex flex-wrap gap-2 py-4">
-        <Skeleton className="h-9 flex-1 basis-56" />
-        <Skeleton className="h-9 w-36" />
-        <Skeleton className="h-9 w-32" />
+        <Skeleton className="h-9 flex-1 basis-56 @max-lg:basis-full" />
+        <Skeleton className="h-9 w-36 @max-lg:w-auto @max-lg:flex-1" />
+        <Skeleton className="h-9 w-32 @max-lg:w-auto @max-lg:flex-1" />
       </div>
       <div className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-4">
         {FOCUS_COLUMNS.map(({ name }) => (

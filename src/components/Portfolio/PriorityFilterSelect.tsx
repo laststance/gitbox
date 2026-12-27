@@ -41,9 +41,12 @@ export const PriorityFilterSelect = memo(function PriorityFilterSelect({
     >
       <SelectTrigger
         aria-label="Filter"
-        className="h-9 w-auto gap-2 pointer-coarse:h-11"
+        className="h-9 w-auto gap-2 text-left @max-lg:flex-auto pointer-coarse:h-11"
       >
-        <ListFilter className="size-4 shrink-0 opacity-50" aria-hidden />
+        <ListFilter
+          className="size-4 shrink-0 opacity-50 @max-lg:hidden"
+          aria-hidden
+        />
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
