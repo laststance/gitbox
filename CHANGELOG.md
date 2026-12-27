@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.48.1] - 2026-12-28
+
+### Fixed
+
+- A letter you type into a note and take back at once no longer stays behind as unsaved text.
+
 ## [0.7.48.0] - 2026-12-28
 
 ### Fixed

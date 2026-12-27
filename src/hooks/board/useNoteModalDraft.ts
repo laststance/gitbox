@@ -171,6 +171,9 @@ export function useNoteModalDraft({
   const [linksVersion, setLinksVersion] = useState(0)
   const [conflict, setConflict] = useState(shownDraft?.conflict ?? null)
   const [isSavedShown, setIsSavedShown] = useState(false)
+  // What the dialog shows by now. A second change can come before React has
+  // drawn the first one, and `note` and `links` are the ones before both then
+  const shownRef = useRef<NoteAndLinks>({ note, links })
   // Counts the times the dialog was closed. The answer to a save of an earlier
   // opening goes into a toast and leaves the dialog of today alone
   const closingsRef = useRef(0)
@@ -189,6 +192,7 @@ export function useNoteModalDraft({
     if (didInitRef.current) return
     didInitRef.current = true
     const opening = draftToShow(draft, initialNote, initialLinks, savedAt)
+    shownRef.current = opening ?? { note: initialNote, links: initialLinks }
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
     setNote(opening?.note ?? initialNote)
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-derived-state
@@ -260,7 +264,11 @@ export function useNoteModalDraft({
       }
       if (
         notesAreTheSame(content, initialNote) &&
-        linksAreTheSame(nextLinks, initialLinks)
+        // A row without an address is not a link yet
+        linksAreTheSame(
+          nextLinks.filter(({ url }) => url),
+          initialLinks,
+        )
       ) {
         dispatch(deleteDraftNote({ repoKey: draftKey, legacyCardId: cardId }))
         return
@@ -295,12 +303,16 @@ export function useNoteModalDraft({
    */
   const handleNoteChange = useCallback(
     (value: string) => {
+      const shown = shownRef.current
+      shownRef.current = { ...shown, note: value }
       setNote(value)
       // The editor reports the text it was given, with ids of its own. That is
       // no edit: as a newer draft it would replace what another tab typed since
-      if (!notesAreTheSame(value, note)) storeTypedDraft(value, links)
+      if (!notesAreTheSame(value, shown.note)) {
+        storeTypedDraft(value, shown.links)
+      }
     },
-    [links, note, storeTypedDraft],
+    [storeTypedDraft],
   )
 
   /**
@@ -311,16 +323,18 @@ export function useNoteModalDraft({
    */
   const handleLinksChange = useCallback(
     (newLinks: ProjectLink[]) => {
+      const shown = shownRef.current
+      shownRef.current = { ...shown, links: newLinks }
       setLinks(newLinks)
       // Escape in an address reports it as it was, and a new row is no link
       // yet: neither is an edit, as above
       const isEdited = !linksAreTheSame(
         newLinks.filter(({ url }) => url),
-        links.filter(({ url }) => url),
+        shown.links.filter(({ url }) => url),
       )
-      if (isEdited) storeTypedDraft(note, newLinks)
+      if (isEdited) storeTypedDraft(shown.note, newLinks)
     },
-    [links, note, storeTypedDraft],
+    [storeTypedDraft],
   )
 
   /**
@@ -420,6 +434,7 @@ export function useNoteModalDraft({
       setIsSaving(false)
       // It can say by now that there is no answer
       setProblem(null)
+      shownRef.current = { ...shownRef.current, links: merged.links }
       setLinks(merged.links)
       // An address that was being typed belongs to a row that can be gone
       setLinksVersion((version) => version + 1)
@@ -447,6 +462,7 @@ export function useNoteModalDraft({
    */
   const handleSwapVersions = useCallback(() => {
     if (!conflict) return
+    shownRef.current = { ...shownRef.current, note: conflict.otherNote }
     setNote(conflict.otherNote)
     setConflict({ ...conflict, otherNote: note })
     setIsSavedShown((isShown) => !isShown)

@@ -721,6 +721,46 @@ describe('useNoteModalDraft', () => {
     })
 
     // Value: protects=an empty note that was only opened does not stay in the draft store as the empty document; fails_when=the dialog keeps the editor's empty paragraph, so the next open shows that draft instead of a note saved later; why_new=opening an empty note on 2026-10-12 left a draft of the empty document; seam=none; no_claim=localStorage (the store is the one the middleware persists)
+    test('a letter that is typed and taken back at once leaves no draft', () => {
+      // Arrange: with a new row that has no address
+      const { result, readDraft } = renderNoteDialog(storeIt)
+
+      // Act: both before React has drawn the first one
+      act(() => {
+        const { handleNoteChange, handleLinksChange } = result.current
+        handleLinksChange([{ type: 'docs', url: '' }])
+        handleNoteChange('old notex')
+        handleNoteChange('old note')
+      })
+
+      // Assert
+      expect(result.current.note).toBe('old note')
+      expect(readDraft()).toBeUndefined()
+    })
+
+    test('a text and a link that are changed at once are both in the draft', () => {
+      // Arrange
+      const { result, readDraft } = renderNoteDialog(storeIt)
+      const docs: ProjectLink = { type: 'docs', url: 'https://docs.example' }
+
+      // Act + Assert: the link takes the newest text along, and the other way
+      // around
+      act(() => {
+        const { handleNoteChange, handleLinksChange } = result.current
+        handleNoteChange('typed here')
+        handleLinksChange([docs])
+        expect(readDraft()).toMatchObject({
+          content: 'typed here',
+          links: [docs],
+        })
+        handleNoteChange('typed here too')
+        expect(readDraft()).toMatchObject({
+          content: 'typed here too',
+          links: [docs],
+        })
+      })
+    })
+
     test('drops a draft that is only the empty document', () => {
       // Arrange
       const store = configureStore({ reducer: { draft: draftReducer } })
