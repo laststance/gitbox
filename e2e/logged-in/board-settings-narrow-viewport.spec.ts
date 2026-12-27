@@ -74,4 +74,91 @@ test.describe('Board Settings dialog on a 375px phone', () => {
       })
     })
   }
+
+  // Value: protects=the arrow keys follow the order of the page when the tabs take two rows; fails_when=an arrow key goes by rows, or stops at the end of the first one; why_new=board-settings.spec.ts has all tabs in one row; seam=none; no_claim=none
+  test('Right goes from the last tab of the first row to the tab in the second', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    await openBoardSettings(page)
+    const dialog = page.getByRole('dialog')
+    const cards = dialog.getByRole('tab', { name: 'Cards' })
+    const danger = dialog.getByRole('tab', { name: 'Danger Zone' })
+    await cards.click()
+    const cardsBox = await cards.boundingBox()
+    const dangerBox = await danger.boundingBox()
+    expect(dangerBox?.y).toBeGreaterThan(cardsBox?.y ?? Infinity)
+
+    // Act
+    await page.keyboard.press('ArrowRight')
+
+    // Assert
+    await expect(danger).toBeFocused()
+    await expect(
+      dialog.getByRole('button', { name: 'Delete Board' }),
+    ).toBeVisible()
+  })
+
+  test.describe('with a finger', () => {
+    test.use({ hasTouch: true, isMobile: true })
+
+    // Value: protects=each tab is large enough for a finger, and a finger on one row never hits the other; fails_when=the tabs are 40px high again, or a larger hit box lies over the row below; why_new=no test measured the tabs; seam=none; no_claim=the other controls of the dialog
+    test('every tab is 44px high and none lies over another', async ({
+      page,
+    }) => {
+      // Arrange
+      await page.goto(`/board/${BOARD_IDS.testBoard}`)
+      await openBoardSettings(page)
+      const tabs = page.getByRole('dialog').getByRole('tab')
+      await expect(tabs).toHaveCount(3)
+      expect(
+        await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
+      ).toBe(true)
+
+      // The dialog grows from 95% while it opens
+      await page
+        .getByRole('dialog')
+        .evaluate(async (dialog) =>
+          Promise.all(
+            dialog.getAnimations().map(async (animation) => animation.finished),
+          ),
+        )
+
+      // Act
+      const boxes = await tabs.evaluateAll((elements) =>
+        elements.map((element) => {
+          const { top, bottom, left, right } = element.getBoundingClientRect()
+          return { top, bottom, left, right }
+        }),
+      )
+
+      // Assert
+      for (const box of boxes) {
+        expect(box.bottom - box.top).toBeGreaterThanOrEqual(44)
+        expect(box.right - box.left).toBeGreaterThanOrEqual(44)
+      }
+      const overlaps = boxes.flatMap((first, index) =>
+        boxes
+          .slice(index + 1)
+          .filter(
+            (second) =>
+              first.left < second.right &&
+              second.left < first.right &&
+              first.top < second.bottom &&
+              second.top < first.bottom,
+          ),
+      )
+      expect(overlaps).toEqual([])
+
+      // A tap on the tab of the second row opens its panel
+      await page
+        .getByRole('dialog')
+        .getByRole('tab', { name: 'Danger Zone' })
+        .tap()
+      await expect(
+        page.getByRole('dialog').getByRole('button', { name: 'Delete Board' }),
+      ).toBeVisible()
+    })
+  })
 })
