@@ -618,6 +618,46 @@ describe('useNoteModalDraft', () => {
       ).toBeUndefined()
     })
 
+    test('keeps an edited link when the note itself was written elsewhere after the typed text', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: 'old note', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('typed here')
+      })
+      act(() => {
+        first.result.current.handleLinksChange([DOCS])
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({ note: 'written elsewhere', savedAt: LATER })
+
+      // Assert
+      expect(second.result.current.note).toBe('written elsewhere')
+      expect(second.result.current.links).toEqual([DOCS])
+    })
+
+    test('shows the link an agent added when the draft holds a row without an address', () => {
+      // Arrange: "Add URL" was pressed and nothing typed into the row
+      const { openNote } = createBrowser()
+      const first = openNote({ note: '', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('typed text')
+      })
+      act(() => {
+        first.result.current.handleLinksChange([{ type: 'vercel', url: '' }])
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({ note: '', links: [SENTRY], savedAt: LATER })
+
+      // Assert
+      expect(second.result.current.note).toBe('typed text')
+      expect(second.result.current.links).toEqual([SENTRY])
+    })
+
     test('has no draft left when the typed text was saved elsewhere', () => {
       // Arrange
       const { openNote, store } = createBrowser()
