@@ -9,6 +9,7 @@ import type { Page } from '@playwright/test'
  * - `long-name`: one repository more, with a name of 100 letters
  * - `counts-held`: the counts of issues and pull requests do not arrive
  * - `counts-failing`: it answers the counts with an error
+ * - `list-failing`: it answers the list of repositories with an error
  */
 type GitHubScenario =
   | 'token-rejected'
@@ -16,6 +17,7 @@ type GitHubScenario =
   | 'long-name'
   | 'counts-held'
   | 'counts-failing'
+  | 'list-failing'
 
 /**
  * Picks what the mock GitHub answers to the pages this test opens.

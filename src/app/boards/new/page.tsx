@@ -8,9 +8,11 @@
 
 import type { Metadata } from 'next'
 
+import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
 import { requireClaims } from '@/lib/auth/require-claims'
 
 import { CreateBoardForm } from './CreateBoardForm'
+import { NewBoardHeader } from './NewBoardHeader'
 
 export const metadata: Metadata = {
   title: 'Create Board',
@@ -21,20 +23,10 @@ export default async function NewBoardPage() {
   await requireClaims()
 
   return (
-    <div className="bg-background min-h-screen">
-      <div className="container mx-auto px-4 py-16">
-        <div className="mx-auto max-w-2xl">
-          <h1 className="text-foreground text-center text-3xl font-bold">
-            Create New Board
-          </h1>
-          <p className="text-muted-foreground mt-2 text-center">
-            Give your board a name and choose a template
-          </p>
-
-          <div className="mt-8">
-            <CreateBoardForm />
-          </div>
-        </div>
+    <div className={PAGE_FRAME_CLASS}>
+      <NewBoardHeader />
+      <div className="max-w-2xl">
+        <CreateBoardForm />
       </div>
     </div>
   )
