@@ -93,7 +93,8 @@ test.describe('Board with one column', () => {
     await page.goto(`/board/${boardId}`)
     await expect(cardOf(page, 'six')).toBeVisible()
 
-    // Act
+    // Act: at rest, or the press misses the title and lands on a button
+    await readPlaces(page)
     await cdpCardDragAndDrop(page, cardIds.one, cardIds.five)
 
     // Assert
@@ -105,6 +106,7 @@ test.describe('Board with one column', () => {
     expect(await readOrder(page)).toEqual(orderAfterDrag)
 
     // Z works on the drags of this visit, so drag once more
+    await readPlaces(page)
     await cdpCardDragAndDrop(page, cardIds.six, cardIds.two)
     await expect
       .poll(() => readOrder(page))
