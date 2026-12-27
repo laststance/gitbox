@@ -27,6 +27,10 @@ import type { StatusListDomain } from '@/lib/models/domain'
 import { createClient } from '@/lib/supabase/server'
 import type { TablesUpdate } from '@/lib/supabase/types'
 import {
+  type BoardSettings,
+  parseBoardSettings,
+} from '@/lib/types/board-settings'
+import {
   boardNameSchema,
   boardSubtitleSchema,
   boardIdSchema,
@@ -778,25 +782,25 @@ export async function toggleBoardFavorite(
 // ============================================================================
 
 /**
- * State for updateBoardSettings action
+ * State for updateBoardSettings action: the settings as stored, or why nothing
+ * was stored. Empty before the first save.
  */
-export interface UpdateBoardSettingsState {
-  /** Error message if action failed */
-  error?: string
-  /** Success flag */
-  success?: boolean
-}
+export type UpdateBoardSettingsState =
+  | { success: true; settings: BoardSettings }
+  | { success?: undefined; error?: string }
 
 /**
  * Update board settings (card display preferences)
  *
- * Merges new settings with existing board.settings JSON column.
- * Supports partial updates - only provided fields are updated.
+ * Writes the settings it is given and leaves the others, in the database and
+ * without a read before: a setting another tab saved since then stays
+ * (`merge_board_settings`, issue #371). BoardSettingsDialog sends the ones the
+ * user changed.
  *
  * @param _prevState - Previous action state (unused, required by useActionState)
  * @param formData - Form data containing boardId and settings JSON
  * @returns
- * - On success: { success: true }
+ * - On success: { success: true, settings }, all settings of the board as stored
  * - On error: { error: string }
  *
  * @example
@@ -837,78 +841,22 @@ export async function updateBoardSettingsAction(
       error: settingsResult.error.issues.map((i) => i.message).join(', '),
     }
   }
-  const newSettings = settingsResult.data as Record<string, unknown>
 
   const supabase = await createClient()
 
-  // Get current settings
-  const { data: currentBoard, error: fetchError } = await supabase
-    .from('board')
-    .select('settings')
-    .eq('id', idResult.data)
-    .single()
+  const { data: storedSettings, error: mergeError } = await supabase.rpc(
+    'merge_board_settings',
+    { p_board_id: idResult.data, p_patch: settingsResult.data },
+  )
 
-  if (fetchError) {
-    Sentry.captureException(fetchError, {
-      extra: { context: 'Fetch board settings', boardId: idResult.data },
-    })
-    return { error: 'Failed to fetch board settings' }
-  }
-
-  // Merge existing settings with new settings (deep merge for cardDisplay)
-  type JsonValue =
-    | string
-    | number
-    | boolean
-    | null
-    | { [key: string]: JsonValue }
-    | JsonValue[]
-  const existingSettings =
-    (currentBoard?.settings as Record<string, JsonValue>) || {}
-  const existingCardDisplay = (existingSettings.cardDisplay ?? {}) as Record<
-    string,
-    JsonValue
-  >
-  const newCardDisplay = (newSettings.cardDisplay ?? {}) as Record<
-    string,
-    JsonValue
-  >
-  const existingCommentText = (existingCardDisplay.commentText ?? {}) as Record<
-    string,
-    JsonValue
-  >
-  const newCommentText = (newCardDisplay.commentText ?? {}) as Record<
-    string,
-    JsonValue
-  >
-
-  const mergedSettings: Record<string, JsonValue> = {
-    ...existingSettings,
-    cardDisplay: {
-      ...existingCardDisplay,
-      ...newCardDisplay,
-      // Deep merge commentText if present
-      commentText: {
-        ...existingCommentText,
-        ...newCommentText,
-      },
-    },
-  }
-
-  // Update settings
-  const { error: updateError } = await supabase
-    .from('board')
-    .update({ settings: mergedSettings as unknown as Record<string, never> })
-    .eq('id', idResult.data)
-
-  if (updateError) {
-    Sentry.captureException(updateError, {
+  if (mergeError) {
+    Sentry.captureException(mergeError, {
       extra: { context: 'Update board settings', boardId: idResult.data },
     })
     return { error: 'Failed to update board settings' }
   }
 
-  return { success: true }
+  return { success: true, settings: parseBoardSettings(storedSettings) }
 }
 
 // ============================================================================
@@ -1021,6 +969,9 @@ export async function updateBoardSubtitle(
 /**
  * Toggle board subtitle visibility in board settings JSON.
  *
+ * Writes this one setting and reads nothing first, so a save of the Cards tab
+ * at the same moment stays (`merge_board_settings`, issue #371).
+ *
  * @param boardId - UUID of the board
  * @param show - Whether to display the subtitle in the header
  * @returns
@@ -1043,28 +994,13 @@ export async function toggleBoardSubtitleVisibility(
   }
 
   return withAuthResultRateLimit('boardCrud', async (supabase) => {
-    // Read current settings
-    const { data: board, error: fetchError } = await supabase
-      .from('board')
-      .select('settings')
-      .eq('id', idResult.data)
-      .single()
+    const { error: mergeError } = await supabase.rpc('merge_board_settings', {
+      p_board_id: idResult.data,
+      p_patch: { showSubtitle: show },
+    })
 
-    if (fetchError || !board) {
-      throw new Error('Failed to fetch board settings')
-    }
-
-    // Merge showSubtitle into existing settings
-    const existing = (board.settings as Record<string, unknown>) || {}
-    const merged = { ...existing, showSubtitle: show }
-
-    const { error: updateError } = await supabase
-      .from('board')
-      .update({ settings: merged as unknown as Record<string, never> })
-      .eq('id', idResult.data)
-
-    if (updateError) {
-      Sentry.captureException(updateError, {
+    if (mergeError) {
+      Sentry.captureException(mergeError, {
         extra: {
           context: 'Toggle board subtitle visibility',
           boardId: idResult.data,
