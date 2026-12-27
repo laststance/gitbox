@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.35.2] - 2026-12-28
+
+### Fixed
+
+- Nothing changes in the app. The instructions for CodeRabbit no longer ask for what this repository has stopped doing, and those for tests and Server Actions reach their files again.
+
 ## [0.7.35.1] - 2026-12-28
 
 ### Fixed
