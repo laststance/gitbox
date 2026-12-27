@@ -8,7 +8,6 @@ import { isAxiosError } from 'axios'
 import { z } from 'zod'
 
 import { toV1Plan } from '@/lib/actions/mappers'
-import type { ProjectLink } from '@/lib/actions/project-info'
 import { requireClaims } from '@/lib/auth/require-claims'
 import { getGitHubToken } from '@/lib/axios-github'
 import {
@@ -28,9 +27,7 @@ import type {
 } from '@/lib/types/github'
 import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
 import { readEveryRow } from '@/lib/utils/read-every-row'
-import { extractAllText, parseSlateValue } from '@/lib/utils/slate-utils'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
-import { linksInputSchema } from '@/lib/validations/project-info'
 
 import {
   priorities,
@@ -41,6 +38,7 @@ import {
   type PortfolioEntry,
   type PortfolioRepository,
 } from './model'
+import { toShownMemory } from './to-shown-memory'
 import { toWebsiteUrl } from './to-website-url'
 
 const HOUR_MS = 60 * 60 * 1000
@@ -468,28 +466,5 @@ function toMemory(
   if (!memory || isOfAnotherRepository) {
     return { note: '', links: [], v1Plan: null }
   }
-  return {
-    note: extractAllText(parseSlateValue(memory.note)).trim(),
-    links: toOpenableLinks(memory.links),
-    v1Plan: toV1Plan(memory),
-  }
-}
-
-/**
- * The saved links that can be opened. Each is checked by itself, so one bad
- * address does not hide the others.
- */
-function toOpenableLinks(savedLinks: unknown): ProjectLink[] {
-  const entries = Array.isArray(savedLinks)
-    ? savedLinks.map((link: unknown) => [link])
-    : // The format from before the link types: one object of lists
-      [savedLinks]
-  return entries.flatMap((entry) => {
-    const links = linksInputSchema.safeParse(entry)
-    if (!links.success) return []
-    return links.data.flatMap(({ type, url }) => {
-      const openableUrl = toWebsiteUrl(url)
-      return openableUrl ? [{ type, url: openableUrl }] : []
-    })
-  })
+  return { ...toShownMemory(memory), v1Plan: toV1Plan(memory) }
 }

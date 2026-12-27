@@ -209,6 +209,25 @@ describe('project info actions', () => {
     },
   )
 
+  // Value: protects=a page read before the save does not cover the new note with the old one; fails_when=the save returns no time, or one from before the write; why_new=Project Cockpit compares it with the time its data was read; seam=none; no_claim=how the page uses it (ProjectCockpit.test.tsx)
+  test('a saved note tells when it was stored, by the clock of the server', async () => {
+    // Arrange
+    vi.useFakeTimers({ now: 1_798_380_000_000 })
+    vi.mocked(upsertProjectInfoCore).mockImplementationOnce(async () => {
+      vi.setSystemTime(1_798_380_000_250)
+    })
+
+    // Act
+    const result = await upsertProjectInfo('card-1', { note: 'x', links: [] })
+    vi.useRealTimers()
+
+    // Assert
+    expect(result).toEqual({
+      success: true,
+      data: { savedAt: 1_798_380_000_250 },
+    })
+  })
+
   // Value: protects=a signed-out caller cannot save a note; fails_when=the write skips the auth guard; why_new=the writes moved onto withAuthResultRateLimit; seam=none; no_claim=the session check itself (auth-guard.test.ts)
   test('a signed-out caller cannot save a note', async () => {
     // Arrange

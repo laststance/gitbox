@@ -316,7 +316,7 @@ describe('useNoteModal', () => {
       })
       mockUpsertProjectInfo.mockResolvedValueOnce({
         success: true,
-        data: undefined,
+        data: { savedAt: 1798380000000 },
       })
 
       const { result } = renderHook(() =>

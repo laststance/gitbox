@@ -13,6 +13,7 @@
 
 - **Repository Inbox** (`/inbox`) — Every GitHub repository of the user, with a stage for each (§3.14)
 - **Focus Board** (`/focus`) — What to work on now, in four columns, with a warning above five (§3.15)
+- **Project Cockpit** (`/cockpit`) — Next action, note and services of each repository on a board (§3.16)
 - **Command Palette (⌘K)**
 - **Settings** — Display/Typography
 - **Shortcuts (?)**
@@ -147,7 +148,7 @@
   - A press and a save send the plan the card shows, and the confirmation of Clear v1 Plan the plan it asked about. When the stored plan is another one, nothing is saved, a notice says that the plan has changed and the board is fetched again: the owner never approves, replaces or clears a plan the card did not show. After a press the card has the keyboard focus; after a save the dialog stays open and Save has it
   - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A change without an answer by then gets the notice of a save without an answer (below)
   - A plan an agent writes shows when the board is loaded the next time
-- **⋯ (Overflow menu)**: external links, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
+- **⋯ (Overflow menu)**: external links, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
@@ -390,7 +391,7 @@ interface BoardSettings {
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
 - **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`
-  - Routes: `/boards`, `/board/[id]`, `/inbox`, `/focus`, `/settings`, `/account`
+  - Routes: `/boards`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
 
 ### 3.10 Rate Limiting
 
@@ -670,6 +671,39 @@ Owner and name, the next action or "Set next action", health, last push, priorit
 
 Back shows the page with the data it had before, and a visit can begin before a stage from Repository Inbox is saved. In both cases the page asks the server again, with what it has on the screen meanwhile.
 
+### 3.16 Project Cockpit
+
+`/cockpit` answers what a repository needs: its next action, its note and the services behind it, for every repository with a card on a board. "Go to Project Cockpit" in the command palette, the third link of the sidebar and "Open in Project Cockpit" in the menu of a card (4.1) lead there; a card on a board shows nothing of the page. The words are those of Repository Inbox (3.14).
+
+#### The Page
+
+- **Views** with counts: Active (`Active`, `Polish`, `Waiting`, `Maintenance`), Needs attention, All cards. The page opens on Active, or on All cards when nothing is active. That is decided once: a repository that is done leaves the view, and the view stays
+- **Search** and **Sort** as in Repository Inbox, `Compare` as on Focus Board. `view`, `q`, `sort` and `repo` stand in the address
+- **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), open issues and PRs, last push, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
+- **A card whose repository GitHub does not return** (deleted, out of the user's reach, or no answer) stands in All cards too: its name, the board it is on, and **Edit Note & Links**. So All cards has the number of the cards on the boards. Nothing else is known, so it has no stage
+- **`?repo=<owner>/<name>`** opens the details, by the name GitHub uses now or the one the card has, in any letter case. A repository on no board gets a message with a link to Repository Inbox, and one GitHub does not return a message with a link to its card
+
+#### Services
+
+The details panel of Repository Inbox shows the links in groups, and the note, under "Note & links":
+
+| Group      | Link types                                                                 |
+| ---------- | -------------------------------------------------------------------------- |
+| Deployment | Hosting, Cloud, `production`, `deployment`                                 |
+| Database   | Database, Storage                                                          |
+| Monitoring | Monitoring, Testing, `tracking`                                            |
+| Design     | Figma, Storybook                                                           |
+| Product    | Project, Docs, Publishing, Payment                                         |
+| Other      | Auth, Email, and the types the user made, each with the label it was given |
+
+The same rule says what a deployment is for **Deploy** and for the view No deployment of Repository Inbox: the first link of the group Deployment, else the website given on GitHub. A group without a link offers "Add link".
+
+#### Note and Links
+
+- "Edit Note & Links", "Add link" and "Add deploy" open the note dialog of the board (3.4), which reads the note each time it opens. A draft that was typed here is there on the board, and the other way around
+- A save shows the new note, links and number at once. When it is refused or breaks off, the old ones are back, a notice says so and the typed text stays a draft. Without an answer in 15 seconds the new ones stay, with "Reload page"
+- Closing the dialog gives the focus back to the control that opened it, with the details still open. When that control is gone, because the link it added stands in its place, "Edit Note & Links" or "Note & links" of the card has it
+
 ---
 
 ## 4) Interactions
@@ -682,6 +716,7 @@ Three-dot menu on each RepoCard opens "Overflow menu" for quick actions ([Materi
 
 ```
 Open on GitHub
+Open in Project Cockpit // The details of this repository there (3.16)
 Open Production URL
 Open Tracking dashboard
 Open Supabase dashboard
@@ -700,7 +735,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - `⌘K` / `Ctrl+K` — Command Palette
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
 - `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
-- `/` — Search the repositories, on Repository Inbox and Focus Board. With the same exceptions
+- `/` — Search the repositories, on Repository Inbox, Focus Board and Project Cockpit. With the same exceptions
 - `Tab` — Focus navigation
 - `Escape` — Close the topmost menu, list or dialog. In the Add Repositories panel the open list of organizations closes first, and the panel with the next press
 - `?` — Shortcuts help
@@ -719,6 +754,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ ───────────────────────────── │
 │ Repository Inbox               │  ← Every GitHub repository (3.14)
 │ Focus Board                    │  ← What to work on now (3.15)
+│ Project Cockpit                │  ← Every repository on a board (3.16)
 │ Boards                    [▼]  │  ← Collapsible
 │  • All Boards                  │
 │  • Favorites                   │
@@ -743,6 +779,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ ────── │
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
+│  [🧭]  │  ← Project Cockpit (Tooltip: "Project Cockpit")
 │  [📋]  │  ← All Boards (Tooltip: "All Boards")
 │  [⭐]  │  ← Favorites (Tooltip: "Favorites")
 │ ────── │
@@ -1586,6 +1623,7 @@ export async function cdpBoardDragAndDrop(
 | Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
 | Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, search, details    |
 | Portfolio  | `focus-board.spec.ts`                      | Focus Board: drags, the limit, Compare       |
+| Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |

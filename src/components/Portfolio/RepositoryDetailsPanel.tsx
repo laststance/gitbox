@@ -8,7 +8,7 @@
 
 'use client'
 
-import { ArrowUpRight, Check, Circle } from 'lucide-react'
+import { ArrowUpRight } from 'lucide-react'
 import Link from 'next/link'
 import { memo, useRef, useState, type ReactNode } from 'react'
 
@@ -37,16 +37,14 @@ import type {
   PortfolioChange,
   PortfolioRepository,
 } from '@/lib/portfolio/model'
-import { cn } from '@/lib/utils'
-import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
 import { linkedCardHref } from '@/lib/utils/linked-card'
-import { readV1State } from '@/lib/utils/read-v1-state'
 
 import { NextActionForm, type NextActionDraft } from './NextActionForm'
 import { OpenWorkText } from './OpenWorkText'
 import { RepositoryHealth } from './RepositoryHealth'
 import { StageSelect } from './StageSelect'
 import type { SaveChange } from './usePortfolio'
+import { describeV1Plan, V1PlanSteps } from './V1PlanSteps'
 
 /** Text that leads somewhere, in the panel. */
 const PANEL_LINK_CLASS = `${LINK_TEXT_CLASS} focus-visible:ring-ring inline-flex min-h-6 items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11`
@@ -61,6 +59,13 @@ interface RepositoryDetailsPanelProps {
    * knows no control that opened it.
    */
   onReturnFocus: () => void
+  /**
+   * Called when the panel has opened. `preventDefault` keeps the focus where
+   * the page puts it; else it goes to the first control.
+   */
+  onOpenAutoFocus?: (event: Event) => void
+  /** Stands in for the note and the links to read, where they can be edited. */
+  memory?: ReactNode
 }
 
 /**
@@ -71,7 +76,8 @@ interface RepositoryDetailsPanelProps {
  * and the priority with Save. Escape, a press outside and Close ask first
  * while one of those two is not saved, and wait while it is being saved.
  *
- * Rendered by {@link RepositoryInbox} and {@link FocusBoard}.
+ * Rendered by {@link RepositoryInbox}, {@link FocusBoard} and
+ * {@link ProjectCockpit}.
  *
  * @example
  * {openRepository && (
@@ -89,6 +95,8 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   saveChange,
   onClose,
   onReturnFocus,
+  onOpenAutoFocus,
+  memory,
 }: RepositoryDetailsPanelProps) {
   // Only the fields the user touched. The page can get newer data while the
   // panel is open, and a field that still showed the old value would be saved
@@ -138,6 +146,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
       <DialogContent
         isCloseDisabled={isSaving}
         className="data-[state=open]:slide-in-from-right-[100%] data-[state=closed]:slide-out-to-right-[100%] data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 top-0 right-0 left-auto h-dvh max-h-none max-w-xl translate-x-0 translate-y-0 content-start gap-6 border-y-0 border-r-0 max-sm:border-l-0 sm:rounded-none"
+        onOpenAutoFocus={onOpenAutoFocus}
         onEscapeKeyDown={(event) => {
           // This Escape ends the conversion of an input method
           if (event.isComposing) event.preventDefault()
@@ -252,25 +261,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
 
         {repository.v1Plan && <V1PlanSection plan={repository.v1Plan} />}
 
-        {repository.links.length > 0 && (
-          <PanelSection title="Links">
-            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              {repository.links.map(({ type, url }) => (
-                <li key={`${type} ${url}`}>
-                  <OutsideLink href={url}>
-                    {findPresetByValue(type)?.label ?? type}
-                  </OutsideLink>
-                </li>
-              ))}
-            </ul>
-          </PanelSection>
-        )}
-
-        {repository.note && (
-          <PanelSection title="Note">
-            <p className="text-sm whitespace-pre-wrap">{repository.note}</p>
-          </PanelSection>
-        )}
+        {memory ?? <SavedMemory repository={repository} />}
 
         <AlertDialog
           open={isAskingToDiscard}
@@ -331,8 +322,41 @@ function describeRepository(repository: PortfolioRepository): string {
     .join(' · ')
 }
 
-/** A titled part of the panel, set off by a line. */
-const PanelSection = memo(function PanelSection({
+/** The links and the note of the card, to read. */
+const SavedMemory = memo(function SavedMemory({
+  repository: { links, note },
+}: {
+  repository: PortfolioRepository
+}) {
+  return (
+    <>
+      {links.length > 0 && (
+        <PanelSection title="Links">
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {links.map(({ type, url }) => (
+              <li key={`${type} ${url}`}>
+                <OutsideLink href={url}>
+                  {findPresetByValue(type)?.label ?? type}
+                </OutsideLink>
+              </li>
+            ))}
+          </ul>
+        </PanelSection>
+      )}
+      {note && (
+        <PanelSection title="Note">
+          <p className="text-sm whitespace-pre-wrap">{note}</p>
+        </PanelSection>
+      )}
+    </>
+  )
+})
+
+/**
+ * A titled part of the panel, set off by a line. Also rendered by
+ * {@link NoteAndLinks}, which stands in this panel.
+ */
+export const PanelSection = memo(function PanelSection({
   title,
   children,
 }: {
@@ -347,8 +371,11 @@ const PanelSection = memo(function PanelSection({
   )
 })
 
-/** A link that leaves GitBox, opened beside it. */
-const OutsideLink = memo(function OutsideLink({
+/**
+ * A link that leaves GitBox, opened beside it. Also rendered by
+ * {@link NoteAndLinks} and {@link CockpitCard}.
+ */
+export const OutsideLink = memo(function OutsideLink({
   href,
   children,
 }: {
@@ -373,25 +400,7 @@ const V1PlanSection = memo(function V1PlanSection({ plan }: { plan: V1Plan }) {
   return (
     <PanelSection title={`v1 · ${describeV1Plan(plan)}`}>
       <p className="text-sm">{plan.definition}</p>
-      {plan.steps.length > 0 && (
-        <ul className="space-y-1 text-sm">
-          {plan.steps.map(({ text, done }) => {
-            const StepIcon = done ? Check : Circle
-            return (
-              <li key={text} className="flex items-start gap-2">
-                <StepIcon
-                  className="text-muted-foreground mt-0.5 size-4 shrink-0"
-                  aria-hidden
-                />
-                <span className={cn(done && 'text-muted-foreground')}>
-                  {done && <span className="sr-only">Done: </span>}
-                  {text}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      <V1PlanSteps steps={plan.steps} />
       {plan.doneAt && (
         <p className="text-muted-foreground text-sm">
           Done on <LocalDate isoDate={plan.doneAt} dateStyle="medium" />
@@ -400,17 +409,3 @@ const V1PlanSection = memo(function V1PlanSection({ plan }: { plan: V1Plan }) {
     </PanelSection>
   )
 })
-
-/** The words the card uses for the state of its plan ({@link V1Block}). */
-function describeV1Plan(plan: V1Plan): string {
-  switch (readV1State(plan)) {
-    case 'draft':
-      return 'Draft'
-    case 'ready':
-      return 'Ready to release'
-    case 'done':
-      return 'Done'
-    default:
-      return `${countV1StepsLeft(plan)} left`
-  }
-}

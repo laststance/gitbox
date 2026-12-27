@@ -287,6 +287,7 @@ src/app/
 ├── auth/callback/route.ts   # GitHub OAuth callback
 ├── inbox/                   # Repository Inbox: every GitHub repository and its stage
 ├── focus/                   # Focus Board: what to work on now, in four columns
+├── cockpit/                 # Project Cockpit: next action, note and services of each repository on a board
 ├── boards/page.tsx          # Board list
 ├── boards/favorites/page.tsx # Favorite boards
 ├── boards/new/page.tsx      # New board creation
@@ -390,6 +391,8 @@ A row that gets a stage can leave the list with the control that had the focus. 
 
 An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same answer again; only `retry` asks the server.
 
+`loadPortfolio(isOnPage)` lists what the filter accepts, and counts the open work of that alone. With a filter it also asks GitHub for the repository of a card the catalog lacks (`getCachedGitHubRepository`: an AI agent can add a public repository of somebody else), and returns the cards GitHub has no repository for as `cardsWithoutRepository`. Without one it lists the catalog, as `/inbox` does.
+
 ### Focus Board
 
 `/focus` (SPEC.md §3.15) gives `isOnFocusBoard` to `loadPortfolio`, which filters before it counts the open work, and asks the same function again in the browser after each change. The rules (which column a stage stands in, what a drop and the button on a card make of it) are in `src/lib/portfolio/focus-board.ts`, what dnd-kit is told in `src/components/Portfolio/focus-board-drag.ts`.
@@ -402,6 +405,14 @@ An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same ans
 - **Old data.** `useRefreshWhenOutdated` calls `router.refresh()` when the page is shown a second time with the same `loadedAt` (Back), and when `state.portfolio.saves` holds a stored stage for a repository the page was not sent.
 - **`Compare`** is `useCompare`, `CompareCheckbox` and `CompareBar`, for any page over `PortfolioRepository`. The bar is `sticky`: render it as the last child of the page.
 - Focus rings and the frame of a drop are `ring-link` here: `--ring` is below 3:1 on a card in the system light theme and in Plum.
+
+### Project Cockpit
+
+`/cockpit` (SPEC.md §3.16) shows the note and the links of the cards of all boards. `useRepositoryNote` joins the note dialog of the board (`useNoteModal`, `NoteModal`) with the slice `portfolio`: the dialog reads the note from the server each time it opens and is the only place that holds `savedAt`, and a save is a change of the slice (`note`, `links`) like a stage, so it is shown at once, goes back when it is refused, and is still there after Back. Do not keep the note or its `savedAt` in the page: the prototype did, and compared a second edit with the time of the first load. `upsertProjectInfo` returns `savedAt` by the clock of the server for the slice alone; the draft rules of the dialog use `projectinfo.updated_at`. The notes of a card are sent one after another (`lastSaves`), beside the queue of the entries, so `collectChanges` decides per queue (`readQueue`) what the page's data holds already.
+
+`toServiceGroup` (`src/lib/portfolio/service-groups.ts`) is the one rule for the group of a link, and so for what a deployment is: `findDeploymentUrl` asks it. A new category of link types does not compile until `GROUP_BY_CATEGORY` names it.
+
+`NoteModal` gives the focus to the card on the board when it closes. A page without such a card passes `onReturnFocus`.
 
 ### ActionResult\<T\> Pattern
 
@@ -712,17 +723,17 @@ Compact Mode is `data-density="compact"` on `<html>`: the script in the root lay
 
 ### Shortcuts
 
-| Key             | Action                                      |
-| --------------- | ------------------------------------------- |
-| `⌘K` / `Ctrl+K` | Command Palette                             |
-| `.`             | Overflow menu                               |
-| `Enter`         | Open card                                   |
-| `Z`             | Undo                                        |
-| `G` then `B`    | Go to Boards                                |
-| `G` then `S`    | Go to Settings                              |
-| `N`             | New board                                   |
-| `/`             | Search, on Repository Inbox and Focus Board |
-| `?`             | Help                                        |
+| Key             | Action                                     |
+| --------------- | ------------------------------------------ |
+| `⌘K` / `Ctrl+K` | Command Palette                            |
+| `.`             | Overflow menu                              |
+| `Enter`         | Open card                                  |
+| `Z`             | Undo                                       |
+| `G` then `B`    | Go to Boards                               |
+| `G` then `S`    | Go to Settings                             |
+| `N`             | New board                                  |
+| `/`             | Search, on the three pages over all boards |
+| `?`             | Help                                       |
 
 `useNavigationShortcuts` (called by `CommandPalette`) listens for G B, G S and N on the pages of a signed-in user. A key the palette or `ShortcutsHelp` names has to have a listener: those three were shown for a year without one. A new bare-letter shortcut asks `isTypingTarget` and `isOverlayOpen` first.
 

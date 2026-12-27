@@ -95,6 +95,16 @@ describe('OverflowMenu', () => {
     onOpenChange: mockOnOpenChange,
   }
 
+  test('Open in Project Cockpit leads to the details of this repository', () => {
+    // Act
+    render(<OverflowMenu {...defaultProps} open />)
+
+    // Assert
+    expect(
+      screen.getByRole('menuitem', { name: 'Open in Project Cockpit' }),
+    ).toHaveAttribute('href', '/cockpit?repo=laststance%2Fgitbox')
+  })
+
   describe('Menu Trigger', () => {
     test('should render menu trigger button', () => {
       render(<OverflowMenu {...defaultProps} />)

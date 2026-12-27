@@ -87,8 +87,7 @@ export function parseBoardSettings(json: unknown): BoardSettings {
 
   const raw = json as Record<string, unknown>
   const cardDisplay = raw.cardDisplay as
-    | Partial<CardDisplaySettings>
-    | undefined
+    Partial<CardDisplaySettings> | undefined
 
   const commentText = cardDisplay?.commentText
 

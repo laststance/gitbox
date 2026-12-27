@@ -114,6 +114,7 @@ export const WithCommentAndDonePlan: Story = {
       screen.getAllByRole('menuitem').map((item) => item.textContent),
     ).toEqual([
       'Open on GitHub',
+      'Open in Project Cockpit',
       'Move to Another Board',
       'Hide Comment',
       'Edit v1 Plan',

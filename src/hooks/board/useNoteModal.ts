@@ -23,9 +23,15 @@ import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 
+/** What the dialog has to know about a card. */
+type NoteCard = Pick<
+  RepoCardForRedux,
+  'id' | 'title' | 'repoOwner' | 'repoName'
+>
+
 interface UseNoteModalParams {
-  /** Repository cards from Redux store (for looking up card titles) */
-  repoCards: RepoCardForRedux[]
+  /** The cards whose note can be opened: those of a board, or of all boards */
+  repoCards: readonly NoteCard[]
 }
 
 interface UseNoteModalReturn {
@@ -47,12 +53,16 @@ interface UseNoteModalReturn {
   open: (cardId: RepoCardId) => Promise<void>
   /** Close modal and reset state */
   close: () => void
-  /** Save note and links to database */
-  save: (note: string, links: ProjectLink[]) => Promise<void>
+  /**
+   * Save note and links to database. Resolves with the time of the save by the
+   * clock of the server, `null` when no card is open.
+   */
+  save: (note: string, links: ProjectLink[]) => Promise<number | null>
 }
 
 /**
- * Hook for managing NoteModal state.
+ * Hook for managing NoteModal state. Called by {@link BoardPageClient}, and by
+ * {@link useRepositoryNote} for the cards of all boards.
  *
  * @param params - Hook parameters including repoCards for title lookup
  * @returns State and action handlers for note modal
@@ -140,9 +150,11 @@ export function useNoteModal({
   )
 
   /**
-   * Close NoteModal and reset state
+   * Close NoteModal and reset state. A note that is still being read is not
+   * opened any more.
    */
   const close = useCallback(() => {
+    requestedCardId.current = null
     setIsOpen(false)
     setCardId(null)
     setRepoKey(null)
@@ -159,7 +171,7 @@ export function useNoteModal({
    */
   const save = useCallback(
     async (note: string, links: ProjectLink[]) => {
-      if (!cardId) return
+      if (!cardId) return null
 
       const result = await upsertProjectInfo(cardId, {
         note,
@@ -170,6 +182,7 @@ export function useNoteModal({
       if (!result.success) {
         throw new ActionUserError(result.error, result.errorCode)
       }
+      return result.data.savedAt
     },
     [cardId],
   )

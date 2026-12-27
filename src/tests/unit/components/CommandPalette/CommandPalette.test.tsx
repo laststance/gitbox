@@ -455,7 +455,8 @@ describe('CommandPalette', () => {
       openPalette()
       const input = screen.getByPlaceholderText('Search commands...')
 
-      // Fourth, after Boards, Repository Inbox and Focus Board
+      // Fifth, after the boards and the three pages over all boards
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })

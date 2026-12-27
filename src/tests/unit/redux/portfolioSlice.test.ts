@@ -74,4 +74,32 @@ describe('collectChanges', () => {
     // Assert
     expect(changes.get(1)).toEqual({ priority: 'Low' })
   })
+
+  test('a note on its way stays on the page when a stage that was made later is stored', () => {
+    // Act: notes are not sent in the queue of the stages, nor in that of
+    // another repository
+    const changes = collectChanges(
+      [
+        save({ note: 'Renew the domain', links: [] }, null),
+        save({ note: 'Ship it', links: [] }, 999, [2]),
+        save({ stage: 'Paused' }, 999),
+      ],
+      LOADED_AT,
+    )
+
+    // Assert
+    expect([...changes]).toEqual([[1, { note: 'Renew the domain', links: [] }]])
+  })
+
+  test('a note nobody could confirm does not come back over the one that followed it', () => {
+    expect(
+      collectChanges(
+        [
+          save({ note: 'First', links: [] }, null),
+          save({ note: 'Second', links: [] }, 999),
+        ],
+        LOADED_AT,
+      ).size,
+    ).toBe(0)
+  })
 })

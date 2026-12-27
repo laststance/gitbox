@@ -994,4 +994,49 @@ test.describe('Names without a place to break', () => {
     // Assert
     expect((await measureTextLines(name)).lines).toBe(1)
   })
+
+  test('keeps the controls of a card of Project Cockpit reachable when the name of its repository is one word of 100 letters', async ({
+    page,
+  }) => {
+    // Arrange: a card of the seed holds the repository with that name
+    await useGitHubScenario(page, 'long-name')
+    await writeRow('repocard', CARD_IDS.card5, {
+      repo_owner: 'testuser',
+      repo_name: HUNDRED_LETTERS_WITHOUT_A_SPACE,
+    })
+    const card = page.locator('[data-repository-id="2001"]')
+
+    // Every layout of the cards: one column, two, three
+    for (const widthPx of [375, 1024, 1440]) {
+      await page.setViewportSize({ width: widthPx, height: 900 })
+
+      // Act
+      await page.goto('/cockpit?q=WWWW')
+      await card.scrollIntoViewIfNeeded()
+
+      // Assert
+      for (const control of ['stage', 'next-action', 'note']) {
+        expect(
+          await measureControl(card, `[data-row-control="${control}"]`),
+          `${control} at ${widthPx}px`,
+        ).toEqual({ beyondRightEdgePx: 0, isReachedByAPress: true })
+      }
+    }
+  })
+
+  test('leaves an ordinary repository name whole on a card of Project Cockpit', async ({
+    page,
+  }) => {
+    // Arrange: three columns leave the least room
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    // Act
+    await page.goto('/cockpit')
+    const name = page
+      .getByRole('list', { name: 'Repositories' })
+      .getByRole('heading', { name: 'testuser/another-repo' })
+
+    // Assert
+    expect((await measureTextLines(name)).lines).toBe(1)
+  })
 })

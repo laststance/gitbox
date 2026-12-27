@@ -32,7 +32,7 @@ interface CompareBarProps {
  *
  * It stays at the bottom of the window while one is picked: the cards can be
  * many screens apart. Render it as the last child of the page, which is what
- * it sticks to. Rendered by {@link FocusBoard}.
+ * it sticks to. Rendered by {@link FocusBoard} and {@link ProjectCockpit}.
  *
  * @example
  * <CompareBar picked={picked} onClear={clearPicked} />

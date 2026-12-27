@@ -2,6 +2,7 @@
 
 import {
   Crosshair,
+  Gauge,
   Inbox,
   LayoutDashboard,
   Star,
@@ -41,6 +42,7 @@ import { cn } from '@/lib/utils'
 
 const ICON_INBOX = <Inbox className="h-4 w-4" />
 const ICON_FOCUS = <Crosshair className="h-4 w-4" />
+const ICON_COCKPIT = <Gauge className="h-4 w-4" />
 const ICON_LAYOUT_DASHBOARD = <LayoutDashboard className="h-4 w-4" />
 const ICON_STAR = <Star className="h-4 w-4" />
 const ICON_SETTINGS = <Settings className="h-4 w-4" />
@@ -230,7 +232,7 @@ interface SidebarProps {
  *
  * A collapsible navigation sidebar for authenticated users.
  * - GitBox logo
- * - Repository Inbox and Focus Board
+ * - Repository Inbox, Focus Board and Project Cockpit
  * - Boards section (All Boards, Favorites)
  * - Settings and Shortcuts links
  * - MCP Server guide, in a new tab: that page has no sidebar to come back by
@@ -417,7 +419,7 @@ export const Sidebar = memo(function Sidebar({
               isRail ? 'px-2' : 'px-3',
             )}
           >
-            <div className="mb-4">
+            <div className="mb-4 space-y-1">
               <NavItem
                 href={ROUTES.INBOX}
                 icon={ICON_INBOX}
@@ -431,6 +433,14 @@ export const Sidebar = memo(function Sidebar({
                 icon={ICON_FOCUS}
                 label="Focus Board"
                 isActive={pathname === ROUTES.FOCUS}
+                isCollapsed={isRail}
+                onNavigate={closeOverPage}
+              />
+              <NavItem
+                href={ROUTES.COCKPIT}
+                icon={ICON_COCKPIT}
+                label="Project Cockpit"
+                isActive={pathname === ROUTES.COCKPIT}
                 isCollapsed={isRail}
                 onNavigate={closeOverPage}
               />
