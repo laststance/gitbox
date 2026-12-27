@@ -85,6 +85,7 @@ const CommentEditingWorkflow = memo<CommentEditingWorkflowProps>(
         if (options.closeOnSave) {
           setIsEditing(false)
         }
+        return true
       },
       [onCommentSave],
     )

@@ -32,13 +32,16 @@ interface BoardSyncState {
    * longer than {@link SERVER_ANSWER_TIME_LIMIT_MS} for their answer.
    */
   pendingWriteCount: number
-  /** Goes up on every change to the cards or columns in the store. */
+  /**
+   * Goes up on every change to the cards or columns in the store, and with
+   * every write passed to {@link trackBoardWrite}. Board data read before it
+   * went up may lack that change, so it is not shown.
+   */
   contentRevision: number
   /**
    * `contentRevision` when the last server snapshot was written into the
-   * store, or `null` before that. Page data is current only while both match,
-   * so a Back navigation that restores the page from before a drag is not
-   * written over the drag.
+   * store, or `null` before that. Page data is current only while both match:
+   * a page sent before a drag was saved is not written over the drag.
    */
   appliedContentRevision: number | null
   /**
@@ -102,9 +105,10 @@ interface BoardRefreshRequest {
    */
   bypassActionQueue?: boolean
   /**
-   * `true` when a fetch is already on its way and its answer must not be
-   * shown. A write that answers after the time limit uses this: the fetch
-   * sent at the limit may have read the board before that write landed.
+   * `true` when the answer of a fetch already sent must not be shown. A write
+   * that answers after the time limit uses this: the fetch sent at the limit
+   * may have read the board before that write landed. So does data that
+   * arrived too old, because the board changed while it was on its way.
    */
   invalidateInFlight?: boolean
 }
@@ -126,9 +130,18 @@ export const boardSyncSlice = createSlice({
   name: 'boardSync',
   initialState,
   reducers: {
-    /** A board write went to the server. Dispatched by {@link trackBoardWrite}. */
+    /**
+     * A board write went to the server. Dispatched by {@link trackBoardWrite}.
+     *
+     * A fetch sent before it may not contain it, whenever that fetch answers.
+     * No fetch is sent while a write is pending, so moving the revision here
+     * makes every fetch that is applied newer than every write of this tab.
+     * The comments and the v1 plans need this: a change of theirs moves
+     * nothing else in the store.
+     */
     boardWriteStarted: (state) => {
       state.pendingWriteCount += 1
+      state.contentRevision += 1
     },
     /**
      * That write was saved or refused, or got no answer within the time
@@ -140,12 +153,15 @@ export const boardSyncSlice = createSlice({
     /**
      * The store can no longer be trusted to match the database, so the board
      * has to be fetched again. {@link useBoardServerSync} sends the fetch once
-     * no write is pending.
+     * no write is pending. While the board on screen waits for a fetch, an ask
+     * for another board is dropped.
      *
      * @param action.payload.boardId - Board the fetch is for. Left out, the
      *   board on screen is used.
      * @param action.payload.bypassActionQueue - The fetch must not wait behind
      *   a write that is still unanswered.
+     * @param action.payload.invalidateInFlight - Drops the fetch on its way for
+     *   that board: its data is, or would arrive, too old to use.
      */
     boardRefreshRequested: {
       reducer(state, action: PayloadAction<BoardRefreshRequest>) {
@@ -153,12 +169,29 @@ export const boardSyncSlice = createSlice({
           action.payload.boardId !== undefined
             ? action.payload.boardId
             : state.hydratedBoardId
+        const isForScreen = nextBoardId === state.hydratedBoardId
+        // A save of a board that was left must not take the fetch from the
+        // board on screen. The board that was left is read when it is opened
+        // again.
+        if (
+          !isForScreen &&
+          state.isRefreshWanted &&
+          state.refreshForBoardId === state.hydratedBoardId
+        ) {
+          // A Server Action would wait behind that unanswered save, whichever
+          // board it reads
+          if (action.payload.bypassActionQueue === true) {
+            state.refreshBypassesActionQueue = true
+          }
+          return
+        }
         const targetChanged =
           state.refreshForBoardId !== null &&
           nextBoardId !== state.refreshForBoardId
         state.isRefreshWanted = true
         state.refreshForBoardId = nextBoardId
-        if (action.payload.invalidateInFlight) {
+        // The fetch on its way is of the board on screen
+        if (action.payload.invalidateInFlight && isForScreen) {
           state.sentRefreshRevision = null
           state.sentRefreshRequestId = null
         }
@@ -238,8 +271,9 @@ export const boardSyncSlice = createSlice({
       state.appliedContentRevision = state.contentRevision
     },
     /**
-     * Fetched data arrived too old to use (the board changed while it was on
-     * its way) and was dropped, so the board has to be fetched once more.
+     * The fetch on its way was given up while another one is already wanted,
+     * for this board or for one that was left. Its mark goes, and the wanted
+     * fetch keeps its board.
      */
     serverSnapshotSkipped: (state) => {
       state.sentRefreshRevision = null
@@ -309,9 +343,11 @@ function readHydratedBoardId(dispatch: BoardDispatch): BoardId | null {
  * Counts a board write as pending until the server answers, for
  * {@link SERVER_ANSWER_TIME_LIMIT_MS} at most.
  * Exists so data fetched from the server is never put in the store while a
- * save is still on its way: that data may not contain the save yet. Called by
- * {@link useKanbanDnD}, {@link useKanbanUndo}, {@link useOptimisticCardAction}
- * and {@link MoveToAnotherBoardDialog} around every server action they send.
+ * save is still on its way, and never when it was read before the save was
+ * sent: that data may not contain the save. Called by {@link useKanbanDnD},
+ * {@link useKanbanUndo}, {@link useOptimisticCardAction},
+ * {@link useCommentState}, {@link useV1PlanState} and
+ * {@link MoveToAnotherBoardDialog} around every server action they send.
  *
  * The count has an end because a request can go without an answer: counted
  * for good, it would keep the board from ever being fetched again. At the
@@ -558,9 +594,9 @@ export const selectIsBoardRefreshDue = (state: {
  *   may not contain that save
  * - for the answer to a fetch this app sent: `true` only when the board did
  *   not change while the fetch was on its way
- * - `true` for page data only when the cards and columns have not changed
- *   since the last snapshot. A finished drag makes this `false`, and the
- *   page a Back button restores is not written over that drag.
+ * - `true` for page data only when nothing was changed or saved here since
+ *   the last snapshot. A finished drag makes this `false`: the page may have
+ *   been read before it.
  * @example
  * // A drag is still saving when the board's data arrives again
  * selectMayApplyServerSnapshot(state, boardId) // => false
@@ -586,7 +622,7 @@ export const selectMayApplyServerSnapshot = (
     return sentRefreshRevision === contentRevision
   }
   // Page data. The store already holds this board. Apply it only when
-  // nothing here has changed the cards or columns since the last snapshot.
+  // nothing here was changed or saved since the last snapshot.
   return appliedContentRevision === contentRevision
 }
 

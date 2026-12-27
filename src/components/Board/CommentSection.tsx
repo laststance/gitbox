@@ -17,8 +17,8 @@ interface CommentSectionProps {
   isEditing: boolean
   /** Callback to enter edit mode */
   onStartEdit: () => void
-  /** Callback to save the comment */
-  onSave: (newComment: string, options: CommentSaveOptions) => Promise<void>
+  /** Sends the comment. Resolves whether the server stored it */
+  onSave: (newComment: string, options: CommentSaveOptions) => Promise<boolean>
   /** Callback to cancel editing */
   onCancel: () => void
   /** Callback to change comment color */

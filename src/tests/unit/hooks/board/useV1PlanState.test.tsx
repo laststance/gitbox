@@ -233,21 +233,39 @@ describe('useV1PlanState', () => {
     expect(current().v1Plans['card-1']).toEqual(DRAFT)
   })
 
-  test('a fetch that read the board before the change does not put the old plan back', async () => {
-    // Arrange
-    const { current, applyFetch } = renderPlans({ 'card-1': DRAFT })
-    vi.mocked(approveV1Plan).mockResolvedValue({
+  // Issue #353: the fetched plan is the one the page was sent with, and was
+  // taken for a read from before the tick
+  test('shows the stored plan when the answer to an untick was lost and the board is fetched', async () => {
+    // Arrange: a tick was saved, its untick was stored without an answer
+    vi.useFakeTimers()
+    const { current, applyFetch } = renderPlans({ 'card-1': APPROVED })
+    vi.mocked(checkV1Step).mockResolvedValueOnce({
       success: true,
-      data: APPROVED,
+      data: ONE_TICKED,
     })
     await act(async () =>
-      current().handleV1PlanAction('card-1', { type: 'approve' }),
+      current().handleV1PlanAction('card-1', {
+        type: 'checkStep',
+        step: 'README.md exists',
+        done: true,
+      }),
     )
+    vi.mocked(checkV1Step).mockReturnValueOnce(new Promise(() => undefined))
+    act(() => {
+      void current().handleV1PlanAction('card-1', {
+        type: 'checkStep',
+        step: 'README.md exists',
+        done: false,
+      })
+    })
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+    const shownBeforeTheFetch = current().v1Plans['card-1']
 
     // Act
-    applyFetch({ 'card-1': DRAFT })
+    applyFetch({ 'card-1': APPROVED })
 
     // Assert
+    expect(shownBeforeTheFetch).toEqual(ONE_TICKED)
     expect(current().v1Plans['card-1']).toEqual(APPROVED)
   })
 

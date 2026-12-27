@@ -52,7 +52,7 @@ interface StatusColumnProps {
   /** Callback when repository is removed from board */
   onRemove?: (id: RepoCardId) => void
   /** Callback when comment is updated (for optimistic updates) */
-  onCommentChange?: (cardId: RepoCardId, newComment: string) => void
+  onCommentChange?: (cardId: RepoCardId, newComment: string) => Promise<boolean>
   /** Callback when comment color is changed */
   onCommentColorChange?: (cardId: RepoCardId, color: CommentColor) => void
   /** Callback when comment is deleted */
