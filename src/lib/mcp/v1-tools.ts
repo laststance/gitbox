@@ -45,7 +45,7 @@ import {
 } from '@/lib/validations/project-info'
 
 import { describeV1Plan } from './describe-v1-plan'
-import { mcpError, type McpErrorEnvelope } from './errors'
+import { mcpError, nameTakenError, type McpErrorEnvelope } from './errors'
 import {
   parseRepo,
   repoInput,
@@ -167,7 +167,13 @@ export async function setV1Definition(
     )
   }
   return changePlan(ctx, args.repo, async (cardId) =>
-    writeV1DraftCore(ctx.supabase, ctx.ownerId, cardId, draft.data),
+    writeV1DraftCore(
+      ctx.supabase,
+      ctx.ownerId,
+      cardId,
+      draft.data,
+      ctx.githubToken,
+    ),
   )
 }
 
@@ -318,6 +324,9 @@ async function changePlan(
     // A refusal the core wrote for the caller. Anything else is an internal
     // failure: runTool answers it without the detail and logs it.
     if (!(error instanceof ActionUserError)) throw error
+    if (error.errorCode === 'MEMORY_NAME_TAKEN') {
+      return nameTakenError(error.message)
+    }
     return mcpError(
       error.errorCode === 'CARD_NOT_FOUND'
         ? 'CARD_NOT_FOUND'

@@ -14,6 +14,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { lookupRepoPlacements } from '@/lib/actions/repo-card-duplicates'
+import { lookupRepositoryByGitHubId } from '@/lib/github/verify-repository-identity'
 import { registerGitboxTools, type McpToolContext } from '@/lib/mcp/tools'
 import {
   checkV1Step,
@@ -45,6 +46,10 @@ vi.mock('@/lib/supabase/server', () => ({
 
 vi.mock('@/lib/rate-limit/check', () => ({
   checkRateLimit: vi.fn(() => ({ allowed: true })),
+}))
+
+vi.mock('@/lib/github/verify-repository-identity', () => ({
+  lookupRepositoryByGitHubId: vi.fn(),
 }))
 
 vi.mock('@/lib/actions/repo-card-duplicates', async (importOriginal) => {
@@ -315,8 +320,45 @@ describe('set_v1_definition', () => {
     expect(result).toMatchObject({ ok: false, code: 'CONFLICT' })
   })
 
-  test("names another repository's memory instead of asking for the call again", async () => {
+  test('drafts for a repository whose name the memory of a renamed one still has', async () => {
+    // Arrange: repository 7 was gitbox, and GitHub calls it gitbox-old now
+    vi.mocked(lookupRepositoryByGitHubId).mockResolvedValue({
+      outcome: 'confirmed',
+      repository: {
+        id: 7,
+        owner: 'laststance',
+        name: 'gitbox-old',
+        visibility: 'public',
+      },
+    })
+    const { supabase, database } = createV1PlanDatabase({
+      memory: null,
+      isNameTaken: true,
+    })
+
+    // Act
+    const result = await setV1Definition(
+      { ...contextWith(supabase), githubToken: 'fake-mcp-bearer' },
+      {
+        repo: 'laststance/gitbox',
+        definition: 'A user can share a board.',
+        steps: ['docs/sharing.md exists'],
+      },
+    )
+
+    // Assert
+    expect(lookupRepositoryByGitHubId).toHaveBeenCalledWith(
+      7,
+      'fake-mcp-bearer',
+    )
+    expect(result).toMatchObject({ ok: true, v1: { state: 'draft' } })
+    expect(database.other).toMatchObject({ repo_name: 'gitbox-old' })
+    expect(database.memory?.v1_definition).toBe('A user can share a board.')
+  })
+
+  test('says how the user frees a name that stays taken', async () => {
     // Arrange
+    vi.mocked(lookupRepositoryByGitHubId).mockResolvedValue({ outcome: 'gone' })
     const { supabase } = createV1PlanDatabase({
       memory: null,
       isNameTaken: true,
@@ -334,7 +376,31 @@ describe('set_v1_definition', () => {
       ok: false,
       code: 'OPERATION_FAILED',
       error: 'Memory belongs to another repository',
+      hints: {
+        hint: 'saving the note of this repository in GitBox can free its name: ask the user to do that once, then run the call again',
+      },
     })
+  })
+
+  test('names every argument with a character the database cannot store', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    const result = await setV1Definition(contextWith(supabase), {
+      repo: 'laststance/gitbox',
+      definition: 'A user can\u0000 share a board.',
+      steps: ['docs/sharing.md exists', 'half an emoji \ud83d'],
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      code: 'INVALID_V1_PLAN',
+      error:
+        'definition: It has a character that cannot be stored: U+0000, or half of a surrogate pair; steps.1: It has a character that cannot be stored: U+0000, or half of a surrogate pair',
+    })
+    expect(database.writes).toBe(0)
   })
 
   test('drafts nothing for a repository that sits on no board', async () => {
