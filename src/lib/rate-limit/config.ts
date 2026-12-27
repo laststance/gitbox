@@ -117,7 +117,8 @@ export const RATE_LIMIT_CONFIG = {
   },
 
   // --- Public: Unauthenticated endpoints ---
-  // Browser error reports through the Sentry tunnel, per client address. One
+  // Browser error reports through the Sentry tunnel, and CSP reports (two for
+  // each page load at most, seen on 2026-12-28), per client address. One
   // tab sends at most 12 replay segments a minute (the SDK flushes every 5 s)
   // plus a transaction per navigation, so this leaves room for several tabs.
   sentryTunnel: {
