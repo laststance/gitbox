@@ -134,33 +134,32 @@ test.describe('Cards, menus and the column header', () => {
       expect(
         await page.evaluate(() => matchMedia('(pointer: coarse)').matches),
       ).toBe(true)
-      const heights = async (): Promise<number[]> =>
-        page
-          .getByRole('menuitem')
-          .or(page.getByRole('menuitemradio'))
-          .evaluateAll((items) =>
-            items.map((item) => item.getBoundingClientRect().height),
-          )
+      const items = page
+        .getByRole('menuitem')
+        .or(page.getByRole('menuitemradio'))
+      const lowestItem = async (): Promise<number> =>
+        Math.min(
+          ...(await items.evaluateAll((elements) =>
+            elements.map((element) => element.getBoundingClientRect().height),
+          )),
+        )
 
-      // Act
+      // Act and assert: a menu grows from 95% when it opens, so ask again
       await page.getByTestId(`overflow-menu-trigger-${CARD_IDS.card1}`).tap()
-      await expect(page.getByRole('menu')).toBeVisible()
-      const cardMenu = await heights()
+      await expect.poll(async () => items.count()).toBeGreaterThan(4)
+      await expect.poll(lowestItem).toBeGreaterThanOrEqual(44)
       await page.keyboard.press('Escape')
       await expect(page.getByRole('menu')).toHaveCount(0)
+
+      // A menu with a submenu
       await page
         .getByTestId(`repo-card-${CARD_IDS.card1}`)
         .getByTestId('comment-actions-trigger')
         .tap()
       await page.getByRole('menuitem', { name: 'Color' }).tap()
       await expect(page.getByRole('menu')).toHaveCount(2)
-      const commentMenus = await heights()
-
-      // Assert
-      expect(cardMenu.length).toBeGreaterThan(4)
-      expect(Math.min(...cardMenu)).toBeGreaterThanOrEqual(44)
-      expect(commentMenus.length).toBeGreaterThan(8)
-      expect(Math.min(...commentMenus)).toBeGreaterThanOrEqual(44)
+      await expect.poll(async () => items.count()).toBeGreaterThan(8)
+      await expect.poll(lowestItem).toBeGreaterThanOrEqual(44)
       await expect(
         page
           .getByTestId(`sortable-column-${STATUS_IDS.pending}`)
