@@ -104,6 +104,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     // Ties the counter to the field, so a screen reader reads it with the field
     const counterId = useId()
     const saveCountRef = useRef(0)
+    const pendingSaveCountRef = useRef(0)
     // Escape and Enter close the editor, which takes the focus from the field.
     // That blur has nothing to save, and state cannot tell: React puts off
     // the updates of a part it is hiding, so the blur still sees the draft
@@ -131,7 +132,9 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
 
         // Don't save if value hasn't changed
         if (editValue === initialValue) {
-          setDraft(null)
+          // The card shows a text while it is being saved. The draft has to
+          // outlive that: the server may still refuse it
+          if (pendingSaveCountRef.current === 0) setDraft(null)
           if (closeOnSave) {
             onCancel()
           }
@@ -141,7 +144,9 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
         isClosingRef.current = closeOnSave
         saveCountRef.current += 1
         const save = saveCountRef.current
+        pendingSaveCountRef.current += 1
         const isStored = await onSave(editValue, { closeOnSave })
+        pendingSaveCountRef.current -= 1
         if (!isStored) return
         // Typed on since, or a later save is still on its way: that text is
         // the draft now
