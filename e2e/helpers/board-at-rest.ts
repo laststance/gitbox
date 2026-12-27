@@ -112,7 +112,7 @@ async function expectNothingMoves(page: Page): Promise<void> {
  * @example
  * await Promise.all([waitForBoardSave(page), release()])
  */
-export const waitForBoardSave = async (page: Page): Promise<Response> => {
+const waitForBoardSave = async (page: Page): Promise<Response> => {
   const answer = await page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
