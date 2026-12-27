@@ -67,9 +67,9 @@ mkdir -p supabase
 if [ ! -s supabase/.temp/pooler-url ] || [ "$(cat supabase/.temp/project-ref 2>/dev/null)" != "$PROJECT_REF" ]; then
   supabase link --project-ref "$PROJECT_REF"
 fi
-supabase db dump --linked -f "$partial/schema.sql"
-supabase db dump --linked --data-only --use-copy -f "$partial/data.sql"
-supabase db dump --linked --role-only -f "$partial/roles.sql"
+supabase db dump -f "$partial/schema.sql" --remote
+supabase db dump --data-only --use-copy -f "$partial/data.sql" --remote
+supabase db dump --role-only -f "$partial/roles.sql" --remote
 
 # A dump without the app's tables failed, whatever the CLI's exit code said.
 grep -q '^COPY "public"."board"' "$partial/data.sql"
