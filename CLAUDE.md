@@ -223,15 +223,17 @@ A migration that takes `EXECUTE` on a function away from a role needs the same `
 3. Test locally: `pnpm db:reset` applies every migration to a fresh local database
 4. Merge to `main` → the workflow runs `supabase db push` on production right away. There is no approval step, so remove any data the migration would reject before merging
 
-The workflow installs the Supabase CLI at the version it pins (`version:` in `.github/workflows/supabase-production.yml`), and `.github/workflows/e2e.yml` pins the same one. The two pins and the local CLI are raised together, so a migration is tested with the CLI that runs it.
+The workflow installs the Supabase CLI at the version it pins (`version:` in `.github/workflows/supabase-production.yml`), and `.github/workflows/e2e.yml` pins the same one. The two pins and the local CLI are raised together, so a migration is tested with the CLI that runs it. `src/tests/unit/supabase-cli-version.test.ts` holds the version and the commands of the production workflow.
+
+Since 3.0 the CLI works on the local stack unless a command ends with `--remote`, which is the linked project. It asks before it changes a hosted project, and refuses when nobody can answer (CI, an agent): `--yes` is the answer. `--linked` and `--local` still work and print a warning.
 
 **Migrations that move or delete data:**
 
 - Count what the migration will touch, and print counts only: the job log of this repository is public.
-- Refuse to run when a row cannot be carried over. Raise before the first write, so a refusal changes nothing. Put what to do next into `DETAIL`: the CLI prints a failed migration's message and `DETAIL`, not its `HINT` or `NOTICE` (seen on 2.120.0).
+- Refuse to run when a row cannot be carried over. Raise before the first write, so a refusal changes nothing. Put what to do next into `DETAIL`: the CLI prints a failed migration's message and `DETAIL`, not its `HINT` or `NOTICE` (seen on 2.120.0 and 3.8.0).
 - Do the work in one transaction (one `DO` block) that returns early when the work is already done, so a second run does nothing.
 - Dump the data first, to a file outside the repository and outside synced folders.
-- Compare production's schema with the repository's before trusting a local result: `diff` a `supabase db dump --linked --schema public` against a `supabase db dump --local --schema public` of a database built from the migrations.
+- Compare production's schema with the repository's before trusting a local result: `diff` a `supabase db dump --schema public --remote` against a `supabase db dump --schema public` of a database built from the migrations.
 - Rehearse on a local copy of production's data, with the CLI version the workflow pins.
 - Write a manifest (ids, owners, timestamps, content hashes) before and after the run, and compare the two files with `diff`.
 
@@ -250,15 +252,16 @@ The workflow installs the Supabase CLI at the version it pins (`version:` in `.g
 # Link to production (use with caution)
 supabase link --project-ref zfcwvzazzzsefbkztsyp
 
-# Push migrations
-supabase db push --linked
+# Show what a push would apply, then push
+supabase db push --dry-run --remote
+supabase db push --yes --remote
 
 # Check status
-supabase migration list
+supabase migration list --remote
 
 # Repair history (if version mismatch)
-supabase migration repair --status applied <VERSION>
-supabase migration repair --status reverted <VERSION>
+supabase migration repair --status applied <VERSION> --yes --remote
+supabase migration repair --status reverted <VERSION> --yes --remote
 ```
 
 ---
@@ -304,7 +307,7 @@ src/app/
 
 ### Database Schema (7 tables with RLS)
 
-- **board** - Kanban boards per user (position, subtitle, settings JSONB). RLS shows a board, its columns and its cards to their owner only, and a board opens only for the account that owns it
+- **board** - Kanban boards per user (position, subtitle, settings JSONB). RLS shows a board, its columns and its cards to their owner only, and a board opens only for the account that owns it. `settings` is written through `merge_board_settings(p_board_id, p_patch)` only, which merges the keys it is given (top level, `cardDisplay`, `cardDisplay.commentText`): never read the column, change it and write it back, because another tab may have saved in between
 - **statuslist** - Columns (2D grid layout: gridRow, gridCol). `color` is `#RRGGBB` or `NULL` (`statuslist_color_hex` check): it is printed into a style attribute of the owner's page, so the table refuses anything else whoever writes
 - **repocard** - GitHub repos as cards. One card per user and repo across all boards: `user_id` is copied from the board by the `set_repocard_user_id` trigger and `repocard_unique_repo_per_user` is unique on `(user_id, lower(repo_owner), lower(repo_name))`. A card's column must be a column of its own board, and a column that holds cards cannot change boards (`repocard_status_board_fkey`). `set_repocard_user_id` still copies the owner; `repocard_board_owner_fkey` cascades a change of `board.user_id`. App code reads ownership through the `board` join and never names, filters on or writes `repocard.user_id`. Card reads that reach the client select `REPO_CARD_COLUMNS` (`src/lib/actions/mappers.ts`), which leaves it out; the remaining wildcard selects are server-side ownership checks
 - **projectinfo** - The note, links and comment of a repository (issue #216), and whether its card shows the comment (`show_comment`; `NULL` follows the board setting `cardDisplay.showComment`, and `RepoCard` is the one place that joins the two). A row belongs to a user and a repository, not to a card: `user_id` (defaults to `auth.uid()`, deleted with the user), `repo_owner`, `repo_name` and the generated `repo_key` (`lower(owner)/lower(name)`), unique per user (`projectinfo_unique_repo_per_user`, the key of `repocard_unique_repo_per_user`). Removing a card, deleting its column or deleting its board leaves the row, and the repository added again shows it. A card reads its row through the computed relationship `projectinfo(repocard)`: embed it as `repocard(..., projectinfo(...))`, an object or `null`. RLS lets a user read and write their own rows, and write one only for a repository that has a card of theirs. App code writes it through `project-info-core.ts`, which upserts on `user_id,repo_key`; the picker's `Saved: ...` marks come from `lookupSavedRepositoryMemories` (`saved-repository-memories.ts`). The six `v1_*` columns hold the repository's v1 plan ([V1 plan](#v1-plan-of-a-repository)); the checks `projectinfo_v1_*` refuse a bad plan whoever writes it, and `v1-plan-limits.test.ts` keeps their numbers equal to the constants
