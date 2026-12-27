@@ -2,8 +2,9 @@
  * Component Tests: Focus Board
  *
  * Moves by the button of a card, what a refusal and a missing answer do, the
- * count of `Now`, and `Compare`, with the Server Action replaced. Dragging
- * needs a layout, so it is in e2e/logged-in/focus-board.spec.ts.
+ * count of `Now`, `Compare`, and "Mark v1 Done" in the toast of a move to
+ * `Shipped`, with the Server Actions replaced. Dragging needs a layout, so it
+ * is in e2e/logged-in/focus-board.spec.ts.
  *
  * @see src/components/Portfolio/FocusBoard.tsx
  */
@@ -17,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type * as FocusBoardModule from '@/components/Portfolio/FocusBoard'
 import type { ActionResult } from '@/lib/actions/types'
+import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
 import type { OpenWorkById } from '@/lib/portfolio/load-portfolio'
 import type {
   PortfolioChange,
@@ -30,11 +32,22 @@ import { buildRepository } from '@/tests/unit/portfolio-repository'
 
 type SaveResult = ActionResult<{ change: PortfolioChange; savedAt: number }>
 
-const { saveRepositoryPortfolio, refresh } = vi.hoisted(() => ({
+type PlanResult = ActionResult<V1Plan | null>
+
+const { saveRepositoryPortfolio, writeV1Plan, refresh } = vi.hoisted(() => ({
   saveRepositoryPortfolio:
     vi.fn<(ids: number[], change: PortfolioChange) => Promise<SaveResult>>(),
+  writeV1Plan:
+    vi.fn<
+      (
+        cardId: string,
+        drawnPlan: V1Plan | null,
+        edit: V1PlanEdit,
+      ) => Promise<PlanResult>
+    >(),
   refresh: vi.fn(),
 }))
+vi.mock('@/lib/actions/project-info', () => ({ writeV1Plan }))
 vi.mock('@/lib/actions/repository-portfolio', () => ({
   saveRepositoryPortfolio,
 }))
@@ -472,6 +485,331 @@ describe('Focus Board', () => {
 
       // Assert
       expect(refresh).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('Mark v1 Done', () => {
+    /** Approved, and one of two steps is left. */
+    const approvedPlan: V1Plan = {
+      definition: 'Runs a script.',
+      steps: [
+        { text: 'README', done: true },
+        { text: 'CI', done: false },
+      ],
+      proofUrl: 'https://github.com/laststance/nsx/actions/runs/1',
+      releaseUrl: null,
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: null,
+    }
+    const readyPlan: V1Plan = {
+      ...approvedPlan,
+      steps: [
+        { text: 'README', done: true },
+        { text: 'CI', done: true },
+      ],
+    }
+    /** What the server stores of either. */
+    const donePlan: V1Plan = {
+      ...readyPlan,
+      doneAt: new Date(AFTER_LOAD).toISOString(),
+    }
+    /** A repository on a board, one press before `Shipped`. */
+    const buildPolished = (v1Plan: V1Plan | null): PortfolioRepository =>
+      buildRepository({
+        id: 1,
+        name: 'nsx',
+        stage: 'Polish',
+        card: {
+          id: 'card-1',
+          boardId: 'board-1',
+          boardName: 'Laststance',
+          owner: 'laststance',
+          name: 'nsx',
+        },
+        v1Plan,
+      })
+
+    interface ToastButton {
+      label: string
+      onClick: () => void
+    }
+    /** The buttons of the last toast that said something was saved. */
+    const readToastButtons = (): ToastButton[] => {
+      const [, options] = vi.mocked(toast.success).mock.lastCall ?? []
+      return [options?.cancel, options?.action].filter(
+        (button): button is ToastButton => button !== undefined,
+      )
+    }
+    const readToastLabels = (): string[] =>
+      readToastButtons().map(({ label }) => label)
+    /** Presses a button of that toast, twice as a double-click does. */
+    const pressInToast = async (label: string, times = 1): Promise<void> =>
+      act(async () => {
+        const button = readToastButtons().find((other) => other.label === label)
+        for (let press = 0; press < times; press += 1) button?.onClick()
+        await Promise.resolve()
+      })
+    const ship = async (user: UserEvent): Promise<void> => {
+      await press(user, 'Ship laststance/nsx')
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenLastCalledWith(
+          'laststance/nsx moved to Done',
+          expect.anything(),
+        ),
+      )
+    }
+
+    beforeEach(() => {
+      writeV1Plan.mockResolvedValue({ success: true, data: donePlan })
+    })
+
+    test.each([
+      { state: 'approved', v1Plan: approvedPlan },
+      { state: 'ready', v1Plan: readyPlan },
+    ])('is offered beside "Undo" for an $state plan', async ({ v1Plan }) => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([buildPolished(v1Plan)])
+
+      // Act
+      await ship(user)
+
+      // Assert
+      expect(readToastLabels()).toEqual(['Undo', 'Mark v1 Done'])
+    })
+
+    test.each([
+      { what: 'no plan', repository: buildPolished(null) },
+      {
+        what: 'a draft',
+        repository: buildPolished({ ...approvedPlan, approvedAt: null }),
+      },
+      { what: 'a plan that is done', repository: buildPolished(donePlan) },
+      {
+        what: 'a plan and no card on a board',
+        repository: { ...buildPolished(readyPlan), card: null },
+      },
+    ])('is not offered with $what', async ({ repository }) => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([repository])
+
+      // Act
+      await ship(user)
+
+      // Assert
+      expect(readToastLabels()).toEqual(['Undo'])
+    })
+
+    test('is not offered when the repository moves to another column', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([{ ...buildPolished(readyPlan), stage: 'Someday' }])
+
+      // Act
+      await press(user, 'Start laststance/nsx')
+
+      // Assert
+      await waitFor(() => expect(readToastLabels()).toEqual(['Undo']))
+    })
+
+    test('waits for the server to store the move, and a refused move offers nothing', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const move = Promise.withResolvers<SaveResult>()
+      saveRepositoryPortfolio.mockReturnValueOnce(move.promise)
+      renderFocusBoard([buildPolished(readyPlan)])
+
+      // Act: the card is there, the answer is not
+      await press(user, 'Ship laststance/nsx')
+      expect(cardsIn('Shipped')).toEqual(['laststance/nsx'])
+      expect(toast.success).not.toHaveBeenCalled()
+      await act(async () => move.resolve({ success: false, error: 'No.' }))
+
+      // Assert
+      expect(cardsIn('Now')).toEqual(['laststance/nsx'])
+      expect(toast.success).not.toHaveBeenCalled()
+    })
+
+    test('a press stores every step as done with the plan the page has, and leaves the stage alone', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([buildPolished(approvedPlan)])
+      await ship(user)
+
+      // Act: a double-click
+      await pressInToast('Mark v1 Done', 2)
+
+      // Assert
+      expect(writeV1Plan.mock.calls).toEqual([
+        [
+          'card-1',
+          approvedPlan,
+          {
+            definition: 'Runs a script.',
+            steps: ['README', 'CI'],
+            proofUrl: 'https://github.com/laststance/nsx/actions/runs/1',
+            state: 'done',
+          },
+        ],
+      ])
+      expect(toast.success).toHaveBeenLastCalledWith(
+        'laststance/nsx marked v1 done',
+      )
+      expect(cardsIn('Shipped')).toEqual(['laststance/nsx'])
+      expect(saveRepositoryPortfolio.mock.calls).toEqual([
+        [[1], { stage: 'Done' }],
+      ])
+    })
+
+    test('the details show the plan as done, and shipping it once more offers nothing', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([buildPolished(approvedPlan)])
+      await ship(user)
+      await pressInToast('Mark v1 Done')
+
+      // Act + Assert
+      await press(user, 'Details of laststance/nsx')
+      const panel = screen.getByRole('dialog', { name: 'laststance/nsx' })
+      expect(
+        within(panel).getByRole('heading', { name: 'v1 · Done' }),
+      ).toBeVisible()
+      await user.click(within(panel).getByRole('button', { name: 'Close' }))
+
+      // Act
+      await press(user, 'Reopen laststance/nsx')
+      await press(user, 'Polish laststance/nsx')
+      await ship(user)
+
+      // Assert
+      expect(readToastLabels()).toEqual(['Undo'])
+    })
+
+    test('"Undo" beside it brings the stage back and leaves the plan alone', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([buildPolished(readyPlan)])
+      await ship(user)
+
+      // Act
+      await pressInToast('Undo')
+
+      // Assert: and the next toast does not keep the offer
+      expect(cardsIn('Now')).toEqual(['laststance/nsx'])
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenLastCalledWith(
+          'laststance/nsx moved to Polish',
+          expect.anything(),
+        ),
+      )
+      expect(readToastLabels()).toEqual(['Undo'])
+      expect(writeV1Plan).not.toHaveBeenCalled()
+    })
+
+    test('a plan that changed meanwhile is refused with the message of the server, and the page loads the current one', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      writeV1Plan.mockResolvedValue({
+        success: false,
+        error: 'The v1 plan has changed',
+        errorCode: 'V1_PLAN_CHANGED',
+      })
+      renderFocusBoard([buildPolished(approvedPlan)])
+      await ship(user)
+
+      // Act
+      await pressInToast('Mark v1 Done')
+
+      // Assert
+      expect(toast.warning).toHaveBeenCalledWith('The v1 plan has changed', {
+        description:
+          'laststance/nsx was not marked v1 done. The page loads the current plan.',
+      })
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(cardsIn('Shipped')).toEqual(['laststance/nsx'])
+      await press(user, 'Details of laststance/nsx')
+      expect(screen.getByRole('heading', { name: 'v1 · 1 left' })).toBeVisible()
+    })
+
+    test('another refusal says why and shows the plan as it was', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      writeV1Plan.mockResolvedValue({
+        success: false,
+        error: 'Too many requests.',
+      })
+      renderFocusBoard([buildPolished(readyPlan)])
+      await ship(user)
+
+      // Act
+      await pressInToast('Mark v1 Done')
+
+      // Assert
+      expect(toast.error).toHaveBeenCalledWith('Failed to mark v1 done', {
+        description: 'Too many requests.',
+      })
+      expect(refresh).not.toHaveBeenCalled()
+      await press(user, 'Details of laststance/nsx')
+      expect(
+        screen.getByRole('heading', { name: 'v1 · Ready to release' }),
+      ).toBeVisible()
+    })
+
+    test('a connection that breaks off leads to a reload, which shows what was saved', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      writeV1Plan.mockRejectedValue(new TypeError('Failed to fetch'))
+      renderFocusBoard([buildPolished(readyPlan)])
+      await ship(user)
+
+      // Act
+      await pressInToast('Mark v1 Done')
+
+      // Assert
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith(
+          'Failed to mark v1 done',
+          expect.objectContaining({
+            description:
+              'The connection broke off. Reload the page to see what was saved.',
+            action: expect.objectContaining({ label: 'Reload page' }),
+          }),
+        ),
+      )
+    })
+
+    test('without an answer in 15 seconds the user is told that nobody knows', async () => {
+      // Arrange
+      vi.useFakeTimers()
+      const answer = Promise.withResolvers<PlanResult>()
+      writeV1Plan.mockReturnValue(answer.promise)
+      renderFocusBoard([buildPolished(readyPlan)])
+      await act(async () => {
+        screen.getByRole('button', { name: 'Ship laststance/nsx' }).click()
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      // Act
+      await pressInToast('Mark v1 Done')
+      await act(async () => vi.advanceTimersByTimeAsync(15_000))
+
+      // Assert
+      expect(toast.warning).toHaveBeenCalledWith(
+        'Could not confirm that the change was saved',
+        expect.objectContaining({
+          action: expect.objectContaining({ label: 'Reload page' }),
+        }),
+      )
+
+      // Act: the answer comes after all
+      await act(async () => answer.resolve({ success: true, data: donePlan }))
+
+      // Assert
+      expect(toast.dismiss).toHaveBeenCalledWith('portfolio-save-unconfirmed')
+      expect(toast.success).toHaveBeenLastCalledWith(
+        'laststance/nsx marked v1 done',
+      )
     })
   })
 

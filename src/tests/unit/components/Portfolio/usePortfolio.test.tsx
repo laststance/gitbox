@@ -200,6 +200,29 @@ describe('usePortfolio', () => {
     })
   })
 
+  test('a save after a move takes the "Undo" of that move off the toast', async () => {
+    // Arrange
+    const move = holdNextSave()
+    const nextAction = holdNextSave()
+    const { result } = renderPortfolio()
+    await save(result.current.saveChange, { stage: 'Active' })
+    await move.store({ stage: 'Active' })
+
+    // Act
+    await save(result.current.saveChange, { nextAction: 'Ship it' }, [gitbox])
+    await nextAction.store({ nextAction: 'Ship it' })
+
+    // Assert: Sonner keeps what the new toast does not name
+    const [, options] = vi.mocked(toast.success).mock.lastCall ?? []
+    expect(options).toStrictEqual({
+      id: 'portfolio-saved',
+      duration: undefined,
+      action: undefined,
+      cancel: undefined,
+      classNames: undefined,
+    })
+  })
+
   test('a refused stage goes back to the one before it and the message of the server is shown', async () => {
     // Arrange
     const answer = holdNextSave()
