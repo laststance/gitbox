@@ -45,6 +45,7 @@ export const SELECTABLE_PRESET_IDS = [
   'cli-tool',
   'mobile',
   'macos',
+  'tiers',
 ] as const
 
 /**
@@ -141,6 +142,17 @@ export const BOARD_PRESETS: Record<PresetId, BoardPreset> = {
       { name: 'Widget', color: '#F43F5E' },
       { name: 'Utility', color: '#14B8A6' },
       { name: 'System Extension', color: '#64748B' },
+    ],
+  },
+  tiers: {
+    id: 'tiers',
+    label: 'Tiers',
+    description: 'Rank repos by importance',
+    columns: [
+      { name: 'Tier 1', color: '#DC2626' },
+      { name: 'Tier 2', color: '#F59E0B' },
+      { name: 'Tier 3', color: '#3B82F6' },
+      { name: 'Tier 4', color: '#6B7280' },
     ],
   },
   'single-column': {

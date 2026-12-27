@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.35.2] - 2026-12-28
+
+### Fixed
+
+- Nothing changes in the app. The instructions for CodeRabbit no longer ask for what this repository has stopped doing, and those for tests and Server Actions reach their files again.
+
+## [0.7.35.1] - 2026-12-28
+
+### Fixed
+
+- Nothing changes in the app. `pnpm storybook` draws the stories again, and the type check covers the files in `.storybook`.
+
+## [0.7.35.0] - 2026-12-28
+
+### Added
+
+- **Tiers**, a new preset on **Create New Board**: a board with the columns Tier 1 to Tier 4, for ranking repositories by importance.
+
+## [0.7.34.7] - 2026-12-28
+
+### Fixed
+
+- A repository keeps its note, links, comment and v1 plan when it is renamed or moved to another owner on GitHub, and it keeps its one card. Before, they could show on another repository that took the old name, with an approval you never gave to it.
+- A repository you added again after a rename lets you approve and change its v1 plan. Every press was refused.
+- You can add a repository that took the old name of one on your board. The picker did not offer it, and the add failed.
+- An AI agent that asks for a repository by its new name finds its card.
+
 ## [0.7.34.6] - 2026-12-28
 
 ### Changed
