@@ -206,7 +206,7 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - **Character count**: Maximum 20,000 characters, real-time display
 - **Auto draft save**: Auto-save during editing (Redux + localStorage persistence). A draft is kept per account and repository until it is saved
   - A comment, a v1 plan or a link that is saved meanwhile does not touch the typed text, whoever saves it. The half of the draft the user left alone (the note or the links) shows what the server has
-  - Text that was added to the end of the saved note meanwhile, as an AI agent does (3.13), comes after the typed text
+  - Paragraphs that were added after the saved note meanwhile, as an AI agent does (3.13), come after the typed text
   - When the note itself was changed elsewhere in another way, the later one of the two opens
 
 #### Supported Formats
@@ -571,7 +571,7 @@ The id of a request goes into a path at Supabase Auth, and the client library do
 | `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                            |
 | `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.              |
 
-`append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines already, nothing is added (`appended: false`), so a repeated call is harmless. A note dialog that was opened before the call does not show the text, and its Save writes over it.
+`append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines as plain paragraphs, nothing is added (`appended: false`), so a call can be repeated when its answer got lost. A note dialog that was opened before the call does not show the text, and its Save writes over it.
 
 `move_card` leaves a card that already is in the column where it is (`moved: false`), so a repeated call does not undo the order the owner gave the column.
 
