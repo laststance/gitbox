@@ -196,7 +196,9 @@ export const EditableUrlItem = memo(function EditableUrlItem({
                     target="_blank"
                     rel="noopener noreferrer"
                     className={cn(
-                      `${LINK_TEXT_CLASS} min-w-0 flex-1 truncate text-base hover:underline`,
+                      // relative: the text for screen readers stands after the
+                      // address, and is cut off with it
+                      `${LINK_TEXT_CLASS} relative min-w-0 flex-1 truncate text-base hover:underline`,
                       'max-w-75 sm:max-w-100 lg:max-w-none',
                       showSaveSuccess && 'text-success animate-pulse',
                     )}

@@ -214,8 +214,9 @@ export const NoteModal = memo(function NoteModal({
           </Button>
         )}
 
-        {/* Nothing is typed into a note that is on its way */}
-        <div ref={contentRef} className="space-y-6" inert={isSaving}>
+        {/* Nothing is typed into a note that is on its way. min-w-0: a long
+            address is cut off, and does not make the dialog wider than a phone */}
+        <div ref={contentRef} className="min-w-0 space-y-6" inert={isSaving}>
           <NoteSection
             key={`note-${editorVersion}`}
             hasAutoFocus={editorVersion === 0}

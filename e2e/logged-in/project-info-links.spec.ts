@@ -613,6 +613,26 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       ])
     })
 
+    test('on a phone a long address stays inside the dialog, as a link and in its field', async ({
+      page,
+    }) => {
+      // Arrange
+      await storeLinks([
+        { type: 'docs', url: `https://docs.example.com/${'long-'.repeat(40)}` },
+      ])
+      await page.setViewportSize({ width: 375, height: 667 })
+      const dialog = await openNoteModal(page)
+      const readOverflow = async (): Promise<number> =>
+        dialog.evaluate((element) => element.scrollWidth - element.clientWidth)
+
+      // Act, Assert
+      await expect(dialog.getByTestId('url-link-0')).toBeVisible()
+      expect(await readOverflow()).toBe(0)
+      await dialog.getByTestId('url-edit-0').click()
+      await expect(dialog.getByTestId('url-input-0')).toBeFocused()
+      expect(await readOverflow()).toBe(0)
+    })
+
     test('Delete by keyboard throws the typed address away', async ({
       page,
     }) => {
