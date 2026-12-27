@@ -81,15 +81,19 @@ export const RepositoryInbox = memo(function RepositoryInbox({
     findId(REPOSITORY_SORTS, params.get('sort')) ?? 'recently-pushed'
   const searchText = params.get('q') ?? ''
 
-  // What the selection and the number of rows belong to. A new list starts
-  // with neither, also when Back or a link brought it
+  // What the selection and the number of rows belong to. Another list starts
+  // with neither, also when Back or a link brought it: both are reset while
+  // rendering, so no frame shows the old ones
   const scope = JSON.stringify([viewId, filterId, searchText])
   const [selection, setSelection] = useState({ scope, ids: NO_IDS })
-  const selectedIds = selection.scope === scope ? selection.ids : NO_IDS
+  if (selection.scope !== scope) setSelection({ scope, ids: NO_IDS })
+  const selectedIds = selection.ids
   const listScope = `${scope} ${sortId}`
   const [rows, setRows] = useState({ listScope, count: ROWS_PER_PAGE })
-  const shownRowCount =
-    rows.listScope === listScope ? rows.count : ROWS_PER_PAGE
+  if (rows.listScope !== listScope) {
+    setRows({ listScope, count: ROWS_PER_PAGE })
+  }
+  const shownRowCount = rows.count
 
   const listRef = useRef<HTMLUListElement>(null)
   const selectAllRef = useRef<HTMLButtonElement>(null)
@@ -137,10 +141,10 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   const setSelectedIds = useCallback(
     (update: (ids: ReadonlySet<number>) => ReadonlySet<number>): void =>
       setSelection((previous) => ({
-        scope,
-        ids: update(previous.scope === scope ? previous.ids : NO_IDS),
+        ...previous,
+        ids: update(previous.ids),
       })),
-    [scope],
+    [],
   )
 
   const selectRepository = useCallback(
@@ -173,27 +177,39 @@ export const RepositoryInbox = memo(function RepositoryInbox({
     [changeParams],
   )
 
-  const moveSelectionToStage = async (stage: Stage): Promise<void> => {
-    const movedIds = new Set(selected.map(({ id }) => id))
-    if (!(await saveChange(selected, { stage }))) return
-    // One selected meanwhile stays selected
-    flushSync(() =>
-      setSelectedIds(
-        (ids) => new Set([...ids].filter((id) => !movedIds.has(id))),
-      ),
-    )
-    keepFocusInBar()
-  }
-
-  /** The controls of a selection go with it, and the focus went with them. */
-  const keepFocusInBar = (): void => {
+  /**
+   * Draws a change that can take the controls of the selection away, and with
+   * them the focus.
+   */
+  const drawKeepingFocus = (change: () => void): void => {
+    flushSync(change)
     if (document.activeElement === document.body) focusBar()
   }
 
-  const clearSelection = (): void => {
-    flushSync(() => setSelectedIds(() => NO_IDS))
-    keepFocusInBar()
+  const moveSelectionToStage = async (stage: Stage): Promise<void> => {
+    const movedIds = new Set(selected.map(({ id }) => id))
+    let isStored = Promise.resolve(false)
+    // The rows may leave the view now, and the selection is empty with them
+    drawKeepingFocus(() => {
+      isStored = saveChange(selected, { stage })
+    })
+    // After a refusal the selection is still there, to try again
+    if (!(await isStored)) return
+    // A selection made in another view meanwhile stays as it is
+    drawKeepingFocus(() =>
+      setSelection((previous) =>
+        previous.scope === scope
+          ? {
+              scope,
+              ids: new Set([...previous.ids].filter((id) => !movedIds.has(id))),
+            }
+          : previous,
+      ),
+    )
   }
+
+  const clearSelection = (): void =>
+    drawKeepingFocus(() => setSelectedIds(() => NO_IDS))
 
   const showMoreRows = (): void => {
     flushSync(() =>
@@ -277,8 +293,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
       {uncountedCount > 0 && (
         <p role="status" className="text-muted-foreground mb-4 text-sm">
           Counts unavailable for {uncountedCount.toLocaleString('en-US')}{' '}
-          {uncountedCount === 1 ? 'repository' : 'repositories'}: GitHub did not
-          answer.{' '}
+          {uncountedCount === 1 ? 'repository' : 'repositories'}.{' '}
           <Button variant="link" className="h-auto p-0" onClick={reloadPage}>
             Reload page
           </Button>

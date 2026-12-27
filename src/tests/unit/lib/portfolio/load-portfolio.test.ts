@@ -339,6 +339,7 @@ describe('loadPortfolio', () => {
     expect(error).toEqual(
       new Error('GitHub did not answer with the repositories: 502'),
     )
+    expect(error).not.toHaveProperty('cause')
     expect(JSON.stringify(error)).not.toContain('fake-token')
   })
 

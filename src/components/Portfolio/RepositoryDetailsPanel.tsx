@@ -69,7 +69,7 @@ interface RepositoryDetailsPanelProps {
  * Render it with the repository's id as `key` while it is open: the form
  * starts from what is saved then. The stage is saved at once, the next action
  * and the priority with Save. Escape, a press outside and Close ask first
- * while one of those two is not saved.
+ * while one of those two is not saved, and wait while it is being saved.
  *
  * Rendered by {@link RepositoryInbox}.
  *
@@ -94,13 +94,25 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
     nextAction: repository.nextAction,
     priority: repository.priority,
   })
+  const [isSaving, setIsSaving] = useState(false)
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false)
   const edit = toEdit(draft, repository)
   const hasUnsavedEdit = Object.keys(edit).length > 0
 
   const requestClose = (): void => {
+    // A refusal would bring the old values back, and the typed text would be
+    // gone with the form. The wait ends after 15 seconds at the latest
+    if (isSaving) return
     if (hasUnsavedEdit) setIsAskingToDiscard(true)
     else onClose()
+  }
+
+  const saveEdit = async (): Promise<void> => {
+    // Nothing changed: there is nothing to send
+    if (!hasUnsavedEdit) return
+    setIsSaving(true)
+    await saveChange([repository], edit)
+    setIsSaving(false)
   }
 
   const signals = listSignals(repository)
@@ -201,12 +213,11 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
         <div className="border-t pt-6">
           <NextActionForm
             draft={draft}
-            hasUnsavedEdit={hasUnsavedEdit}
+            saveStatus={
+              isSaving ? 'Saving…' : hasUnsavedEdit ? 'Not saved yet' : ''
+            }
             onDraftChange={setDraft}
-            onSave={() => {
-              // Nothing changed: there is nothing to send
-              if (hasUnsavedEdit) void saveChange([repository], edit)
-            }}
+            onSave={() => void saveEdit()}
           />
         </div>
 

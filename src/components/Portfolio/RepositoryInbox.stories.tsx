@@ -7,7 +7,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, userEvent, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import type { OpenWorkById } from '@/lib/portfolio/load-portfolio'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
@@ -211,10 +211,10 @@ export const Details: Story = {
         name: 'Details of octocat/weather-station',
       }),
     )
-    await expect(
-      await within(document.body).findByRole('dialog', {
-        name: 'octocat/weather-station',
-      }),
-    ).toBeVisible()
+    const panel = await within(document.body).findByRole('dialog', {
+      name: 'octocat/weather-station',
+    })
+    // It fades in
+    await waitFor(async () => expect(panel).toBeVisible())
   },
 }

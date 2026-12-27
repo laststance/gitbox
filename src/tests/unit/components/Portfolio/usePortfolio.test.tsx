@@ -284,6 +284,27 @@ describe('usePortfolio', () => {
     })
   })
 
+  test('the warning stays until every save without an answer has one', async () => {
+    // Arrange
+    const first = holdNextSave()
+    const second = holdNextSave()
+    const { result } = renderPortfolio()
+    await save(result.current.saveChange, { stage: 'Active' }, [nsx])
+    await save(result.current.saveChange, { stage: 'Done' }, [gitbox])
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+
+    // Act
+    await first.store({ stage: 'Active' })
+    const dismissalsAfterFirst = vi.mocked(toast.dismiss).mock.calls.length
+    await second.store({ stage: 'Done' })
+
+    // Assert
+    expect(dismissalsAfterFirst).toBe(0)
+    expect(toast.dismiss).toHaveBeenCalledExactlyOnceWith(
+      'portfolio-save-unconfirmed',
+    )
+  })
+
   test('a save whose connection breaks off goes back, and the next one is still sent', async () => {
     // Arrange
     const first = holdNextSave()

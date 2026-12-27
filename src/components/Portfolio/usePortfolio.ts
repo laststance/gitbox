@@ -119,8 +119,7 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
       const readAnswer = async (): Promise<boolean> => {
         try {
           const result = await saveInOrder(repositoryIds, change)
-          // It may come after the time limit: nobody has to reload any more
-          toast.dismiss(UNCONFIRMED_TOAST_ID)
+          endWarning(saveId)
           if (!result.success) {
             dispatch(portfolioSaveDropped(saveId))
             toast.error('Failed to save the change', {
@@ -134,14 +133,14 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
           })
           return true
         } catch (error) {
+          endWarning(saveId)
           dispatch(portfolioSaveDropped(saveId))
-          toast.dismiss(UNCONFIRMED_TOAST_ID)
           reportBrokenSave(error)
           return false
         }
       }
 
-      return withinTimeLimit(readAnswer(), reportUnconfirmedSave)
+      return withinTimeLimit(readAnswer(), () => reportUnconfirmedSave(saveId))
     },
     [dispatch],
   )
@@ -262,7 +261,11 @@ function reportBrokenSave(error: unknown): void {
   })
 }
 
-function reportUnconfirmedSave(): void {
+/** The saves the user was told about because nobody knows how they ended. */
+const unconfirmedSaveIds = new Set<string>()
+
+function reportUnconfirmedSave(saveId: string): void {
+  unconfirmedSaveIds.add(saveId)
   Sentry.captureMessage('A portfolio save got no answer in time', {
     level: 'warning',
     tags: { action: 'saveRepositoryPortfolio' },
@@ -273,4 +276,12 @@ function reportUnconfirmedSave(): void {
     duration: TOAST_WITH_ACTION_DURATION_MS,
     action: RELOAD_PAGE_ACTION,
   })
+}
+
+/** A late answer takes the warning away, once no other save lacks one. */
+function endWarning(saveId: string): void {
+  const wasUnconfirmed = unconfirmedSaveIds.delete(saveId)
+  if (wasUnconfirmed && unconfirmedSaveIds.size === 0) {
+    toast.dismiss(UNCONFIRMED_TOAST_ID)
+  }
 }

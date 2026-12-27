@@ -63,7 +63,8 @@ export default function PrivacyPage() {
                 (description, language, stars, topics, visibility) of the
                 repositories you add to boards, private ones included. We read
                 the list of all repositories your GitHub account can access to
-                show it to you, and keep a copy of it for a day at most
+                show it to you, and keep a temporary copy so that pages load
+                faster
               </li>
               <li>
                 <strong>Repository Inbox:</strong> The stage, priority and next

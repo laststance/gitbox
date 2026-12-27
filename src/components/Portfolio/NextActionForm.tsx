@@ -36,8 +36,8 @@ export type NextActionDraft = Pick<PortfolioDecision, 'nextAction' | 'priority'>
 interface NextActionFormProps {
   /** The fields as typed and chosen. */
   draft: NextActionDraft
-  /** They differ from what is saved. */
-  hasUnsavedEdit: boolean
+  /** Whether the fields are stored, said beside Save. `''` when they are. */
+  saveStatus: '' | 'Not saved yet' | 'Saving…'
   onDraftChange: (draft: NextActionDraft) => void
   /** Called with Save, unless the next action is too long. */
   onSave: () => void
@@ -50,11 +50,11 @@ interface NextActionFormProps {
  * before it closes over an unsaved one.
  *
  * @example
- * <NextActionForm draft={draft} hasUnsavedEdit={hasUnsavedEdit} onDraftChange={setDraft} onSave={save} />
+ * <NextActionForm draft={draft} saveStatus="Not saved yet" onDraftChange={setDraft} onSave={save} />
  */
 export const NextActionForm = memo(function NextActionForm({
   draft,
-  hasUnsavedEdit,
+  saveStatus,
   onDraftChange,
   onSave,
 }: NextActionFormProps) {
@@ -136,7 +136,7 @@ export const NextActionForm = memo(function NextActionForm({
         <div className="flex items-center gap-3">
           {/* On the page from the start, so a screen reader hears it change */}
           <p role="status" className="text-muted-foreground text-xs">
-            {hasUnsavedEdit && 'Not saved yet'}
+            {saveStatus}
           </p>
           <Button type="submit" className="pointer-coarse:h-11">
             Save

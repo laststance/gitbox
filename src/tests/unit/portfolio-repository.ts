@@ -5,6 +5,9 @@ import type { PortfolioRepository } from '@/lib/portfolio/model'
  * open, without a stage and on no board.
  *
  * @param overrides - The fields the test is about. `name` also sets `fullName`.
+ * @returns A repository as {@link loadPortfolio} returns it, with its counts.
+ * @example
+ * buildRepository({ name: 'gitbox', stage: 'Active' }).fullName // => 'laststance/gitbox'
  */
 export function buildRepository(
   overrides: Partial<PortfolioRepository> = {},

@@ -350,6 +350,50 @@ describe('Repository Inbox', () => {
       ).toBeVisible()
     })
 
+    test('leaves the focus on the page when the rows leave with it', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(3))
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select laststance/repo-0002' }),
+      )
+
+      // Act
+      await choose(user, 'Move selected to', 'Someday')
+
+      // Assert
+      expect(rows()).toHaveLength(2)
+      await waitFor(() => expect(selectAll()).toHaveFocus())
+    })
+
+    test('made in another view while a move is on its way is kept', async () => {
+      // Arrange
+      const answer =
+        Promise.withResolvers<
+          Awaited<ReturnType<typeof saveRepositoryPortfolio>>
+        >()
+      vi.mocked(saveRepositoryPortfolio).mockReturnValueOnce(answer.promise)
+      const { user } = renderInbox(buildRepositories(3))
+      await user.click(selectAll())
+      await choose(user, 'Move selected to', 'Maintenance')
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Maintenance 3' }))
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select laststance/repo-0002' }),
+      )
+      const textBeforeAnswer = screen.getByText('1 selected').textContent
+      await act(async () =>
+        answer.resolve({
+          success: true,
+          data: { change: { stage: 'Maintenance' }, savedAt: LOADED_AT + 1 },
+        }),
+      )
+
+      // Assert
+      expect(textBeforeAnswer).toBe('1 selected')
+      expect(screen.getByText('1 selected')).toBeVisible()
+    })
+
     test('is still there after a refused move, so it can be tried again', async () => {
       // Arrange
       vi.mocked(saveRepositoryPortfolio).mockResolvedValue({
@@ -439,6 +483,22 @@ describe('Repository Inbox', () => {
       expect(rows()).toHaveLength(3)
       expect(screen.getByText('3 repositories')).toBeVisible()
       expect(selectAll()).not.toBeChecked()
+    })
+
+    test('does not come back with the view it was made in', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(3))
+      await user.click(selectAll())
+
+      // Act
+      await user.click(
+        screen.getByRole('button', { name: 'All repositories 3' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Inbox 3' }))
+
+      // Assert
+      expect(selectAll()).not.toBeChecked()
+      expect(screen.getByText('3 repositories')).toBeVisible()
     })
 
     test('stays when only the order changes', async () => {
@@ -745,6 +805,32 @@ describe('Repository Inbox', () => {
       // Assert
       expect(await screen.findByText('Not saved yet')).toBeVisible()
       expect(field).toHaveValue('Ship it')
+    })
+
+    test('stay open while the next action is being saved, so a refusal finds the text there', async () => {
+      // Arrange
+      const answer =
+        Promise.withResolvers<
+          Awaited<ReturnType<typeof saveRepositoryPortfolio>>
+        >()
+      vi.mocked(saveRepositoryPortfolio).mockReturnValueOnce(answer.promise)
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+      const field = screen.getByRole('textbox', { name: 'Next action' })
+      await user.type(field, ' today')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Act
+      await user.keyboard('{Escape}')
+      const statusWhileSaving = screen.getByText('Saving…').textContent
+      await act(async () =>
+        answer.resolve({ success: false, error: 'Refused' }),
+      )
+
+      // Assert
+      expect(statusWhileSaving).toBe('Saving…')
+      expect(screen.getByText('Not saved yet')).toBeVisible()
+      expect(field).toHaveValue('Publish the guide today')
     })
 
     describe('with an unsaved next action', () => {
