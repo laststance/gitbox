@@ -96,9 +96,10 @@ export function useNoteModal({
   const [initialNote, setInitialNote] = useState('')
   const [initialLinks, setInitialLinks] = useState<ProjectLink[]>([])
   const [savedAt, setSavedAt] = useState<string | null>(null)
-  // The card open() was last asked for. An answer for an earlier card is
-  // dropped, so a slow read cannot open that card over the one asked for later.
-  const requestedCardId = useRef<RepoCardId | null>(null)
+  // Counts what open() was asked for. An answer to an earlier request is
+  // dropped, so a slow read cannot open its card over the one asked for later,
+  // nor an older note of the same card.
+  const openRequestRef = useRef(0)
 
   /**
    * Open NoteModal for a card
@@ -110,14 +111,15 @@ export function useNoteModal({
     async (targetCardId: RepoCardId) => {
       const card = repoCards.find((c) => c.id === targetCardId)
       if (!card) return
-      requestedCardId.current = targetCardId
+      openRequestRef.current += 1
+      const request = openRequestRef.current
 
       let result: Awaited<ReturnType<typeof getProjectInfo>>
       try {
         result = await getProjectInfo(targetCardId)
       } catch (error) {
         // A newer open owns the dialog. This answer is for the card before it.
-        if (requestedCardId.current !== targetCardId) return
+        if (openRequestRef.current !== request) return
         // The request never got an answer (offline, a deploy in between):
         // the menu that called open() has nobody to tell, so tell the user
         Sentry.captureException(error, {
@@ -128,7 +130,7 @@ export function useNoteModal({
         })
         return
       }
-      if (requestedCardId.current !== targetCardId) return
+      if (openRequestRef.current !== request) return
       // An empty editor over a note that could not be read would let a save
       // overwrite the note with nothing: say so and stay closed
       if (!result.success) {
@@ -154,7 +156,7 @@ export function useNoteModal({
    * opened any more.
    */
   const close = useCallback(() => {
-    requestedCardId.current = null
+    openRequestRef.current += 1
     setIsOpen(false)
     setCardId(null)
     setRepoKey(null)
