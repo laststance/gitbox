@@ -19,7 +19,11 @@ import { Toaster } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { usePortfolio } from '@/components/Portfolio/usePortfolio'
-import type { OpenWorkById, Portfolio } from '@/lib/portfolio/load-portfolio'
+import type {
+  DefaultBranchById,
+  OpenWorkById,
+  Portfolio,
+} from '@/lib/portfolio/load-portfolio'
 import type { PortfolioChange } from '@/lib/portfolio/model'
 import portfolioReducer from '@/lib/redux/slices/portfolioSlice'
 import { buildRepository } from '@/tests/unit/portfolio-repository'
@@ -44,6 +48,7 @@ const PORTFOLIO: Portfolio = {
     buildRepository({ id: 2, name: 'gitbox', stage: 'Polish' }),
   ],
   openWorkById: new Promise<OpenWorkById>(() => undefined),
+  defaultBranchById: new Promise<DefaultBranchById>(() => undefined),
   loadedAt: LOADED_AT,
 }
 
