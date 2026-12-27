@@ -25,6 +25,7 @@ import { lookupRepositoryByGitHubId } from '@/lib/github/verify-repository-ident
 import { createClient } from '@/lib/supabase/server'
 import type {
   Database,
+  Tables,
   TablesInsert,
   TablesUpdate,
   CommentColor,
@@ -39,6 +40,7 @@ import {
   DEFAULT_COMMENT_COLOR,
 } from '@/lib/validations/project-info'
 
+import { isUniqueViolation } from './repo-card-duplicates'
 import { ActionUserError, type ActionErrorCode } from './types'
 
 type ProjectInfoInsert = TablesInsert<'projectinfo'>
@@ -142,97 +144,124 @@ function memoryBelongsToAnotherRepository(
   return githubRepoId !== null && githubRepoId !== cardGitHubRepoId
 }
 
+/** What an agent or the user reads when the name stays taken. */
+const NAME_TAKEN_MESSAGE = 'Memory belongs to another repository'
+
+/** What became of the name a repository needs for its memory. */
+type NameRelease =
+  | { outcome: 'free' }
+  | { outcome: 'taken' }
+  | { outcome: 'failed'; error: { message: string } }
+
 /**
- * Moves a memory off a name when no card of the user still holds its GitHub id.
+ * Takes the name of a card's repository back from the memory of another one.
  *
- * The note outlives the card. After the card is deleted the memory keeps the
- * old name, and a new repository that takes that name cannot save. Called by
- * {@link writeRepositoryMemory} before it would refuse the save. A card that
- * still has the id keeps the memory where it is.
+ * The other repository had the name before it was renamed on GitHub. Its memory
+ * moves to the name it has now: that of its card, or without a card the one
+ * GitHub gives it. Called by {@link writeRepositoryMemory} before a first save,
+ * and by {@link changeRepositoryMemory} after the database refused an insert.
  *
- * The card check filters on the owner itself through the board join — the
- * same filter {@link lookupRepoPlacements} applies — so a card of another
- * user holding the same GitHub id cannot keep this user's memory in place
- * when the caller's client is not scoped by row level security (the
- * service-role client of the MCP route).
+ * Every query names the owner: the service-role client of the MCP route is not
+ * scoped by row level security.
  *
- * @param supabase - Server client of the signed-in user.
+ * @param supabase - Client scoped to the caller (session or service role).
  * @param ownerId - The user whose memory the write may touch.
- * @param githubRepoId - The id on the memory that currently has this name.
- * @param repository - The name the new repository needs.
- * @param githubToken - Bearer for the GitHub lookup instead of the cookie
- *   token (the MCP route has no cookies).
- * @returns `moved` when the name is free. `moved: false` when a card of the
- *   user still holds the id, or GitHub still gives that id this name.
+ * @param repository - The card's owner, name and confirmed id.
+ * @param githubToken - Token of the MCP server, for a caller without cookies.
+ *   It is not the user's, so a repository that GitHub does not call public
+ *   counts as one it does not show.
+ * @returns
+ * - `free`: no other repository's memory has the name (any more)
+ * - `taken`: it keeps the name. GitHub did not say what the other repository
+ *   is called now, it is called that, or its new name is taken too
+ * - `failed`: the database did not answer, or refused
  * @example
- * await relocateOrphanMemory(supabase, 'user-1', 99, repository)
+ * await freeNameOfRepository(supabase, 'user-1', repository)
+ * // => { outcome: 'free' }
  */
-export async function relocateOrphanMemory(
+async function freeNameOfRepository(
   supabase: SupabaseClient<Database>,
   ownerId: string,
-  githubRepoId: number,
-  repository: Pick<ProjectInfoInsert, 'repo_owner' | 'repo_name'>,
+  repository: CardRepository['repository'],
   githubToken?: string,
-): Promise<{ moved: boolean; error: { message: string } | null }> {
-  const { data: heldByCard, error: heldError } = await supabase
+): Promise<NameRelease> {
+  // Without an id the row with this name is the card's own
+  if (typeof repository.github_repo_id !== 'number') return { outcome: 'free' }
+
+  const byName = await findMemoryByRepoKey(supabase, ownerId, repository)
+  if (byName.error) return { outcome: 'failed', error: byName.error }
+  const otherGitHubRepoId = byName.githubRepoId
+  if (
+    otherGitHubRepoId === null ||
+    !memoryBelongsToAnotherRepository(
+      otherGitHubRepoId,
+      repository.github_repo_id,
+    )
+  ) {
+    return { outcome: 'free' }
+  }
+
+  const { data: otherCard, error: cardError } = await supabase
     .from('repocard')
-    .select(`id, ${BOARD_OF_CARD_RELATION}!inner()`)
-    .eq('github_repo_id', githubRepoId)
+    .select(`repo_owner, repo_name, ${BOARD_OF_CARD_RELATION}!inner()`)
+    .eq('github_repo_id', otherGitHubRepoId)
     .eq('board.user_id', ownerId)
     .limit(1)
     .maybeSingle()
-  if (heldError) return { moved: false, error: heldError }
-  if (heldByCard) return { moved: false, error: null }
+  if (cardError) return { outcome: 'failed', error: cardError }
 
-  // The cookie path keeps the historic one-argument call: an explicit
-  // trailing `undefined` does not match `toHaveBeenCalledWith(99)` in
-  // the unit tests.
-  const current = githubToken
-    ? await lookupRepositoryByGitHubId(githubRepoId, githubToken)
-    : await lookupRepositoryByGitHubId(githubRepoId)
-  if (current.outcome !== 'confirmed') {
-    return {
-      moved: false,
-      error: { message: 'Could not confirm the repository with GitHub' },
-    }
-  }
-  const currentIdentifier = toRepoIdentifier(
-    current.repository.owner,
-    current.repository.name,
-  )
+  const newName = otherCard
+    ? { repo_owner: otherCard.repo_owner, repo_name: otherCard.repo_name }
+    : await lookUpNewName(otherGitHubRepoId, githubToken)
   if (
-    currentIdentifier ===
-    toRepoIdentifier(repository.repo_owner, repository.repo_name)
+    !newName ||
+    toRepoIdentifier(newName.repo_owner, newName.repo_name) ===
+      toRepoIdentifier(repository.repo_owner, repository.repo_name)
   ) {
-    return { moved: false, error: null }
+    return { outcome: 'taken' }
   }
 
   const { error } = await supabase
     .from('projectinfo')
-    .update({
-      repo_owner: current.repository.owner,
-      repo_name: current.repository.name,
-    })
+    .update(newName)
     .eq('user_id', ownerId)
-    .eq('github_repo_id', githubRepoId)
-  if (error) return { moved: false, error }
-  return { moved: true, error: null }
+    .eq('github_repo_id', otherGitHubRepoId)
+  if (isUniqueViolation(error)) return { outcome: 'taken' }
+  if (error) return { outcome: 'failed', error }
+  return { outcome: 'free' }
+}
+
+/**
+ * What GitHub calls a repository without a card now, `null` when the caller
+ * may not hear it. Called by {@link freeNameOfRepository}.
+ */
+async function lookUpNewName(
+  githubRepoId: number,
+  githubToken: string | undefined,
+): Promise<{ repo_owner: string; repo_name: string } | null> {
+  // The cookie path keeps the historic one-argument call: an explicit
+  // trailing `undefined` does not match `toHaveBeenCalledWith(99)` in
+  // the unit tests.
+  const answer = githubToken
+    ? await lookupRepositoryByGitHubId(githubRepoId, githubToken)
+    : await lookupRepositoryByGitHubId(githubRepoId)
+  if (answer.outcome !== 'confirmed') return null
+  const { owner, name, visibility } = answer.repository
+  if (githubToken && visibility !== 'public') return null
+  return { repo_owner: owner, repo_name: name }
 }
 
 /**
  * Create or update the memory of the repository a card holds.
  *
  * When the card has a confirmed id and a memory already has it, that row is
- * updated and its owner/name move with the card. The `user_id,repo_key`
- * upsert runs only when no memory has the id, which is a first save or a
- * card whose id is not confirmed yet.
+ * updated. The `user_id,repo_key` upsert runs only when no memory has the id,
+ * which is a first save or a card whose id is not confirmed yet.
  *
  * @param supabase - Server client of the signed-in user.
  * @param ownerId - The user whose memory the write may touch.
  * @param repository - The card's owner, name and confirmed id.
  * @param fields - The note, comment or color this save changes.
- * @param githubToken - Bearer for the orphan-memory GitHub lookup instead of
- *   the cookie token (the MCP route has no cookies).
  * @returns The database error, or `null` when the write was accepted.
  * @example
  * await writeRepositoryMemory(supabase, 'user-1', repository, { note: 'a' })
@@ -245,7 +274,6 @@ export async function writeRepositoryMemory(
     ProjectInfoInsert,
     'repo_owner' | 'repo_name' | 'github_repo_id'
   >,
-  githubToken?: string,
 ): Promise<{ error: { message: string } | null }> {
   const githubRepoId = repository.github_repo_id
   // A confirmed id is the row. Updating it by name would insert a duplicate.
@@ -257,39 +285,20 @@ export async function writeRepositoryMemory(
     )
     if (found.error) return found
     if (found.id) {
+      // Not its name: the database keeps that of the card (trigger
+      // `keep_memory_with_card`), and here another memory may have it
       const { error } = await supabase
         .from('projectinfo')
-        .update({
-          repo_owner: repository.repo_owner,
-          repo_name: repository.repo_name,
-          github_repo_id: githubRepoId,
-          ...fields,
-        })
+        .update(fields)
         .eq('id', found.id)
         .eq('user_id', ownerId)
       return { error }
     }
 
-    // The name may still belong to a memory whose id is a different repository.
-    // A card that holds that id keeps its memory. A memory whose card is gone
-    // moves to the name GitHub gives that id, so this repository can have a row.
-    const byName = await findMemoryByRepoKey(supabase, ownerId, repository)
-    if (byName.error) return { error: byName.error }
-    if (
-      byName.githubRepoId !== null &&
-      memoryBelongsToAnotherRepository(byName.githubRepoId, githubRepoId)
-    ) {
-      const relocated = await relocateOrphanMemory(
-        supabase,
-        ownerId,
-        byName.githubRepoId,
-        repository,
-        githubToken,
-      )
-      if (relocated.error) return relocated
-      if (!relocated.moved) {
-        return { error: { message: 'Memory belongs to another repository' } }
-      }
+    const name = await freeNameOfRepository(supabase, ownerId, repository)
+    if (name.outcome === 'failed') return { error: name.error }
+    if (name.outcome === 'taken') {
+      return { error: { message: NAME_TAKEN_MESSAGE } }
     }
   }
 
@@ -317,10 +326,10 @@ export async function writeRepositoryMemory(
  * up. Every write moves the version, so a comment saved at the same moment
  * costs one round.
  */
-export const MEMORY_WRITE_MAX_ATTEMPTS = 3
+const MEMORY_WRITE_MAX_ATTEMPTS = 3
 
 /** A memory row as its last read found it. */
-export interface MemoryVersion {
+interface MemoryVersion {
   id: string
   /** `projectinfo.updated_at`: a trigger moves it on every write. */
   updatedAt: string | null
@@ -331,23 +340,22 @@ export interface MemoryVersion {
  *
  * For a write that depends on what it read (links merged into the saved ones,
  * a step ticked in the saved plan). A write that landed in between leaves
- * this one without a row, so nothing is lost: the caller reads again, up to
- * {@link MEMORY_WRITE_MAX_ATTEMPTS} times. Called by `add_project_links` and
- * by {@link changeV1Plan}.
+ * this one without a row, so nothing is lost: {@link changeRepositoryMemory}
+ * reads again.
  *
  * @param supabase - Client scoped to the caller (session or service role).
  * @param ownerId - The user whose memory the write may touch.
  * @param memory - The id and version of the row as the caller read it.
  * @param fields - The columns this write changes, and no other.
  * @returns
- * - `written`: the v1 columns of the row after the write
+ * - `written`: the row after the write
  * - `written: null` without an `error`: another write came first
  * - `error`: the database refused the write
  * @example
  * await updateMemoryIfUnchanged(supabase, 'user-1', memory, { links })
  * // => { written: null, error: null } when a note was saved meanwhile
  */
-export async function updateMemoryIfUnchanged(
+async function updateMemoryIfUnchanged(
   supabase: SupabaseClient<Database>,
   ownerId: string,
   memory: MemoryVersion,
@@ -363,9 +371,141 @@ export async function updateMemoryIfUnchanged(
     memory.updatedAt === null
       ? update.is('updated_at', null)
       : update.eq('updated_at', memory.updatedAt)
-  ).select(`id, ${V1_PLAN_COLUMNS}`)
+  ).select(CHANGED_MEMORY_COLUMNS)
 
   return { written: data?.[0] ?? null, error }
+}
+
+/** The columns {@link changeRepositoryMemory} reads and returns. */
+const CHANGED_MEMORY_COLUMNS =
+  `id, updated_at, links, ${V1_PLAN_COLUMNS}` as const
+
+/** What {@link changeRepositoryMemory} shows of a memory row. */
+export type ChangedMemory = Pick<
+  Tables<'projectinfo'>,
+  | 'id'
+  | 'updated_at'
+  | 'links'
+  | 'v1_definition'
+  | 'v1_steps'
+  | 'v1_proof_url'
+  | 'v1_release_url'
+  | 'v1_approved_at'
+  | 'v1_done_at'
+>
+
+/**
+ * Changes the memory of a card's repository, starting from what is stored.
+ *
+ * For a write that depends on what it finds: links merged into the saved ones,
+ * a step ticked in the saved plan. It reads the memory the card shows, asks
+ * `change` what to store, and writes only while the row still is the one it
+ * read. When another write came first, it reads and asks again, so nothing is
+ * written over. A repository without a memory gets a row by a plain insert,
+ * because the upsert of {@link writeRepositoryMemory} would write over a row
+ * made meanwhile. When the database refuses the insert, the name is taken back
+ * from a repository that had it before ({@link freeNameOfRepository}).
+ *
+ * Called by {@link changeV1Plan} and by the MCP tool `add_project_links`.
+ *
+ * @param params.supabase - Client scoped to the caller (session or service role).
+ * @param params.ownerId - The user the card must belong to.
+ * @param params.cardId - A card of the repository.
+ * @param params.change - Gets the stored memory, `null` when there is none.
+ *   Returns the columns to write and no other, or `null` to write nothing. It
+ *   can be asked more than once.
+ * @param params.githubToken - Bearer to send GitHub instead of the cookie
+ *   token (the MCP route has no cookies).
+ * @returns
+ * - `stored`: `memory` is the row as the database holds it now, `null` when
+ *   there is none and `change` asked for none
+ * - `conflict`: other writes came first {@link MEMORY_WRITE_MAX_ATTEMPTS}
+ *   times; nothing was written and the call can be made again
+ * @throws {@link ActionUserError} when the card is gone (`CARD_NOT_FOUND`) or
+ *   the memory of another repository keeps the name (`MEMORY_NAME_TAKEN`); a
+ *   plain `Error` with the database's error as `cause` when that fails.
+ * @example
+ * await changeRepositoryMemory({
+ *   supabase, ownerId: 'user-1', cardId: 'card-1',
+ *   change: (memory) => ({ links: [...normalizeLinks(memory?.links), link] }),
+ * })
+ */
+export async function changeRepositoryMemory(params: {
+  supabase: SupabaseClient<Database>
+  ownerId: string
+  cardId: string
+  change: (memory: ChangedMemory | null) => TablesUpdate<'projectinfo'> | null
+  githubToken?: string
+}): Promise<
+  { outcome: 'stored'; memory: ChangedMemory | null } | { outcome: 'conflict' }
+> {
+  const { supabase, ownerId, cardId, change, githubToken } = params
+
+  for (let attempt = 0; attempt < MEMORY_WRITE_MAX_ATTEMPTS; attempt++) {
+    const { data: card, error: readError } = await supabase
+      .from('repocard')
+      .select(
+        `repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}!inner(), projectinfo(${CHANGED_MEMORY_COLUMNS})`,
+      )
+      .eq('id', cardId)
+      .eq('board.user_id', ownerId)
+      .maybeSingle()
+    if (readError) {
+      throw new Error('Failed to read project info', { cause: readError })
+    }
+    if (!card) throw new ActionUserError('Card not found', 'CARD_NOT_FOUND')
+
+    const memory = card.projectinfo
+    const fields = change(memory)
+    if (!fields) return { outcome: 'stored', memory }
+
+    if (memory) {
+      const { written, error } = await updateMemoryIfUnchanged(
+        supabase,
+        ownerId,
+        { id: memory.id, updatedAt: memory.updated_at },
+        fields,
+      )
+      if (error) {
+        throw new Error('Failed to save project info', { cause: error })
+      }
+      if (written) return { outcome: 'stored', memory: written }
+      continue
+    }
+
+    const repository = {
+      repo_owner: card.repo_owner,
+      repo_name: card.repo_name,
+      github_repo_id: card.github_repo_id,
+    }
+    const { data: created, error } = await supabase
+      .from('projectinfo')
+      // The service role has no auth.uid() to fill the column with
+      .insert({ ...repository, user_id: ownerId, ...fields })
+      .select(CHANGED_MEMORY_COLUMNS)
+      .single()
+    if (!error) return { outcome: 'stored', memory: created }
+    if (!isUniqueViolation(error)) {
+      throw new Error('Failed to save project info', { cause: error })
+    }
+
+    // A row has the name. The next read shows it when it is this
+    // repository's: another request made it since
+    const name = await freeNameOfRepository(
+      supabase,
+      ownerId,
+      repository,
+      githubToken,
+    )
+    if (name.outcome === 'failed') {
+      throw new Error('Failed to save project info', { cause: name.error })
+    }
+    if (name.outcome === 'taken') {
+      throw new ActionUserError(NAME_TAKEN_MESSAGE, 'MEMORY_NAME_TAKEN')
+    }
+  }
+
+  return { outcome: 'conflict' }
 }
 
 // ========================================
