@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.32.0] - 2026-12-28
+
+### Added
+
+- **Focus Board** shows what to work on now: every repository that is on a board or has a stage, in the columns Now, Waiting, Later and Shipped. It is the second link of the sidebar. A repository on no board that you set to Active in Repository Inbox stands in Now at once.
+- Drag a card by its handle, with the mouse, a finger or the arrow keys, or press the button for its next step: **Start**, **Polish**, **Ship**, **Reopen**. The card moves at once. If the save is refused, it goes back and a message says why.
+- Now aims for three and warns above five. It never refuses a sixth.
+- **Compare** shows two or three repositories side by side: stage, priority, next action, health, last push, open issues and PRs, and the steps of the v1 plan.
+- Search with `/`, narrow to one priority, and sort. The address keeps all of it.
+
+Nothing on this page changes anything on GitHub.
+
 ## [0.7.31.0] - 2026-12-27
 
 ### Added
