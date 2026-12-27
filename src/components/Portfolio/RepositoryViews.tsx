@@ -47,7 +47,7 @@ export const RepositoryViews = memo(function RepositoryViews({
     <nav
       ref={stripRef}
       aria-label="Views"
-      className="mt-6 flex gap-1 overflow-x-auto border-b"
+      className="flex gap-1 overflow-x-auto border-b"
     >
       {views.map(({ id, label, count }) => (
         <button

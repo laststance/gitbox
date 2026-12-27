@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.38.0] - 2026-12-28
+
+### Changed
+
+- Every page begins alike: its title at the same place and in the same size as the title of a board, one line under it. Titles stood at five places across and three down.
+- **Create New Board** and **Favorites** show a skeleton of their own while they load, and the one of your boards has the shape of the page, so nothing jumps.
+- The command palette is as high as its commands: **Sign Out** is in view without scrolling.
+- Dates are written one way, Dec 28, 2026, and the headings of Account have no icons.
+
+### Removed
+
+- **Save Settings**. It saved nothing: a change on the settings page is stored the moment you make it, in this browser, and the page says so now.
+
+### Fixed
+
+- The switch for Compact Mode keeps its size on a phone. It was squeezed to 25 pixels, with its knob outside.
+
 ## [0.7.37.6] - 2026-12-28
 
 ### Fixed

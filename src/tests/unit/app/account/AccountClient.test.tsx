@@ -108,13 +108,19 @@ describe('AccountClient data summary', () => {
       />,
     )
 
-    // Assert: the classes that set the width and the padding of the column
-    expect(skeleton.firstElementChild?.className).toBe(
-      'container mx-auto max-w-2xl px-4 py-8',
+    // Assert: the same header, and the classes that set the padding of the
+    // page and the width of the column
+    expect(skeleton.querySelector('header')?.outerHTML).toBe(
+      page.querySelector('header')?.outerHTML,
     )
-    expect(page.firstElementChild?.className).toBe(
-      'container mx-auto max-w-2xl px-4 py-8',
-    )
+    for (const container of [skeleton, page]) {
+      expect(container.firstElementChild?.className).toBe(
+        'max-w-screen-2xl px-4 pt-4 pb-8 sm:px-6',
+      )
+      expect(container.querySelector('header + div')?.className).toBe(
+        'max-w-2xl space-y-8',
+      )
+    }
   })
 
   test('AccountClient and its skeleton do not import Card', () => {

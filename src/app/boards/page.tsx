@@ -12,6 +12,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { BoardGrid } from '@/components/Boards'
+import { PAGE_FRAME_CLASS, PageHeaderRow } from '@/components/Layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { requireClaims } from '@/lib/auth/require-claims'
 
@@ -54,27 +55,26 @@ export default async function BoardsPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className={PAGE_FRAME_CLASS}>
       {/* Below 640px the button stands under the texts, as the buttons of a
           board's header do: beside a button of 143px a phone leaves the
-          title 120px, less than one ordinary word. From 640px on they share
-          a row with 16px between them. BoardsPageHeader says how its texts
-          give way there. */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          title 120px, less than one ordinary word. */}
+      <PageHeaderRow
+        action={
+          // self-start: in the column it keeps its own width
+          <Button asChild>
+            <Link href="/boards/new" className="self-start sm:self-auto">
+              <Plus />
+              Create Board
+            </Link>
+          </Button>
+        }
+      >
         <BoardsPageHeader
           initialTitle={settingsResult.data?.boards_page_title ?? null}
           initialSubtitle={settingsResult.data?.boards_page_subtitle ?? null}
         />
-
-        {/* Create New Board Button. self-start: in the column it keeps its
-            own width */}
-        <Button asChild>
-          <Link href="/boards/new" className="gap-2 self-start sm:self-auto">
-            <Plus className="h-5 w-5" />
-            Create Board
-          </Link>
-        </Button>
-      </div>
+      </PageHeaderRow>
 
       {/* Boards Grid with rename/delete support */}
       <BoardGrid
