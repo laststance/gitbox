@@ -31,12 +31,6 @@ const REFUSED = '42501'
 /** A check of the table refused the row. */
 const CHECK_VIOLATION = '23514'
 
-/** Upsert options that leave the columns a request does not name alone. */
-const NAMED_COLUMNS_ONLY = {
-  onConflict: 'user_id,github_repo_id',
-  defaultToNull: false,
-} as const
-
 /** Take away the rows of this spec, also after an interrupted run. */
 async function removeSpecRows(): Promise<void> {
   const { error } = await createServiceRoleSupabaseClient()
@@ -184,7 +178,7 @@ test.describe('Repository portfolio data access', () => {
     const inserted = await testUser.from('repository_portfolio').insert(planted)
     const upserted = await testUser
       .from('repository_portfolio')
-      .upsert(planted, NAMED_COLUMNS_ONLY)
+      .upsert(planted, { onConflict: 'user_id,github_repo_id' })
     const handedOver = await testUser
       .from('repository_portfolio')
       .update({ user_id: OTHER_USER.id })
@@ -274,6 +268,7 @@ test.describe('Repository portfolio data access', () => {
             { github_repo_id: FIRST_REPOSITORY },
             { github_repo_id: SECOND_REPOSITORY, ...row },
           ],
+          // The first row names fewer columns: they get their default, not null
           { defaultToNull: false },
         )
 
@@ -328,7 +323,7 @@ test.describe('Repository portfolio data access', () => {
           stage: 'Polish',
         },
       ],
-      NAMED_COLUMNS_ONLY,
+      { onConflict: 'user_id,github_repo_id' },
     )
 
     // Assert

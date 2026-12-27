@@ -879,6 +879,19 @@ projectinfo {
   created_at, updated_at
 }
 
+-- RepositoryPortfolio: What a user decided about a GitHub repository (#376)
+repository_portfolio {
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,
+  github_repo_id bigint NOT NULL,  -- Id GitHub gives the repository (above 0): the row stays after a rename, a move or a removal from the board
+  stage text NOT NULL DEFAULT 'Inbox',  -- CHECK IN ('Inbox','Active','Polish','Waiting','Someday','Paused','Maintenance','Done','Archived')
+  priority text NOT NULL DEFAULT 'Normal',  -- CHECK IN ('High','Normal','Low')
+  next_action text NOT NULL DEFAULT '',  -- max 280 chars
+  created_at, updated_at,
+  PRIMARY KEY (user_id, github_repo_id)
+  -- A repository without a row is in the stage Inbox. RLS: a user reads and writes their own rows; anon has no right.
+  -- src/lib/portfolio/model.ts holds the same values.
+}
+
 -- UserLinkPresets: User-defined Link Types
 user_link_presets {
   id uuid PRIMARY KEY,
@@ -1478,6 +1491,7 @@ export async function cdpBoardDragAndDrop(
 | Links      | `project-info-links.spec.ts`               | Project info links                           |
 | V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
+| Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
