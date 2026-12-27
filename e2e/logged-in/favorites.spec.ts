@@ -337,29 +337,27 @@ test.describe('Board Favorites Feature', () => {
 
       // Verify empty state
       await expect(page.getByText(/no favorite boards yet/i)).toBeVisible()
-      // There are two "back to boards" links - one in header, one in empty state
-      // Just verify at least one is visible (use first() to avoid strict mode error)
-      await expect(
-        page
-          .getByRole('link', { name: /view all boards|go to all boards/i })
-          .first(),
-      ).toBeVisible()
+      // Both ways back to the boards are buttons of the app, 36px high: they
+      // were 42px and 48px, the second one in a blue of its own
+      for (const name of ['Back to Boards', 'Go to Boards']) {
+        const link = page.getByRole('link', { name })
+        await expect(link).toHaveCSS('height', '36px')
+        await expect(link).toHaveCSS('font-size', '14px')
+      }
 
       // Verify star icon in empty state
       const starIcon = page.locator('svg').first()
       await expect(starIcon).toBeVisible()
     })
 
-    test('should navigate back to all boards from favorites page', async ({
+    test('should navigate back to the boards from favorites page', async ({
       page,
     }) => {
       await page.goto('/boards/favorites')
       await page.waitForLoadState('networkidle')
 
-      // Click "View All Boards" link
-      const backLink = page.getByRole('link', {
-        name: /view all boards|back to boards/i,
-      })
+      // Click "Back to Boards" link
+      const backLink = page.getByRole('link', { name: 'Back to Boards' })
       await backLink.click()
 
       // Should navigate to /boards
