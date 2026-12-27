@@ -28,7 +28,8 @@ interface BoardSummaryLineProps {
  * @returns
  * - Without a summary: "Created Dec 23, 2026", or nothing when the day is unknown
  * - For an empty board: "No repositories yet"
- * - Else the count with the last change, and the columns that hold cards
+ * - Else the count with the last change, and the columns that hold cards; a
+ *   board with one column names none
  * @example
  * <BoardSummaryLine summary={{ cardCount: 12, columns: [], updatedAt: '2026-12-23T00:00:00Z' }} createdAt={null} />
  */
@@ -68,28 +69,30 @@ export const BoardSummaryLine = memo(function BoardSummaryLine({
           </span>
         )}
       </p>
-      <ul
-        className="text-muted-foreground compact:mt-2 mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs"
-        aria-label="Repositories in each column"
-      >
-        {shownColumns.map((column) => (
-          <li key={column.id} className="flex min-w-0 items-center gap-2">
-            {column.color !== null && (
-              <span
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: column.color }}
-                aria-hidden
-              />
-            )}
-            {/* A column name may be one word of 50 letters */}
-            <span className="max-w-40 truncate">{column.name}</span>
-            <span className="text-foreground tabular-nums">
-              {column.cardCount}
-            </span>
-          </li>
-        ))}
-        {hiddenColumnCount > 0 && <li>+{hiddenColumnCount} more</li>}
-      </ul>
+      {shownColumns.length > 0 && (
+        <ul
+          className="text-muted-foreground compact:mt-2 mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs"
+          aria-label="Repositories in each column"
+        >
+          {shownColumns.map((column) => (
+            <li key={column.id} className="flex min-w-0 items-center gap-2">
+              {column.color !== null && (
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: column.color }}
+                  aria-hidden
+                />
+              )}
+              {/* A column name may be one word of 50 letters */}
+              <span className="max-w-40 truncate">{column.name}</span>
+              <span className="text-foreground tabular-nums">
+                {column.cardCount}
+              </span>
+            </li>
+          ))}
+          {hiddenColumnCount > 0 && <li>+{hiddenColumnCount} more</li>}
+        </ul>
+      )}
     </>
   )
 })

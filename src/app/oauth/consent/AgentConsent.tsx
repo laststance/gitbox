@@ -22,11 +22,11 @@ interface AgentConsentProps {
 /** What the tools of the MCP server do, and what none of them does. */
 const ALLOWED = [
   'Read your boards, cards, notes, comments, links and v1 plans, also those of private repositories',
-  'Add public repositories, move cards and save links',
+  'Add public repositories, move cards, save links and add text to notes',
   'Draft a v1 plan, tick its steps and mark a repository v1 done',
 ] as const
 const NOT_ALLOWED =
-  'It cannot delete a board or a card, and it cannot approve a v1 plan.'
+  'It cannot delete a board, a card or a note, and it cannot approve a v1 plan.'
 
 /**
  * The question an agent makes the user answer: Allow or Deny.

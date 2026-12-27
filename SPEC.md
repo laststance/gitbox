@@ -122,7 +122,7 @@
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
 - **Return to the requested page**: a visitor without a session who opens a link (a board, a card, a repository on Project Cockpit, Settings) goes to `/login?next=…` and lands on that page after GitHub. Without such a link a sign-in ends on `/boards`.
 - **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
-- **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, and Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance
+- **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance, and No Columns, whose cards stand side by side
 
 #### Acceptance Criteria
 
@@ -140,6 +140,8 @@
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too
+- **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repo and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
+- **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
 - **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **v1 Plan** beside its Note button, which opens the dialog Add v1 Plan
   - **Draft**: `v1` with the badge `Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was saved as a draft, is struck through
@@ -167,7 +169,7 @@
   - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links, comments and v1 plans of their repositories are kept (see Repository memory in 3.1)
 - **Copy Link** (in Board options): Copies the board's own address (`/board/<id>`, without a query), with a note that only the account that owns the board can open it
 - **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links, comment and v1 plan
-  - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there has one column, "Repositories"
+  - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there is one without columns
   - The dialog opens on the board the last move from this board went to, when that board is still offered (remembered in this browser). Without one it opens on the newest board
   - The columns of the destination are listed in the order its board shows them, and the first one (the left-most of the first row) is selected until another is picked
   - While the move or a board creation waits for the server the dialog stays open and its controls are disabled. After 15 seconds without an answer it says that the outcome could not be confirmed and can be closed again. After every move that was not confirmed the board is fetched again, and the same move can be sent a second time without harm. That fetch waits until the request has settled, so the dialog offers **Reload page** next to the message of a move with an unknown outcome. A move the server itself could not confirm (the database gave it no answer) is shown the same way
@@ -175,7 +177,7 @@
   - The keyboard focus is on the Board select once the boards are loaded, and after a request that did not go through on the control needed next (Move, the name field, Reload boards, Reload page)
 - **Remove from Board**: Deletes the card after a confirmation. Its note, links, comment and v1 plan are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
 - **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links, comments and v1 plans of their repositories are kept
-- **Board list**: a board on `/boards` and `/boards/favorites` says how many repositories it holds, the day a card or a column last changed, and how many stand in each column (six columns at most, the rest as a number; empty ones are left out). When the counts cannot be read it says the day it was made
+- **Board list**: a board on `/boards` and `/boards/favorites` says how many repositories it holds, the day a card or a column last changed, and how many stand in each column (six columns at most, the rest as a number; empty ones are left out, and a board without columns names none). When the counts cannot be read it says the day it was made
 - **Board D&D Reorder**: Drag & drop board cards on `/boards` page to reorder (position persisted to DB)
   - GripVertical drag handle, in the left padding of the card (visible on hover and on focus, always on a touch screen)
   - Optimistic UI with `useOptimistic` + `useState` dual pattern
@@ -206,7 +208,8 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - **Character count**: Maximum 20,000 characters, real-time display
 - **Auto draft save**: Auto-save during editing (Redux + localStorage persistence). A draft is kept per account and repository until it is saved
   - A comment, a v1 plan or a link that is saved meanwhile does not touch the typed text, whoever saves it. The half of the draft the user left alone (the note or the links) shows what the server has
-  - When the note itself was saved elsewhere too, the later one of the two opens
+  - Paragraphs that were added after the saved note meanwhile, as an AI agent does (3.13), come after the typed text
+  - When the note itself was changed elsewhere in another way, the later one of the two opens
 
 #### Supported Formats
 
@@ -259,7 +262,8 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
      - **Single-Edit Coordination**: Only one URL editable at a time (others auto-save)
      - **URL Validation**: Max 2083 chars, http/https only
      - **Debounced Validation**: 300ms delay for input validation
-     - **Delete with Undo**: 5-second undo window after deletion (Sonner toast)
+     - **Change the type while typing**: the address that is typed stays, and the field has the focus again
+     - **Delete with Undo**: an address that is being typed in another row stays. The message "Link deleted" offers "Undo" for eight seconds, for the last deleted link, while the dialog is open
      - **Blur Handler**: Prevent accidental save on Combobox/Dropdown click
 
 3. **Note** (rich text, max 20,000 chars. Edited with Plate Editor via NoteModal)
@@ -400,7 +404,8 @@ interface BoardSettings {
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
 - **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`. A skeleton has the shape of its page, so nothing moves when the page is there
-  - Routes: `/boards`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
+  - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
+- **A read that failed is not an empty list**: when the boards, the favorites or the repositories cannot be read, the page shows its error page, not "No boards yet". `/account` stays and shows `–` for a number it could not read, because signing out, disconnecting an agent and deleting the account have to work without it
 
 ### 3.10 Rate Limiting
 
@@ -538,7 +543,7 @@ type ActionErrorCode =
 - **Client**: every call sends `Accept: application/json, text/event-stream`; the response frames the JSON-RPC result as SSE `data:`.
 - **Identity**: all operations run as the user of the token on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). The token opens nothing else: tables, pages and Server Actions refuse it (§10, Row Level Security).
 - **GitHub**: repositories are verified with `GITBOX_MCP_GITHUB_TOKEN` (a PAT of the server, shared by all users), never the cookie token. An agent adds **public repositories only**. A private one is refused in the words of one that does not exist, unless the user has a card of it already. Private repositories are added in the app; the other tools work on their cards.
-- **Rate limiting**: `mcpCall` counts every tool call of a user over all agents. The write tools have the limits of the actions besides: `addReposToBoard` (add a repository), `projectInfo` (links and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
+- **Rate limiting**: `mcpCall` counts every tool call of a user over all agents. The write tools have the limits of the actions besides: `addReposToBoard` (add a repository), `projectInfo` (links, notes and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
 - **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `userId`, `clientId`, `ok`) as a Sentry log. A tool that throws also raises a Sentry issue, tagged `action: mcp.<tool>`.
 
 #### Connecting an Agent
@@ -562,12 +567,15 @@ The id of a request goes into a path at Supabase Auth, and the client library do
 | `list_link_presets`       | Built-in link types + user-defined presets.                                              |
 | `add_repository_to_board` | Verify a public repository via GitHub, then insert through `addRepositoriesToBoardCore`. |
 | `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved).            |
+| `append_project_note`     | Add plain paragraphs to the end of a repository's note.                                  |
 | `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.                   |
 | `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.             |
 | `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.              |
 | `set_v1_definition`       | Write or clear the draft of a v1 plan.                                                   |
 | `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                            |
 | `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.              |
+
+`append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines as plain paragraphs, nothing is added (`appended: false`), so a call can be repeated when its answer got lost. A note dialog that was opened before the call does not show the text, and its Save writes over it.
 
 `move_card` leaves a card that already is in the column where it is (`moved: false`), so a repeated call does not undo the order the owner gave the column.
 
@@ -588,12 +596,12 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 - **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
 - **The owner's changes on a card** (3.2) go through the same rules. The five Server Actions `approveV1Plan`, `writeV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`. "Mark v1 Done" on Focus Board (3.15) calls `writeV1Plan`.
 - **`writeV1Plan`** stores what the owner typed in the state the owner chose, over a plan in any state. `draft` takes the approval, the done date and the release link away. `approved` sets a new approval and takes the other two away, so an agent that read the plan from before is refused, and a repeated `mark_v1_done` does not close a reopened plan. `done` marks every step done and keeps the dates and the release link a done plan has. A step keeps its done flag when its text stays. The same text in the same state writes nothing. An agent may rewrite a draft until the owner approves it.
-- **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`changeRepositoryMemory`), up to three times. Then it answers `CONFLICT`. `add_project_links` writes the same way.
+- **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`changeRepositoryMemory`), up to three times. Then it answers `CONFLICT`. `add_project_links` and `append_project_note` write the same way.
 - **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
 
 #### Error Envelope
 
-Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
+Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `INVALID_NOTE_TEXT`, `NOTE_TOO_LONG` (with `charactersLeft`), `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
 
 `INTERNAL` and `CONFLICT` ask for the same call again. `OPERATION_FAILED` does not: a value, a constraint or a missing right that makes the database refuse a write would do so again. The reason goes to Sentry, not to the agent. The one exception says so in its hint: a move that could not be confirmed can be sent again. Text that PostgreSQL cannot store (U+0000, half of a surrogate pair) is refused before that, with the name of the argument.
 
@@ -1646,6 +1654,7 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                           |
 | Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
 | Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
+| Kanban     | `board-card-grid.spec.ts`                  | Cards of a board without columns             |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |

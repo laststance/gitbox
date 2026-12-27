@@ -426,6 +426,8 @@ test.describe('Shipped TODO coverage', () => {
           p_columns: [
             { name: 'Alpha', color: '#111111' },
             { name: 'Beta', color: '#222222' },
+            // Two are left once Beta is deleted: one alone shows no name
+            { name: 'Gamma', color: '#333333' },
           ],
         },
       )

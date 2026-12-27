@@ -14,7 +14,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
-import { StatusColumn, CARD_DRAG_TYPE } from '@/components/Board/StatusColumn'
+import { StatusColumn } from '@/components/Board/StatusColumn'
 import type { StatusListDomain, RepoCardForRedux } from '@/lib/models/domain'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
@@ -32,6 +32,7 @@ vi.mock('@dnd-kit/sortable', () => ({
     <div data-testid="sortable-context">{children}</div>
   ),
   verticalListSortingStrategy: {},
+  rectSortingStrategy: vi.fn(),
 }))
 
 // Mock framer-motion
@@ -525,12 +526,6 @@ describe('StatusColumn', () => {
       render(<StatusColumn status={defaultStatus} cards={[]} />)
 
       expect(screen.getByTestId('status-column-status-1')).toBeInTheDocument()
-    })
-  })
-
-  describe('CARD_DRAG_TYPE Export', () => {
-    test('should export CARD_DRAG_TYPE constant', () => {
-      expect(CARD_DRAG_TYPE).toBe('card')
     })
   })
 

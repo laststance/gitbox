@@ -31,10 +31,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  DEFAULT_PRESET_ID,
-  type SelectablePresetId,
-} from '@/lib/constants/board-presets'
+import { DEFAULT_PRESET_ID, type PresetId } from '@/lib/constants/board-presets'
 import {
   OUTCOME_UNKNOWN_BOX_CLASS,
   OUTCOME_UNKNOWN_TEXT_CLASS,
@@ -71,8 +68,7 @@ export const CreateBoardForm = memo(function CreateBoardForm() {
   const router = useRouter()
   const [isPending, setIsPending] = useState(false)
   const [name, setName] = useState('')
-  const [presetId, setPresetId] =
-    useState<SelectablePresetId>(DEFAULT_PRESET_ID)
+  const [presetId, setPresetId] = useState<PresetId>(DEFAULT_PRESET_ID)
   const [problem, setProblem] = useState<FormProblem | null>(null)
 
   const formRef = useRef<HTMLFormElement>(null)

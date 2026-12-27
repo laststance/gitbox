@@ -5,6 +5,45 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.40.0] - 2026-12-28
+
+### Added
+
+- **A board without columns**: a board with one column shows its cards side by side over the whole board, without the column. Drag, undo and **Add Repo** work as before, and **Add Column** brings the columns back. Make one with the preset **No Columns** on **Create New Board**, or delete columns until one is left.
+
+### Changed
+
+- A board keeps its last column. The confirmation of **Delete Column** says when one column will be left.
+- **Move to Another Board** and **Move Here** ask for no column when the board has only one, and the list of boards does not name it.
+
+### Fixed
+
+- A board whose last column was deleted no longer shows its loading skeleton for good.
+
+## [0.7.39.2] - 2026-12-28
+
+### Fixed
+
+- When your boards cannot be read, the page says so and offers **Try again**. It said "No boards yet" and asked you to create the first one. Favorites did the same.
+- The account page shows a dash for the number of boards and cards when it cannot read them, not 0.
+
+## [0.7.39.1] - 2026-12-28
+
+### Fixed
+
+- The address of a link you are typing stays when you change the type of the link, and the cursor is back in the field. It was gone, and the row stood empty.
+- An address that is only half typed stays when you delete the link above it.
+
+## [0.7.39.0] - 2026-12-28
+
+### Added
+
+- An AI agent can add text to the end of the note of a repository, for example where to start next time (`append_project_note`). It cannot change or delete what the note holds. The page where you allow an agent says so, and the [MCP Server guide](https://gitbox-laststance.vercel.app/docs/mcp) lists the tool.
+
+### Fixed
+
+- Text you typed in a note and did not save stays when text was added after the saved note meanwhile. The dialog shows yours first and the added lines after it, and Save keeps both.
+
 ## [0.7.38.0] - 2026-12-28
 
 ### Changed

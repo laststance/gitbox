@@ -138,6 +138,19 @@ export const noteSchema = z.string().superRefine((val, ctx) => {
   }
 })
 
+/**
+ * Schema for the text an agent adds to a note. It is plain text; the length of
+ * the whole note is checked by the tool, which knows what is saved.
+ *
+ * @example
+ * noteAdditionSchema.safeParse('v1 is live.\nNext: the import.') // => { success: true }
+ * noteAdditionSchema.safeParse(' \n ')                          // => { success: false }
+ */
+export const noteAdditionSchema = z
+  .string()
+  .refine((text) => text.trim() !== '', { message: 'The text is empty' })
+  .refine(isStorableText, NOT_STORABLE)
+
 // ========================================
 // Comment Schema
 // ========================================
