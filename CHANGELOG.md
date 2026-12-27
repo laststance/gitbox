@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.45.0] - 2026-12-28
+
+### Added
+
+- **Search** is the first row of the sidebar. It finds a repository on any of your boards, by its name, its owner or the board, and opens that board at the card. `⌘K` does the same. On a phone, where nothing opened the search before, it is the first icon of the rail.
+- On a phone and a tablet the search has a close button, rows a finger can hit, and no hints for keys that are not there.
+
+### Changed
+
+- The repository whose name you typed in full comes first, then names that begin with it. When more than eight match, a line says how many there are.
+- On a phone the board stands under the repository in the results, so the name of the repository is no longer cut after a few letters.
+
+### Fixed
+
+- While your repositories were loading, and when they could not be loaded, the search said "No commands found". Now it says which of the two it is.
+- Closing the search puts the keyboard back where it was.
+- Searching for the same repository a second time on its board leads to the card again.
+
 ## [0.7.44.0] - 2026-12-28
 
 ### Added

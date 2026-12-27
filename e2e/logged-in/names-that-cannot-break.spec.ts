@@ -530,7 +530,7 @@ test.describe('Names without a place to break', () => {
       })
   })
 
-  // Value: protects=the repository name in the command palette stays readable when the board that holds it is one long word; fails_when=the board name refuses to shrink, so the repository name is squeezed to nothing; why_new=the palette lists a repository beside its board, and the unit test cannot lay that row out; seam=none; no_claim=a board name of several words, which stays as it is
+  // Value: protects=the repository name in the command palette stays readable when the board that holds it is one long word; fails_when=the board name refuses to shrink, so the repository name is squeezed to nothing; why_new=the palette lists a repository with its board, and the unit test cannot lay that row out; seam=none; no_claim=a board name of several words, which stays as it is
   test('keeps the repository name whole in the command palette when the board name is one long word', async ({
     page,
   }) => {
@@ -545,7 +545,9 @@ test.describe('Names without a place to break', () => {
     await page.keyboard.press(
       `${process.platform === 'darwin' ? 'Meta' : 'Control'}+k`,
     )
-    await page.getByPlaceholder('Search commands...').fill('test-repo')
+    await page
+      .getByPlaceholder('Find a repository or command')
+      .fill('test-repo')
 
     // Assert
     const row = page.locator('[data-index="0"]')
@@ -555,20 +557,38 @@ test.describe('Names without a place to break', () => {
     })
     await expect(repository).toBeVisible()
     await expect(boardName).toBeVisible()
-    const repositoryBox = await repository.boundingBox()
-    const boardNameBox = await boardName.boundingBox()
     // The repository stays one whole line. The board name is cut inside its
-    // own box, and that box starts at or after the repository.
-    expect(await measureTextBeyondItsBox(repository)).toBe(0)
-    expect((await measureTextLines(repository)).lines).toBe(1)
-    expect(await measureTextBeyondItsBox(boardName)).toBeGreaterThan(0)
-    expect(await measureTextBeyondItsBox(row)).toBe(0)
-    expect(
-      Math.round(
-        (boardNameBox?.x ?? 0) -
-          ((repositoryBox?.x ?? 0) + (repositoryBox?.width ?? 0)),
-      ),
-    ).toBeGreaterThanOrEqual(0)
+    // own box, which stands below the repository on a phone.
+    const expectBothToKeepTheirPlace = async (): Promise<void> => {
+      expect(await measureTextBeyondItsBox(repository)).toBe(0)
+      expect((await measureTextLines(repository)).lines).toBe(1)
+      expect(await measureTextBeyondItsBox(boardName)).toBeGreaterThan(0)
+      expect(await measureTextBeyondItsBox(row)).toBe(0)
+    }
+    await expectBothToKeepTheirPlace()
+    const [repositoryOnPhone, boardNameOnPhone] = [
+      (await repository.boundingBox())!,
+      (await boardName.boundingBox())!,
+    ]
+    expect(Math.round(boardNameOnPhone.y)).toBeGreaterThanOrEqual(
+      Math.round(repositoryOnPhone.y + repositoryOnPhone.height),
+    )
+
+    // Act: a wide window has both on one line
+    await page.setViewportSize({ width: 1280, height: 800 })
+
+    // Assert: the box of the board name starts after the repository
+    await expectBothToKeepTheirPlace()
+    const [repositoryOnDesktop, boardNameOnDesktop] = [
+      (await repository.boundingBox())!,
+      (await boardName.boundingBox())!,
+    ]
+    expect(Math.round(boardNameOnDesktop.x)).toBeGreaterThanOrEqual(
+      Math.round(repositoryOnDesktop.x + repositoryOnDesktop.width),
+    )
+    expect(boardNameOnDesktop.y).toBeLessThan(
+      repositoryOnDesktop.y + repositoryOnDesktop.height,
+    )
   })
 
   // Value: protects=an ordinary board name stays whole beside the repository in the command palette; fails_when=the board name is cut even though the word fits the row; why_new=the long-name test uses a word no row can hold; seam=none; no_claim=a name of several words
@@ -584,7 +604,9 @@ test.describe('Names without a place to break', () => {
     await page.keyboard.press(
       `${process.platform === 'darwin' ? 'Meta' : 'Control'}+k`,
     )
-    await page.getByPlaceholder('Search commands...').fill('test-repo')
+    await page
+      .getByPlaceholder('Find a repository or command')
+      .fill('test-repo')
 
     // Assert
     const row = page.locator('[data-index="0"]')

@@ -27,7 +27,7 @@ interface MeasuredRow {
 }
 
 /**
- * Measures the ten rows of the sidebar, from Repository Inbox to Sign Out.
+ * Measures the twelve rows of the sidebar, from Search to Sign Out.
  * @param page - A page with the sidebar.
  */
 function measureRows(page: Page): Promise<MeasuredRow[]> {
@@ -84,7 +84,8 @@ test.describe('Sidebar rows', () => {
     const railRows = await measureRows(page)
 
     // Assert
-    expect(openRows.map(({ name }) => name).slice(0, 9)).toEqual([
+    expect(openRows.map(({ name }) => name).slice(0, 10)).toEqual([
+      'Search',
       'Repository Inbox',
       'Focus Board',
       'Project Cockpit',
@@ -95,8 +96,8 @@ test.describe('Sidebar rows', () => {
       'MCP Server',
       'Theme',
     ])
-    expect(openRows).toHaveLength(11)
-    expect(openRows[10]!.name).toBe('Sign Out')
+    expect(openRows).toHaveLength(12)
+    expect(openRows[11]!.name).toBe('Sign Out')
     for (const row of openRows) {
       expect(row).toEqual({
         name: row.name,
@@ -108,7 +109,7 @@ test.describe('Sidebar rows', () => {
       })
     }
     expect(Math.round(logoName!.x)).toBe(52)
-    expect(railRows).toHaveLength(11)
+    expect(railRows).toHaveLength(12)
     for (const row of railRows) {
       expect(row).toMatchObject({
         iconMiddlePx: 32,
