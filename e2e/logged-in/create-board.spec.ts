@@ -178,7 +178,9 @@ test.describe('Create Board Page (Authenticated)', () => {
         .fill(CREATED_BOARD_NAME)
       const tiers = page.getByRole('radio', { name: /^Tiers/ })
       await page.getByRole('radio', { name: /^macOS/ }).click()
-      await page.keyboard.press('ArrowRight')
+      // Radix chooses the card its focus reaches while the key is down, a
+      // task after the press: a key without a length only moves the focus
+      await page.keyboard.press('ArrowRight', { delay: 100 })
       await expect(tiers).toBeChecked()
 
       // Act
