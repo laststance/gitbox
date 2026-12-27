@@ -64,21 +64,18 @@ export const FocusCard = memo(function FocusCard({
     <div className="bg-card compact:p-3 compact:space-y-2 relative space-y-3 rounded-lg border p-4 text-sm shadow-sm">
       {/* pr-8: the handle stands in the corner */}
       <h3 className="pr-8 wrap-anywhere">
+        {/* Before the name: after it the lock could stand alone on a line */}
+        {repository.visibility !== 'public' && (
+          <Lock
+            role="img"
+            aria-label={
+              repository.visibility === 'internal' ? 'Internal' : 'Private'
+            }
+            className="text-muted-foreground mr-1.5 inline size-3.5 align-[-0.125em]"
+          />
+        )}
         <span className="text-muted-foreground">{repository.owner}/</span>
         <span className="font-medium">{repository.name}</span>
-        {repository.visibility !== 'public' && (
-          <>
-            {/* The last word of the name takes the lock to the next line */}
-            {'\u00A0'}
-            <Lock
-              role="img"
-              aria-label={
-                repository.visibility === 'internal' ? 'Internal' : 'Private'
-              }
-              className="text-muted-foreground inline size-3.5 align-[-0.125em]"
-            />
-          </>
-        )}
       </h3>
 
       {nextAction ? (
