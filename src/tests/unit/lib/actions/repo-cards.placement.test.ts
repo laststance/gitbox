@@ -780,7 +780,10 @@ describe('addRepositoriesToBoard', () => {
   test('adds nothing and says so when two repositories have exchanged their names on GitHub', async () => {
     // Arrange: 1001 was other-repo and 99 was free-repo when they were added.
     // Neither card can take its new name first
-    const { insert } = signInWithSupabaseStub({
+    vi.mocked(lookupRepositoryByGitHubId).mockResolvedValueOnce(
+      confirmedRepository('laststance', 'other-repo', 99),
+    )
+    const { insert, cardUpdate } = signInWithSupabaseStub({
       repocard: {
         data: [
           {
@@ -816,6 +819,9 @@ describe('addRepositoriesToBoard', () => {
       success: false,
       error: 'Another repository already saved that name',
     })
+    expect(cardUpdate.mock.calls).toEqual([
+      [{ repo_owner: 'laststance', repo_name: 'other-repo' }],
+    ])
     expect(insert).not.toHaveBeenCalled()
   })
 

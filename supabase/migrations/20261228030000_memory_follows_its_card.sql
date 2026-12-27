@@ -25,7 +25,9 @@
 --    when a card of theirs has its name. The rule that the name of a row with
 --    an id must be the name of the card is gone: the trigger keeps them equal
 --    where it can, and where it cannot the owner still has to be able to write.
--- 3. The data on production (2026-12-28). 17 of the 18 cards without an id get
+-- 3. The computed relationship. A card with an id whose name is also that of a
+--    row without an id read either of the two. The row with its id wins now.
+-- 4. The data on production (2026-12-28). 17 of the 18 cards without an id get
 --    it. Each was compared with GitHub by hand: the repository has the name of
 --    the card and is older than the card. GitHub answers 404 for the 18th. Any
 --    other database has none of these cards. Five memories without an id take
@@ -39,7 +41,8 @@
 -- Rollback (new migration):
 --   DROP TRIGGER keep_memory_with_card ON public.repocard;
 --   DROP FUNCTION public.keep_memory_with_card();
---   and the policy as in 20261016080200_repository_identity_by_github_id.sql.
+--   and the policy and projectinfo(repocard) as in
+--   20261016080200_repository_identity_by_github_id.sql.
 -- ============================================================================
 
 DO $migration$
@@ -140,18 +143,23 @@ BEGIN
       RETURN NULL;
     END IF;
 
-    -- The memory the card showed until now: the one with its id, or the one
-    -- without an id that had its name
-    UPDATE public.projectinfo
+    -- The memory the card showed until now: the one with its id, or else the
+    -- one without an id that had its name
+    UPDATE public.projectinfo memory
     SET github_repo_id = NEW.github_repo_id,
         repo_owner = NEW.repo_owner,
         repo_name = NEW.repo_name
-    WHERE user_id = NEW.user_id
+    WHERE memory.user_id = NEW.user_id
       AND (
-        github_repo_id = NEW.github_repo_id
+        memory.github_repo_id = NEW.github_repo_id
         OR (
-          github_repo_id IS NULL
-          AND repo_key = lower(OLD.repo_owner) || '/' || lower(OLD.repo_name)
+          memory.github_repo_id IS NULL
+          AND memory.repo_key = lower(OLD.repo_owner) || '/' || lower(OLD.repo_name)
+          AND NOT EXISTS (
+            SELECT 1 FROM public.projectinfo other
+            WHERE other.user_id = NEW.user_id
+              AND other.github_repo_id = NEW.github_repo_id
+          )
         )
       );
 
@@ -195,6 +203,30 @@ BEGIN
         )
       )
     );
+
+  -- Same signature as the function it replaces, so the existing grants stand
+  CREATE OR REPLACE FUNCTION public.projectinfo(public.repocard)
+    RETURNS SETOF public.projectinfo
+    ROWS 1
+    LANGUAGE sql
+    STABLE
+    SECURITY INVOKER
+    SET search_path = pg_catalog, public
+  AS $function$
+    SELECT memory.*
+    FROM public.projectinfo memory
+    WHERE memory.user_id = $1.user_id
+      AND (
+        memory.github_repo_id = $1.github_repo_id
+        OR (
+          ($1.github_repo_id IS NULL OR memory.github_repo_id IS NULL)
+          AND memory.repo_key = lower($1.repo_owner) || '/' || lower($1.repo_name)
+        )
+      )
+    -- The one with its id first
+    ORDER BY memory.github_repo_id = $1.github_repo_id DESC NULLS LAST
+    LIMIT 1
+  $function$;
 
   ALTER TABLE public.repocard DISABLE TRIGGER update_repocard_updated_at;
   ALTER TABLE public.projectinfo DISABLE TRIGGER update_projectinfo_updated_at;

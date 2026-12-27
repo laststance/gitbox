@@ -294,6 +294,32 @@ test.describe('The memory of a repository follows its card', () => {
     ])
   })
 
+  test('a card shows the memory with its GitHub id, not the one without an id that has its name, and takes only its own along', async () => {
+    // Arrange
+    await saveMemory('hello-old-world', 6, { note: 'own note' })
+    await saveMemory('hello-new-world', null, { note: 'whose note is this' })
+    await placeCard('hello-new-world', 6)
+
+    // Act
+    const shown = await readMemoryOfCard()
+    const { error } = await createTestUserSupabaseClient()
+      .from('repocard')
+      .update({ repo_name: 'hello-world' })
+      .eq('id', PROBE_CARD_ID)
+
+    // Assert
+    expect(shown.projectinfo).toMatchObject({ note: 'own note' })
+    expect(error).toBeNull()
+    expect(await readMemories()).toEqual([
+      {
+        repo_name: 'hello-new-world',
+        github_repo_id: null,
+        note: 'whose note is this',
+      },
+      { repo_name: 'hello-world', github_repo_id: 6, note: 'own note' },
+    ])
+  })
+
   test('the memory of another user with the same name stays as it is', async () => {
     // Arrange
     await placeCard('hello-old-world', null)

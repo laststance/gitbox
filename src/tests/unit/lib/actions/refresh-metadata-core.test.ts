@@ -131,7 +131,6 @@ describe('refreshCardMetadataCore', () => {
     expect(supabase.updates).toEqual([{ meta: refreshed.meta }])
   })
 
-  // Value: protects=a renamed repository keeps the note's owner and name; fails_when=the card is renamed and the note, which is keyed by owner and name, no longer belongs to it; why_new=GitHub's redirect returns the new name; seam=none; no_claim=the picker, which matches the id
   test('keeps the card name when GitHub has renamed the repository', async () => {
     // Arrange
     const supabase = fakeSupabase({

@@ -38,7 +38,7 @@ import {
   fetchRepoPlacements,
   fetchSavedRepositoryMemories,
 } from '@/lib/fetch-repo-placements'
-import type { StatusListDomain } from '@/lib/models/domain'
+import type { RepoCardForRedux, StatusListDomain } from '@/lib/models/domain'
 import boardReducer, {
   setRepoCards,
   setStatusLists,
@@ -148,8 +148,12 @@ function mockCatalog(repositories: GitHubRepository[]): void {
 /**
  * Render the open picker for board-1 inside a fresh store.
  * @param columns - Columns of board-1, which Move Here reads.
+ * @param cards - Cards of board-1, which the picker does not offer again.
  */
-function renderOpenPicker(columns: StatusListDomain[] = []) {
+function renderOpenPicker(
+  columns: StatusListDomain[] = [],
+  cards: RepoCardForRedux[] = [],
+) {
   const store = configureStore({
     reducer: {
       board: boardReducer,
@@ -159,6 +163,7 @@ function renderOpenPicker(columns: StatusListDomain[] = []) {
   })
   // Move Here reads the columns of the board on screen
   if (columns.length > 0) store.dispatch(setStatusLists(columns))
+  if (cards.length > 0) store.dispatch(setRepoCards(cards))
   const onOpenChange = vi.fn()
   const onRepositoriesAdded = vi.fn()
   render(
@@ -1238,6 +1243,54 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
         'No repositories to add. The ones below are already placed.',
       ),
     ).toBeNull()
+  })
+
+  test('offers a repository that took the old name of a card on this board', async () => {
+    // Arrange: the card is repository 42, which GitHub calls gitbox-next now.
+    // Repository 2 has the name gitbox
+    mockCatalog([
+      makeRepository(2, 'gitbox'),
+      makeRepository(42, 'gitbox-next'),
+    ])
+    vi.mocked(fetchRepoPlacements).mockResolvedValue({
+      success: true,
+      data: {
+        placements: [
+          {
+            identifier: 'laststance/gitbox',
+            githubRepoId: 42,
+            boardId: 'board-1',
+            boardName: 'Test Board',
+            cardId: '00000000-0000-4000-8000-0000000000c2',
+          },
+        ],
+      },
+    })
+
+    // Act
+    renderOpenPicker(
+      [],
+      [
+        {
+          id: toRepoCardId('00000000-0000-4000-8000-0000000000c2'),
+          title: 'gitbox',
+          repoOwner: 'laststance',
+          repoName: 'gitbox',
+          statusId: toStatusListId('status-1'),
+          boardId: toBoardId('board-1'),
+          order: 0,
+          createdAt: '2026-01-01T00:00:00Z',
+          updatedAt: '2026-01-01T00:00:00Z',
+          meta: {},
+        },
+      ],
+    )
+
+    // Assert
+    const options = await findRepositoryOptions()
+    expect(options).toHaveLength(1)
+    expect(options[0]).toHaveTextContent('laststance/gitbox')
+    expect(options[0]).not.toHaveTextContent('gitbox-next')
   })
 
   // Value: protects=after an add that lost the race, the picker shows where

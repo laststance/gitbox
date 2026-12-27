@@ -26,8 +26,8 @@ export type { RefreshBoardData, RefreshedCard }
 /**
  * Read one card's repository from GitHub and rewrite its snapshot.
  *
- * Called from the card's menu. Only `meta` is written. The owner, the name
- * and `github_repo_id` on the card stay, so the repository keeps its note.
+ * Called from the card's menu. The owner, the name and `github_repo_id` on
+ * the card stay: they say which repository the card holds.
  *
  * @param cardId - The card to refresh.
  * @returns The snapshot now stored on the card.
