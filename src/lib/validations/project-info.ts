@@ -202,7 +202,7 @@ export const projectLinkUrlSchema = z.string().superRefine((val, ctx) => {
   if (!val) return
 
   // Check protocol
-  const urlRegex = /^https?:\/\/.+/
+  const urlRegex = /^https?:\/\/.+/i
   if (!urlRegex.test(val)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,

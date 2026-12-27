@@ -329,6 +329,21 @@ describe('leaving a row', () => {
     ])
   })
 
+  test('Escape that cancels a conversion of Japanese input leaves the typed address', async () => {
+    // Arrange
+    renderLinks([{ type: 'vercel', url: 'https://gitbox.example' }])
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Edit vercel URL' }),
+    )
+    await userEvent.type(addressField(), '/other')
+
+    // Act
+    fireEvent.keyDown(addressField(), { key: 'Escape', isComposing: true })
+
+    // Assert
+    expect(addressField()).toHaveValue('https://gitbox.example/other')
+  })
+
   test('an address that is pasted with a space of a formatted text is right', async () => {
     // Arrange
     const { onLinksChange } = renderLinks([])

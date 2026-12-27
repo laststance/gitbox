@@ -267,6 +267,7 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
    - **EditableUrlItem UI**: Inline editing component
      - **The typed address** ([#432](https://github.com/laststance/gitbox/issues/432)) is part of the draft with each key, and Save has it wherever the focus is. Enter, "Save URL" and leaving the row show it as a link again. Escape puts the address back that was there before and leaves the dialog open. "Delete" removes the row, and "Undo" brings it back with the typed address
      - **An address that is not valid** stays in its field with the reason, also while another row is edited and when the draft is opened again. **Save** of the dialog sends nothing then and gives that field the focus
+     - **On a phone** (below 640px) the type stands above the address
      - **URL Validation**: Max 2083 chars, http/https only
      - **Debounced Validation**: 300ms delay for input validation
      - **Change the type while typing**: the address that is typed stays, and the field has the focus again

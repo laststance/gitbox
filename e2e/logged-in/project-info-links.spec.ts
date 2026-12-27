@@ -629,8 +629,11 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       await expect(dialog.getByTestId('url-link-0')).toBeVisible()
       expect(await readOverflow()).toBe(0)
       await dialog.getByTestId('url-edit-0').click()
-      await expect(dialog.getByTestId('url-input-0')).toBeFocused()
+      const field = dialog.getByTestId('url-input-0')
+      await expect(field).toBeFocused()
       expect(await readOverflow()).toBe(0)
+      // The type stands above it: beside it, 51px were left
+      expect((await field.boundingBox())!.width).toBeGreaterThan(200)
     })
 
     test('Delete by keyboard throws the typed address away', async ({
@@ -748,10 +751,15 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       const urlInput = dialog.locator('[data-testid^="url-input-"]').last()
       await urlInput.fill(uniqueUrl)
 
-      // Click inline "Save URL" button to commit the URL to parent state
-      // (EditableUrlItem uses internal state; onUrlChange only fires on inline save/blur)
+      // "Save URL" ends the edit: the row shows a link, and the pen has the focus
       const inlineSaveBtn = dialog.locator('[data-testid^="url-save-"]').last()
       await inlineSaveBtn.click()
+      await expect(
+        dialog.locator('[data-testid^="url-link-"]').last(),
+      ).toHaveAttribute('href', uniqueUrl)
+      await expect(
+        dialog.locator('[data-testid^="url-edit-"]').last(),
+      ).toBeFocused()
 
       // Save the dialog
       const saveButton = dialog.locator('[data-testid="save-button"]')

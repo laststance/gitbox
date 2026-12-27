@@ -68,6 +68,13 @@ export interface EditableUrlItemProps {
   autoEdit?: boolean
 }
 
+/**
+ * On a phone the type has a line of its own above the address: beside it, two
+ * letters of the address were in view.
+ */
+const ROW_CLASS = 'flex flex-wrap items-center gap-2 sm:flex-nowrap'
+const TYPE_CLASS = 'w-full sm:w-[180px]'
+
 export const EditableUrlItem = memo(function EditableUrlItem({
   link,
   index,
@@ -117,11 +124,12 @@ export const EditableUrlItem = memo(function EditableUrlItem({
 
       {isEditing ? (
         <div
-          className="flex items-center gap-2"
+          className={ROW_CLASS}
           onBlur={handleRowBlur}
           onMouseDown={handleRowMouseDown}
         >
           <LinkTypeCombobox
+            className={TYPE_CLASS}
             value={link.type}
             onValueChange={onTypeChange}
             userPresets={userPresets}
@@ -178,8 +186,9 @@ export const EditableUrlItem = memo(function EditableUrlItem({
           </Button>
         </div>
       ) : (
-        <div className="flex items-center gap-2">
+        <div className={ROW_CLASS}>
           <LinkTypeCombobox
+            className={TYPE_CLASS}
             value={link.type}
             onValueChange={onTypeChange}
             userPresets={userPresets}

@@ -225,9 +225,11 @@ export function useEditableUrl({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       e.stopPropagation()
+      // Enter and Escape of an IME conversion belong to the conversion. 229:
+      // Safari sends the Enter that confirms it after the conversion has ended
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
 
       if (e.key === 'Enter') {
-        if (e.nativeEvent.isComposing) return
         e.preventDefault()
         handleSave()
       } else if (e.key === 'Escape') {
