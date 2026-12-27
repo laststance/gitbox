@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.34.5] - 2026-12-28
+
+### Fixed
+
+- The frame around the control that has the keyboard focus can be seen in every theme. It was too pale in the system light theme, in Sunrise and in Plum, and links without a frame of their own had half of its color in all themes.
+
+## [0.7.34.4] - 2026-12-28
+
+### Fixed
+
+- A display setting of a board no longer goes back on its own when two tabs are open. Board Settings saves only what you changed, and the board then shows what is stored, also what another tab saved meanwhile.
+- **Show Subtitle** and the **Cards** tab no longer overwrite each other when both are saved at the same moment.
+- A choice on the Cards tab that is not saved yet stays when you switch **Show Subtitle** in between.
+
+### Changed
+
+- **Save Settings** without a change closes the dialog and saves nothing.
+
+## [0.7.34.3] - 2026-12-28
+
+### Removed
+
+- Nothing changes in the app. An end-to-end test for a repository without an owner is gone: it never got such a repository to see. A unit test covers the case.
+
+## [0.7.34.2] - 2026-12-28
+
+### Changed
+
+- Nothing changes in the app. The workflows that test and apply the database migrations run Supabase CLI 3.8.0, the version used on a developer's machine.
+
 ## [0.7.34.1] - 2026-12-28
 
 ### Changed

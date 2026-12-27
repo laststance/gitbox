@@ -36,7 +36,7 @@
     "prettier": "prettier --ignore-unknown --write .",
     "db:start": "cd supabase && . .env && supabase start",
     "db:stop": "cd supabase && supabase stop",
-    "db:reset": "cd supabase && . .env && supabase db reset --local",
+    "db:reset": "cd supabase && . .env && supabase db reset",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
     "knip": "knip",

@@ -223,15 +223,17 @@ A migration that takes `EXECUTE` on a function away from a role needs the same `
 3. Test locally: `pnpm db:reset` applies every migration to a fresh local database
 4. Merge to `main` → the workflow runs `supabase db push` on production right away. There is no approval step, so remove any data the migration would reject before merging
 
-The workflow installs the Supabase CLI at the version it pins (`version:` in `.github/workflows/supabase-production.yml`), and `.github/workflows/e2e.yml` pins the same one. The two pins and the local CLI are raised together, so a migration is tested with the CLI that runs it.
+The workflow installs the Supabase CLI at the version it pins (`version:` in `.github/workflows/supabase-production.yml`), and `.github/workflows/e2e.yml` pins the same one. The two pins and the local CLI are raised together, so a migration is tested with the CLI that runs it. `src/tests/unit/supabase-cli-version.test.ts` holds the version and the commands of the production workflow.
+
+Since 3.0 the CLI works on the local stack unless a command ends with `--remote`, which is the linked project. It asks before it changes a hosted project, and refuses when nobody can answer (CI, an agent): `--yes` is the answer. `--linked` and `--local` still work and print a warning.
 
 **Migrations that move or delete data:**
 
 - Count what the migration will touch, and print counts only: the job log of this repository is public.
-- Refuse to run when a row cannot be carried over. Raise before the first write, so a refusal changes nothing. Put what to do next into `DETAIL`: the CLI prints a failed migration's message and `DETAIL`, not its `HINT` or `NOTICE` (seen on 2.120.0).
+- Refuse to run when a row cannot be carried over. Raise before the first write, so a refusal changes nothing. Put what to do next into `DETAIL`: the CLI prints a failed migration's message and `DETAIL`, not its `HINT` or `NOTICE` (seen on 2.120.0 and 3.8.0).
 - Do the work in one transaction (one `DO` block) that returns early when the work is already done, so a second run does nothing.
 - Dump the data first, to a file outside the repository and outside synced folders.
-- Compare production's schema with the repository's before trusting a local result: `diff` a `supabase db dump --linked --schema public` against a `supabase db dump --local --schema public` of a database built from the migrations.
+- Compare production's schema with the repository's before trusting a local result: `diff` a `supabase db dump --schema public --remote` against a `supabase db dump --schema public` of a database built from the migrations.
 - Rehearse on a local copy of production's data, with the CLI version the workflow pins.
 - Write a manifest (ids, owners, timestamps, content hashes) before and after the run, and compare the two files with `diff`.
 
@@ -250,15 +252,16 @@ The workflow installs the Supabase CLI at the version it pins (`version:` in `.g
 # Link to production (use with caution)
 supabase link --project-ref zfcwvzazzzsefbkztsyp
 
-# Push migrations
-supabase db push --linked
+# Show what a push would apply, then push
+supabase db push --dry-run --remote
+supabase db push --yes --remote
 
 # Check status
-supabase migration list
+supabase migration list --remote
 
 # Repair history (if version mismatch)
-supabase migration repair --status applied <VERSION>
-supabase migration repair --status reverted <VERSION>
+supabase migration repair --status applied <VERSION> --yes --remote
+supabase migration repair --status reverted <VERSION> --yes --remote
 ```
 
 ---
@@ -406,7 +409,6 @@ An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same ans
 - **"Mark v1 Done" in the toast of a move to `Shipped`.** The stage `Done` and a v1 plan that is done are two things, and neither sets the other. `useV1DoneOffer` offers it for a repository with a card and a plan that is approved or ready; `saveChange` takes the offer as its third argument and shows it beside "Undo", once the server has stored the move. A press calls `writeV1Plan` with the plan the page had at the move and the state `done`, the way of the v1 plan dialog: `markV1Done` refuses a plan with steps left. The plan goes into the slice `portfolio` (`v1Plan`), so the page shows it as done and the next `Ship` offers nothing; `V1_PLAN_CHANGED` takes it out again and calls `router.refresh()`. The stage select of the details panel offers nothing: the panel is modal, and no toast can be pressed while it is open.
 - **One toast for one move.** The toasts of the saves share an id, and Sonner lays a new one over the old one key by key: a key the new one leaves out keeps its old value, a button too. `PLAIN_SAVED_TOAST` in `usePortfolio.ts` therefore names every key any of them sets.
 - **`Compare`** is `useCompare`, `CompareCheckbox` and `CompareBar`, for any page over `PortfolioRepository`. The bar is `sticky`: render it as the last child of the page.
-- Focus rings and the frame of a drop are `ring-link` here: `--ring` is below 3:1 on a card in the system light theme and in Plum.
 
 ### Project Cockpit
 
@@ -709,7 +711,7 @@ The label on a destructive fill is `text-destructive-foreground`, never `text-wh
 
 What stands on the accent fill (`bg-accent`: a row under the pointer, a selected row, a menu item under the pointer or the keyboard) is `text-accent-foreground`, set on the row so that its lines inherit it (`OPTION_ROW_COLOR_CLASS` of the Add Repositories picker). On that fill `text-muted-foreground` is between 1.9:1 and 2.4:1 in six dark themes and `text-primary` between 1.3:1 and 1.8:1. A check mark in a menu item has no color of its own. `src/tests/unit/styles/accent-fill-contrast.test.ts` computes the pairs; a browser test of the picker and the stories of `ThemeToggle` and `CommentActionsMenu` ask the browser which color is painted.
 
-A label on the theme tint (`bg-primary/10`) keeps the text color of the surface it stands on: `text-foreground` for the badge of a selected repository and the chosen Font Size and Font Weight, `text-sidebar-foreground` for the sidebar's current page (the sidebar keeps the neutral colors of the system default in every theme, so `text-foreground` is not its text color). `text-primary` is below 4.5:1 on that tint in 12 of the 14 themes, on the sidebar in 11. A character counter near its limit is `text-warning` (`NEAR_LIMIT_COUNTER_TEXT_CLASS`). The favorite star is `text-favorite`. An alert whose write may have happened is `text-warning`, not red. Theme-colored text on the page, a card, muted, or the 10% / 20% primary tint is `text-link` (`LINK_TEXT_CLASS`). Save on a comment tint is `text-foreground`. System light `--muted-foreground` is `oklch(0.54 0 0)` so it is 4.5:1 on muted and accent. `comment-counter-contrast.test.ts`, `board-card-star-contrast.test.ts`, `warning-color-contrast.test.ts` and `link-color-contrast.test.ts` compute those tokens on every theme. An unticked tick box of the v1 block is only its border in `--primary` on the card: `v1-block-contrast.test.ts` holds it at 3:1, and the steps (`text-foreground`, done ones `text-muted-foreground`) at 4.5:1, on every theme.
+A label on the theme tint (`bg-primary/10`) keeps the text color of the surface it stands on: `text-foreground` for the badge of a selected repository and the chosen Font Size and Font Weight, `text-sidebar-foreground` for the sidebar's current page (the sidebar keeps the neutral colors of the system default in every theme, so `text-foreground` is not its text color). `text-primary` is below 4.5:1 on that tint in 12 of the 14 themes, on the sidebar in 11. A character counter near its limit is `text-warning` (`NEAR_LIMIT_COUNTER_TEXT_CLASS`). The favorite star is `text-favorite`. An alert whose write may have happened is `text-warning`, not red. Theme-colored text on the page, a card, muted, or the 10% / 20% primary tint is `text-link` (`LINK_TEXT_CLASS`). Save on a comment tint is `text-foreground`. System light `--muted-foreground` is `oklch(0.54 0 0)` so it is 4.5:1 on muted and accent. `comment-counter-contrast.test.ts`, `board-card-star-contrast.test.ts`, `warning-color-contrast.test.ts` and `link-color-contrast.test.ts` compute those tokens on every theme. A focus ring is `ring-ring`, and an element without a ring of its own gets the browser's outline in the same color (`outline-ring` on `*`): `focus-ring-contrast.test.ts` holds `--ring` at 3:1 on a card, a column, a menu and the page. Do not give either a part of its opacity. An unticked tick box of the v1 block is only its border in `--primary` on the card: `v1-block-contrast.test.ts` holds it at 3:1, and the steps (`text-foreground`, done ones `text-muted-foreground`) at 4.5:1, on every theme.
 
 ### Surfaces, spacing and Compact Mode
 
