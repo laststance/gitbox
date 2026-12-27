@@ -299,7 +299,7 @@ const RepoCardView = memo(function RepoCardView({
       className={sortable ? 'cursor-grab active:cursor-grabbing' : undefined}
     >
       <Card
-        className="bg-card focus-within:ring-ring border transition-shadow duration-200 focus-within:ring-2 focus-within:ring-offset-2 hover:shadow-md dark:hover:shadow-lg"
+        className="bg-card focus-within:ring-ring border transition-shadow duration-200 focus-within:ring-2 hover:shadow-md dark:hover:shadow-lg"
         tabIndex={0}
         onKeyDown={handleKeyDown}
         // Read by card-focus-target.ts: where the focus goes around this card
@@ -342,7 +342,7 @@ const RepoCardView = memo(function RepoCardView({
           </div>
 
           {showDescription && card.description && (
-            <p className="text-muted-foreground compact:mt-1 compact:line-clamp-1 mt-2 line-clamp-2 text-sm leading-relaxed">
+            <p className="text-muted-foreground compact:mt-1 compact:line-clamp-1 mt-2 line-clamp-2 text-sm leading-5">
               {card.description}
             </p>
           )}

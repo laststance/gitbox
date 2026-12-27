@@ -48,8 +48,6 @@ export interface ThemeMetadata {
   name: string
   color: string
   description: string
-  /** True if theme needs a border (for light backgrounds like 'default') */
-  needsBorder?: boolean
 }
 
 // ========================================
@@ -62,7 +60,6 @@ export const THEME_METADATA: Record<ThemeId, ThemeMetadata> = {
     name: 'Default',
     color: '#fafafa',
     description: 'Clean neutral',
-    needsBorder: true,
   },
   sunrise: {
     name: 'Sunrise',

@@ -446,35 +446,51 @@ describe('StatusColumn', () => {
   })
 
   describe('Drag Attributes and Listeners', () => {
-    test('should apply dragAttributes to header', () => {
-      // dragAttributes are spread onto the header div
-      // The component already has its own aria-label, so we just verify
-      // the header element exists and can accept additional attributes
+    test('the handle of a column is a button beside its name and its menu, and takes the keys', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onKeyDown = vi.fn()
+      const onMouseDown = vi.fn()
       render(
         <StatusColumn
           status={defaultStatus}
           cards={[]}
-          dragAttributes={
-            {
-              'data-drag-handle': 'true',
-            } as React.HTMLAttributes<HTMLDivElement>
-          }
+          dragAttributes={{ 'aria-describedby': 'how-to-drag' }}
+          dragListeners={{ onKeyDown, onMouseDown }}
         />,
       )
+      const handle = screen.getByRole('button', {
+        name: /^Drag to reorder In Progress column, 0 cards/,
+      })
 
-      // Header should have cursor-grab class
-      const header = screen
-        .getByTestId(`status-column-${defaultStatus.id}`)
-        .querySelector('.cursor-grab')
-      expect(header).toBeInTheDocument()
-      expect(header).toHaveAttribute('data-drag-handle', 'true')
+      // Act: the key on the handle, the mouse on the name
+      handle.focus()
+      await user.keyboard(' ')
+      await user.pointer({
+        keys: '[MouseLeft>]',
+        target: screen.getByRole('heading', { name: 'In Progress' }),
+      })
+
+      // Assert
+      expect(handle).toHaveAttribute('aria-describedby', 'how-to-drag')
+      expect(onKeyDown).toHaveBeenCalledTimes(1)
+      expect(onMouseDown).toHaveBeenCalledTimes(1)
+      // A button must not hold a heading or another button
+      expect(handle.querySelector('h2, button')).toBeNull()
+      expect(
+        screen
+          .getByRole('button', { name: 'Column options' })
+          .parentElement?.closest('button, [role="button"]'),
+      ).toBeNull()
     })
 
-    test('should have aria-label for accessibility on drag header', () => {
-      render(<StatusColumn status={defaultStatus} cards={[]} />)
+    test('a column that cannot be dragged yet has no handle', () => {
+      // The server and the first client render
+      render(<StatusColumn status={defaultStatus} cards={[]} resting />)
 
-      const header = screen.getByLabelText(/Drag to reorder In Progress column/)
-      expect(header).toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: /^Drag to reorder/ }),
+      ).toBeNull()
     })
   })
 

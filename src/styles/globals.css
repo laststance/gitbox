@@ -203,6 +203,9 @@
 @layer base {
   * {
     @apply border-border outline-ring;
+    /* The gap between a control and its ring. Tailwind draws it white unless
+       a class names a color, which is a white line in every dark theme */
+    --tw-ring-offset-color: var(--background);
   }
   body {
     @apply bg-background text-foreground antialiased;
