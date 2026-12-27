@@ -268,6 +268,29 @@ describe('Sidebar on a narrow viewport', () => {
     expect(findOpener()).toBeVisible()
   })
 
+  // Value: protects=⌘K over the opened sidebar leads to the card like the row does; fails_when=the palette opens by itself and the sidebar stays, so the page behind it cannot take the focus; why_new=⌘K led to pages only until the search was advertised (#170); seam=the event is a stand-in; no_claim=⌘K while the sidebar is the rail, which the palette answers
+  test('is the rail again when ⌘K is pressed, and asks for the palette once', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const keysOfThePage = vi.fn()
+    window.addEventListener('keydown', keysOfThePage)
+    stubViewportWidth(375)
+    renderOpenSidebar()
+    await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
+
+    // Act
+    await user.keyboard('{Meta>}k{/Meta}')
+    window.removeEventListener('keydown', keysOfThePage)
+
+    // Assert: the palette listens on the window, and would open a second time
+    expect(openCommandPalette).toHaveBeenCalledTimes(1)
+    expect(
+      keysOfThePage.mock.calls.filter(([event]) => event.key === 'k'),
+    ).toHaveLength(0)
+    expect(screen.getByRole('complementary')).toHaveClass('w-16')
+    expect(screen.getByRole('main')).not.toHaveAttribute('inert')
+  })
+
   test('closes on Escape and hands the keyboard back to the button that opened it', async () => {
     // Arrange
     const user = userEvent.setup()

@@ -8,7 +8,9 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, userEvent, waitFor } from 'storybook/test'
+import { expect, mocked, userEvent, waitFor } from 'storybook/test'
+
+import { withAuthResult } from '@/lib/actions/auth-guard'
 
 import { CommandPalette } from './CommandPalette'
 
@@ -139,6 +141,13 @@ export const CloseWithEscape: Story = {
  */
 export const NoResults: Story = {
   render: () => <CommandPalette />,
+  // The repositories have arrived, and none of them matches
+  beforeEach: () => {
+    mocked(withAuthResult).mockResolvedValue({
+      success: true,
+      data: { placements: [] },
+    })
+  },
   play: async () => {
     // Open palette
     await userEvent.keyboard('{Control>}k{/Control}')

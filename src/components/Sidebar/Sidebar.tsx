@@ -293,7 +293,17 @@ export const Sidebar = memo(function Sidebar({
     )
     pageParts.forEach((pagePart) => pagePart.setAttribute('inert', ''))
 
-    const closeOnEscape = (event: KeyboardEvent): void => {
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      // ⌘K does here what the row "Search" does. Left to the palette, the
+      // sidebar would stay open and keep the page, and with it the card that
+      // was searched, out of reach
+      if ((event.metaKey || event.ctrlKey) && event.key === 'k') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeOverPage()
+        openCommandPalette(() => searchRowRef.current)
+        return
+      }
       if (event.key !== 'Escape') return
       // A menu of the sidebar (the theme list) is drawn outside of it and
       // closes itself on Escape: that key press is not for the sidebar
@@ -305,11 +315,11 @@ export const Sidebar = memo(function Sidebar({
       closeOverPage()
       toggleButtonRef.current?.focus()
     }
-    document.addEventListener('keydown', closeOnEscape)
+    document.addEventListener('keydown', handleKeyDown)
 
     return (): void => {
       pageParts.forEach((pagePart) => pagePart.removeAttribute('inert'))
-      document.removeEventListener('keydown', closeOnEscape)
+      document.removeEventListener('keydown', handleKeyDown)
     }
   }, [isOverPage, closeOverPage])
 

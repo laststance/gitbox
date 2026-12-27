@@ -373,7 +373,8 @@ describe('CommandPalette', () => {
       // Get all buttons to know the total count
       const allButtons = screen
         .getAllByRole('button')
-        .filter((btn) => btn.closest('.max-h-80'))
+        .filter((btn) => btn.hasAttribute('data-index'))
+      expect(allButtons).toHaveLength(9)
 
       // Press ArrowDown enough times to wrap around
       for (let i = 0; i < allButtons.length; i++) {

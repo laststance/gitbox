@@ -258,6 +258,16 @@ test.describe('The row "Search" of the sidebar', () => {
     // Assert
     await expect(findSearchField(page)).toHaveCount(0)
     await expect(searchRow).toBeFocused()
+
+    // Act: closed by mistake and opened again at once, while it fades out
+    await page.keyboard.press('Enter')
+    await expect(findSearchField(page)).toBeFocused()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press(`${MOD}+k`)
+    await page.keyboard.type('gitbox')
+
+    // Assert
+    await expect(findSearchField(page)).toHaveValue('gitbox')
   })
 
   // Value: protects=a search that has no list to look in says so, and the commands go on working; fails_when=a lost request is told as "nothing found"; why_new=one sentence stood for both (#170); seam=the request is cut off on its way; no_claim=an answer that never comes
@@ -305,6 +315,13 @@ test.describe('The row "Search" of the sidebar', () => {
       await findSearchRow(page).tap()
       await expect(findSearchField(page)).toBeFocused()
       await expect(page.getByText('ESC', { exact: true })).toBeHidden()
+      // Not the drawn box: the palette grows to its size as it opens
+      expect(
+        await page
+          .getByText('Go to Boards')
+          .locator('xpath=ancestor::button')
+          .evaluate((row: HTMLElement) => row.offsetHeight),
+      ).toBeGreaterThanOrEqual(44)
       await page.getByRole('button', { name: 'Close search' }).tap()
 
       // Assert
@@ -329,10 +346,6 @@ test.describe('The row "Search" of the sidebar', () => {
       await findSearchField(page).fill('another-repo')
       const result = page.locator('[data-index="0"]')
       await expect(result).toContainText('testuser/another-repo')
-      // Not the drawn box: the palette grows to its size as it opens
-      expect(
-        await result.evaluate((row: HTMLElement) => row.offsetHeight),
-      ).toBeGreaterThanOrEqual(44)
       await result.tap()
 
       // Assert

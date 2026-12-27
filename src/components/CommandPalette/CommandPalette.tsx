@@ -432,6 +432,9 @@ export const CommandPalette = memo(function CommandPalette() {
     setSearch('')
     setSelectedIndex(0)
     setIsOpen(true)
+    // Closed a moment ago, the field is still there, fading out: it is not
+    // mounted anew, so autoFocus does nothing
+    inputRef.current?.focus()
   }
 
   /**

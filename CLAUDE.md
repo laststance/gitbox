@@ -787,7 +787,7 @@ Compact Mode is `data-density="compact"` on `<html>`: the script in the root lay
 | `⌥T` / `Alt+T`  | The notifications                          |
 | `?`             | Help                                       |
 
-The command palette is the search over all boards. ⌘K opens it, and so does the row Search of the sidebar, through `openCommandPalette(findOpener)` (`src/lib/events.ts`). Every way of dismissing it hands the focus back (`dismiss`); a chosen command does not, because it leads elsewhere. The event carries a function that finds the opener, not the element: on a phone the open sidebar closes as the palette opens, and the rail mounts a button of its own.
+The command palette is the search over all boards. ⌘K opens it, and so does the row Search of the sidebar, through `openCommandPalette(findOpener)` (`src/lib/events.ts`). Every way of dismissing it hands the focus back (`dismiss`); a chosen command does not, because it leads elsewhere. The event carries a function that finds the opener, not the element: on a phone the open sidebar closes as the palette opens, and the rail mounts a button of its own. While that sidebar lies over the page it takes ⌘K itself: left open, it would keep the page `inert`, and the card a search leads to could not take the focus.
 
 `useNavigationShortcuts` (called by `CommandPalette`) listens for G B, G S and N on the pages of a signed-in user. A key the palette or `ShortcutsHelp` names has to have a listener: those three were shown for a year without one. A new bare-letter shortcut asks `isTypingTarget` and `isOverlayOpen` first.
 
