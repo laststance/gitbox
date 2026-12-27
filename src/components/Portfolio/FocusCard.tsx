@@ -67,13 +67,17 @@ export const FocusCard = memo(function FocusCard({
         <span className="text-muted-foreground">{repository.owner}/</span>
         <span className="font-medium">{repository.name}</span>
         {repository.visibility !== 'public' && (
-          <Lock
-            role="img"
-            aria-label={
-              repository.visibility === 'internal' ? 'Internal' : 'Private'
-            }
-            className="text-muted-foreground ml-1.5 inline size-3.5 align-[-0.125em]"
-          />
+          <>
+            {/* The last word of the name takes the lock to the next line */}
+            {'\u00A0'}
+            <Lock
+              role="img"
+              aria-label={
+                repository.visibility === 'internal' ? 'Internal' : 'Private'
+              }
+              className="text-muted-foreground inline size-3.5 align-[-0.125em]"
+            />
+          </>
         )}
       </h3>
 
