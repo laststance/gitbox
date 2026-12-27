@@ -432,9 +432,6 @@ export const CommandPalette = memo(function CommandPalette() {
     setSearch('')
     setSelectedIndex(0)
     setIsOpen(true)
-    // Closed a moment ago, the field is still there, fading out: it is not
-    // mounted anew, so autoFocus does nothing
-    inputRef.current?.focus()
   }
 
   /**
@@ -481,8 +478,12 @@ export const CommandPalette = memo(function CommandPalette() {
     }
   }, [])
 
-  // Focus is handled by autoFocus on the input element
-  // No useEffect needed - autoFocus is the appropriate pattern for initial focus
+  // The field takes the typing as soon as the palette is open. Not autoFocus:
+  // opened again while it fades out, the field is not mounted anew. Not in
+  // `open` either: until React has drawn it as open, what fades out is inert.
+  useLayoutEffect(() => {
+    if (isOpen) inputRef.current?.focus()
+  }, [isOpen])
 
   /**
    * Handles keyboard navigation within the command palette.
@@ -570,7 +571,6 @@ export const CommandPalette = memo(function CommandPalette() {
                   autoComplete="off"
                   autoCorrect="off"
                   spellCheck={false}
-                  autoFocus
                 />
                 <kbd className="bg-muted text-muted-foreground hidden rounded px-2 py-1 text-xs sm:pointer-fine:inline-block">
                   ESC
