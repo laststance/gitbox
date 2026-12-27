@@ -146,11 +146,25 @@ export function useRepositoryNote({
         // of the address (the details close) sends the waiting one at once
         await lastSaves.get(cardId)
         if (openRequestRef.current !== request) return
-        await open(toRepoCardId(cardId))
+        const read = await open(toRepoCardId(cardId))
+        const repository = repositories.find(({ card }) => card?.id === cardId)
+        if (!read?.updatedAt || !repository) return
+        // It can be newer than the page, which shows it then, also when the
+        // dialog is closed without Save
+        const shown = { saveId: nanoid(), change: toShownMemory(read) }
+        dispatch(
+          portfolioSaveStarted({ ...shown, repositoryIds: [repository.id] }),
+        )
+        dispatch(
+          portfolioSaveStored({
+            ...shown,
+            savedAt: Date.parse(read.updatedAt),
+          }),
+        )
       }
       void readNote()
     },
-    [open, cancelNote],
+    [open, cancelNote, dispatch, repositories],
   )
 
   const saveNote = async (

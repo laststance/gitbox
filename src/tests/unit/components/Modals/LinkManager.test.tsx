@@ -263,6 +263,21 @@ describe('leaving a row', () => {
     expect(onLinksChange).toHaveBeenLastCalledWith([])
   })
 
+  test('Delete by keyboard gives the focus to the next link, and to "Add URL" after the last one', async () => {
+    // Arrange
+    renderLinks([
+      { type: 'vercel', url: 'https://gitbox.example' },
+      { type: 'docs', url: 'https://docs.example' },
+    ])
+    screen.getByRole('button', { name: 'Delete vercel' }).focus()
+
+    // Act, Assert
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Delete docs' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Add URL' })).toHaveFocus()
+  })
+
   test('Escape throws the typed address away and leaves the saved one', async () => {
     // Arrange
     const { onLinksChange } = renderLinks([

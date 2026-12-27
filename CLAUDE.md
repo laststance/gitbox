@@ -755,6 +755,13 @@ Two slices are stored, `settings` and `draft` (`PERSISTED_SLICE_NAMES` in `src/l
 
 The stored state is in the store before React hydrates. A component that renders a stored setting renders what the server rendered until `useMounted()` is true, as `Sidebar` does.
 
+The middleware reads once for each page load and writes both slices as one text, 300 ms after a change. Two pieces of ours keep the drafts of notes through that (#438):
+
+- `draftNoteStorage` (`src/lib/redux/draft-note-storage.ts`, the `storage` option) puts into the stored drafts only what this tab typed or deleted since it last read or wrote, one repository at a time. Without it a tab that was open first dropped every draft another tab had stored since, also when only its theme changed. The drafts typed in a tab are in its sessionStorage too, so a reload shows the text of that tab when two of them type for one repository. `settings` is written as the middleware hands it over: the last tab that writes has it.
+- `writeWaitingState` (`src/lib/redux/store.ts`) writes what still waits when the page is hidden or left. It writes nothing when nothing has changed, or it would put old settings over those of another tab.
+
+`useNoteModal` calls `readDraftsOfOtherTabs` before it opens a dialog. Do not read `state.draft` for a dialog without it: the first key typed there would write over a draft the user never saw.
+
 ### 14 Theme System
 
 Light: default, sunrise, sandstone, mint, sky, lavender, rose

@@ -44,13 +44,15 @@ interface DraftNote {
   base?: { note: string; links: ProjectLink[] }
 }
 
+/**
+ * Drafts by repository key. An entry left by an older version is keyed by
+ * the card id instead, and is read only as a fallback.
+ */
+export type DraftNotes = Record<string, DraftNote>
+
 /** Shape of the `state.draft` Redux slice. */
 interface DraftState {
-  /**
-   * Drafts by repository key. An entry left by an older version is keyed by
-   * the card id instead, and is read only as a fallback.
-   */
-  notes: Record<string, DraftNote>
+  notes: DraftNotes
 }
 
 const initialState: DraftState = {
@@ -159,6 +161,14 @@ export const draftSlice = createSlice({
     },
 
     /**
+     * Takes the drafts as they are stored by now, with those of other tabs.
+     * Called through {@link readDraftsOfOtherTabs} when a note dialog opens.
+     */
+    draftNotesRead: (state, action: PayloadAction<DraftNotes>) => {
+      state.notes = action.payload
+    },
+
+    /**
      * Drops every unsaved note on this browser.
      *
      * The slice is one localStorage entry shared by every account. Called by
@@ -171,8 +181,12 @@ export const draftSlice = createSlice({
   },
 })
 
-export const { updateDraftNote, deleteDraftNote, clearDraftNotes } =
-  draftSlice.actions
+export const {
+  updateDraftNote,
+  deleteDraftNote,
+  draftNotesRead,
+  clearDraftNotes,
+} = draftSlice.actions
 
 export default draftSlice.reducer
 

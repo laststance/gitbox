@@ -16,10 +16,12 @@ import {
   getProjectInfo,
   upsertProjectInfo,
   type NoteSave,
+  type ProjectInfoData,
   type ProjectLink,
 } from '@/lib/actions/project-info'
 import { ActionUserError } from '@/lib/actions/types'
 import type { RepoCardForRedux } from '@/lib/models/domain'
+import { readDraftsOfOtherTabs } from '@/lib/redux/store'
 import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
@@ -50,8 +52,11 @@ interface UseNoteModalReturn {
   initialLinks: ProjectLink[]
   /** When the row of the repository was written. Null when nothing is saved. */
   savedAt: string | null
-  /** Open modal for a specific card */
-  open: (cardId: RepoCardId) => Promise<void>
+  /**
+   * Open modal for a specific card. Resolves with what was read, and with
+   * nothing when the dialog did not open.
+   */
+  open: (cardId: RepoCardId) => Promise<ProjectInfoData | null | undefined>
   /** Close modal and reset state */
   close: () => void
   /**
@@ -146,6 +151,7 @@ export function useNoteModal({
         return
       }
 
+      readDraftsOfOtherTabs()
       setCardId(targetCardId)
       setRepoKey(toRepoIdentifier(card.repoOwner, card.repoName))
       setCardTitle(card.title)
@@ -153,6 +159,7 @@ export function useNoteModal({
       setInitialLinks(result.data?.links || [])
       setSavedAt(result.data?.updatedAt ?? null)
       setIsOpen(true)
+      return result.data
     },
     [repoCards],
   )

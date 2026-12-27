@@ -208,7 +208,7 @@ describe('useNoteModal', () => {
       )
 
       // Act: the first read is still running when the second card is opened
-      let firstOpen: Promise<void> = Promise.resolve()
+      let firstOpen: Promise<unknown> = Promise.resolve()
       act(() => {
         firstOpen = result.current.open(toRepoCardId('card-1'))
       })

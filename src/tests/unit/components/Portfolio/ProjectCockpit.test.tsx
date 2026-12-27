@@ -736,6 +736,35 @@ describe('Project Cockpit', () => {
       expect(servicesOf('Deployment')).toHaveTextContent('Vercel')
     })
 
+    test('is the one the dialog has read, also when the dialog is closed without Save', async () => {
+      // Arrange: written elsewhere after the page was loaded
+      vi.mocked(getProjectInfo).mockResolvedValue({
+        success: true,
+        data: {
+          note: 'Written in another tab',
+          links: [{ type: 'vercel', url: 'https://gitbox.vercel.app' }],
+          updatedAt: new Date(LOADED_AT + 1000).toISOString(),
+        },
+      })
+      const { user } = renderCockpit([gitbox], {
+        address: '/cockpit?repo=laststance/gitbox',
+      })
+
+      // Act
+      await openNoteWith(
+        user,
+        within(details()).getByRole('button', { name: 'Edit Note & Links' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      // Assert
+      expect(
+        within(details()).getByText('Written in another tab'),
+      ).toBeVisible()
+      expect(servicesOf('Deployment')).toHaveTextContent('Vercel')
+      expect(upsertProjectInfo).not.toHaveBeenCalled()
+    })
+
     test('is the one that is stored when it was changed elsewhere, until the user has chosen', async () => {
       // Arrange
       vi.mocked(upsertProjectInfo).mockResolvedValue({
