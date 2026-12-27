@@ -636,7 +636,7 @@ Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no bo
 - The list waits for the catalog and the database only. The counts of open issues and pull requests come from GitHub's GraphQL API, 25 repositories in a request and 10 requests at once, and stream in behind the list in the same response. They also bring the last push, which is newer than the catalog of the day
 - CI and the last human commit are a query of their own beside the counts, 15 repositories in a request and 17 requests at once. The counts do not wait for it
 - Until the counts are there, Open PRs and Open issues show "Loading counts…". Needs attention, the view and the order, waits for CI too. A count that could not be read says "Counts unavailable" and is never a 0
-- Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository whose checks the token may not read says "CI unavailable" in its details and is not in that line
+- Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub did not name the author of a commit newer than any human one
 - Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/inbox`
 
 #### Saving

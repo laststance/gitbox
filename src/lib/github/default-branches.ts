@@ -9,7 +9,11 @@
 
 import { z } from 'zod'
 
-import { HUMAN_COMMIT_SEARCH_DEPTH, type Ci } from '@/lib/portfolio/model'
+import {
+  HUMAN_COMMIT_SEARCH_DEPTH,
+  type Ci,
+  type LastHumanCommit,
+} from '@/lib/portfolio/model'
 
 import {
   readRepositoryNodes,
@@ -79,13 +83,18 @@ const defaultBranchNodeSchema = z.object({
     .nullable(),
 })
 
+/** One commit as the query asks for it, `null` when GitHub could not read it. */
+type Commit = NonNullable<
+  z.infer<typeof defaultBranchNodeSchema>['defaultBranchRef']
+>['target']['history']['nodes'][number]
+
 /** What GitHub says about the default branch of one repository right now. */
 export interface DefaultBranchFacts {
   ci: Ci
-  /** Whether the branch has a commit at all. */
-  hasCommits: boolean
-  /** `null` when none of the commits looked at is by a person. */
-  lastHumanCommitAt: string | null
+  /** Without its age: that depends on when the page was loaded. */
+  lastHumanCommit:
+    | { status: 'found'; at: string }
+    | Exclude<LastHumanCommit, { status: 'found' }>
 }
 
 /**
@@ -100,7 +109,7 @@ export interface DefaultBranchFacts {
  * @returns The facts by GitHub's numeric repository id.
  * @example
  * await readDefaultBranches(token, ['R_kgDOGq0qMQ'])
- * // => { 1: { ci: 'failing', hasCommits: true, lastHumanCommitAt: '2026-04-20T09:00:00Z' } }
+ * // => { 1: { ci: 'failing', lastHumanCommit: { status: 'found', at: '2026-04-20T09:00:00Z' } } }
  */
 export async function readDefaultBranches(
   token: string,
@@ -118,7 +127,6 @@ export async function readDefaultBranches(
       // `null` is an answer (no commit, no CI) only where nothing failed
       if (!defaultBranchRef && failedPaths.length > 0) return
       const { statusCheckRollup, history } = defaultBranchRef?.target ?? {}
-      const commits = history?.nodes ?? []
       const isCiRefused = failedPaths.some(
         (path) => path === '' || path.startsWith(CI_PATH),
       )
@@ -128,14 +136,26 @@ export async function readDefaultBranches(
           : isCiRefused
             ? 'unavailable'
             : 'none',
-        hasCommits: commits.length > 0,
-        lastHumanCommitAt:
-          commits.find((commit) => commit && !isBot(commit.author))
-            ?.committedDate ?? null,
+        lastHumanCommit: findLastHumanCommit(history?.nodes ?? []),
       }
     },
   )
   return factsById
+}
+
+/** Looks through the commits of a branch, the newest first. */
+function findLastHumanCommit(
+  commits: readonly Commit[],
+): DefaultBranchFacts['lastHumanCommit'] {
+  if (commits.length === 0) return { status: 'no-commits' }
+  // One without an author may be a person's, so the search ends there
+  const newest = commits.find(
+    (commit) => !commit?.author || !isBot(commit.author),
+  )
+  if (newest === undefined) return { status: 'not-found' }
+  return newest?.author
+    ? { status: 'found', at: newest.committedDate }
+    : { status: 'unavailable' }
 }
 
 /** GitHub's `StatusState`. A state it adds later is one nobody can name here. */
@@ -170,9 +190,11 @@ const WORKFLOW_EMAILS: ReadonlySet<string> = new Set([
  * A pull request of a bot that a person squashes stays a commit of the bot; the
  * merge commit of a person is one of a person.
  */
-function isBot(author: z.infer<typeof authorSchema>): boolean {
-  if (!author) return false
-  const { name, email, user } = author
+function isBot({
+  name,
+  email,
+  user,
+}: NonNullable<z.infer<typeof authorSchema>>): boolean {
   return (
     [name, user?.login, email?.split('@')[0]].some((text) =>
       text?.endsWith(BOT_MARK),

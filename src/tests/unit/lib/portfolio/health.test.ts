@@ -30,7 +30,11 @@ const withCi = (
 ): DefaultBranch => ({
   status: 'known',
   ci,
-  lastHumanCommit: { status: 'found', hoursAgo: 24 },
+  lastHumanCommit: {
+    status: 'found',
+    at: '2026-12-26T12:00:00Z',
+    hoursAgo: 24,
+  },
 })
 
 const PUSHED_89_DAYS_AGO = { at: '2026-09-29T12:00:00Z', hoursAgo: 89 * 24 }
@@ -202,20 +206,40 @@ describe('the age of the last push', () => {
 
 describe('the last human commit', () => {
   test.each<[LastHumanCommit, string]>([
-    [{ status: 'found', hoursAgo: 0 }, 'Human commit <1h ago'],
-    [{ status: 'found', hoursAgo: 240 * 24 }, 'Human commit 8mo ago'],
+    [
+      { status: 'found', at: '2026-12-27T12:00:00Z', hoursAgo: 0 },
+      'Human commit <1h ago',
+    ],
+    [
+      { status: 'found', at: '2026-05-01T12:00:00Z', hoursAgo: 240 * 24 },
+      'Human commit 8mo ago',
+    ],
     [{ status: 'not-found' }, 'No human commit in the last 10'],
     [{ status: 'no-commits' }, 'No commits'],
+    [{ status: 'unavailable' }, 'Human commit unavailable'],
   ])('%o reads "%s"', (lastHumanCommit, text) => {
     expect(describeLastHumanCommit(lastHumanCommit)).toBe(text)
   })
 
   test.each<[string, LastHumanCommit, boolean]>([
-    ['23 hours older', { status: 'found', hoursAgo: 25 }, false],
-    ['a day older', { status: 'found', hoursAgo: 26 }, true],
-    ['8 months older', { status: 'found', hoursAgo: 240 * 24 }, true],
+    [
+      '23 hours older',
+      { status: 'found', at: '2026-12-26T11:00:00Z', hoursAgo: 25 },
+      false,
+    ],
+    [
+      'a day older',
+      { status: 'found', at: '2026-12-26T10:00:00Z', hoursAgo: 26 },
+      true,
+    ],
+    [
+      '8 months older',
+      { status: 'found', at: '2026-05-01T12:00:00Z', hoursAgo: 240 * 24 },
+      true,
+    ],
     ['not among the last 10', { status: 'not-found' }, true],
     ['missing with every other commit', { status: 'no-commits' }, false],
+    ['unknown', { status: 'unavailable' }, false],
   ])(
     'is set against a push of 2 hours ago when it is %s: %o, %s',
     (_age, lastHumanCommit, isShown) => {
@@ -228,6 +252,23 @@ describe('the last human commit', () => {
     },
   )
 
+  test('is not set against the push of itself, when the page was sent again and the two ages are of different days', () => {
+    expect(
+      isPushWithoutHuman({
+        lastPush: { at: '2026-12-25T10:00:00Z', hoursAgo: 2 },
+        defaultBranch: {
+          status: 'known',
+          ci: 'none',
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-12-25T10:00:00Z',
+            hoursAgo: 50,
+          },
+        },
+      }),
+    ).toBe(false)
+  })
+
   test('is not set against a push of the same age in words: 4mo ago and 4mo ago', () => {
     expect(
       isPushWithoutHuman({
@@ -235,7 +276,11 @@ describe('the last human commit', () => {
         defaultBranch: {
           status: 'known',
           ci: 'none',
-          lastHumanCommit: { status: 'found', hoursAgo: 125 * 24 },
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-08-24T12:00:00Z',
+            hoursAgo: 125 * 24,
+          },
         },
       }),
     ).toBe(false)

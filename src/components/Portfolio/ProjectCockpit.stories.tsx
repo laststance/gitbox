@@ -137,14 +137,22 @@ const defaultBranches: DefaultBranchById = {
     defaultBranch: {
       status: 'known',
       ci: 'failing',
-      lastHumanCommit: { status: 'found', hoursAgo: 240 * 24 },
+      lastHumanCommit: {
+        status: 'found',
+        at: '2026-05-01T12:00:00Z',
+        hoursAgo: 240 * 24,
+      },
     },
   },
   2: {
     defaultBranch: {
       status: 'known',
       ci: 'passing',
-      lastHumanCommit: { status: 'found', hoursAgo: 3 * 24 },
+      lastHumanCommit: {
+        status: 'found',
+        at: '2026-12-24T12:00:00Z',
+        hoursAgo: 3 * 24,
+      },
     },
   },
   3: {
@@ -158,14 +166,22 @@ const defaultBranches: DefaultBranchById = {
     defaultBranch: {
       status: 'known',
       ci: 'none',
-      lastHumanCommit: { status: 'found', hoursAgo: 130 * 24 },
+      lastHumanCommit: {
+        status: 'found',
+        at: '2026-08-19T12:00:00Z',
+        hoursAgo: 130 * 24,
+      },
     },
   },
   5: {
     defaultBranch: {
       status: 'known',
       ci: 'passing',
-      lastHumanCommit: { status: 'found', hoursAgo: 200 * 24 },
+      lastHumanCommit: {
+        status: 'found',
+        at: '2026-06-10T12:00:00Z',
+        hoursAgo: 200 * 24,
+      },
     },
   },
 }

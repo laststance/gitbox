@@ -54,9 +54,11 @@ export const LastHumanCommitText = memo(function LastHumanCommitText({
     return <Skeleton className="h-4 w-32 max-w-full" />
   return (
     <span>
-      {defaultBranch.status === 'known'
-        ? describeLastHumanCommit(defaultBranch.lastHumanCommit)
-        : 'Human commit unavailable'}
+      {describeLastHumanCommit(
+        defaultBranch.status === 'known'
+          ? defaultBranch.lastHumanCommit
+          : { status: 'unavailable' },
+      )}
     </span>
   )
 })

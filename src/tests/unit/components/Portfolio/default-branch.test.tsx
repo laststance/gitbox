@@ -25,13 +25,21 @@ import { buildRepository } from '@/tests/unit/portfolio-repository'
 const FAILING_WITH_BOTS: DefaultBranch = {
   status: 'known',
   ci: 'failing',
-  lastHumanCommit: { status: 'found', hoursAgo: 240 * 24 },
+  lastHumanCommit: {
+    status: 'found',
+    at: '2026-05-01T12:00:00Z',
+    hoursAgo: 240 * 24,
+  },
 }
 /** CI passes, and the last push is the last human commit. */
 const PASSING: DefaultBranch = {
   status: 'known',
   ci: 'passing',
-  lastHumanCommit: { status: 'found', hoursAgo: 24 },
+  lastHumanCommit: {
+    status: 'found',
+    at: '2026-12-26T12:00:00Z',
+    hoursAgo: 24,
+  },
 }
 const NO_HUMAN: DefaultBranch = {
   status: 'known',
@@ -243,7 +251,11 @@ describe('the notice about missing answers', () => {
             defaultBranch: {
               status: 'known',
               ci: 'unavailable',
-              lastHumanCommit: { status: 'found', hoursAgo: 24 },
+              lastHumanCommit: {
+                status: 'found',
+                at: '2026-12-26T12:00:00Z',
+                hoursAgo: 24,
+              },
             },
           }),
         ]}

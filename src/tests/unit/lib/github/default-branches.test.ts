@@ -116,8 +116,7 @@ describe('readDefaultBranches', () => {
     // Assert
     expect(facts[7]).toEqual({
       ci: 'passing',
-      hasCommits: true,
-      lastHumanCommitAt: '2026-04-20T09:00:00Z',
+      lastHumanCommit: { status: 'found', at: '2026-04-20T09:00:00Z' },
     })
   })
 
@@ -160,8 +159,7 @@ describe('readDefaultBranches', () => {
 
     // Assert
     expect(facts[7]).toMatchObject({
-      hasCommits: true,
-      lastHumanCommitAt: null,
+      lastHumanCommit: { status: 'not-found' },
     })
   })
 
@@ -186,7 +184,10 @@ describe('readDefaultBranches', () => {
     const facts = await readDefaultBranches('fake-token', ['R_7'])
 
     // Assert
-    expect(facts[7]?.lastHumanCommitAt).toBe('2026-12-27T09:00:00Z')
+    expect(facts[7]?.lastHumanCommit).toEqual({
+      status: 'found',
+      at: '2026-12-27T09:00:00Z',
+    })
   })
 
   test('a repository without a commit has no CI, and that is an answer', async () => {
@@ -195,7 +196,7 @@ describe('readDefaultBranches', () => {
 
     // Assert
     await expect(readDefaultBranches('fake-token', ['R_7'])).resolves.toEqual({
-      7: { ci: 'none', hasCommits: false, lastHumanCommitAt: null },
+      7: { ci: 'none', lastHumanCommit: { status: 'no-commits' } },
     })
   })
 
@@ -219,13 +220,11 @@ describe('readDefaultBranches', () => {
     expect(facts).toEqual({
       7: {
         ci: 'unavailable',
-        hasCommits: true,
-        lastHumanCommitAt: '2026-12-27T09:00:00Z',
+        lastHumanCommit: { status: 'found', at: '2026-12-27T09:00:00Z' },
       },
       8: {
         ci: 'none',
-        hasCommits: true,
-        lastHumanCommitAt: '2026-12-27T09:00:00Z',
+        lastHumanCommit: { status: 'found', at: '2026-12-27T09:00:00Z' },
       },
     })
   })
@@ -263,8 +262,7 @@ describe('readDefaultBranches', () => {
     // Assert
     expect(facts[7]).toEqual({
       ci: 'failing',
-      hasCommits: true,
-      lastHumanCommitAt: '2026-12-27T09:00:00Z',
+      lastHumanCommit: { status: 'found', at: '2026-12-27T09:00:00Z' },
     })
   })
 
@@ -330,35 +328,51 @@ describe('readDefaultBranches', () => {
     )
   })
 
-  test('failing CI is kept when GitHub leaves out one of the commits', async () => {
-    // Arrange
-    answerWith([
-      {
-        databaseId: 7,
-        defaultBranchRef: {
-          target: {
-            statusCheckRollup: { state: 'FAILURE' },
-            history: {
-              nodes: [
-                null,
-                { committedDate: '2026-12-26T09:00:00Z', author: RYOTA },
-              ],
+  test.each<[string, (Author | null | 'unreadable')[], object]>([
+    [
+      'a newer commit is unreadable',
+      ['unreadable', RYOTA],
+      { status: 'unavailable' },
+    ],
+    [
+      'a newer commit has no author',
+      [DEPENDABOT, null, RYOTA],
+      { status: 'unavailable' },
+    ],
+    [
+      'an older commit is unreadable',
+      [RYOTA, 'unreadable'],
+      { status: 'found', at: '2026-12-27T09:00:00Z' },
+    ],
+  ])(
+    'failing CI is kept, and no older commit is called the last human one, when %s',
+    async (_what, authors, lastHumanCommit) => {
+      // Arrange
+      answerWith([
+        {
+          databaseId: 7,
+          defaultBranchRef: {
+            target: {
+              statusCheckRollup: { state: 'FAILURE' },
+              history: {
+                nodes: authors.map((author) =>
+                  author === 'unreadable'
+                    ? null
+                    : { committedDate: '2026-12-27T09:00:00Z', author },
+                ),
+              },
             },
           },
         },
-      },
-    ])
+      ])
 
-    // Act
-    const facts = await readDefaultBranches('fake-token', ['R_7'])
+      // Act
+      const facts = await readDefaultBranches('fake-token', ['R_7'])
 
-    // Assert
-    expect(facts[7]).toEqual({
-      ci: 'failing',
-      hasCommits: true,
-      lastHumanCommitAt: '2026-12-26T09:00:00Z',
-    })
-  })
+      // Assert
+      expect(facts[7]).toEqual({ ci: 'failing', lastHumanCommit })
+    },
+  )
 
   test('asks for the checks, and for the authors of ten commits, the number the pages name', async () => {
     // Arrange

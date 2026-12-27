@@ -36,7 +36,11 @@ const REPOSITORIES = [
     defaultBranch: {
       status: 'known',
       ci: 'failing',
-      lastHumanCommit: { status: 'found', hoursAgo: 240 * 24 },
+      lastHumanCommit: {
+        status: 'found',
+        at: '2026-05-01T12:00:00Z',
+        hoursAgo: 240 * 24,
+      },
     },
     card: { ...ON_BOARD, id: 'card-1', name: 'gitbox' },
     v1Plan: {

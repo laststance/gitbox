@@ -352,7 +352,11 @@ describe('Project Cockpit', () => {
         defaultBranch: {
           status: 'known',
           ci: 'failing',
-          lastHumanCommit: { status: 'found', hoursAgo: 24 },
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-12-26T12:00:00Z',
+            hoursAgo: 24,
+          },
         },
       })
       renderCockpit([failing, inInbox], {

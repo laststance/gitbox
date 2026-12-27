@@ -329,11 +329,10 @@ describe('loadPortfolio', () => {
     harness.readDefaultBranches.mockResolvedValue({
       7: {
         ci: 'failing',
-        hasCommits: true,
-        lastHumanCommitAt: '2026-12-25T11:30:00Z',
+        lastHumanCommit: { status: 'found', at: '2026-12-25T11:30:00Z' },
       },
-      8: { ci: 'passing', hasCommits: true, lastHumanCommitAt: null },
-      9: { ci: 'none', hasCommits: false, lastHumanCommitAt: null },
+      8: { ci: 'passing', lastHumanCommit: { status: 'not-found' } },
+      9: { ci: 'none', lastHumanCommit: { status: 'no-commits' } },
     })
 
     // Act
@@ -350,7 +349,11 @@ describe('loadPortfolio', () => {
         defaultBranch: {
           status: 'known',
           ci: 'failing',
-          lastHumanCommit: { status: 'found', hoursAgo: 48 },
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-12-25T11:30:00Z',
+            hoursAgo: 48,
+          },
         },
       },
       8: {

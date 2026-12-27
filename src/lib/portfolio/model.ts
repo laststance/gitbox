@@ -87,11 +87,14 @@ export const HUMAN_COMMIT_SEARCH_DEPTH = 10
 
 /** The last commit of the default branch that a person wrote, and no bot. */
 export type LastHumanCommit =
-  | { status: 'found'; hoursAgo: number }
+  /** `at` as GitHub returns it (ISO 8601), the hours as in {@link LastPush}. */
+  | { status: 'found'; at: string; hoursAgo: number }
   /** None of the last {@link HUMAN_COMMIT_SEARCH_DEPTH} commits is by a person. */
   | { status: 'not-found' }
   /** Nobody has committed anything yet. */
   | { status: 'no-commits' }
+  /** GitHub did not say who wrote a commit that is newer than any human one. */
+  | { status: 'unavailable' }
 
 /**
  * CI and the last human commit of a repository. Like {@link OpenWork} they

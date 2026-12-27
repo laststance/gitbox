@@ -156,7 +156,7 @@ export function describeLastPush(lastPush: LastPush | null): string {
  * @param lastHumanCommit - What was found among the last commits.
  * @returns The age, or that no person is among them.
  * @example
- * describeLastHumanCommit({ status: 'found', hoursAgo: 5760 }) // => 'Human commit 8mo ago'
+ * describeLastHumanCommit({ status: 'found', at: '2026-05-01T12:00:00Z', hoursAgo: 5760 }) // => 'Human commit 8mo ago'
  * describeLastHumanCommit({ status: 'not-found' }) // => 'No human commit in the last 10'
  */
 export function describeLastHumanCommit(
@@ -169,11 +169,13 @@ export function describeLastHumanCommit(
       return `No human commit in the last ${HUMAN_COMMIT_SEARCH_DEPTH}`
     case 'no-commits':
       return 'No commits'
+    case 'unavailable':
+      return 'Human commit unavailable'
   }
 }
 
 /** From here on a last push is newer than the last human commit by more than chance. */
-const PUSH_WITHOUT_HUMAN_HOURS = 24
+const PUSH_WITHOUT_HUMAN_MS = 24 * 60 * 60 * 1000
 
 /**
  * Whether the last push makes a repository look fresher than the people who
@@ -200,8 +202,11 @@ export function isPushWithoutHuman({
   if (lastHumanCommit.status !== 'found') {
     return lastHumanCommit.status === 'not-found'
   }
+  // The moments and not the ages: while the page is sent again, the two ages
+  // can be counted from different ones
+  const gap = Date.parse(lastPush.at) - Date.parse(lastHumanCommit.at)
   return (
-    lastHumanCommit.hoursAgo - lastPush.hoursAgo >= PUSH_WITHOUT_HUMAN_HOURS &&
+    gap >= PUSH_WITHOUT_HUMAN_MS &&
     describeAge(lastHumanCommit.hoursAgo) !== describeAge(lastPush.hoursAgo)
   )
 }

@@ -474,13 +474,12 @@ function toLastPush(
 }
 
 function toLastHumanCommit(
-  { hasCommits, lastHumanCommitAt }: DefaultBranchFacts,
+  { lastHumanCommit }: DefaultBranchFacts,
   now: number,
 ): LastHumanCommit {
-  if (!hasCommits) return { status: 'no-commits' }
-  return lastHumanCommitAt === null
-    ? { status: 'not-found' }
-    : { status: 'found', hoursAgo: countHoursAgo(lastHumanCommitAt, now) }
+  return lastHumanCommit.status === 'found'
+    ? { ...lastHumanCommit, hoursAgo: countHoursAgo(lastHumanCommit.at, now) }
+    : lastHumanCommit
 }
 
 /** Full hours since a moment GitHub named. */

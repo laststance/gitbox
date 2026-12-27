@@ -11,8 +11,9 @@ import { reloadPage } from '@/lib/utils/reload-page'
  * requests, or CI and the last human commit, and offers another try. Nothing
  * while each one has both.
  *
- * A repository whose checks the token may not read is not in it: the details
- * say "CI unavailable", and a reload would not change that.
+ * A repository of which only the checks are missing is not in it: most often
+ * the token may not read them, and a reload would not change that. The details
+ * say "CI unavailable".
  *
  * Rendered by {@link RepositoryInbox}, {@link FocusBoard} and
  * {@link ProjectCockpit}.
