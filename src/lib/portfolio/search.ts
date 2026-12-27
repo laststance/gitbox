@@ -20,7 +20,7 @@ export type RepositorySortId = (typeof REPOSITORY_SORTS)[number]['id']
  * Finds the repositories that hold every word of a search, in any letter case.
  *
  * Looks at owner, name, description, language, topics, stage, next action and
- * the name of the board. Called by {@link RepositoryInbox}.
+ * the name of the board. Called by {@link RepositoryInbox} and {@link FocusBoard}.
  *
  * @param repositories - What to search.
  * @param searchText - The words, separated by spaces.
@@ -54,7 +54,7 @@ export function searchRepositories(
  * the order is the same each time. One that nobody has pushed to stands last
  * in both orders of the last push.
  *
- * Called by {@link RepositoryInbox}.
+ * Called by {@link RepositoryInbox} and {@link FocusBoard}.
  *
  * @param repositories - What to sort. Left as it is.
  * @param sortId - One of {@link REPOSITORY_SORTS}.

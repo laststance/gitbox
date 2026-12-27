@@ -10,7 +10,8 @@ import type { OpenWork } from '@/lib/portfolio/model'
  *
  * A count that is missing is never a 0: a placeholder stands there while the
  * counts are on their way, and "Counts unavailable" when GitHub did not give
- * them. Rendered by {@link RepositoryRow} and {@link RepositoryDetailsPanel}.
+ * them. Rendered by {@link RepositoryRow}, {@link CompareTable} and
+ * {@link RepositoryDetailsPanel}.
  *
  * @example
  * <OpenWorkText openWork={{ status: 'known', issues: 1, pullRequests: 3 }} />

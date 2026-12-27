@@ -39,7 +39,7 @@ interface ShortcutItem {
 
 /** Whether the page has the field that `/` leads to ({@link RepositorySearchField}). */
 function hasRepositorySearch(pathname: string | null): boolean {
-  return pathname === ROUTES.INBOX
+  return pathname === ROUTES.INBOX || pathname === ROUTES.FOCUS
 }
 
 /**

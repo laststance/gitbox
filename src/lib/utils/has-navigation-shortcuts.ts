@@ -4,6 +4,7 @@ import { ROUTES } from '@/lib/constants/routes'
 const PATHS_WITH_SHORTCUTS = [
   '/board',
   ROUTES.INBOX,
+  ROUTES.FOCUS,
   ROUTES.SETTINGS,
   ROUTES.ACCOUNT,
 ]

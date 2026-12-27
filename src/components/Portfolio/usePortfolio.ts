@@ -66,7 +66,7 @@ interface UsePortfolioReturn {
 
 /**
  * Holds the repositories of a page and saves what the user decides about
- * them. Called once by {@link RepositoryInbox}.
+ * them. Called once by {@link RepositoryInbox} and {@link FocusBoard}.
  *
  * What the server sent and the changes since are kept apart
  * ({@link collectChanges}); the page shows the second over the first. So a

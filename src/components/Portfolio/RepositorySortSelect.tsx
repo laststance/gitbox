@@ -18,7 +18,7 @@ interface RepositorySortSelectProps {
 }
 
 /**
- * The menu of the sort orders. Rendered by {@link RepositoryInbox} beside
+ * The menu of the sort orders. Rendered by {@link RepositoryInbox} and {@link FocusBoard} beside
  * {@link RepositorySearchField}.
  *
  * @example

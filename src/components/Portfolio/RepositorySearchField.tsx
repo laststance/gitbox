@@ -16,7 +16,7 @@ interface RepositorySearchFieldProps {
  * The search over the repositories of a page. The key `/` puts the focus into
  * it, unless the user types somewhere or a layer lies over the page.
  *
- * Rendered by {@link RepositoryInbox}. {@link ShortcutsHelp} names the key on
+ * Rendered by {@link RepositoryInbox} and {@link FocusBoard}. {@link ShortcutsHelp} names the key on
  * the pages that have this field.
  *
  * @example

@@ -71,7 +71,7 @@ interface RepositoryDetailsPanelProps {
  * and the priority with Save. Escape, a press outside and Close ask first
  * while one of those two is not saved, and wait while it is being saved.
  *
- * Rendered by {@link RepositoryInbox}.
+ * Rendered by {@link RepositoryInbox} and {@link FocusBoard}.
  *
  * @example
  * {openRepository && (
