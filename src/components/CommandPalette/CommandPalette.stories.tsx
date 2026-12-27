@@ -40,7 +40,7 @@ export const OpenWithKeyboard: Story = {
     // Wait for palette to appear
     await waitFor(() => {
       const input = document.querySelector(
-        'input[placeholder="Search repositories and commands…"]',
+        'input[placeholder="Find a repository or command"]',
       )
       expect(input).toBeInTheDocument()
     })
@@ -59,14 +59,14 @@ export const SearchCommands: Story = {
     // Wait for palette to open
     await waitFor(() => {
       const input = document.querySelector(
-        'input[placeholder="Search repositories and commands…"]',
+        'input[placeholder="Find a repository or command"]',
       )
       expect(input).toBeInTheDocument()
     })
 
     // Type in search
     const input = document.querySelector(
-      'input[placeholder="Search repositories and commands…"]',
+      'input[placeholder="Find a repository or command"]',
     ) as HTMLInputElement
     await userEvent.type(input, 'board')
 
@@ -90,7 +90,7 @@ export const KeyboardNavigation: Story = {
     // Wait for palette to open
     await waitFor(() => {
       const input = document.querySelector(
-        'input[placeholder="Search repositories and commands…"]',
+        'input[placeholder="Find a repository or command"]',
       )
       expect(input).toBeInTheDocument()
     })
@@ -116,7 +116,7 @@ export const CloseWithEscape: Story = {
     // Wait for palette to open
     await waitFor(() => {
       const input = document.querySelector(
-        'input[placeholder="Search repositories and commands…"]',
+        'input[placeholder="Find a repository or command"]',
       )
       expect(input).toBeInTheDocument()
     })
@@ -127,7 +127,7 @@ export const CloseWithEscape: Story = {
     // Wait for palette to close
     await waitFor(() => {
       const input = document.querySelector(
-        'input[placeholder="Search repositories and commands…"]',
+        'input[placeholder="Find a repository or command"]',
       )
       expect(input).not.toBeInTheDocument()
     })
@@ -146,14 +146,14 @@ export const NoResults: Story = {
     // Wait for palette to open
     await waitFor(() => {
       const input = document.querySelector(
-        'input[placeholder="Search repositories and commands…"]',
+        'input[placeholder="Find a repository or command"]',
       )
       expect(input).toBeInTheDocument()
     })
 
     // Type non-matching search
     const input = document.querySelector(
-      'input[placeholder="Search repositories and commands…"]',
+      'input[placeholder="Find a repository or command"]',
     ) as HTMLInputElement
     await userEvent.type(input, 'xyznonexistent')
 

@@ -581,9 +581,7 @@ test.describe('Focus Board', () => {
 
     // Act
     await page.keyboard.press('ControlOrMeta+k')
-    await page
-      .getByPlaceholder('Search repositories and commands…')
-      .fill('focus')
+    await page.getByPlaceholder('Find a repository or command').fill('focus')
     await page.keyboard.press('Enter')
 
     // Assert

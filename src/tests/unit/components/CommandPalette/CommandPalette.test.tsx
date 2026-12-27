@@ -101,7 +101,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -111,7 +111,7 @@ describe('CommandPalette', () => {
       openPalette()
 
       expect(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
     })
 
@@ -134,7 +134,7 @@ describe('CommandPalette', () => {
       fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
 
       expect(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
     })
 
@@ -143,13 +143,13 @@ describe('CommandPalette', () => {
 
       openPalette()
       expect(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
 
       fireEvent.keyDown(window, { key: 'Escape' })
 
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -158,12 +158,12 @@ describe('CommandPalette', () => {
 
       openPalette()
       expect(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
 
       openPalette()
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -172,14 +172,14 @@ describe('CommandPalette', () => {
 
       openPalette()
       expect(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
 
       const backdrop = screen.getByTestId('command-palette-backdrop')
       fireEvent.click(backdrop)
 
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
   })
@@ -280,9 +280,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'board' } })
 
       expect(screen.getByText('Go to Boards')).toBeInTheDocument()
@@ -294,9 +292,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'xyznonexistent' } })
 
       expect(
@@ -308,9 +304,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'SETTINGS' } })
 
       expect(screen.getByText('Go to Settings')).toBeInTheDocument()
@@ -320,9 +314,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'board' } })
 
       // Close and reopen
@@ -330,7 +322,7 @@ describe('CommandPalette', () => {
       openPalette()
 
       const newInput = screen.getByPlaceholderText(
-        'Search repositories and commands…',
+        'Find a repository or command',
       )
       expect(newInput).toHaveValue('')
     })
@@ -341,9 +333,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // First item should be selected by default (index 0)
       const firstButton = screen.getByText('Go to Boards').closest('button')!
@@ -362,9 +352,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Move down first
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -380,9 +368,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Get all buttons to know the total count
       const allButtons = screen
@@ -403,9 +389,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Press ArrowUp from first item should wrap to last
       fireEvent.keyDown(input, { key: 'ArrowUp' })
@@ -420,9 +404,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // First command is selected by default, press Enter
       fireEvent.keyDown(input, { key: 'Enter' })
@@ -458,7 +440,7 @@ describe('CommandPalette', () => {
       fireEvent.click(button)
 
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -466,13 +448,11 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.keyDown(input, { key: 'Enter' })
 
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
     })
 
@@ -480,9 +460,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Fifth, after the boards and the three pages over all boards
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -500,9 +478,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Navigate down
       fireEvent.keyDown(input, { key: 'ArrowDown' })
@@ -520,9 +496,7 @@ describe('CommandPalette', () => {
       render(<CommandPalette />)
 
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Search for settings
       fireEvent.change(input, { target: { value: 'settings' } })
@@ -553,9 +527,7 @@ describe('CommandPalette', () => {
       // Arrange
       render(<CommandPalette />)
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
 
       // Act
       expect(screen.queryByText('laststance/gitbox')).toBeNull()
@@ -571,7 +543,7 @@ describe('CommandPalette', () => {
         '/board/board-1?card=00000000-0000-4000-8000-0000000000c2',
       )
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).toBeNull()
     })
 
@@ -589,9 +561,7 @@ describe('CommandPalette', () => {
       )
       render(<CommandPalette />)
       openPalette()
-      const input = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const input = screen.getByPlaceholderText('Find a repository or command')
       fireEvent.change(input, { target: { value: 'settings' } })
 
       // Act
@@ -636,7 +606,7 @@ describe('CommandPalette', () => {
         })
       })
       fireEvent.change(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
         {
           target: { value: 'gitbox' },
         },
@@ -647,7 +617,7 @@ describe('CommandPalette', () => {
 
       // Act: search again before the new load answers
       fireEvent.change(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
         {
           target: { value: 'gitbox' },
         },
@@ -667,7 +637,7 @@ describe('CommandPalette', () => {
 
       // Act
       fireEvent.change(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
         {
           target: { value: 'gitbox' },
         },
@@ -680,7 +650,7 @@ describe('CommandPalette', () => {
         )
       })
       fireEvent.change(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
         { target: { value: 'settings' } },
       )
       expect(screen.getByText('Go to Settings')).toBeVisible()
@@ -694,7 +664,7 @@ describe('CommandPalette', () => {
 
       // Act
       fireEvent.change(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
         {
           target: { value: 'work projects' },
         },
@@ -746,7 +716,7 @@ describe('CommandPalette', () => {
 
       // Act
       fireEvent.change(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
         { target: { value: 'next' } },
       )
 
@@ -787,7 +757,7 @@ describe('CommandPalette', () => {
 
       // Act
       fireEvent.change(
-        screen.getByPlaceholderText('Search repositories and commands…'),
+        screen.getByPlaceholderText('Find a repository or command'),
         { target: { value: 'nowhere' } },
       )
 
@@ -852,9 +822,7 @@ describe('CommandPalette', () => {
       // Arrange
       const searchRow = renderWithSearchButton()
       fireEvent.click(searchRow)
-      const field = screen.getByPlaceholderText(
-        'Search repositories and commands…',
-      )
+      const field = screen.getByPlaceholderText('Find a repository or command')
       field.focus()
       expect(searchRow).not.toHaveFocus()
 
@@ -863,7 +831,7 @@ describe('CommandPalette', () => {
 
       // Assert
       expect(
-        screen.queryByPlaceholderText('Search repositories and commands…'),
+        screen.queryByPlaceholderText('Find a repository or command'),
       ).toBeNull()
       expect(searchRow).toHaveFocus()
     })
@@ -880,7 +848,7 @@ describe('CommandPalette', () => {
       const card = screen.getByRole('button', { name: 'laststance/gitbox' })
       card.focus()
       openPalette()
-      screen.getByPlaceholderText('Search repositories and commands…').focus()
+      screen.getByPlaceholderText('Find a repository or command').focus()
 
       // Act
       fireEvent.keyDown(window, { key: 'Escape' })

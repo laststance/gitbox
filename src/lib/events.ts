@@ -48,6 +48,7 @@ declare global {
  *
  * @param findOpener - Asked when the palette is dismissed, not now: on a phone
  *   the sidebar closes as the palette opens, and its rows are mounted anew.
+ * @returns Nothing. Without a palette on the page nothing opens.
  * @example
  * openCommandPalette(() => searchRowRef.current)
  */

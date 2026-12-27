@@ -40,9 +40,7 @@ test.describe('Command Palette (Authenticated)', () => {
     await expect(backdrop).toBeVisible({ timeout: 5000 })
 
     // Search input should be visible and focused
-    const searchInput = page.getByPlaceholder(
-      'Search repositories and commands…',
-    )
+    const searchInput = page.getByPlaceholder('Find a repository or command')
     await expect(searchInput).toBeVisible()
 
     // Close with Escape
@@ -60,9 +58,7 @@ test.describe('Command Palette (Authenticated)', () => {
     await expect(backdrop).toBeVisible({ timeout: 5000 })
 
     // Type search query
-    const searchInput = page.getByPlaceholder(
-      'Search repositories and commands…',
-    )
+    const searchInput = page.getByPlaceholder('Find a repository or command')
     await searchInput.fill('boards')
 
     // "Go to Boards" should be visible (unique to command palette)
@@ -84,9 +80,7 @@ test.describe('Command Palette (Authenticated)', () => {
     await expect(backdrop).toBeVisible({ timeout: 5000 })
 
     // Type "settings" to filter
-    const searchInput = page.getByPlaceholder(
-      'Search repositories and commands…',
-    )
+    const searchInput = page.getByPlaceholder('Find a repository or command')
     await searchInput.fill('settings')
 
     // Press Enter to select first match ("Go to Settings")
@@ -138,7 +132,7 @@ test.describe('Command Palette (Authenticated)', () => {
     await page.keyboard.press(`${MOD}+k`)
     const palette = page.locator('[data-overlay]')
     await expect(
-      page.getByPlaceholder('Search repositories and commands…'),
+      page.getByPlaceholder('Find a repository or command'),
     ).toBeFocused()
 
     // Act: up from the first command leads to the last one
@@ -164,9 +158,7 @@ test.describe('Command Palette (Authenticated)', () => {
     await expect(backdrop).toBeVisible({ timeout: 5000 })
 
     // Type nonsense query
-    const searchInput = page.getByPlaceholder(
-      'Search repositories and commands…',
-    )
+    const searchInput = page.getByPlaceholder('Find a repository or command')
     await searchInput.fill('xyznonexistent')
 
     // "No repositories or commands found" message should appear
@@ -195,11 +187,11 @@ const findSearchRow = (page: Page): Locator =>
   page.locator('aside').getByRole('button', { name: 'Search', exact: true })
 
 const findSearchField = (page: Page): Locator =>
-  page.getByPlaceholder('Search repositories and commands…')
+  page.getByPlaceholder('Find a repository or command')
 
-/** The third card of the seed, in the last column of the Test Board. */
+/** A card in the third column of the Test Board. */
 const findSearchedCard = (page: Page): Locator =>
-  page.locator(`[data-repo-card-id="${CARD_IDS.card3}"]`)
+  page.locator(`[data-repo-card-id="${CARD_IDS.card2}"]`)
 
 test.describe('The row "Search" of the sidebar', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
@@ -208,15 +200,15 @@ test.describe('The row "Search" of the sidebar', () => {
   test('leads to the card of a repository, from the list of boards and a second time on its board', async ({
     page,
   }) => {
-    // Arrange: a window too small to show the last column
+    // Arrange: a window too small to show the third column
     await page.setViewportSize({ width: 800, height: 500 })
     await page.goto('/boards')
 
     // Act
     await findSearchRow(page).click()
-    await findSearchField(page).fill('create-react-app')
+    await findSearchField(page).fill('another-repo')
     await expect(page.locator('[data-index="0"]')).toContainText(
-      'laststance/create-react-app-vite',
+      'testuser/another-repo',
     )
     await page.keyboard.press('Enter')
 
@@ -225,14 +217,16 @@ test.describe('The row "Search" of the sidebar', () => {
     await expect(findSearchedCard(page)).toBeFocused()
     await expect(findSearchedCard(page)).toBeInViewport({ ratio: 0.9 })
 
-    // Arrange: the user goes back to the first card of the board
-    await page.locator(`[data-repo-card-id="${CARD_IDS.card1}"]`).focus()
+    // Arrange: the user goes back to the first column
+    const firstCard = page.locator(`[data-repo-card-id="${CARD_IDS.card3}"]`)
+    await firstCard.focus()
+    await firstCard.scrollIntoViewIfNeeded()
     await expect(findSearchedCard(page)).not.toBeInViewport({ ratio: 0.9 })
 
     // Act
     await findSearchRow(page).click()
-    await findSearchField(page).fill('create-react-app')
-    await page.getByText('laststance/create-react-app-vite').last().click()
+    await findSearchField(page).fill('another-repo')
+    await page.locator('[data-index="0"]').getByText('another-repo').click()
 
     // Assert
     await expect(findSearchedCard(page)).toBeFocused()
@@ -332,10 +326,13 @@ test.describe('The row "Search" of the sidebar', () => {
       ).toBeLessThanOrEqual(0)
 
       // Act
-      await findSearchField(page).fill('create-react-app')
+      await findSearchField(page).fill('another-repo')
       const result = page.locator('[data-index="0"]')
-      await expect(result).toContainText('laststance/create-react-app-vite')
-      expect((await result.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      await expect(result).toContainText('testuser/another-repo')
+      // Not the drawn box: the palette grows to its size as it opens
+      expect(
+        await result.evaluate((row: HTMLElement) => row.offsetHeight),
+      ).toBeGreaterThanOrEqual(44)
       await result.tap()
 
       // Assert

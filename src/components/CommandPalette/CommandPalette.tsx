@@ -63,16 +63,18 @@ const COMMAND_BUTTON_UNSELECTED = 'hover:bg-muted'
 const COMMAND_ICON_SELECTED = 'text-primary-foreground'
 const COMMAND_ICON_UNSELECTED = 'text-muted-foreground'
 
-/** Base styles for command shortcut kbd */
-const COMMAND_KBD_BASE = 'rounded px-1.5 py-0.5 text-xs'
+/** Base styles for command shortcut kbd. A touch screen has no such keys. */
+const COMMAND_KBD_BASE = 'rounded px-1.5 py-0.5 text-xs pointer-coarse:hidden'
 const COMMAND_KBD_SELECTED = 'bg-primary-foreground/20 text-primary-foreground'
 const COMMAND_KBD_UNSELECTED = 'bg-muted text-muted-foreground'
 
 /**
- * Board name beside a repository. Capped at 45% and allowed to shrink, so a
- * long board name cannot push the repository identifier off the row.
+ * Board name of a repository: beside the repository from 640px, below it on a
+ * phone, where the two on one line left "laststance/eslint-…" of a name.
+ * Beside it, it is capped at 45% and allowed to shrink, so a long board name
+ * cannot push the repository identifier off the row.
  */
-const COMMAND_DETAIL_BASE = 'max-w-[45%] min-w-0 truncate text-xs'
+const COMMAND_DETAIL_BASE = 'min-w-0 truncate text-xs sm:max-w-[45%]'
 const COMMAND_DETAIL_SELECTED = `text-primary-foreground ${COMMAND_DETAIL_BASE}`
 const COMMAND_DETAIL_UNSELECTED = `text-muted-foreground ${COMMAND_DETAIL_BASE}`
 
@@ -559,7 +561,7 @@ export const CommandPalette = memo(function CommandPalette() {
                   value={search}
                   onChange={handleSearchChange}
                   onKeyDown={handleInputKeyDown}
-                  placeholder="Search repositories and commands…"
+                  placeholder="Find a repository or command"
                   className="text-foreground placeholder:text-muted-foreground h-14 min-w-0 flex-1 bg-transparent focus:outline-none"
                   // The name of a repository is no word to correct
                   autoComplete="off"
@@ -617,14 +619,16 @@ export const CommandPalette = memo(function CommandPalette() {
                             className={styles?.button}
                           >
                             <span className={styles?.icon}>{cmd.icon}</span>
-                            <span className="min-w-0 flex-1 truncate">
-                              {cmd.label}
-                            </span>
-                            {cmd.detail && (
-                              <span className={styles?.detail}>
-                                {cmd.detail}
+                            <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+                              <span className="min-w-0 truncate sm:flex-1">
+                                {cmd.label}
                               </span>
-                            )}
+                              {cmd.detail && (
+                                <span className={styles?.detail}>
+                                  {cmd.detail}
+                                </span>
+                              )}
+                            </span>
                             {cmd.shortcut && (
                               <kbd className={styles?.kbd}>{cmd.shortcut}</kbd>
                             )}
