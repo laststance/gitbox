@@ -305,6 +305,30 @@ describe('usePortfolio', () => {
     )
   })
 
+  test('a save the database did not answer stays on screen, with "Reload page"', async () => {
+    // Arrange
+    saveRepositoryPortfolio.mockResolvedValueOnce({
+      success: false,
+      error: 'Could not confirm that the change was saved.',
+      errorCode: 'PORTFOLIO_SAVE_UNCONFIRMED',
+    })
+    const { result } = renderPortfolio()
+
+    // Act
+    const isStored = await save(result.current.saveChange, { stage: 'Active' })
+
+    // Assert
+    expect(isStored).toBe(false)
+    expect(result.current.repositories[0]?.stage).toBe('Active')
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(toast.warning).toHaveBeenCalledWith(
+      'Could not confirm that the change was saved',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: 'Reload page' }),
+      }),
+    )
+  })
+
   test('a save whose connection breaks off goes back, and the next one is still sent', async () => {
     // Arrange
     const first = holdNextSave()

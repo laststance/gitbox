@@ -16,6 +16,7 @@ import {
   stages,
   type PortfolioChange,
 } from '@/lib/portfolio/model'
+import { didDatabaseRefuse } from '@/lib/utils/did-database-refuse'
 
 import { withAuthResultRateLimit } from './auth-guard'
 import { ActionUserError, type ActionResult } from './types'
@@ -106,8 +107,15 @@ export async function saveRepositoryPortfolio(
         // A new row takes the defaults of the table for the other columns
         { onConflict: 'user_id,github_repo_id', defaultToNull: false },
       )
-      if (error) {
+      if (error && didDatabaseRefuse(error)) {
         throw new Error(`Failed to save the portfolio: ${error.message}`)
+      }
+      if (error) {
+        // The answer got lost behind the write, or the write on its way
+        throw new ActionUserError(
+          'Could not confirm that the change was saved.',
+          'PORTFOLIO_SAVE_UNCONFIRMED',
+        )
       }
 
       return {

@@ -611,7 +611,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 #### Details Panel
 
-Opens at the right edge, over the whole screen below 640px: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside and Close ask "Discard your changes?" while the form holds something that is not saved.
+Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside and Close ask "Discard your changes?" while the form holds something that is not saved.
 
 #### Loading
 

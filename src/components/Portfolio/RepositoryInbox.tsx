@@ -34,6 +34,7 @@ import {
   type InboxFilterId,
 } from '@/lib/portfolio/views'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
+import { isHTMLElement } from '@/lib/utils/dom'
 import { reloadPage } from '@/lib/utils/reload-page'
 
 import { InboxFilterSelect } from './InboxFilterSelect'
@@ -95,6 +96,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   }
   const shownRowCount = rows.count
 
+  const pageRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const selectAllRef = useRef<HTMLButtonElement>(null)
   const showAllRef = useRef<HTMLButtonElement>(null)
@@ -131,11 +133,15 @@ export const RepositoryInbox = memo(function RepositoryInbox({
 
   /** Where the focus goes when what had it is gone, and no row takes it. */
   const focusBar = useCallback((): void => {
-    // A list without rows has nothing to select: its button leads to one
-    const target = selectAllRef.current?.disabled
-      ? showAllRef.current
-      : selectAllRef.current
-    target?.focus()
+    if (!selectAllRef.current?.disabled) {
+      selectAllRef.current?.focus()
+      return
+    }
+    // A list without rows has nothing to select: its button leads to one.
+    // While it waits for the counts it has no button either
+    const search = pageRef.current?.querySelector('input[type="search"]')
+    if (showAllRef.current) showAllRef.current.focus()
+    else if (isHTMLElement(search)) search.focus()
   }, [])
 
   const setSelectedIds = useCallback(
@@ -229,7 +235,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   ).length
 
   return (
-    <div className="@container mx-auto max-w-7xl px-4 py-8">
+    <div ref={pageRef} className="@container mx-auto max-w-7xl px-4 py-8">
       <InboxHeader
         repositoryCount={repositories.length}
         inboxCount={inboxCount}
@@ -361,13 +367,10 @@ export const RepositoryInbox = memo(function RepositoryInbox({
 
         {!isWaitingForOpenWork && matching.length === 0 && (
           <EmptyList
-            message={
-              repositories.length === 0
-                ? 'GitHub lists no repository for your account.'
-                : viewId === 'inbox' && inboxCount === 0
-                  ? 'Nothing is in Inbox. Every repository has a stage.'
-                  : 'No repository matches.'
-            }
+            message={describeEmptyList(
+              repositories.length,
+              viewId === 'inbox' && inboxCount === 0,
+            )}
             onShowAll={repositories.length > 0 ? showAllRepositories : null}
             showAllRef={showAllRef}
           />
@@ -470,6 +473,17 @@ const EmptyList = memo(function EmptyList({
     </div>
   )
 })
+
+function describeEmptyList(
+  repositoryCount: number,
+  isInboxDone: boolean,
+): string {
+  if (repositoryCount === 0)
+    return 'GitHub lists no repository for your account.'
+  return isInboxDone
+    ? 'Nothing is in Inbox. Every repository has a stage.'
+    : 'No repository matches.'
+}
 
 /** The id of an entry, or `null` for anything else an address can hold. */
 function findId<Id extends string>(

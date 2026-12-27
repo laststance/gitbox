@@ -59,7 +59,14 @@ export const StageSelect = memo(function StageSelect({
       >
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent
+        onKeyDown={(event) => {
+          // Enter picks the option. A row can leave with its new stage, and
+          // the focus is on another control before the key has done its work:
+          // the browser would press that one with it
+          if (event.key === 'Enter') event.preventDefault()
+        }}
+      >
         {stages.map((known) => (
           <SelectItem key={known} value={known}>
             {known}

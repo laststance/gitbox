@@ -79,14 +79,20 @@ const isSave = (request: Request): boolean =>
   request.headers()['next-action'] !== undefined &&
   new URL(request.url()).pathname === '/inbox'
 
-/** Lets the test decide when and how a save goes on. */
+/**
+ * Lets the test decide when and how a save goes on. On the context: a request
+ * of the page passes the worker of the mock GitHub, and `page.route` does not
+ * see it behind that.
+ */
 async function interceptSaves(
   page: Page,
   handle: (route: Route) => Promise<void>,
 ): Promise<void> {
-  await page.route('**/inbox**', async (route) =>
-    isSave(route.request()) ? handle(route) : route.fallback(),
-  )
+  await page
+    .context()
+    .route('**/inbox**', async (route) =>
+      isSave(route.request()) ? handle(route) : route.fallback(),
+    )
 }
 
 test.describe('Repository Inbox', () => {
@@ -203,7 +209,9 @@ test.describe('Repository Inbox', () => {
 
     // Assert
     await expect(page).toHaveURL('/login?next=/inbox')
-    await expect(page.locator('input[name="next"]')).toHaveValue('/inbox')
+    await expect(
+      page.locator('input[name="next"]').filter({ visible: false }),
+    ).toHaveValue('/inbox')
   })
 
   test.describe('a stage', () => {
@@ -320,7 +328,7 @@ test.describe('Repository Inbox', () => {
         page.getByText('Could not confirm that the change was saved'),
       ).toBeVisible()
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Active')
-      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.context().unrouteAll({ behavior: 'ignoreErrors' })
       await page.getByRole('button', { name: 'Reload page' }).click()
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Inbox')
     })
@@ -397,7 +405,7 @@ test.describe('Repository Inbox', () => {
 
     // Assert
     await expect(rowNames(page)).toHaveCount(60)
-    await expect(detailsOf(page, 'testuser/sample-48')).toBeFocused()
+    await expect(detailsOf(page, 'testuser/sample-47')).toBeFocused()
   })
 
   test('a reload shows the same view, search, filter, order and open repository', async ({
@@ -538,7 +546,7 @@ test.describe('Repository Inbox', () => {
       await expect(page).toHaveTitle('Test Board | GitBox')
       await expect(
         page.locator('[data-repo-card-id]:focus').getByTestId('repo-name'),
-      ).toHaveText('test-repo')
+      ).toHaveText('testuser/test-repo')
     })
   })
 
@@ -608,7 +616,11 @@ test.describe('Repository Inbox', () => {
         content: main.scrollWidth,
       }))
       const stageBox = await stageOf(page, 'laststance/nsx').boundingBox()
-      await page.getByRole('heading', { name: 'laststance/nsx' }).click()
+      const nameBox = await page
+        .getByRole('heading', { name: 'laststance/nsx' })
+        .boundingBox()
+      // By its place: the button of the row lies over the name
+      await page.touchscreen.tap(nameBox!.x + 10, nameBox!.y + 10)
       const panel = page.getByRole('dialog', { name: 'laststance/nsx' })
       await expect(panel).toBeVisible()
 

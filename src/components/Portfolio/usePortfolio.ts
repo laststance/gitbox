@@ -72,8 +72,8 @@ interface UsePortfolioReturn {
  * - stored: the change stays
  * - refused, or the connection broke off: the change goes, and what was there
  *   before it shows again
- * - no answer in 15 seconds: the change stays, and the user is told that
- *   nobody knows. An answer that comes later still counts
+ * - no answer in 15 seconds, or none from the database: the change stays, and
+ *   the user is told that nobody knows. An answer that comes later still counts
  *
  * @param portfolio - What {@link loadPortfolio} returned. The same object
  *   until the server sends the page again.
@@ -119,6 +119,14 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
       const readAnswer = async (): Promise<boolean> => {
         try {
           const result = await saveInOrder(repositoryIds, change)
+          if (
+            !result.success &&
+            result.errorCode === 'PORTFOLIO_SAVE_UNCONFIRMED'
+          ) {
+            // As after 15 seconds of silence: the change stays on screen
+            reportUnconfirmedSave(saveId)
+            return false
+          }
           endWarning(saveId)
           if (!result.success) {
             dispatch(portfolioSaveDropped(saveId))

@@ -48,6 +48,9 @@
  * - `CARD_NOT_FOUND`: the card the browser sent is gone or not the user's.
  *   The Note dialog keeps the typed text under the repository, and says to
  *   add the repository again instead of opening the same card
+ * - `PORTFOLIO_SAVE_UNCONFIRMED`: {@link saveRepositoryPortfolio} got no
+ *   answer from the database, so the change may be stored; the client leaves
+ *   it on screen, says so and offers "Reload page"
  * - `V1_PLAN_CHANGED`: the v1 plan the card drew is not the stored one any
  *   more, so nothing was written; the client says so and fetches the board
  *   again
@@ -63,6 +66,7 @@ export type ActionErrorCode =
   | 'MOVE_UNCONFIRMED'
   | 'CARD_NOT_FOUND'
   | 'V1_PLAN_CHANGED'
+  | 'PORTFOLIO_SAVE_UNCONFIRMED'
 
 /**
  * Discriminated union for Server Action results.

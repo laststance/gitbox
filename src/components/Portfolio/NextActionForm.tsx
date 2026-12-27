@@ -1,6 +1,6 @@
 'use client'
 
-import { memo, useState, type FormEvent } from 'react'
+import { memo, useState, type FormEvent, type Ref } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
@@ -34,6 +34,8 @@ const NEAR_LIMIT = Math.floor(NEXT_ACTION_MAX_LENGTH * 0.9)
 export type NextActionDraft = Pick<PortfolioDecision, 'nextAction' | 'priority'>
 
 interface NextActionFormProps {
+  /** The field of the next action, so the focus can be put into it. */
+  nextActionRef: Ref<HTMLTextAreaElement>
   /** The fields as typed and chosen. */
   draft: NextActionDraft
   /** Whether the fields are stored, said beside Save. `''` when they are. */
@@ -50,9 +52,10 @@ interface NextActionFormProps {
  * before it closes over an unsaved one.
  *
  * @example
- * <NextActionForm draft={draft} saveStatus="Not saved yet" onDraftChange={setDraft} onSave={save} />
+ * <NextActionForm nextActionRef={ref} draft={draft} saveStatus="Not saved yet" onDraftChange={setDraft} onSave={save} />
  */
 export const NextActionForm = memo(function NextActionForm({
+  nextActionRef,
   draft,
   saveStatus,
   onDraftChange,
@@ -79,6 +82,7 @@ export const NextActionForm = memo(function NextActionForm({
         <Label htmlFor={NEXT_ACTION_ID}>Next action</Label>
         {/* No maxLength: it would cut a pasted text without a word */}
         <Textarea
+          ref={nextActionRef}
           id={NEXT_ACTION_ID}
           rows={2}
           placeholder="What is the next step?"

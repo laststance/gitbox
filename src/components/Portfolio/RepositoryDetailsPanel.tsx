@@ -10,7 +10,7 @@
 
 import { ArrowUpRight, Check, Circle } from 'lucide-react'
 import Link from 'next/link'
-import { memo, useState, type ReactNode } from 'react'
+import { memo, useRef, useState, type ReactNode } from 'react'
 
 import { LocalDate } from '@/components/LocalDate'
 import {
@@ -96,6 +96,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   })
   const [isSaving, setIsSaving] = useState(false)
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false)
+  const nextActionRef = useRef<HTMLTextAreaElement>(null)
   const edit = toEdit(draft, repository)
   const hasUnsavedEdit = Object.keys(edit).length > 0
 
@@ -124,6 +125,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && requestClose()}>
       <DialogContent
+        isCloseDisabled={isSaving}
         className="data-[state=open]:slide-in-from-right data-[state=open]:zoom-in-100 top-0 right-0 left-auto h-dvh max-h-none max-w-xl translate-x-0 translate-y-0 content-start gap-6 border-y-0 border-r-0 max-sm:border-l-0 sm:rounded-none"
         onEscapeKeyDown={(event) => {
           // This Escape ends the conversion of an input method
@@ -176,6 +178,12 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
                     repository.card.boardId,
                     repository.card.id,
                   )}
+                  // It leaves the page, and an unsaved text would go with it
+                  onClick={(event) => {
+                    if (!hasUnsavedEdit) return
+                    event.preventDefault()
+                    setIsAskingToDiscard(true)
+                  }}
                   // Underlined: it stands in a sentence, without an arrow
                   className={`${PANEL_LINK_CLASS} underline`}
                 >
@@ -212,6 +220,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
 
         <div className="border-t pt-6">
           <NextActionForm
+            nextActionRef={nextActionRef}
             draft={draft}
             saveStatus={
               isSaving ? 'Saving…' : hasUnsavedEdit ? 'Not saved yet' : ''
@@ -247,7 +256,13 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
           open={isAskingToDiscard}
           onOpenChange={setIsAskingToDiscard}
         >
-          <AlertDialogContent>
+          <AlertDialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault()
+              // Keep Editing leads back to the text
+              nextActionRef.current?.focus()
+            }}
+          >
             <AlertDialogHeader>
               <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
               <AlertDialogDescription>

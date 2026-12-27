@@ -69,13 +69,20 @@ export function useAddressParams(): [URLSearchParams, ChangeAddressParams] {
 
   useEffect(() => {
     const { query, writeDelayMs } = shown
-    const timer = setTimeout(() => {
+    const writeAddress = (): void => {
       const url = new URL(window.location.href)
       if (url.searchParams.toString() === query) return
       url.search = query
       setWrittenAddress(query)
       window.history.replaceState(null, '', url)
-    }, writeDelayMs)
+    }
+    // Not even a timer of 0 ms for a choice: a reload right after a press
+    // would load the address from before it
+    if (writeDelayMs === 0) {
+      writeAddress()
+      return
+    }
+    const timer = setTimeout(writeAddress, writeDelayMs)
     return (): void => clearTimeout(timer)
   }, [shown])
 

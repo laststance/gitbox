@@ -309,6 +309,33 @@ describe('Repository Inbox', () => {
       await waitFor(() => expect(rows()).toHaveLength(3))
     })
 
+    test('picked with Enter does not press the control that gets the focus next', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(2))
+      const pickActiveWithEnter = async (repository: string): Promise<void> => {
+        screen.getByRole('combobox', { name: `Stage of ${repository}` }).focus()
+        await user.keyboard('{Enter}')
+        await screen.findByRole('option', { name: 'Active' })
+        await user.keyboard('Act')
+        await waitFor(() =>
+          expect(screen.getByRole('option', { name: 'Active' })).toHaveFocus(),
+        )
+        await user.keyboard('{Enter}')
+      }
+
+      // Act: the next row takes the focus, then the button of the empty list
+      await pickActiveWithEnter('laststance/repo-0001')
+      const isNextMenuOpen = screen.queryByRole('listbox') !== null
+      await pickActiveWithEnter('laststance/repo-0002')
+
+      // Assert
+      expect(isNextMenuOpen).toBe(false)
+      expect(
+        screen.getByRole('button', { name: 'Show all repositories' }),
+      ).toHaveFocus()
+      expect(window.location.search).toBe('')
+    })
+
     test('of the last row in Inbox puts the focus on the way to the others', async () => {
       // Arrange
       const { user } = renderInbox(buildRepositories(1))
@@ -833,6 +860,25 @@ describe('Repository Inbox', () => {
       expect(field).toHaveValue('Publish the guide today')
     })
 
+    test('closed before the counts have arrived in Needs attention leave the focus in the search', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx], {
+        address: '/inbox?view=needs-attention&repo=laststance%2Fnsx',
+        openWorkById: new Promise(() => undefined),
+      })
+      await screen.findByRole('dialog', { name: 'laststance/nsx' })
+
+      // Act
+      await user.keyboard('{Escape}')
+
+      // Assert
+      await waitFor(() =>
+        expect(
+          screen.getByRole('searchbox', { name: 'Search repositories' }),
+        ).toHaveFocus(),
+      )
+    })
+
     describe('with an unsaved next action', () => {
       const openAndType = async (): Promise<{ user: UserEvent }> => {
         const { user } = renderInbox([nsx])
@@ -865,9 +911,24 @@ describe('Repository Inbox', () => {
         )
 
         // Assert
+        const field = screen.getByRole('textbox', { name: 'Next action' })
+        expect(field).toHaveValue('Publish the guide today')
+        await waitFor(() => expect(field).toHaveFocus())
+      })
+
+      test('the link to the board asks first too', async () => {
+        // Arrange
+        const { user } = await openAndType()
+
+        // Act
+        await user.click(screen.getByRole('link', { name: 'Work' }))
+
+        // Assert
         expect(
-          screen.getByRole('textbox', { name: 'Next action' }),
-        ).toHaveValue('Publish the guide today')
+          await screen.findByRole('alertdialog', {
+            name: 'Discard your changes?',
+          }),
+        ).toBeVisible()
       })
 
       test('Discard Changes closes the details and nothing is sent', async () => {

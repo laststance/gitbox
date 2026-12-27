@@ -21,7 +21,7 @@ const { upsert } = vi.hoisted(() => ({
       (
         rows: object[],
         options: object,
-      ) => Promise<{ error: { message: string } | null }>
+      ) => Promise<{ error: { message: string; code: string } | null }>
     >(),
 }))
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
@@ -206,7 +206,10 @@ describe('saveRepositoryPortfolio', () => {
   test('a failure of the database does not reach the user in its own words', async () => {
     // Arrange
     upsert.mockResolvedValueOnce({
-      error: { message: 'relation "repository_portfolio" does not exist' },
+      error: {
+        code: '42P01',
+        message: 'relation "repository_portfolio" does not exist',
+      },
     })
 
     // Assert
@@ -215,6 +218,22 @@ describe('saveRepositoryPortfolio', () => {
     ).resolves.toEqual({
       success: false,
       error: 'An unexpected error occurred',
+    })
+  })
+
+  test('an answer that got lost is told apart from a refusal: the change may be stored', async () => {
+    // Arrange
+    upsert.mockResolvedValueOnce({
+      error: { code: '', message: 'TypeError: fetch failed' },
+    })
+
+    // Assert
+    await expect(
+      saveRepositoryPortfolio([7], { stage: 'Active' }),
+    ).resolves.toEqual({
+      success: false,
+      error: 'Could not confirm that the change was saved.',
+      errorCode: 'PORTFOLIO_SAVE_UNCONFIRMED',
     })
   })
 })
