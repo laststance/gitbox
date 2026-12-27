@@ -407,6 +407,9 @@ describe('a late save of a board that was left', () => {
 
     // Assert: the answer of that fetch is still awaited
     expect(store.getState().boardSync.sentRefreshRequestId).toBe(1)
+    expect(
+      selectMayApplyServerSnapshot(store.getState(), toBoardId('board-2')),
+    ).toBe(true)
     vi.useRealTimers()
   })
 })

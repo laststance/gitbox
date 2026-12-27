@@ -204,7 +204,7 @@ export function useBoardServerSync(serverSnapshot: BoardServerSnapshot): void {
     // screen and fetch again. The decision reads the store, never this
     // component's own state, because the store outlives the component.
     if (!selectMayApplyServerSnapshot(store.getState(), boardId)) {
-      dispatch(serverSnapshotSkipped())
+      dispatch(boardRefreshRequested({ boardId, invalidateInFlight: true }))
       return
     }
 
@@ -374,7 +374,7 @@ async function applyFetchedBoard(request: {
   }
   // The board changed while this was on its way: keep the screen and fetch once more
   if (!selectMayApplyServerSnapshot(getState(), boardId)) {
-    dispatch(serverSnapshotSkipped())
+    dispatch(boardRefreshRequested({ boardId, invalidateInFlight: true }))
     return
   }
   dispatch(setStatusLists(bundle.statusLists))
