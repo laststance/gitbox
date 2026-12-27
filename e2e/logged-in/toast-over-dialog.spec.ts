@@ -356,7 +356,9 @@ test.describe('A toast over an open dialog', () => {
       await dialog
         .getByRole('textbox', { name: 'Step 1' })
         .fill('README.md exists')
-      await page.route('**/board/**', async (route) => {
+      // Of the context: the service worker of MSW sends the request again, and
+      // page.route does not see that one
+      await page.context().route('**/board/**', async (route) => {
         if (route.request().headers()['next-action']) return
         await route.fallback()
       })
