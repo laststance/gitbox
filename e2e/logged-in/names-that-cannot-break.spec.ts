@@ -521,11 +521,11 @@ test.describe('Names without a place to break', () => {
     await page.evaluate(async () => {
       await document.fonts.ready
     })
-    // The page has 16px of padding on a 640px screen
+    // The page has 24px of padding from 640px on
     await expect
       .poll(() => measureCreateBoardOnTheBoardsHeader(page))
       .toEqual({
-        buttonRightEdgePx: 624,
+        buttonRightEdgePx: 616,
         buttonMiddleBelowTheMiddleOfTheTextsPx: 0,
       })
   })
