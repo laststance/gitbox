@@ -796,6 +796,59 @@ describe('V1PlanDialog', () => {
     )
   })
 
+  /** A dialog whose save got no answer, and what the board has once it landed. */
+  async function renderLateSave(user: ReturnType<typeof userEvent.setup>) {
+    const view = renderDialog({
+      plan: APPROVED,
+      onSave: async () => 'unconfirmed',
+    })
+    await user.type(stepInput(3), ' docs/sharing.md exists ')
+    await user.click(saveButton())
+    const showOwnSave = (): void =>
+      view.showPlan({
+        ...APPROVED,
+        approvedAt: '2026-12-28T12:00:00+00:00',
+        steps: [
+          { text: 'README.md exists', done: false },
+          { text: 'pnpm test passes', done: false },
+          { text: 'docs/sharing.md exists', done: false },
+        ],
+      })
+    return { ...view, showOwnSave }
+  }
+
+  // Value: protects=text typed after a save without an answer is not called saved, and Escape does not throw it away; fails_when=the message looks at the stored plan only; why_new=no test typed after the save; seam=the board is a rerender; no_claim=Cancel, which always closes
+  test('does not call saved what was typed after its late save', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { showOwnSave, onClose } = await renderLateSave(user)
+    await user.type(definitionInput(), ' And share it.')
+
+    // Act
+    showOwnSave()
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(screen.getByRole('status').textContent).toBe(
+      'The v1 plan is saved as you sent it. What you changed since is not.',
+    )
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=a dialog with nothing left to save closes with Escape; fails_when=it still compares with the plan it opened with; why_new=as above; seam=the board is a rerender; no_claim=none
+  test('Escape closes it once its late save is there', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { showOwnSave, onClose } = await renderLateSave(user)
+
+    // Act
+    showOwnSave()
+    await user.keyboard('{Escape}')
+
+    // Assert
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   test('names a step an agent ticked while an unchanged approved plan was saved', async () => {
     // Arrange: the server refuses the save, because the stored plan is newer
     const user = userEvent.setup()

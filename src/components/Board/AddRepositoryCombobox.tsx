@@ -1080,9 +1080,16 @@ function classifyRepositories(params: {
       githubId: repository.id,
     })
 
+    // The card that has this name can be the one of a repository that was
+    // renamed since: this one took the name and is on no board
+    const namesake = indexes.byIdentifier.get(identifier)
+    const isNameOfAnotherRepository =
+      typeof namesake?.githubRepoId === 'number' &&
+      namesake.githubRepoId !== repository.id
+
     // Already on this board: hidden, as before
     if (
-      currentBoardIdentifiers.has(identifier) ||
+      (currentBoardIdentifiers.has(identifier) && !isNameOfAnotherRepository) ||
       boardPlacement?.boardId === currentBoardId
     ) {
       continue

@@ -58,6 +58,21 @@ describe('a dialog with a toast above it', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  // Value: protects=Enter in a field of a dialog does not close it after a toast was swiped away; fails_when=a toast that has left counts as the page: Radix tells of a touch with the next click, which can come much later; why_new=every other target is on the page; seam=the element is taken away by hand; no_claim=what Radix does, which toast-over-dialog.spec.ts shows
+  test('a press on a toast that has left since is none on the page either', () => {
+    // Arrange
+    const { undo } = drawPageWithToast()
+    const handler = vi.fn()
+    document.getElementById('toaster')?.replaceChildren()
+
+    // Act
+    const event = send('pointerdown', undo, handler)
+
+    // Assert
+    expect(event.defaultPrevented).toBe(true)
+    expect(handler).not.toHaveBeenCalled()
+  })
+
   test('a press on the page still closes the dialog, unless its caller objects', () => {
     // Arrange
     const { page } = drawPageWithToast()

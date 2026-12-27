@@ -62,7 +62,7 @@ async function removeRepositoryArtifacts(): Promise<void> {
     .from('repocard')
     .delete()
     .eq('repo_owner', REPO_OWNER)
-    .eq('repo_name', REPO_NAME)
+    .in('repo_name', [REPO_NAME, 'hello-old-world'])
     .in('board_id', [
       '00000000-0000-0000-0000-000000000100',
       '00000000-0000-0000-0000-000000000101',
@@ -72,7 +72,7 @@ async function removeRepositoryArtifacts(): Promise<void> {
     .delete()
     .eq('user_id', TEST_USER_ID)
     .eq('repo_owner', REPO_OWNER)
-    .eq('repo_name', REPO_NAME)
+    .in('repo_name', [REPO_NAME, 'hello-old-world'])
   const otherUsersMemoryDelete = await service
     .from('projectinfo')
     .delete()
@@ -301,6 +301,56 @@ test.describe('MCP endpoint', REAL_AUTH, () => {
       ],
     })
   })
+
+  // GitHub calls octocat/hello-old-world octocat/hello-world now. The card and
+  // its memory are from before the rename; the agent knows the new name only.
+  for (const { when, githubRepoId } of [
+    { when: 'has its GitHub id', githubRepoId: 6 },
+    { when: 'has no GitHub id yet', githubRepoId: null },
+  ]) {
+    test(`finds the note of a renamed repository by its new name when the card ${when}`, async () => {
+      // Arrange
+      const service = createServiceRoleSupabaseClient()
+      const card = await service.from('repocard').insert({
+        board_id: BOARD_IDS.testBoard,
+        status_id: STATUS_IDS.planning,
+        repo_owner: 'octocat',
+        repo_name: 'hello-old-world',
+        github_repo_id: githubRepoId,
+        order: 7,
+      })
+      expect(card.error).toBeNull()
+      const memory = await service.from('projectinfo').insert({
+        user_id: TEST_USER_ID,
+        repo_owner: 'octocat',
+        repo_name: 'hello-old-world',
+        github_repo_id: githubRepoId,
+        note: 'written before the rename',
+      })
+      expect(memory.error).toBeNull()
+
+      // Act
+      const added = await callTool('add_repository_to_board', {
+        repo: 'octocat/hello-world',
+        board: BOARD_NAME,
+      })
+      const info = await callTool('get_project_info', {
+        repo: 'octocat/hello-world',
+      })
+
+      // Assert: no second card, and the one card answers to the new name
+      expect(added).toMatchObject({
+        ok: true,
+        addedCount: 0,
+        skipped: [{ fullName: 'octocat/hello-world', reason: 'this-board' }],
+      })
+      expect(info).toMatchObject({
+        ok: true,
+        repo: 'octocat/hello-world',
+        note: 'written before the rename',
+      })
+    })
+  }
 
   // The drafting agent: write a plan, read it back, find it in the queue,
   // and take it away again.

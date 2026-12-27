@@ -155,6 +155,47 @@ test.describe('A toast over an open dialog', () => {
     await expect(details).toHaveCount(0)
   })
 
+  // Value: protects=who goes on typing after "Undo" keeps the cursor when the toasts leave; fails_when=a press moves the focus to a toast: Sonner remembers where it came from and puts it there when the last toast is gone, and the letters typed next choose a stage; why_new=the tests above end while a toast is still there; seam=the clock is moved on; no_claim=none
+  test('text typed after "Undo" stays in its field when the last toast has left', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.clock.install()
+    const { details, toast } = await chooseStageInDetails(page)
+    await toast.getByRole('button', { name: 'Undo' }).click()
+    await expectUndone(page, details)
+    const nextAction = details.getByRole('textbox', { name: 'Next action' })
+    await nextAction.click()
+    await page.keyboard.type('Write the ')
+
+    // Act
+    await page.clock.runFor(10_000)
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+    await page.keyboard.type('docs')
+
+    // Assert
+    await expect(nextAction).toHaveValue('Write the docs')
+    expect(await readStage()).toBe('Inbox')
+  })
+
+  // Value: protects=one press is enough to go on from a toast to a field; fails_when=Sonner gives the focus back while the browser moves it, and the browser drops its own move; why_new=the tests above leave a toast with a key; seam=none; no_claim=none
+  test('a press into a field while a toast has the focus puts the cursor there', async ({
+    page,
+  }) => {
+    // Arrange
+    const { details } = await chooseStageInDetails(page)
+    await page.keyboard.press('Alt+KeyT')
+    await expect(toastList(page)).toBeFocused()
+
+    // Act
+    const nextAction = details.getByRole('textbox', { name: 'Next action' })
+    await nextAction.click()
+    await page.keyboard.type('Write the docs')
+
+    // Assert
+    await expect(nextAction).toHaveValue('Write the docs')
+  })
+
   // Value: protects=a press on a toast closes no dialog, and one on the dimmed page beside it still does; fails_when=the guard lets both through, or neither; why_new=the tests above press a button, which has a job of its own; seam=none; no_claim=none
   test('a press on the text of a toast leaves Board Settings open, a press beside it closes them', async ({
     page,
@@ -182,6 +223,57 @@ test.describe('A toast over an open dialog', () => {
 
   test.describe('with a finger on a phone', () => {
     test.use({ hasTouch: true, viewport: { width: 375, height: 667 } })
+
+    // Value: protects=a toast that was swiped away is forgotten: Enter in a field saves it and does not close the dialog; fails_when=Radix, which waits for a click after a touch, takes the click that Enter makes for the one of the toast; why_new=a swipe sends no click; seam=the finger is sent through the DevTools protocol; no_claim=none
+    test('Enter in the board name saves it after a toast was swiped away', async ({
+      page,
+    }) => {
+      // Arrange
+      await resetBoardSettings()
+      await page.goto(`/board/${BOARD_IDS.testBoard}`)
+      await openBoardSettings(page)
+      const dialog = page.getByRole('dialog', { name: 'Board Settings' })
+      await dialog.getByTestId('toggle-show-subtitle').click()
+      const toast = toastWith(page, 'Subtitle is now hidden')
+      await expect(toast).toBeVisible()
+      // It slides in, and a swipe starts where it is
+      await toast.evaluate(async (element) =>
+        Promise.all(
+          element.getAnimations().map(async (animation) => animation.finished),
+        ),
+      )
+      const box = (await toast.boundingBox())!
+      const y = box.y + box.height / 2
+      const client = await page.context().newCDPSession(page)
+
+      // Act: to the right, off the screen
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: box.x + 60, y }],
+      })
+      for (const x of [90, 140, 200, 280]) {
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ x: box.x + x, y }],
+        })
+      }
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      })
+      await expect(toast).toHaveCount(0)
+      await dialog.getByPlaceholder('Board name').fill('Swiped')
+      await page.keyboard.press('Enter')
+
+      // Assert
+      await expect(toastWith(page, 'Board renamed')).toBeVisible()
+      await expect(dialog).toBeVisible()
+      await createServiceRoleSupabaseClient()
+        .from('board')
+        .update({ name: 'Test Board' })
+        .eq('id', BOARD_IDS.testBoard)
+      await resetBoardSettings()
+    })
 
     // Value: protects=a tap on "Undo" works where the details cover the whole screen; fails_when=Radix, which waits for the click after a touch, closes the details; why_new=a finger goes another way than the mouse; seam=none; no_claim=none
     test('"Undo" can be tapped and the details stay open', async ({ page }) => {
