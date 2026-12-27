@@ -628,7 +628,9 @@ export async function addRepositoriesToBoardCore(params: {
     Sentry.captureException(insertError, {
       extra: { context: 'RepoCard insert', boardId },
     })
-    throw new Error('Failed to add cards: ' + insertError.message)
+    throw new Error('Failed to add cards: ' + insertError.message, {
+      cause: insertError,
+    })
   }
 
   // Transform database response to CreatedRepoCard format

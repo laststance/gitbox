@@ -324,7 +324,12 @@ describe('set_v1_definition', () => {
     // Arrange: repository 7 was gitbox, and GitHub calls it gitbox-old now
     vi.mocked(lookupRepositoryByGitHubId).mockResolvedValue({
       outcome: 'confirmed',
-      repository: { id: 7, owner: 'laststance', name: 'gitbox-old' },
+      repository: {
+        id: 7,
+        owner: 'laststance',
+        name: 'gitbox-old',
+        visibility: 'public',
+      },
     })
     const { supabase, database } = createV1PlanDatabase({
       memory: null,
@@ -372,7 +377,7 @@ describe('set_v1_definition', () => {
       code: 'OPERATION_FAILED',
       error: 'Memory belongs to another repository',
       hints: {
-        hint: 'the user saves the note of this repository once in GitBox, which frees its name; then run the call again',
+        hint: 'saving the note of this repository in GitBox can free its name: ask the user to do that once, then run the call again',
       },
     })
   })

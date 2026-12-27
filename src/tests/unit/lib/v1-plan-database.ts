@@ -76,8 +76,9 @@ export const GITBOX_MEMORY: StoredMemory = {
  * @param options.beforeWrite - Runs before each insert and update looks at
  *   the row: another request that gets there first.
  * @param options.isNameTaken - The memory of repository 7 has the name, so an
- *   insert is refused and the card still sees no row. No card stands for
- *   repository 7.
+ *   insert is refused and the card still sees no row.
+ * @param options.cardOfOther - The name on the card of repository 7. Without
+ *   it no card stands for that repository.
  * @param options.writeError - What the database answers to every write.
  * @returns The client, and the database behind it to assert on.
  * @example
@@ -89,6 +90,7 @@ export function createV1PlanDatabase(options: {
   memory: StoredMemory | null
   beforeWrite?: (database: V1PlanDatabase) => void
   isNameTaken?: boolean
+  cardOfOther?: string
   writeError?: { code: string; message: string }
 }): { supabase: SupabaseClient<Database>; database: V1PlanDatabase } {
   const database: V1PlanDatabase = {
@@ -140,7 +142,15 @@ export function createV1PlanDatabase(options: {
           return { data: holder && structuredClone(holder), error: null }
         }
         if (table !== 'repocard') throw new Error(`Unexpected read: ${table}`)
-        // The card with its repository's memory. No card has another id
+        if (filters['github_repo_id'] === 7) {
+          return {
+            data: options.cardOfOther
+              ? { repo_owner: 'laststance', repo_name: options.cardOfOther }
+              : null,
+            error: null,
+          }
+        }
+        // The card with its repository's memory
         const isCardOfOwner =
           filters['id'] === 'card-1' && filters['board.user_id'] === 'user-1'
         return {
@@ -159,6 +169,13 @@ export function createV1PlanDatabase(options: {
       single: async () => {
         options.beforeWrite?.(database)
         if (options.writeError) return { data: null, error: options.writeError }
+        // The service role has no auth.uid() to fill the column with
+        if (write?.user_id !== 'user-1') {
+          return {
+            data: null,
+            error: { code: '23502', message: 'null value in column "user_id"' },
+          }
+        }
         if (database.memory || isNameTaken()) {
           return {
             data: null,
@@ -170,6 +187,7 @@ export function createV1PlanDatabase(options: {
             ...GITBOX_MEMORY,
             id: 'memory-new',
             note: null,
+            github_repo_id: null,
             ...write,
           }),
           error: null,
@@ -178,7 +196,11 @@ export function createV1PlanDatabase(options: {
       // An update, which is awaited
       then: async (resolve: (answer: unknown) => unknown) => {
         // The memory of the other repository gets its new name
-        if (filters['github_repo_id'] === 7 && database.other) {
+        if (
+          filters['github_repo_id'] === 7 &&
+          filters['user_id'] === 'user-1' &&
+          database.other
+        ) {
           database.other = { ...database.other, ...write }
           return resolve({ data: null, error: null })
         }

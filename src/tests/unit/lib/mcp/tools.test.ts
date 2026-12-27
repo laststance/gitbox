@@ -433,27 +433,28 @@ describe('add_repository_to_board error envelope', () => {
     vi.clearAllMocks()
   })
 
-  // Value: protects=a raw database or network failure never reaches the agent — the envelope names no table, column or constraint; fails_when=error.message is echoed back (it leaks schema detail); why_new=the generic INTERNAL message is new; seam=none; no_claim=which internal error occurred (the core logged it)
-  test('answers a generic INTERNAL when the core throws a non-user error', async () => {
+  test('answers without the words of the database when the add fails there', async () => {
     // Arrange
     const { from } = supabaseStub({ boards: ONE_BOARD, repocard: NO_CARDS })
     vi.mocked(addRepositoriesToBoardCore).mockRejectedValue(
-      new Error(
-        'duplicate key value violates unique constraint "repocard_unique_repo_per_user"',
-      ),
+      new Error('Failed to add cards: violates check constraint "a_check"', {
+        cause: { code: '23514' },
+      }),
     )
+    const ctx = ctxWith(from)
 
     // Act
-    const result = await addRepositoryToBoard(ctxWith(from), {
-      repo: 'laststance/drinkgo',
-      board: 'work',
-    })
+    const result = await runTool(ctx, 'add_repository_to_board', async () =>
+      addRepositoryToBoard(ctx, { repo: 'laststance/drinkgo', board: 'work' }),
+    )
 
     // Assert
-    expect(result).toEqual({
+    expect(result.isError).toBe(true)
+    expect(result.content[0]!.text).not.toContain('a_check')
+    expect(JSON.parse(result.content[0]!.text)).toMatchObject({
       ok: false,
-      code: 'INTERNAL',
-      error: 'Failed to add repository',
+      code: 'OPERATION_FAILED',
+      error: 'The database refused the request',
     })
   })
 
@@ -676,7 +677,12 @@ describe('add_project_links', () => {
     // Arrange: repository 7 was gitbox, and GitHub calls it gitbox-old now
     vi.mocked(lookupRepositoryByGitHubId).mockResolvedValue({
       outcome: 'confirmed',
-      repository: { id: 7, owner: 'laststance', name: 'gitbox-old' },
+      repository: {
+        id: 7,
+        owner: 'laststance',
+        name: 'gitbox-old',
+        visibility: 'public',
+      },
     })
     const { supabase, database } = createV1PlanDatabase({
       memory: null,
@@ -705,6 +711,26 @@ describe('add_project_links', () => {
     ])
   })
 
+  test('gives a memory that stayed behind the name of its card, without asking GitHub', async () => {
+    // Arrange: the card of repository 7 is gitbox-old already
+    const { supabase, database } = createV1PlanDatabase({
+      memory: null,
+      isNameTaken: true,
+      cardOfOther: 'gitbox-old',
+    })
+
+    // Act
+    const result = await addProjectLinks(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      links: [{ type: 'resend', url: 'https://b.example.com' }],
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: true })
+    expect(lookupRepositoryByGitHubId).not.toHaveBeenCalled()
+    expect(database.other).toMatchObject({ repo_name: 'gitbox-old' })
+  })
+
   test.each<{
     why: string
     answer: Awaited<ReturnType<typeof lookupRepositoryByGitHubId>>
@@ -712,10 +738,27 @@ describe('add_project_links', () => {
     { why: 'does not show it to this server', answer: { outcome: 'gone' } },
     { why: 'does not answer', answer: { outcome: 'unavailable' } },
     {
+      why: 'calls it private, although the token of the server sees it',
+      answer: {
+        outcome: 'confirmed',
+        repository: {
+          id: 7,
+          owner: 'laststance',
+          name: 'gitbox-old',
+          visibility: 'private',
+        },
+      },
+    },
+    {
       why: 'still gives it this name',
       answer: {
         outcome: 'confirmed',
-        repository: { id: 7, owner: 'laststance', name: 'gitbox' },
+        repository: {
+          id: 7,
+          owner: 'laststance',
+          name: 'gitbox',
+          visibility: 'public',
+        },
       },
     },
   ])(
@@ -729,10 +772,13 @@ describe('add_project_links', () => {
       })
 
       // Act
-      const result = await addProjectLinks(ctxOf(supabase), {
-        repo: 'laststance/gitbox',
-        links: [{ type: 'resend', url: 'https://b.example.com' }],
-      })
+      const result = await addProjectLinks(
+        { ...ctxOf(supabase), githubToken: 'fake-mcp-bearer' },
+        {
+          repo: 'laststance/gitbox',
+          links: [{ type: 'resend', url: 'https://b.example.com' }],
+        },
+      )
 
       // Assert
       expect(result).toEqual({
@@ -740,7 +786,7 @@ describe('add_project_links', () => {
         code: 'OPERATION_FAILED',
         error: 'Memory belongs to another repository',
         hints: {
-          hint: 'the user saves the note of this repository once in GitBox, which frees its name; then run the call again',
+          hint: 'saving the note of this repository in GitBox can free its name: ask the user to do that once, then run the call again',
         },
       })
       expect(database.writes).toBe(0)
@@ -1345,7 +1391,7 @@ describe('every call of a tool', () => {
       code: 'OPERATION_FAILED',
       error: 'The database refused the request',
       hints: {
-        hint: 'the same call can be refused again: look at the arguments first, and tell the user when they are right',
+        hint: 'the same call would be refused again: look at the arguments, and tell the user when they are right',
       },
     })
     expect(Sentry.captureException).toHaveBeenCalledWith(refused, {
@@ -1357,6 +1403,7 @@ describe('every call of a tool', () => {
     { what: 'an error without a database code', cause: undefined },
     { what: 'a request that got no answer', cause: { code: '' } },
     { what: 'a connection that broke', cause: { code: '08006' } },
+    { what: 'a deadlock', cause: { code: '40P01' } },
   ])('asks for the call again after $what', async ({ cause }) => {
     // Act
     const result = await runTool(ctx, 'add_project_links', async () => {

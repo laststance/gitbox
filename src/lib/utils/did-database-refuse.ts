@@ -1,3 +1,5 @@
+import type { PostgrestError } from '@supabase/supabase-js'
+
 /**
  * Start of the codes of an error that says the connection to the database
  * broke while the request was running: SQLSTATE class 08 (connection
@@ -21,8 +23,7 @@ const DATABASE_ERROR_CODE_PATTERN = /^(?:[0-9A-Z]{5}|PGRST\d{3})$/
  * Tells whether the error of a call to a database function proves that
  * nothing was written. Called by {@link createBoardFromPreset} and
  * {@link moveCardToBoard}, whose functions write in one transaction, to tell
- * a refusal from a call whose outcome nobody knows, and by `runTool` of the
- * MCP server, to tell an agent whether the same call is worth a second try.
+ * a refusal from a call whose outcome nobody knows.
  *
  * PostgreSQL and PostgREST answer with a code of their own instead of
  * committing. An error without such a code did not come from them: the
@@ -42,9 +43,9 @@ const DATABASE_ERROR_CODE_PATTERN = /^(?:[0-9A-Z]{5}|PGRST\d{3})$/
  * didDatabaseRefuse({ code: 502, ... })     // => false (a gateway's own JSON)
  * didDatabaseRefuse({ code: '08006', ... }) // => false (connection failure)
  */
-export function didDatabaseRefuse(error: { code: unknown }): boolean {
-  // The client types it as a string, but it is whatever the JSON of the answer held
-  const { code } = error
+export function didDatabaseRefuse(error: PostgrestError): boolean {
+  // Typed as a string, but it is whatever the JSON of the answer held
+  const code: unknown = error.code
   if (typeof code !== 'string' || !DATABASE_ERROR_CODE_PATTERN.test(code)) {
     return false
   }

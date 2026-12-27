@@ -156,11 +156,10 @@ type NameRelease =
 /**
  * Takes the name of a card's repository back from the memory of another one.
  *
- * The other repository had the name before it was renamed on GitHub, and its
- * card is gone, but its note outlives the card. Its memory moves to the name
- * GitHub gives it now. Called by {@link writeRepositoryMemory} before a first
- * save, and by {@link changeRepositoryMemory} after the database refused an
- * insert.
+ * The other repository had the name before it was renamed on GitHub. Its memory
+ * moves to the name it has now: that of its card, or without a card the one
+ * GitHub gives it. Called by {@link writeRepositoryMemory} before a first save,
+ * and by {@link changeRepositoryMemory} after the database refused an insert.
  *
  * Every query names the owner: the service-role client of the MCP route is not
  * scoped by row level security.
@@ -168,12 +167,13 @@ type NameRelease =
  * @param supabase - Client scoped to the caller (session or service role).
  * @param ownerId - The user whose memory the write may touch.
  * @param repository - The card's owner, name and confirmed id.
- * @param githubToken - Bearer for the GitHub lookup instead of the cookie
- *   token (the MCP route has no cookies).
+ * @param githubToken - Token of the MCP server, for a caller without cookies.
+ *   It is not the user's, so a repository that GitHub does not call public
+ *   counts as one it does not show.
  * @returns
  * - `free`: no other repository's memory has the name (any more)
  * - `taken`: it keeps the name. GitHub did not say what the other repository
- *   is called now, that name is taken too, or the user has a card of it
+ *   is called now, it is called that, or its new name is taken too
  * - `failed`: the database did not answer, or refused
  * @example
  * await freeNameOfRepository(supabase, 'user-1', repository)
@@ -201,45 +201,54 @@ async function freeNameOfRepository(
     return { outcome: 'free' }
   }
 
-  const { data: heldByCard, error: heldError } = await supabase
+  const { data: otherCard, error: cardError } = await supabase
     .from('repocard')
-    .select(`id, ${BOARD_OF_CARD_RELATION}!inner()`)
+    .select(`repo_owner, repo_name, ${BOARD_OF_CARD_RELATION}!inner()`)
     .eq('github_repo_id', otherGitHubRepoId)
     .eq('board.user_id', ownerId)
     .limit(1)
     .maybeSingle()
-  if (heldError) return { outcome: 'failed', error: heldError }
-  if (heldByCard) return { outcome: 'taken' }
+  if (cardError) return { outcome: 'failed', error: cardError }
 
-  // The cookie path keeps the historic one-argument call: an explicit
-  // trailing `undefined` does not match `toHaveBeenCalledWith(99)` in
-  // the unit tests.
-  const current = githubToken
-    ? await lookupRepositoryByGitHubId(otherGitHubRepoId, githubToken)
-    : await lookupRepositoryByGitHubId(otherGitHubRepoId)
-  if (current.outcome !== 'confirmed') return { outcome: 'taken' }
-  const currentIdentifier = toRepoIdentifier(
-    current.repository.owner,
-    current.repository.name,
-  )
+  const newName = otherCard
+    ? { repo_owner: otherCard.repo_owner, repo_name: otherCard.repo_name }
+    : await lookUpNewName(otherGitHubRepoId, githubToken)
   if (
-    currentIdentifier ===
-    toRepoIdentifier(repository.repo_owner, repository.repo_name)
+    !newName ||
+    toRepoIdentifier(newName.repo_owner, newName.repo_name) ===
+      toRepoIdentifier(repository.repo_owner, repository.repo_name)
   ) {
     return { outcome: 'taken' }
   }
 
   const { error } = await supabase
     .from('projectinfo')
-    .update({
-      repo_owner: current.repository.owner,
-      repo_name: current.repository.name,
-    })
+    .update(newName)
     .eq('user_id', ownerId)
     .eq('github_repo_id', otherGitHubRepoId)
   if (isUniqueViolation(error)) return { outcome: 'taken' }
   if (error) return { outcome: 'failed', error }
   return { outcome: 'free' }
+}
+
+/**
+ * What GitHub calls a repository without a card now, `null` when the caller
+ * may not hear it. Called by {@link freeNameOfRepository}.
+ */
+async function lookUpNewName(
+  githubRepoId: number,
+  githubToken: string | undefined,
+): Promise<{ repo_owner: string; repo_name: string } | null> {
+  // The cookie path keeps the historic one-argument call: an explicit
+  // trailing `undefined` does not match `toHaveBeenCalledWith(99)` in
+  // the unit tests.
+  const answer = githubToken
+    ? await lookupRepositoryByGitHubId(githubRepoId, githubToken)
+    : await lookupRepositoryByGitHubId(githubRepoId)
+  if (answer.outcome !== 'confirmed') return null
+  const { owner, name, visibility } = answer.repository
+  if (githubToken && visibility !== 'public') return null
+  return { repo_owner: owner, repo_name: name }
 }
 
 /**

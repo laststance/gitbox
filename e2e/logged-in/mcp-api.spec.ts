@@ -436,7 +436,7 @@ test.describe('MCP endpoint', REAL_AUTH, () => {
         code: 'OPERATION_FAILED',
         error: 'Memory belongs to another repository',
         hints: {
-          hint: 'the user saves the note of this repository once in GitBox, which frees its name; then run the call again',
+          hint: 'saving the note of this repository in GitBox can free its name: ask the user to do that once, then run the call again',
         },
       })
     })

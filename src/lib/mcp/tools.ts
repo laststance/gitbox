@@ -45,7 +45,6 @@ import type { V1Plan } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 import { logSecurityEvent } from '@/lib/security-events'
 import type { Database } from '@/lib/supabase/types'
-import { didDatabaseRefuse } from '@/lib/utils/did-database-refuse'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import {
   projectLinkSchema,
@@ -664,9 +663,8 @@ export async function addRepositoryToBoard(
           })
         : mcpError('OPERATION_FAILED', error.message)
     }
-    // Anything else is an internal failure (a raw DB error would leak
-    // schema detail); the core already logged the original error.
-    return mcpError('INTERNAL', 'Failed to add repository')
+    // Anything else is answered and reported by runTool
+    throw error
   }
 }
 
@@ -797,23 +795,30 @@ export const addRepositoryToBoardInputSchema = z.object({
 })
 
 /**
- * Whether a tool threw because the database said no, and not because an answer
- * got lost. Called by {@link runTool}: only the second is worth the same call
- * again.
+ * Start of the SQLSTATEs that the same call meets again: a value the column
+ * cannot hold (22), a constraint (23), a missing right or an unknown column
+ * (42). A deadlock, a timeout or a lost connection is not among them.
+ */
+const LASTING_REFUSAL_PATTERN = /^(?:22|23|42)[0-9A-Z]{3}$/
+
+/**
+ * Whether a tool threw because the database would refuse the same call again.
+ * Called by {@link runTool}: any other failure is worth a second call.
  *
  * @param thrown - What the tool threw. The cores put the error of the database
  *   into `cause`.
  * @example
- * isRefusedByDatabase(new Error('Failed to save', { cause: { code: '22P05' } })) // => true
- * isRefusedByDatabase(new Error('fetch failed')) // => false
+ * isLastingRefusal(new Error('Failed to save', { cause: { code: '22P05' } })) // => true
+ * isLastingRefusal(new Error('fetch failed')) // => false
  */
-function isRefusedByDatabase(thrown: unknown): boolean {
-  const cause = thrown instanceof Error ? thrown.cause : thrown
+function isLastingRefusal(thrown: unknown): boolean {
+  const cause = thrown instanceof Error ? thrown.cause : undefined
   return (
     typeof cause === 'object' &&
     cause !== null &&
     'code' in cause &&
-    didDatabaseRefuse(cause)
+    typeof cause.code === 'string' &&
+    LASTING_REFUSAL_PATTERN.test(cause.code)
   )
 }
 
@@ -847,9 +852,9 @@ export async function runTool(
     // Sentry hears of it, so it raises an issue there.
     Sentry.captureException(error, { tags: { action: `mcp.${tool}` } })
     thrownMessage = error instanceof Error ? error.message : String(error)
-    result = isRefusedByDatabase(error)
+    result = isLastingRefusal(error)
       ? mcpError('OPERATION_FAILED', 'The database refused the request', {
-          hint: 'the same call can be refused again: look at the arguments first, and tell the user when they are right',
+          hint: 'the same call would be refused again: look at the arguments, and tell the user when they are right',
         })
       : mcpError('INTERNAL', 'The tool failed — run the call again')
   }

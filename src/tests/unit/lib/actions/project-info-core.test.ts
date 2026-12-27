@@ -501,7 +501,8 @@ describe('project-info-core', () => {
 
   // Value: protects=a note saved under a name that now belongs to another repository is not overwritten with the new repository's text; fails_when=the name upsert sets the new GitHub id on the old memory; why_new=the name is no longer the identity once both rows have ids; seam=none; no_claim=the dialog copy
   test('saves nothing when the name already belongs to a memory with a different GitHub id', async () => {
-    // Arrange: a card still holds repository 99, so its memory stays on this name
+    // Arrange: the card of repository 99 has this name too, so GitHub is not
+    // asked for another one
     const { upsert, update } = signInWithStub(
       {
         data: {
@@ -515,7 +516,7 @@ describe('project-info-core', () => {
       null,
       { data: null, error: null },
       { data: { github_repo_id: 99 }, error: null },
-      { data: { id: 'card-99' }, error: null },
+      { data: { repo_owner: 'laststance', repo_name: 'gitbox' }, error: null },
     )
 
     // Act
