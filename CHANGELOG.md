@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.39.1] - 2026-12-28
+
+### Fixed
+
+- The address of a link you are typing stays when you change the type of the link, and the cursor is back in the field. It was gone, and the row stood empty.
+- An address that is only half typed stays when you delete the link above it.
+
 ## [0.7.39.0] - 2026-12-28
 
 ### Added
