@@ -1,6 +1,6 @@
 {
   "name": "gitbox",
-  "version": "0.7.33",
+  "version": "0.7.34",
   "private": true,
   "type": "module",
   "description": "A web application for managing GitHub repositories in Kanban board format",
@@ -16,7 +16,7 @@
       "eslint -c eslint.config.mjs --fix --concurrency=auto --max-warnings 0 --no-warn-ignored"
     ],
     ".github/workflows/*.{yml,yaml}": "actionlint",
-    "*.sh": "shellcheck"
+    "*.sh": "shellcheck -x"
   },
   "scripts": {
     "dev": "next dev -p 3008",
