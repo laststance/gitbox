@@ -213,7 +213,7 @@ prepare_e2e_database() {
 
   if is_e2e_stack_up && [ "$(cat "${E2E_STATE_DIR}/stack" 2> /dev/null)" = "$fingerprint" ]; then
     echo "🔄 Resetting the E2E database..."
-    if ! output=$(e2e_supabase db reset --local 2>&1); then
+    if ! output=$(e2e_supabase db reset 2>&1); then
       echo "$output" | tail -20
       # A migration or the seed is wrong, and a new stack would say the same.
       # Shards cloned from half a seed make a test pass because a fixture is
