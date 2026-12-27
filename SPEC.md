@@ -140,7 +140,7 @@
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too
-- **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repo and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
+- **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repositories and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
 - **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
 - **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **v1 Plan** beside its Note button, which opens the dialog Add v1 Plan
@@ -936,7 +936,7 @@ Every page beside the sidebar begins like this one: the title at the place and i
 │ Add notes about owner/repo-name. Use toolbar for         │
 │ formatting.                                               │
 │-----------------------------------------------------------│
-│ Note                              1,234 / 20,000  [switch]│ ← Show/hide toggle
+│ Note                                                      │
 │ ┌───────────────────────────────────────────────────────┐ │
 │ │ [B] [I] [U] [S] [~] [<>] | [H▾] | [•] [1.] | [🔗] [📊] │ │ ← Fixed Toolbar
 │ └───────────────────────────────────────────────────────┘ │
@@ -975,8 +975,7 @@ Every page beside the sidebar begins like this one: the title at the place and i
 
 **Editor visibility & height**:
 
-- The editor is **hidden when the note is empty and shown when it has content** (saved note or a newer draft), until the switch next to the `Note` label is toggled.
-- The switch position is **remembered per repository** (`settings.noteEditorOpenByRepo`, localStorage) — a remembered OFF hides even a note with content; a small character count next to the switch keeps hidden text discoverable.
+- The editor is there at once and has the cursor, for an empty note too. The dialog is 720px wide at most.
 - Dragging the editor's **bottom-edge handle** (or ArrowUp/ArrowDown on it) resizes between 160px and 70vh; the height is persisted globally (`settings.noteEditorHeight`, default 400px).
 
 #### Toolbar Buttons
@@ -1197,7 +1196,7 @@ interface RepoCardMeta {
 ### Accessibility
 
 - All 14 themes meet **4.5:1** for body text, **3:1+** for UI elements (includes automated tests)
-- The keyboard focus stays on the board when a dialog opened from a card's menu closes: on the card after Cancel, and after Move to Another Board or Remove from Board on the next card of the column (the card above when it was the last one, the column's "Add Repo" button when it was the only one). The same holds when a move without a confirmation went through all the same and the card is gone by the time its dialog is closed
+- The keyboard focus stays on the board when a dialog opened from a card's menu closes: on the card after Cancel, and after Move to Another Board or Remove from Board on the next card of the column (the card above when it was the last one, the column's "Add Repositories" button when it was the only one). The same holds when a move without a confirmation went through all the same and the card is gone by the time its dialog is closed
 
 ---
 
@@ -1664,6 +1663,8 @@ export async function cdpBoardDragAndDrop(
 | Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone              |
 | Board      | `board-settings-two-tabs.spec.ts`          | Settings of one board saved in two tabs      |
 | Board      | `board-settings-data-access.spec.ts`       | What `merge_board_settings` does by itself   |
+| Board      | `dialogs-and-forms.spec.ts`                | Color, labels and sizes of dialogs and forms |
+| Board      | `toast-over-dialog.spec.ts`                | Notifications above an open dialog           |
 | Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                 |
 | Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                      |
 | Board      | `create-board.spec.ts`                     | Board creation                               |

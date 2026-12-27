@@ -117,7 +117,8 @@ export const NoteModal = memo(function NoteModal({
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent
-        className="max-h-[90vh] max-w-7xl overflow-y-auto"
+        // 720px: about 90 letters in a line of the note
+        className="max-w-180"
         data-testid="note-modal"
         onCloseAutoFocus={(event) => {
           if (!onReturnFocus) {
@@ -146,7 +147,6 @@ export const NoteModal = memo(function NoteModal({
             charCount={charCount}
             charCountClass={charCountClass}
             draft={draft}
-            repoKey={repoKey}
           />
 
           <LinkManager links={links} onLinksChange={handleLinksChange} />

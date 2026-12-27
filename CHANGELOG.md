@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.43.0] - 2026-12-28
+
+### Changed
+
+- Dialogs have the color of a card and a menu. In the dark themes they were darker than the cards they cover.
+- **Note** opens with the editor and the cursor in it, 720px wide at most. The switch that hid the editor is gone.
+- **Board Settings** keeps its height on every tab, and each tab has one filled button.
+- One name for one thing: the dialogs of a column are **Add Column** and **Edit Column**, and the button at the foot of a column is **Add Repositories**, as at the top of the board.
+- The steps in the dialog of a v1 plan have labels you can see, and a label stands 8px above its field in every form.
+- On New Board the presets stand in line, and Cancel is narrower than Create Board.
+- The filter of the organizations in **Add Repositories** has the room for their names.
+- **Keyboard Shortcuts** has a title like other dialogs, and **Delete Account** stands inside its red box.
+
 ## [0.7.42.0] - 2026-12-28
 
 ### Added

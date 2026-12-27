@@ -68,6 +68,30 @@ describe('mergePersistedSlices', () => {
     })
   })
 
+  // Value: protects=names of repositories an earlier version stored do not stay in the browser for the next account; fails_when=the stored settings are taken as they are; why_new=the key was read and emptied at sign-out before, and nothing knows it now; seam=none; no_claim=when localStorage is written
+  test('drops for which repositories the note editor was hidden, which an earlier version stored', () => {
+    // Arrange
+    const persistedSettings = {
+      theme: 'rust',
+      noteEditorOpenByRepo: { 'laststance/gitbox': false },
+    }
+    const persistedState: Partial<StateUnderTest> = {
+      settings: persistedSettings,
+    }
+
+    // Act
+    const mergedState = mergePersistedSlices(
+      persistedState,
+      createUntouchedState(),
+    )
+
+    // Assert: gone from the state, and what was read is as it was
+    expect(mergedState.settings).toEqual({ theme: 'rust' })
+    expect(persistedSettings.noteEditorOpenByRepo).toEqual({
+      'laststance/gitbox': false,
+    })
+  })
+
   test('keeps the settings of the store when localStorage holds drafts only', () => {
     // Arrange
     const persistedState: Partial<StateUnderTest> = {

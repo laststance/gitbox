@@ -360,7 +360,7 @@ test.describe('The memory of a repository follows its card', () => {
     await expect(card.getByTestId('repo-name')).toHaveText(/hello-old-world/)
 
     // Act
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     await expect(page.getByPlaceholder(/search repositories/i)).toBeVisible()
 
     // Assert: the id and the name arrive after the picker has its answer

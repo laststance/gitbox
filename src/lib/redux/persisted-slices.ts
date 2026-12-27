@@ -33,6 +33,14 @@ export const PERSISTED_SLICE_NAMES = ['settings', 'draft'] as const
 type PersistedSliceName = (typeof PERSISTED_SLICE_NAMES)[number]
 
 /**
+ * A key of the stored `settings` that nothing reads any more: for which
+ * repositories the note editor was hidden, until the editor was always shown
+ * (issue #369). It holds names of repositories, which the next account of the
+ * browser must not find, and sign-out empties only what it knows.
+ */
+const RETIRED_SETTINGS_KEY = 'noteEditorOpenByRepo'
+
+/**
  * Puts what localStorage holds back into the Redux state, slice by slice,
  * and takes nothing but {@link PERSISTED_SLICE_NAMES}. Exists because the
  * storage middleware copies every key it finds by default, and a browser
@@ -61,6 +69,13 @@ export function mergePersistedSlices<
     if (persistedSlice !== undefined) {
       mergedState[sliceName] = persistedSlice
     }
+  }
+  const { settings } = mergedState
+  if (typeof settings === 'object' && settings !== null) {
+    // A copy: what the middleware read is not ours to change
+    const keptSettings = { ...settings }
+    Reflect.deleteProperty(keptSettings, RETIRED_SETTINGS_KEY)
+    mergedState.settings = keptSettings
   }
   return mergedState
 }

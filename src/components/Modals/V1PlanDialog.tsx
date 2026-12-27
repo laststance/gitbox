@@ -313,24 +313,34 @@ export const V1PlanDialog = memo(function V1PlanDialog({
             </p>
             {fields.steps.map((text, inputIndex) => {
               const stepNumber = inputIndex + 1
-              const errorId = `v1-plan-step-${stepNumber}-error`
+              const inputId = `v1-plan-step-${stepNumber}`
+              const errorId = `${inputId}-error`
               const message = errors.steps[inputIndex]
               return (
-                <div key={errorId} className="space-y-1">
-                  <Input
-                    aria-label={`Step ${stepNumber}`}
-                    value={text}
-                    onChange={(event) =>
-                      editStep(inputIndex, event.target.value)
-                    }
-                    disabled={isPending}
-                    aria-invalid={Boolean(message)}
-                    aria-describedby={toDescribedBy(
-                      STEPS_HINT_ID,
-                      message && errorId,
-                    )}
-                    {...NO_AUTOFILL_PROPS}
-                  />
+                <div key={inputId} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Label
+                      htmlFor={inputId}
+                      // A width of its own: the digits differ, the inputs line up
+                      className="text-muted-foreground w-11 shrink-0 text-xs whitespace-nowrap"
+                    >
+                      Step {stepNumber}
+                    </Label>
+                    <Input
+                      id={inputId}
+                      value={text}
+                      onChange={(event) =>
+                        editStep(inputIndex, event.target.value)
+                      }
+                      disabled={isPending}
+                      aria-invalid={Boolean(message)}
+                      aria-describedby={toDescribedBy(
+                        STEPS_HINT_ID,
+                        message && errorId,
+                      )}
+                      {...NO_AUTOFILL_PROPS}
+                    />
+                  </div>
                   <FormError id={errorId} message={message} />
                 </div>
               )
