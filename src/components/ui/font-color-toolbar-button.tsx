@@ -41,7 +41,8 @@ function ColorDropdownMenuItem({
           size: 'icon',
           variant: 'outline',
         }),
-        'border-muted my-1 flex size-6 items-center justify-center rounded-full border border-solid p-0 transition-transform hover:scale-125',
+        // min-h-6: a menu item is 44px high for a finger, a round swatch is not
+        'border-muted my-1 flex size-6 items-center justify-center rounded-full border border-solid p-0 transition-transform hover:scale-125 pointer-coarse:min-h-6',
         !isBrightColor && 'border-transparent',
         isSelected && 'border-primary border-2',
         className,

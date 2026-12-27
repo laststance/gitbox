@@ -62,7 +62,7 @@ const Loading = memo(function Loading() {
   return (
     <div className="flex h-full flex-col">
       {/* Board header skeleton */}
-      <div className="flex items-center justify-between border-b px-4 py-3">
+      <div className="flex items-center justify-between border-b px-4 py-4 sm:px-6">
         <div className="flex items-center gap-3">
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-5 w-20" />
@@ -75,7 +75,7 @@ const Loading = memo(function Loading() {
       </div>
 
       {/* Kanban columns skeleton */}
-      <div className="flex flex-1 gap-4 overflow-x-auto p-4">
+      <div className="flex flex-1 gap-4 overflow-x-auto px-4 py-6 sm:px-6">
         {columnCardCounts.map((count) => (
           <ColumnSkeleton key={count} cardCount={count} />
         ))}

@@ -14,7 +14,7 @@
 - **Repository Inbox** (`/inbox`) — Every GitHub repository of the user, with a stage for each (§3.14)
 - **Focus Board** (`/focus`) — What to work on now, in four columns, with a warning above five (§3.15)
 - **Project Cockpit** (`/cockpit`) — Next action, note and services of each repository on a board (§3.16)
-- **Command Palette (⌘K)**
+- **Command Palette (⌘K, or Search in the sidebar)** — Finds a repository on any board, and a command (§4.2)
 - **Settings** — Display/Typography
 - **Shortcuts (?)**
 - **Account** — Profile, statistics, connected AI agents, account deletion
@@ -139,7 +139,7 @@
 - **Column = Status** (e.g., Suspend / Spec designing / Active / Completed)
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
-- **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too
+- **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too. The mouse and a finger drag the column by the whole header, the keyboard by a handle beside the color, which shows on hover and on focus and always on a touch screen
 - **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repositories and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
 - **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
@@ -358,7 +358,7 @@ interface BoardSettings {
 
 - **useSidebar Hook**: Mounted state management for hydration safety
 - **CSS**: `transition-[width] duration-300 ease-out`
-- **Responsive**: Below 768px the sidebar is the 64px icon rail at the left edge, whatever state is stored, and the page lies beside it. The toggle opens the full sidebar over the page, which keeps its place; the backdrop, Escape, a link of the sidebar and a second press on the toggle, which stays where it was in the rail, close it again. The sidebar is as high as the part of the screen that is in view. This opened state is not stored
+- **Responsive**: Below 768px the sidebar is the 64px icon rail at the left edge, whatever state is stored, and the page lies beside it. The toggle opens the full sidebar over the page, which keeps its place; the backdrop, Escape, a link of the sidebar, Search, Shortcuts and a second press on the toggle, which stays where it was in the rail, close it again. The sidebar is as high as the part of the screen that is in view. This opened state is not stored
 - **SSR**: Renders expanded (default) state on server, applies persisted state after mount
 
 #### Acceptance Criteria
@@ -786,7 +786,10 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 - `.` — Focused card's Overflow menu
 - `Enter` — Open card
-- `⌘K` / `Ctrl+K` — Command Palette
+- `⌘K` / `Ctrl+K` — Command Palette: search repositories and commands. The row Search of the sidebar opens it too, which is the way on a phone
+  - A repository is found by owner, name or the board that holds it, and opens that board at its card, also a second time from the board itself. The exact name comes first, then names that begin with the search. Eight are listed, and a line says how many there are. The board is named beside the repository, below 640px under it, so the name of the repository has the row to itself
+  - While the repositories load, and when they could not be loaded, a line says so; the commands work all the same
+  - Escape, `⌘K`, the page behind it and, on a touch screen or below 640px, a close button dismiss it. What opened it has the focus again
 - `⌥T` / `Alt+T` — Go to the notifications, also from an open dialog
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
 - `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
@@ -807,6 +810,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ┌───────────────────────────────┐
 │ [Logo] GitBox             [«]  │  ← Collapse toggle button, beside the name
 │ ───────────────────────────── │
+│ [🔍] Search               ⌘K   │  ← Opens the command palette (4.2)
 │ [📥] Repository Inbox          │  ← Every GitHub repository (3.14)
 │ [🎯] Focus Board               │  ← What to work on now (3.15)
 │ [🧭] Project Cockpit           │  ← Every repository on a board (3.16)
@@ -831,6 +835,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ ────── │
 │  [»]   │  ← Expand toggle button, in a row of its own under the logo
 │ ────── │
+│  [🔍]  │  ← Search (Tooltip: "Search")
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
 │  [🧭]  │  ← Project Cockpit (Tooltip: "Project Cockpit")
@@ -860,6 +865,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - **Rows**: all alike, 36px high (44px where a finger is the pointer), 14px text, 8px corners. Icons and texts each stand on one line, from the logo to Sign Out
 - **Where the user is**: the row of the page is filled and carries `aria-current="page"`. A board and the page that creates one fill Boards (`aria-current="true"`), the account page fills the row with the user's name
 - **Logo**: a link to the boards
+- **Search**: the first row, a button. It opens the command palette (4.2) and shows `⌘K`, except on a touch screen
 - **Colors**: those of the theme. The sidebar has the fill of a column
 
 #### Animation
@@ -1392,7 +1398,7 @@ The board's sensors listen for mouse, touch and key events, not for pointer even
 
 #### What Starts a Drag
 
-A card and a column header are picked up by a press or a key on themselves: a mouse that moves more than 8px while it is down, a finger that rests 200ms, or Space or Enter. On the card itself Enter opens the note: of a card's two stops of the Tab key, Enter picks it up from the outer one only. Two things take presses and keys of their own and never pick them up:
+A card and a column header are picked up by a press or a key on themselves: a mouse that moves more than 8px while it is down, a finger that rests 200ms, or Space or Enter. The keys of a column belong to the handle in its header, a button of its own. On the card itself Enter opens the note: of a card's two stops of the Tab key, Enter picks it up from the outer one only. Two things take presses and keys of their own and never pick them up:
 
 - A menu or a dialog of the card or the column. It is drawn elsewhere on the page, and React hands its events up to the element that rendered it all the same.
 - A button, a link or a field inside the card or the header, such as "Open note" and "Column options". With @dnd-kit's own sensors a mouse that slipped more than 8px on "Open note", a finger that rested 200ms on it and Enter on it picked the card up, and the note did not open. The open comment editor counts as a whole (`data-no-drag`): its counter and the space around its field are neither a field nor a button.
@@ -1661,6 +1667,7 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
 | Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
 | Kanban     | `board-card-grid.spec.ts`                  | Cards of a board without columns             |
+| Kanban     | `cards-menus-column-header.spec.ts`        | Handle, focus ring, 44px menu items          |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
@@ -1706,6 +1713,7 @@ export async function cdpBoardDragAndDrop(
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
 | Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
 | Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
+| Search     | `command-palette.spec.ts`                  | Command palette, the row Search              |
 | Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
 | Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
 | Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |

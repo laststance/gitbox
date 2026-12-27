@@ -226,7 +226,9 @@ const ThemeMenuItem = memo(function ThemeMenuItem({
         </div>
       ) : (
         <div
-          className={`h-4 w-4 rounded-full shadow-sm ${info?.needsBorder ? 'border-border border' : ''}`}
+          // A line of the text color: the color of a theme can be the color
+          // of the menu, as Dark in the theme Dark and Default in Default
+          className="border-foreground/30 h-4 w-4 rounded-full border shadow-sm"
           style={{ backgroundColor: info?.color }}
         />
       )}
