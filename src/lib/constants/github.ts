@@ -56,4 +56,4 @@ export const GITHUB_OAUTH_SCOPES = 'read:user user:email repo'
 
 /** Bump when the cached repository catalog shape or loading semantics change. */
 export const GITHUB_REPOSITORY_CATALOG_CACHE_VERSION =
-  'github-repository-catalog-v2'
+  'github-repository-catalog-v3'

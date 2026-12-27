@@ -1,7 +1,12 @@
 import { ROUTES } from '@/lib/constants/routes'
 
 /** `/board` stands for the board list and for every board. */
-const PATHS_WITH_SHORTCUTS = ['/board', ROUTES.SETTINGS, ROUTES.ACCOUNT]
+const PATHS_WITH_SHORTCUTS = [
+  '/board',
+  ROUTES.INBOX,
+  ROUTES.SETTINGS,
+  ROUTES.ACCOUNT,
+]
 
 /**
  * Tells whether G B, G S and N work on a page: on those of a signed-in user.

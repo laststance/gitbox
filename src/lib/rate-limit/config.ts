@@ -68,6 +68,14 @@ export const RATE_LIMIT_CONFIG = {
     description: 'project info',
   },
 
+  // Stage, priority and next action. One save covers a whole selection, so a
+  // person who sorts repositories one by one stays under it.
+  repositoryPortfolio: {
+    maxRequests: 60,
+    windowMs: 60_000,
+    description: 'repository stage',
+  },
+
   // One card is one GitHub request. Ten a minute stays well under the
   // token's hourly quota.
   refreshRepoMetadata: {

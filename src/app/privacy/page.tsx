@@ -29,7 +29,7 @@ export default function PrivacyPage() {
             Privacy Policy
           </h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            Last updated: December 23, 2026
+            Last updated: December 27, 2026
           </p>
         </header>
 
@@ -59,8 +59,17 @@ export default function PrivacyPage() {
                 and avatar URL (provided via GitHub OAuth)
               </li>
               <li>
-                <strong>GitHub Repository Data:</strong> Public repository names
-                and metadata you choose to add to boards
+                <strong>GitHub Repository Data:</strong> Names and metadata
+                (description, language, stars, topics, visibility) of the
+                repositories you add to boards, private ones included. We read
+                the list of all repositories your GitHub account can access to
+                show it to you, and keep a temporary copy so that pages load
+                faster
+              </li>
+              <li>
+                <strong>Repository Inbox:</strong> The stage, priority and next
+                action you give a repository, stored with its GitHub id, private
+                repositories included. Nothing is written to GitHub
               </li>
               <li>
                 <strong>User-Generated Content:</strong> Board names, notes, and

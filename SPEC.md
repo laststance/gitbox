@@ -11,6 +11,7 @@
 
 ### Main Screens
 
+- **Repository Inbox** (`/inbox`) — Every GitHub repository of the user, with a stage for each (§3.14)
 - **Command Palette (⌘K)**
 - **Settings** — Display/Typography
 - **Shortcuts (?)**
@@ -388,7 +389,7 @@ interface BoardSettings {
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
 - **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`
-  - Routes: `/boards`, `/board/[id]`, `/settings`, `/account`
+  - Routes: `/boards`, `/board/[id]`, `/inbox`, `/settings`, `/account`
 
 ### 3.10 Rate Limiting
 
@@ -401,20 +402,21 @@ interface BoardSettings {
 
 #### Rate Limit Configuration
 
-| Key                | Max Requests | Window | Scope                   |
-| ------------------ | ------------ | ------ | ----------------------- |
-| `auth/callback`    | 10           | 1 min  | OAuth callback (edge)   |
-| `signInWithGitHub` | 10           | 1 hour | GitHub OAuth login      |
-| `deleteAccount`    | 3            | 1 hour | Account deletion        |
-| `githubApi`        | 30           | 1 min  | GitHub API proxy        |
-| `addReposToBoard`  | 10           | 1 min  | Add repository          |
-| `batchDnD`         | 60           | 1 min  | D&D batch operations    |
-| `boardCrud`        | 20           | 1 min  | Board CRUD              |
-| `projectInfo`      | 60           | 1 min  | Project info            |
-| `mcpCall`          | 120          | 1 min  | Every MCP tool call     |
-| `agentConnection`  | 20           | 1 min  | Allow, Deny, Disconnect |
-| `userSettings`     | 20           | 1 min  | User settings           |
-| `sentryTunnel`     | 120          | 1 min  | Error reports (edge)    |
+| Key                   | Max Requests | Window | Scope                           |
+| --------------------- | ------------ | ------ | ------------------------------- |
+| `auth/callback`       | 10           | 1 min  | OAuth callback (edge)           |
+| `signInWithGitHub`    | 10           | 1 hour | GitHub OAuth login              |
+| `deleteAccount`       | 3            | 1 hour | Account deletion                |
+| `githubApi`           | 30           | 1 min  | GitHub API proxy                |
+| `addReposToBoard`     | 10           | 1 min  | Add repository                  |
+| `batchDnD`            | 60           | 1 min  | D&D batch operations            |
+| `boardCrud`           | 20           | 1 min  | Board CRUD                      |
+| `projectInfo`         | 60           | 1 min  | Project info                    |
+| `repositoryPortfolio` | 60           | 1 min  | Stage, priority and next action |
+| `mcpCall`             | 120          | 1 min  | Every MCP tool call             |
+| `agentConnection`     | 20           | 1 min  | Allow, Deny, Disconnect         |
+| `userSettings`        | 20           | 1 min  | User settings                   |
+| `sentryTunnel`        | 120          | 1 min  | Error reports (edge)            |
 
 #### Integration
 
@@ -584,6 +586,48 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | `GITBOX_MCP_GITHUB_TOKEN` | Fine-grained PAT for repository verification, with Repository access "Public repositories". Unset: the endpoint answers 503. |
 
+### 3.14 Repository Inbox
+
+`/inbox` answers which of all repositories matter. It lists every repository the Add Repositories picker knows, on a board or not, and gives each one a stage. The first link of the sidebar and "Go to Repository Inbox" in the command palette lead there. Sign-in still ends on `/boards`.
+
+#### Words
+
+- **Stage**: `Inbox`, `Active`, `Polish`, `Waiting`, `Someday`, `Paused`, `Maintenance`, `Done`, `Archived`. A repository without a row in `repository_portfolio` is in `Inbox`. A stage is kept in GitBox: nothing on this page writes to GitHub, and the menu says so. What GitHub calls archived is written "Archived on GitHub"
+- **Priority**: `High`, `Normal`, `Low`. **Next action**: one sentence, 280 characters
+- **Signals**: archived on GitHub, no push in 90 days, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
+- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts of a repository without a signal are missing
+- **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website given on GitHub
+
+#### The Page
+
+- **Progress**: "6 of 240 out of Inbox", with a bar
+- **Views** with counts: Inbox, Needs attention (a signal, and not in `Someday`, `Paused`, `Done` or `Archived`), All repositories, Active this month (a push in 30 days), Sleeping 90d+, No deployment, Maintenance. Another view ends the search and the filter
+- **Search** over owner, name, description, language, topics, stage, next action and the name of the board. Every word has to match. `/` leads to the field
+- **Filter**: open PRs, open issues, forks, archived on GitHub, no description, private, public, or a stage (in All repositories). **Sort**: recently pushed, oldest push, needs attention, priority, name
+- **Address**: `view`, `q`, `filter`, `sort` and `repo` (the open repository, `owner/name`). A reload and a shared link show the same
+- **Rows**: 50, then "Show 50 more", which puts the focus on the first new row. The whole row opens the details
+- **Selection**: a checkbox for each row, and one for every match, also those that are not shown, 5,000 at most. "Move selected to" moves them with one request. Another view, search or filter clears the selection, another order does not
+- **After a new stage** a row can leave the view. The focus then goes to the stage of the row that took its place, so a list can be sorted with the keyboard alone
+
+#### Details Panel
+
+Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
+
+#### Loading
+
+- The list waits for the catalog and the database only. The counts of open issues and pull requests come from GitHub's GraphQL API, 25 repositories in a request and 10 requests at once, and stream in behind the list in the same response. They also bring the last push, which is newer than the catalog of the day
+- Until then Needs attention, Open PRs, Open issues and the order "Needs attention" show "Loading counts…". A count that could not be read says "Counts unavailable" and is never a 0
+- Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/inbox`
+
+#### Saving
+
+`saveRepositoryPortfolio(githubRepoIds, change)` stores the named fields of `change` (`stage`, `priority`, `nextAction`) for 1 to 5,000 repositories, all or none.
+
+- A change shows at once, and the list is never locked. Saves are sent one after another, in the order they were made. Behind one without an answer the later ones wait, and a reload drops them
+- Refused, or the connection broke off: the change goes, and what was there before shows again. A later change of the same repository stays
+- Stored: "… moved to Active" with "Undo" for eight seconds, which brings back the stage each repository had
+- No answer in 15 seconds: the change stays, with "Could not confirm that the change was saved" and "Reload page". A refusal that comes later still takes it back
+
 ---
 
 ## 4) Interactions
@@ -614,6 +658,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - `⌘K` / `Ctrl+K` — Command Palette
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
 - `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
+- `/` — Search the repositories, on Repository Inbox. With the same exceptions
 - `Tab` — Focus navigation
 - `Escape` — Close the topmost menu, list or dialog. In the Add Repositories panel the open list of organizations closes first, and the panel with the next press
 - `?` — Shortcuts help
@@ -630,6 +675,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ┌───────────────────────────────┐
 │ [Logo] GitBox             [«]  │  ← Collapse toggle button, beside the name
 │ ───────────────────────────── │
+│ Repository Inbox               │  ← Every GitHub repository (3.14)
 │ Boards                    [▼]  │  ← Collapsible
 │  • All Boards                  │
 │  • Favorites                   │
@@ -652,6 +698,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ ────── │
 │  [»]   │  ← Expand toggle button, in a row of its own under the logo
 │ ────── │
+│  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [📋]  │  ← All Boards (Tooltip: "All Boards")
 │  [⭐]  │  ← Favorites (Tooltip: "Favorites")
 │ ────── │
@@ -1493,6 +1540,7 @@ export async function cdpBoardDragAndDrop(
 | V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
 | Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
+| Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, search, details    |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |

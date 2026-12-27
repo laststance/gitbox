@@ -9,6 +9,7 @@ import {
   LayoutGrid,
   MoreHorizontal,
   Plus,
+  Search,
   Settings,
 } from 'lucide-react'
 import { usePathname } from 'next/navigation'
@@ -22,6 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { ROUTES } from '@/lib/constants/routes'
 import { OPEN_SHORTCUTS_HELP } from '@/lib/events'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
@@ -31,8 +33,13 @@ interface ShortcutItem {
   description: string
   icon: React.ReactNode
   category: string
-  /** Works on the pages of a signed-in user only: named nowhere else */
-  isForSignedInPages?: boolean
+  /** Asked with the path of the page: a key is named only where it works */
+  worksOn?: (pathname: string | null) => boolean
+}
+
+/** Whether the page has the field that `/` leads to ({@link RepositorySearchField}). */
+function hasRepositorySearch(pathname: string | null): boolean {
+  return pathname === ROUTES.INBOX
 }
 
 /**
@@ -51,6 +58,13 @@ const shortcuts: ShortcutItem[] = [
     description: 'Open overflow menu',
     icon: <MoreHorizontal className="h-4 w-4" />,
     category: 'Navigation',
+  },
+  {
+    key: '/',
+    description: 'Search repositories',
+    icon: <Search className="h-4 w-4" />,
+    category: 'Navigation',
+    worksOn: hasRepositorySearch,
   },
   {
     key: 'Enter',
@@ -81,21 +95,21 @@ const shortcuts: ShortcutItem[] = [
     description: 'Go to Boards',
     icon: <LayoutGrid className="h-4 w-4" />,
     category: 'Navigation',
-    isForSignedInPages: true,
+    worksOn: hasNavigationShortcuts,
   },
   {
     key: 'G S',
     description: 'Go to Settings',
     icon: <Settings className="h-4 w-4" />,
     category: 'Navigation',
-    isForSignedInPages: true,
+    worksOn: hasNavigationShortcuts,
   },
   {
     key: 'N',
     description: 'Create a new board',
     icon: <Plus className="h-4 w-4" />,
     category: 'Actions',
-    isForSignedInPages: true,
+    worksOn: hasNavigationShortcuts,
   },
 ]
 
@@ -115,12 +129,6 @@ const groupByCategory = (
     return groups
   }, {})
 
-/** Grouped once at module scope: the list is static. */
-const ALL_SHORTCUTS = groupByCategory(shortcuts)
-const SHORTCUTS_OF_EVERY_PAGE = groupByCategory(
-  shortcuts.filter(({ isForSignedInPages }) => !isForSignedInPages),
-)
-
 interface ShortcutsHelpProps {
   defaultOpen?: boolean
 }
@@ -139,9 +147,10 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
   defaultOpen = false,
 }: ShortcutsHelpProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
-  const shownShortcuts = hasNavigationShortcuts(usePathname())
-    ? ALL_SHORTCUTS
-    : SHORTCUTS_OF_EVERY_PAGE
+  const pathname = usePathname()
+  const shownShortcuts = groupByCategory(
+    shortcuts.filter(({ worksOn }) => !worksOn || worksOn(pathname)),
+  )
 
   /**
    * Handle dialog open state changes.

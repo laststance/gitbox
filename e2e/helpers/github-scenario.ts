@@ -1,0 +1,47 @@
+import type { Page } from '@playwright/test'
+
+/**
+ * What the mock GitHub does differently for one test
+ * (`mocks/handlers/github.ts`).
+ *
+ * - `token-rejected`: it does not know the token any more
+ * - `many-repositories`: the account has 60 repositories
+ * - `long-name`: one repository more, with a name of 100 letters
+ * - `counts-held`: the counts of issues and pull requests do not arrive
+ * - `counts-failing`: it answers the counts with an error
+ */
+type GitHubScenario =
+  | 'token-rejected'
+  | 'many-repositories'
+  | 'long-name'
+  | 'counts-held'
+  | 'counts-failing'
+
+/**
+ * Picks what the mock GitHub answers to the pages this test opens.
+ *
+ * GitHub is asked by the server, where `page.route` does not reach. The
+ * scenario travels in the token cookie the server reads, so other tests keep
+ * the usual answers. Call it before the page is opened.
+ *
+ * @param page - The page of the test.
+ * @param scenario - See {@link GitHubScenario}.
+ * @example
+ * await useGitHubScenario(page, 'many-repositories')
+ * await page.goto('/inbox')
+ */
+export async function useGitHubScenario(
+  page: Page,
+  scenario: GitHubScenario,
+): Promise<void> {
+  await page.context().addCookies([
+    {
+      // The name for the local Supabase (getGitHubTokenCookieName)
+      name: 'gh_token_default',
+      value: `mock-github-provider-token-for-testing.${scenario}`,
+      domain: 'localhost',
+      path: '/',
+      httpOnly: true,
+    },
+  ])
+}

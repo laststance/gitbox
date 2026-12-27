@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.31.0] - 2026-12-27
+
+### Added
+
+- **Repository Inbox** lists every GitHub repository of yours, on a board or not, and lets you give each one a stage: Inbox, Active, Polish, Waiting, Someday, Paused, Maintenance, Done or Archived. It is the first link of the sidebar.
+- Give one stage to many at once: search or pick a view, select all matching repositories, move them. One press moves the ones further down the list too, and **Undo** brings back what each had before.
+- Views show what needs you: open issues and pull requests, repositories without a push for 90 days, and those without a deployment.
+- The list comes first and the numbers of issues and pull requests follow. A number GitHub does not give says "Counts unavailable", never 0.
+- The details of a repository hold its next action, its priority and the links to GitHub, and show the note, the links and the v1 plan of its card.
+- Sort with the keyboard alone: `/` searches, and after a new stage the next repository is ready.
+
+### Changed
+
+- The privacy policy says what GitBox stores about private repositories. It named public ones only.
+
+Nothing on this page changes anything on GitHub. A stage stays in GitBox.
+
 ## [0.7.30.2] - 2026-12-27
 
 For people who work on GitBox. Nothing changes in the browser.

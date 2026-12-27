@@ -16,6 +16,7 @@ import { createGitHubAxios, getGitHubToken } from '@/lib/axios-github'
 import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
 import type { Database } from '@/lib/supabase/types'
 import type { Visibility } from '@/lib/types/domain-primitives'
+import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 
 /** How many unconfirmed cards one picker opening confirms. The next opening continues. */
@@ -384,38 +385,4 @@ export async function backfillVerifiedRepositoryIds(
       throw new Error('Failed to store the confirmed GitHub id on the memory')
     }
   })
-}
-
-/**
- * Runs `task` over `items` with at most `concurrency` tasks in flight.
- *
- * Used by {@link backfillVerifiedRepositoryIds} so one opening does not wait
- * for 25 GitHub requests one after another.
- *
- * @param items - Work items, in order.
- * @param concurrency - How many tasks may run at once.
- * @param task - What to do with one item.
- * @example
- * await mapWithConcurrency([1, 2, 3], 2, async (item) => { await item })
- */
-async function mapWithConcurrency<Item>(
-  items: readonly Item[],
-  concurrency: number,
-  task: (item: Item) => Promise<void>,
-): Promise<void> {
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < items.length) {
-      const index = next
-      next += 1
-      const item = items[index]
-      if (item === undefined) return
-      await task(item)
-    }
-  }
-  const workers = Array.from(
-    { length: Math.min(concurrency, items.length) },
-    async () => worker(),
-  )
-  await Promise.all(workers)
 }

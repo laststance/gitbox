@@ -201,6 +201,18 @@ describe('CommandPalette', () => {
       expect(screen.getByText('Go to Settings')).toBeInTheDocument()
     })
 
+    test('"Go to Repository Inbox" opens that page', () => {
+      // Arrange
+      render(<CommandPalette />)
+      openPalette()
+
+      // Act
+      fireEvent.click(screen.getByText('Go to Repository Inbox'))
+
+      // Assert
+      expect(mockPush).toHaveBeenCalledExactlyOnceWith('/inbox')
+    })
+
     test('should display action commands', () => {
       render(<CommandPalette />)
 
@@ -311,7 +323,9 @@ describe('CommandPalette', () => {
       // Press ArrowDown to select next
       fireEvent.keyDown(input, { key: 'ArrowDown' })
 
-      const secondButton = screen.getByText('Go to Settings').closest('button')!
+      const secondButton = screen
+        .getByText('Go to Repository Inbox')
+        .closest('button')!
       expect(secondButton.className).toContain('bg-primary')
     })
 
@@ -429,7 +443,8 @@ describe('CommandPalette', () => {
       openPalette()
       const input = screen.getByPlaceholderText('Search commands...')
 
-      // "Go to Settings" is the 2nd command (index 1)
+      // Third, after "Go to Boards" and "Go to Repository Inbox"
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'Enter' })
 

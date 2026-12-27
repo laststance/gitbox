@@ -211,6 +211,10 @@ describe('axios-github', () => {
       // Arrange
       process.env.NEXT_PUBLIC_ENABLE_MSW_MOCK = 'true'
       process.env.APP_ENV = 'test'
+      const cookieStore = {
+        get: vi.fn().mockReturnValue({ value: 'real-github-token' }),
+      }
+      vi.mocked(cookies).mockResolvedValue(cookieStore as never)
       vi.resetModules()
       const { getGitHubToken } = await import('@/lib/axios-github')
 
@@ -219,7 +223,26 @@ describe('axios-github', () => {
 
       // Assert
       expect(token).toBe('mock-github-provider-token-for-testing')
-      expect(cookies).not.toHaveBeenCalled()
+    })
+
+    test('a spec picks another answer of the mock GitHub with a suffix on the MSW token', async () => {
+      // Arrange
+      process.env.NEXT_PUBLIC_ENABLE_MSW_MOCK = 'true'
+      process.env.APP_ENV = 'test'
+      const cookieStore = {
+        get: vi.fn().mockReturnValue({
+          value: 'mock-github-provider-token-for-testing.counts-held',
+        }),
+      }
+      vi.mocked(cookies).mockResolvedValue(cookieStore as never)
+      vi.resetModules()
+      const { getGitHubToken } = await import('@/lib/axios-github')
+
+      // Act
+      const token = await getGitHubToken()
+
+      // Assert
+      expect(token).toBe('mock-github-provider-token-for-testing.counts-held')
     })
 
     test('returns the provider token from the request cookie in production', async () => {

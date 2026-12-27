@@ -62,14 +62,8 @@ test.describe('Settings Page (Authenticated)', () => {
   test('should navigate back to boards', async ({ page }) => {
     await page.goto('/settings')
 
-    // Look for back/boards link
-    const backLink = page.locator(
-      'a[href="/boards"], [data-testid="back-button"], nav a',
-    )
+    await page.getByRole('link', { name: 'Back to Boards' }).click()
 
-    if (await backLink.first().isVisible()) {
-      await backLink.first().click()
-      await expect(page).toHaveURL(/\/boards/)
-    }
+    await expect(page).toHaveURL(/\/boards$/)
   })
 })

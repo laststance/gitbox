@@ -11,7 +11,13 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
@@ -231,6 +237,23 @@ describe('Sidebar', () => {
   })
 
   describe('Navigation Links', () => {
+    test.each([false, true])(
+      'Repository Inbox is the first link of the sidebar (as the icon rail: %s)',
+      (isCollapsed) => {
+        // Arrange
+        renderSidebar({}, isCollapsed)
+
+        // Act
+        const [firstLink] = within(screen.getByRole('navigation')).getAllByRole(
+          'link',
+        )
+
+        // Assert
+        expect(firstLink).toHaveAccessibleName('Repository Inbox')
+        expect(firstLink).toHaveAttribute('href', '/inbox')
+      },
+    )
+
     test('should render All Boards link', () => {
       renderSidebar()
 

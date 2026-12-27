@@ -285,6 +285,7 @@ src/app/
 ├── page.tsx                 # Landing page
 ├── (landing)/               # Landing page components (route group)
 ├── auth/callback/route.ts   # GitHub OAuth callback
+├── inbox/                   # Repository Inbox: every GitHub repository and its stage
 ├── boards/page.tsx          # Board list
 ├── boards/favorites/page.tsx # Favorite boards
 ├── boards/new/page.tsx      # New board creation
@@ -326,6 +327,7 @@ src/lib/actions/
 ├── project-info.ts            # Notes, links, comments, and the four changes of a v1 plan on a card
 ├── project-info-core.ts       # Project info logic: the browser sends a card id, the row is keyed by user and repository (not 'use server')
 ├── v1-plan-core.ts            # Rules and conditional writes of a repository's v1 plan (not 'use server')
+├── repository-portfolio.ts    # Stage, priority and next action of repositories on GitHub
 ├── saved-repository-memories.ts # What is saved for repositories on no board, for the picker's marks (not 'use server')
 ├── user-presets.ts            # Custom link type presets
 ├── user-settings.ts           # Boards page title/subtitle customization
@@ -372,6 +374,20 @@ A v1 plan says when a repository is finished: a v1 definition (one sentence) and
 `src/lib/actions/v1-plan-core.ts` holds every change. A change is a pure function from the stored plan to the plan to store, or to a refusal; `changeV1Plan` reads the row, asks that function and writes with `updateMemoryIfUnchanged` (`project-info-core.ts`), which updates only while `updated_at` still is what was read. A write that loses to another one reads again and asks again, `MEMORY_WRITE_MAX_ATTEMPTS` times. Add a change as another such function; do not send v1 columns through `writeRepositoryMemory`, whose upsert has no version check. The owner's save of the dialog is one of them (`writeDrawnV1PlanCore`): it stores the text in the state the owner chose (`V1StateChoice`: `draft`, `approved` or `done`), from any state to any other, and keeps the done flag of a step whose text stays. `approved` stamps a new approval each time, because an agent names the approval it read: one that read the plan from before is refused. `done` marks every step done and keeps the dates and the release of a plan that was done. The same text in the same state writes nothing, so a save without a change keeps the approval. A `V1Draft`, which agents write, has no state. No MCP tool approves: `v1-tools.test.ts` calls every registered tool and fails when one does, or when a new tool is missing from its list.
 
 On a card `V1Block` draws the plan, and `Edit v1 Plan` and `Clear v1 Plan` stand in the menu for a plan in any state: a done plan is one line on the card and is read, edited and reopened from there. "Add v1 Plan" and "Edit v1 Plan" open `V1PlanDialog`, which `KanbanBoard` renders outside the `DndContext` and `useV1PlanForm` fills. `useV1PlanState` (`src/hooks/board/useV1PlanState.ts`, called once by `KanbanBoard`) holds the plans of the board, because a card that is dragged to another column is mounted anew, and sends a press or a save inside `trackBoardWrite`. Both carry the plan the card drew: `changeDrawnV1PlanCore` and `writeDrawnV1PlanCore` compare it with the stored one before anything else, so every press or save from an out-of-date card gets `V1_PLAN_CHANGED`, and the board is fetched again. The browser does not send `updated_at`, which a comment moves too. Nothing is shown before the answer, which brings the plan as stored for the next press to send. `useServerValuesByCard` is the rule comments and plans share for following the server without undoing a change of this tab. The text, the color and the visibility of a comment are saved by requests of their own, so `useCommentState` adopts and rolls back each of them apart.
+
+### Repository Inbox and the portfolio
+
+`/inbox` lists every repository of the catalog with its stage (SPEC.md §3.14). The parts it is made of are shared: a page about stages takes them from `src/lib/portfolio/` and `src/components/Portfolio/`, and builds none of its own. `views.ts`, `RepositoryInbox`, `RepositoryRow` with its layout, skeletons and `row-focus.ts`, and `InboxFilterSelect` belong to this page alone.
+
+`loadPortfolio` (`src/lib/portfolio/load-portfolio.ts`) joins the catalog of the picker with `repository_portfolio` and with the cards, by GitHub's id, and by name only for a card that has no id. Note, links and v1 plan come along for a repository with a card only. The counts of issues and pull requests are a promise in what it returns (`openWorkById`): hand it to the Client Component and never await it on the server, or the list waits for GitHub's GraphQL API again (11.7 s for 247 repositories, 2026-12-27). `readOpenWorkCounts` asks for 25 repositories in a request, 10 requests at once: that took 1.7 s, and 60 in a request, 3 at once, 5.6 s. A missing count is `{ status: 'unavailable' }`; a number exists in `known` alone. What a page throws ends up in Sentry, and the error of Axios holds the GitHub token, so `readCatalog` throws one of its own.
+
+`usePortfolio` is the only caller of `saveRepositoryPortfolio`. Its saves live in the Redux slice `portfolio`, not in the page: Back shows a page with the data it had before, so a stage kept in the page would be the old one again. The slice is a list of changes in the order they were made, drawn over what the server sent (`collectChanges`). A refusal takes its change out of the list, whatever came after it. A change that was stored before the page's data was read (`savedAt` against `loadedAt`, both from the server's clock) is left out, because that data may hold a newer one of another tab. Saves are sent one after another by a promise chain (`saveInOrder`): the queue of Next.js does not hold, a change of the address sends the next Server Action beside the one still on its way. A test that leaves a save without an answer has to answer it at the end, or load the hook anew, because the chain outlives the page.
+
+`useAddressParams` holds the parameters of the address as state of the page, because a field that is typed into cannot wait for the router. It writes them with `history.replaceState`, a search 300 ms after the last key, and takes over an address it did not write.
+
+A row that gets a stage can leave the list with the control that had the focus. `row-focus.ts` puts the focus on the same control of the row that took its place. The button "Details of …" is stretched over its row (`after:absolute after:inset-0`), under the checkbox and the stage (`z-10`): a new control in a row needs `z-10` too.
+
+An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same answer again; only `retry` asks the server.
 
 ### ActionResult\<T\> Pattern
 
@@ -542,6 +558,8 @@ A red shard that turns green on a rerun has a cause. These were found in the run
 - **`Test timeout of 30000ms exceeded` in `waitForLoadState('networkidle')`.** A request of the page had no answer yet. No page of a test may ask a host outside this machine, whose delay would be the test's delay: the E2E build sends no CSP reports to Sentry (`report-uri` in `next.config.ts` is left out with `APP_ENV=test`), and the avatar of the test user is a `data:` address (`src/lib/supabase/server.ts`).
 - **`Test timeout of 30000ms exceeded` and nothing else**, on a request of the test runner. Playwright's `request`, `page.request` and `route.fetch()` read the answer through `node:http`, whose end sometimes never arrives on Bun (#362). Use `serverFetch` (`e2e/helpers/server-fetch.ts`).
 
+GitHub is asked by the server, where `page.route` does not reach. A test that needs another answer from the mock GitHub calls `useGitHubScenario` (`e2e/helpers/github-scenario.ts`) before it opens the page: it puts a suffix on the mock token in the cookie, `getGitHubToken` returns that token in E2E mode, and `mocks/handlers/github.ts` answers by it. The catalog is cached by token, so no other test sees the difference. A page whose counts are held (`counts-held`) stays open: open it with `waitUntil: 'commit'`.
+
 The E2E job downloads little on purpose. It starts only the Supabase services the tests use (`--exclude`), takes the migrations and the seed from `supabase start` instead of a `supabase db reset` after it, installs the headless shell without `--with-deps` (apt fetched fonts, once for 17 minutes; Japanese text is drawn as boxes in CI, so no test may depend on its width) and builds once: with `CI` set, `playwright.config.ts` runs `next start` only, so a variable that `next build` reads belongs in the "Build application" step.
 
 To check that a page was not loaded again, listen for a `request` with `isNavigationRequest()`, not for `framenavigated`: that one also fires when Next.js writes the address again after a Server Action has answered, which on a busy machine is seconds later.
@@ -680,18 +698,21 @@ Compact Mode is `data-density="compact"` on `<html>`: the script in the root lay
 
 ### Shortcuts
 
-| Key             | Action          |
-| --------------- | --------------- |
-| `⌘K` / `Ctrl+K` | Command Palette |
-| `.`             | Overflow menu   |
-| `Enter`         | Open card       |
-| `Z`             | Undo            |
-| `G` then `B`    | Go to Boards    |
-| `G` then `S`    | Go to Settings  |
-| `N`             | New board       |
-| `?`             | Help            |
+| Key             | Action                      |
+| --------------- | --------------------------- |
+| `⌘K` / `Ctrl+K` | Command Palette             |
+| `.`             | Overflow menu               |
+| `Enter`         | Open card                   |
+| `Z`             | Undo                        |
+| `G` then `B`    | Go to Boards                |
+| `G` then `S`    | Go to Settings              |
+| `N`             | New board                   |
+| `/`             | Search, on Repository Inbox |
+| `?`             | Help                        |
 
 `useNavigationShortcuts` (called by `CommandPalette`) listens for G B, G S and N on the pages of a signed-in user. A key the palette or `ShortcutsHelp` names has to have a listener: those three were shown for a year without one. A new bare-letter shortcut asks `isTypingTarget` and `isOverlayOpen` first.
+
+`/` leads to the search field on the pages that have one (`RepositorySearchField`), and `ShortcutsHelp` names it there only (`hasRepositorySearch`).
 
 `Z` does nothing while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, or while the sidebar lies over the page below 768px (`isOverlayOpen`, `src/lib/utils/is-overlay-open.ts`): a key typed there belongs to that layer, and a Radix Select lets it travel on to the window. The function knows a Radix layer by its role, the covered page by `main[inert]`, and a layer the app builds by hand by `data-overlay`. A card that Framer Motion marks `inert` while it animates out of a column is not that page. A new layer that is built by hand carries that attribute on an element that is on the page only while the layer is open.
 

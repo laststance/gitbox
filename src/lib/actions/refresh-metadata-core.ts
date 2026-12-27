@@ -16,6 +16,7 @@ import { readRepositorySnapshot } from '@/lib/github/repository-snapshot'
 import type { RepoCardMeta } from '@/lib/models/domain'
 import type { Json, Database } from '@/lib/supabase/types'
 import type { GitHubRepository } from '@/lib/types/github'
+import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
 import { readEveryRow } from '@/lib/utils/read-every-row'
 
 import { ActionUserError } from './types'
@@ -381,33 +382,4 @@ function failureSentence(reason: RefreshFailureReason): string {
     return 'This name now belongs to a different repository, so the card was left as it is.'
   }
   return 'Could not read this repository from GitHub. Try again.'
-}
-
-/**
- * Runs `task` over `items` with at most `concurrency` tasks in flight.
- *
- * @param items - Work items, in order.
- * @param concurrency - How many tasks may run at once.
- * @param task - What to do with one item.
- */
-async function mapWithConcurrency<Item>(
-  items: readonly Item[],
-  concurrency: number,
-  task: (item: Item) => Promise<void>,
-): Promise<void> {
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < items.length) {
-      const index = next
-      next += 1
-      const item = items[index]
-      if (item === undefined) return
-      await task(item)
-    }
-  }
-  const workers = Array.from(
-    { length: Math.min(concurrency, items.length) },
-    async () => worker(),
-  )
-  await Promise.all(workers)
 }

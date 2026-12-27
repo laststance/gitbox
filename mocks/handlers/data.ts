@@ -340,6 +340,17 @@ export const mockGitHubUser = {
 }
 
 /**
+ * A moment before the mock server started. How long ago a repository was
+ * pushed to is shown, so a fixed date would change the page every day.
+ *
+ * @param hours - How long before.
+ * @returns ISO 8601, as GitHub returns it.
+ */
+function hoursAgo(hours: number): string {
+  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
+}
+
+/**
  * Mock GitHub repositories
  */
 export const mockGitHubRepos = [
@@ -362,6 +373,9 @@ export const mockGitHubRepos = [
     visibility: 'public' as const,
     updated_at: '2024-01-15T00:00:00.000Z',
     created_at: '2023-01-01T00:00:00.000Z',
+    pushed_at: hoursAgo(2 * 24),
+    fork: false,
+    archived: false,
   },
   {
     id: 2,
@@ -382,6 +396,9 @@ export const mockGitHubRepos = [
     visibility: 'public' as const,
     updated_at: '2024-01-10T00:00:00.000Z',
     created_at: '2023-06-01T00:00:00.000Z',
+    pushed_at: hoursAgo(120 * 24),
+    fork: true,
+    archived: false,
   },
   {
     id: 3,
@@ -402,6 +419,9 @@ export const mockGitHubRepos = [
     visibility: 'private' as const,
     updated_at: '2024-01-20T00:00:00.000Z',
     created_at: '2024-01-01T00:00:00.000Z',
+    pushed_at: hoursAgo(10 * 24),
+    fork: false,
+    archived: false,
   },
   {
     id: 4,
@@ -422,6 +442,9 @@ export const mockGitHubRepos = [
     visibility: 'public' as const,
     updated_at: '2024-01-20T00:00:00.000Z',
     created_at: '2023-03-01T00:00:00.000Z',
+    pushed_at: hoursAgo(400 * 24),
+    fork: false,
+    archived: true,
   },
   {
     id: 5,
@@ -442,8 +465,64 @@ export const mockGitHubRepos = [
     visibility: 'public' as const,
     updated_at: '2024-01-18T00:00:00.000Z',
     created_at: '2023-05-01T00:00:00.000Z',
+    pushed_at: hoursAgo(5),
+    fork: false,
+    archived: false,
   },
 ]
+
+/**
+ * Open issues and pull requests by `node_id`, as GraphQL counts them. A
+ * repository that is not listed has none.
+ */
+export const mockOpenWork: Record<
+  string,
+  { issues: number; pullRequests: number }
+> = {
+  R_kgDOGq0qMQ: { issues: 3, pullRequests: 1 },
+  R_kgDOGq0qNA: { issues: 12, pullRequests: 0 },
+  R_kgDOGq0qNB: { issues: 0, pullRequests: 2 },
+}
+
+/**
+ * Repositories an account with more than one page of rows has besides
+ * {@link mockGitHubRepos}: `testuser/sample-01` to `testuser/sample-55`.
+ */
+export const mockManyGitHubRepos = Array.from({ length: 55 }, (_, index) => {
+  const name = `sample-${String(index + 1).padStart(2, '0')}`
+  return {
+    id: 1001 + index,
+    node_id: `R_sample_${index + 1}`,
+    name,
+    full_name: `testuser/${name}`,
+    owner: {
+      login: 'testuser',
+      avatar_url: 'https://avatars.githubusercontent.com/u/12345?v=4',
+    },
+    description: null,
+    html_url: `https://github.com/testuser/${name}`,
+    homepage: null,
+    stargazers_count: 0,
+    watchers_count: 0,
+    language: 'Go',
+    topics: [],
+    visibility: 'public' as const,
+    updated_at: '2024-01-01T00:00:00.000Z',
+    created_at: '2023-01-01T00:00:00.000Z',
+    pushed_at: hoursAgo((20 + index) * 24),
+    fork: false,
+    archived: false,
+  }
+})
+
+/** A repository with a name of 100 letters in one word, the longest GitHub allows. */
+export const mockRepositoryWithLongName = {
+  ...mockManyGitHubRepos[0]!,
+  id: 2001,
+  node_id: 'R_long_name',
+  name: 'W'.repeat(100),
+  full_name: `testuser/${'W'.repeat(100)}`,
+}
 
 /**
  * A public repository of somebody else: GitHub knows it by name, and the

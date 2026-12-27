@@ -6,6 +6,10 @@
  * migrations differ, so a new stage needs a migration too.
  */
 
+import type { ProjectLink } from '@/lib/actions/project-info'
+import type { V1Plan } from '@/lib/models/domain'
+import type { Visibility } from '@/lib/types/domain-primitives'
+
 /** Where a repository stands. One without a row in the table is in `Inbox`. */
 export const stages = [
   'Inbox',
@@ -26,3 +30,73 @@ export type Priority = (typeof priorities)[number]
 
 /** Characters a next action may have. */
 export const NEXT_ACTION_MAX_LENGTH = 280
+
+/** Repositories one save may change. "Select all" takes this many at most. */
+export const MAX_REPOSITORIES_PER_SAVE = 5000
+
+/** What the owner decided about one repository: a row of `repository_portfolio`. */
+export interface PortfolioEntry {
+  stage: Stage
+  priority: Priority
+  /** One sentence, `''` without one. */
+  nextAction: string
+}
+
+/**
+ * The fields one save writes. Only these are sent and stored, so a new stage
+ * cannot undo a next action that was written in another tab.
+ *
+ * @example
+ * const change: PortfolioChange = { stage: 'Active' }
+ */
+export type PortfolioChange = Partial<PortfolioEntry>
+
+/**
+ * When somebody last pushed. The hours are counted by the server, so the page
+ * reads the same before and after hydration.
+ */
+export interface LastPush {
+  /** ISO 8601, as GitHub returns it. */
+  at: string
+  hoursAgo: number
+}
+
+/**
+ * Open issues and pull requests of a repository. They arrive after the list,
+ * and GitHub may not answer for each: a number stands only in `known`, so a
+ * missing count cannot be shown as 0.
+ */
+export type OpenWork =
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | { status: 'known'; issues: number; pullRequests: number }
+
+/** One repository as Repository Inbox shows it. */
+export interface PortfolioRepository extends PortfolioEntry {
+  /** GitHub's numeric id. It stays through a rename and is the key of the row. */
+  id: number
+  owner: string
+  name: string
+  /** `owner/name`, as GitHub spells it. */
+  fullName: string
+  description: string | null
+  language: string | null
+  topics: string[]
+  visibility: Visibility
+  isFork: boolean
+  /** Read-only on GitHub. Not the stage `Archived`, which changes nothing there. */
+  isArchivedOnGitHub: boolean
+  /** `null` when nobody has pushed yet. */
+  lastPush: LastPush | null
+  /** The website given on GitHub, when it can be opened. */
+  websiteUrl: string | null
+  openWork: OpenWork
+  /** The card that holds the repository, `null` when it is on no board. */
+  card: { id: string; boardId: string; boardName: string } | null
+  /** Text of the note. `''` without one, and without a card. */
+  note: string
+  /** Links with an address that can be opened. Empty without a card. */
+  links: ProjectLink[]
+  /** `null` without one, and without a card. */
+  v1Plan: V1Plan | null
+}

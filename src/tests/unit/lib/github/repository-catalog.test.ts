@@ -128,6 +128,9 @@ function createRepository(id: number, ownerLogin: string | null = 'octocat') {
     visibility: 'public',
     updated_at: '2026-07-17T00:00:00Z',
     created_at: '2026-01-01T00:00:00Z',
+    pushed_at: '2026-07-16T00:00:00Z',
+    fork: false,
+    archived: false,
     private: false,
   }
 }
@@ -349,14 +352,14 @@ describe('GitHub repository catalog page cache', () => {
     expect(cacheKeys).toEqual(
       expect.arrayContaining([
         [
-          'github-repository-catalog-v2',
+          'github-repository-catalog-v3',
           'cff7f5a35e4cc4db5b0316e6e17ec3c59c1d96ca296edba59399094601cd7fd6',
           '20000',
           'organizations',
           '1',
         ],
         [
-          'github-repository-catalog-v2',
+          'github-repository-catalog-v3',
           'cff7f5a35e4cc4db5b0316e6e17ec3c59c1d96ca296edba59399094601cd7fd6',
           '20000',
           'repositories',
@@ -364,7 +367,7 @@ describe('GitHub repository catalog page cache', () => {
           '1',
         ],
         [
-          'github-repository-catalog-v2',
+          'github-repository-catalog-v3',
           'cff7f5a35e4cc4db5b0316e6e17ec3c59c1d96ca296edba59399094601cd7fd6',
           '20000',
           'repositories',
@@ -372,7 +375,7 @@ describe('GitHub repository catalog page cache', () => {
           '2',
         ],
         [
-          'github-repository-catalog-v2',
+          'github-repository-catalog-v3',
           'cff7f5a35e4cc4db5b0316e6e17ec3c59c1d96ca296edba59399094601cd7fd6',
           '20000',
           'repositories',

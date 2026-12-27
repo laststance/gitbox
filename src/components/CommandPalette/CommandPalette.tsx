@@ -10,6 +10,7 @@ import {
 import {
   Search,
   Home,
+  Inbox,
   Settings,
   PlusCircle,
   HelpCircle,
@@ -31,6 +32,7 @@ import {
 import { signOut } from '@/lib/actions/auth'
 import { getUserRepoPlacements } from '@/lib/actions/board-data'
 import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
+import { ROUTES } from '@/lib/constants/routes'
 import { openShortcutsHelp } from '@/lib/events'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
 import { store } from '@/lib/redux/store'
@@ -109,6 +111,13 @@ export const CommandPalette = memo(function CommandPalette() {
         icon: <Home className="h-4 w-4" />,
         shortcut: areKeysShown ? 'G B' : undefined,
         action: (): void => router.push('/boards'),
+        category: 'navigation',
+      },
+      {
+        id: 'inbox',
+        label: 'Go to Repository Inbox',
+        icon: <Inbox className="h-4 w-4" />,
+        action: (): void => router.push(ROUTES.INBOX),
         category: 'navigation',
       },
       {

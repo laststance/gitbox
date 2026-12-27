@@ -7,6 +7,7 @@
  * @see https://docs.github.com/en/rest
  */
 import { http, HttpResponse, type HttpHandler } from 'msw/http'
+import { delay } from 'msw/utils/delay'
 
 import {
   GITHUB_API_URL,
@@ -14,7 +15,10 @@ import {
   mockGitHubUser,
   mockGitHubRepos,
   mockGitHubOrgs,
+  mockManyGitHubRepos,
+  mockOpenWork,
   mockPublicRepoOfAnotherUser,
+  mockRepositoryWithLongName,
 } from './data'
 
 /**
@@ -32,10 +36,32 @@ function requireBearerAuth(request: Request) {
   return null
 }
 
+/**
+ * Whether a spec asked for a special answer. It puts a suffix on the mock
+ * token ({@link getGitHubToken}), so the page of that spec gets it alone.
+ *
+ * - `token-rejected`: GitHub does not know the token any more
+ * - `many-repositories`: 60 repositories, more than a page of rows
+ * - `long-name`: one repository more, with a name of 100 letters
+ * - `counts-held`: the counts of issues and pull requests do not arrive
+ * - `counts-failing`: GitHub answers the counts with an error
+ *
+ * @see e2e/helpers/github-scenario.ts
+ */
+function hasScenario(request: Request, scenario: string): boolean {
+  return request.headers.get('Authorization')?.endsWith(`.${scenario}`) ?? false
+}
+
+/** Longer than any request waits ({@link GITHUB_API_TIMEOUT_MS} is 10 s). */
+const HELD_ANSWER_MS = 30_000
+
 export const githubApiHandlers: HttpHandler[] = [
   http.get(`${GITHUB_API_URL}/user`, ({ request }) => {
     const unauthorized = requireBearerAuth(request)
     if (unauthorized) return unauthorized
+    if (hasScenario(request, 'token-rejected')) {
+      return HttpResponse.json({ message: 'Bad credentials' }, { status: 401 })
+    }
     return HttpResponse.json(mockGitHubUser)
   }),
 
@@ -48,7 +74,13 @@ export const githubApiHandlers: HttpHandler[] = [
     const perPage = parseInt(params.get('per_page') || '30', 10)
     const page = parseInt(params.get('page') || '1', 10)
 
-    const repos = [...mockGitHubRepos]
+    const repos = [
+      ...mockGitHubRepos,
+      ...(hasScenario(request, 'many-repositories') ? mockManyGitHubRepos : []),
+      ...(hasScenario(request, 'long-name')
+        ? [mockRepositoryWithLongName]
+        : []),
+    ]
 
     switch (sort) {
       case 'updated':
@@ -107,6 +139,39 @@ export const githubApiHandlers: HttpHandler[] = [
     }
 
     return HttpResponse.json(foundRepo)
+  }),
+
+  // The one GraphQL query of the app: readOpenWorkCounts
+  http.post(`${GITHUB_API_URL}/graphql`, async ({ request }) => {
+    const unauthorized = requireBearerAuth(request)
+    if (unauthorized) return unauthorized
+    if (hasScenario(request, 'counts-failing')) {
+      return HttpResponse.json({ message: 'Bad Gateway' }, { status: 502 })
+    }
+    if (hasScenario(request, 'counts-held')) await delay(HELD_ANSWER_MS)
+
+    const { variables } = (await request.json()) as {
+      variables: { ids: string[] }
+    }
+    const repos = [...mockGitHubRepos, ...mockManyGitHubRepos]
+    return HttpResponse.json({
+      data: {
+        nodes: variables.ids.map((id) => {
+          const repo = repos.find(({ node_id }) => node_id === id)
+          if (!repo) return null
+          const { issues, pullRequests } = mockOpenWork[id] ?? {
+            issues: 0,
+            pullRequests: 0,
+          }
+          return {
+            databaseId: repo.id,
+            pushedAt: repo.pushed_at,
+            issues: { totalCount: issues },
+            pullRequests: { totalCount: pullRequests },
+          }
+        }),
+      },
+    })
   }),
 
   http.get(`${GITHUB_API_URL}/search/repositories`, ({ request }) => {
