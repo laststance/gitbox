@@ -556,7 +556,7 @@ pnpm e2e
 pnpm e2e --headed
 ```
 
-The Playwright test runner runs on Bun (`bunx --bun playwright test`, CI pins the version). The build, the servers and `merge-reports` run on Node, as production does: `bunx --bun` puts a `node` that is Bun first on `PATH`, and `playwright.config.ts` takes it off again before it starts anything (`removeBunNodeFromPath`). A `playwright test` on Node, or a local one that holds no lock of the E2E stack, stops with an error that names the two commands (`refusedRunReason`). `bunfig.toml` sets `env = false`, because Bun loads `.env*` files on its own and `.env.local` can hold production values: keep it. A Node API that Bun lacks can break a dependency in CI only, where coverage is collected, so try a dependency update of `monocart-reporter` with `CI=true` and one spec.
+The Playwright test runner runs on Bun (`bunx --bun playwright test`, 1.5.0 here and on CI: `supabase/setup-cli` installs a Bun of its own in the same place, so `setup-bun` comes after it in `e2e.yml`, and the test step refuses any other version). The build, the servers and `merge-reports` run on Node, as production does: `bunx --bun` puts a `node` that is Bun first on `PATH`, and `playwright.config.ts` takes it off again before it starts anything (`removeBunNodeFromPath`). A `playwright test` on Node, or a local one that holds no lock of the E2E stack, stops with an error that names the two commands (`refusedRunReason`). `bunfig.toml` sets `env = false`, because Bun loads `.env*` files on its own and `.env.local` can hold production values: keep it. A Node API that Bun lacks can break a dependency in CI only, where coverage is collected, so try a dependency update of `monocart-reporter` with `CI=true` and one spec.
 
 ### The stack of the E2E tests
 
