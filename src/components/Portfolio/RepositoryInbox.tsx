@@ -44,7 +44,6 @@ import {
 import { cn } from '@/lib/utils'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { isHTMLElement } from '@/lib/utils/dom'
-import { reloadPage } from '@/lib/utils/reload-page'
 
 import { InboxFilterSelect } from './InboxFilterSelect'
 import { CHECKBOX_FOCUS_CLASS } from './repository-row-layout'
@@ -55,6 +54,7 @@ import { RepositorySearchField } from './RepositorySearchField'
 import { RepositorySortSelect } from './RepositorySortSelect'
 import { findRowIndex, focusRowControl } from './row-focus'
 import { StageSelect } from './StageSelect'
+import { UncountedNotice } from './UncountedNotice'
 import { useAddressParams } from './useAddressParams'
 import { usePortfolio } from './usePortfolio'
 
@@ -138,9 +138,6 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   const openRepository = repositories.find(
     ({ fullName }) => fullName === params.get('repo'),
   )
-  const uncountedCount = repositories.filter(
-    ({ openWork }) => openWork.status === 'unavailable',
-  ).length
 
   // On a phone the strip of the views is wider than the screen, and the chosen
   // one can lie outside, also when the address chose it
@@ -319,19 +316,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
         />
       </div>
 
-      {uncountedCount > 0 && (
-        <p role="status" className="text-muted-foreground mb-4 text-sm">
-          Counts unavailable for {uncountedCount.toLocaleString('en-US')}{' '}
-          {uncountedCount === 1 ? 'repository' : 'repositories'}.{' '}
-          <Button
-            variant="link"
-            className="h-auto p-0 pointer-coarse:h-11"
-            onClick={reloadPage}
-          >
-            Reload page
-          </Button>
-        </p>
-      )}
+      <UncountedNotice repositories={repositories} />
 
       <div className="bg-card rounded-lg border">
         <div className="bg-card sticky top-0 z-20 flex min-h-[53px] items-center gap-x-3 rounded-t-lg border-b px-4 py-2 text-sm @4xl:gap-x-4 pointer-coarse:min-h-[61px]">
