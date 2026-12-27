@@ -97,30 +97,51 @@ stop_process_tree() {
 }
 
 # ─── Ports ────────────────────────────────────────────────────
+# The processes that listen on a range of ports, one number on a line. Not
+# lsof on Linux: it leaves out a process whose name has an open parenthesis, and
+# the kernel cuts "next-server (v16.5.3)" after 15 characters.
+# listening_pids <first port> <last port>
+listening_pids() {
+  if [ -d /proc/self ]; then
+    ss -H -ltnp "( sport >= :$1 and sport <= :$2 )" | grep -oE 'pid=[0-9]+' | cut -d= -f2 | sort -u
+  else
+    lsof -nP -t -iTCP:"$1-$2" -sTCP:LISTEN 2> /dev/null
+  fi
+}
+
+# working_folder <pid>
+working_folder() {
+  if [ -d /proc/self ]; then
+    readlink "/proc/$1/cwd"
+  else
+    lsof -a -p "$1" -d cwd -Fn 2> /dev/null | sed -n 's/^n//p'
+  fi
+}
+
 # Free the ports of the Next.js servers, under the lock. No other run is going
 # on, so a Next.js server of this repository was left behind by a killed one.
 # Any other program keeps its port, and the run stops here and names it: a
 # shard would test that program instead.
 # free_app_ports <last port>
 free_app_ports() {
-  local range="${E2E_APP_BASE_PORT}-$1"
+  local first="$E2E_APP_BASE_PORT" last="$1"
   local repository pid folder command
-  if ! command -v lsof > /dev/null 2>&1; then
-    echo "❌ The E2E tests need lsof, to see who listens on their ports."
+  if [ -d /proc/self ] && ! command -v ss > /dev/null 2>&1; then
+    echo "❌ The E2E tests need ss (package iproute2), to see who listens on their ports."
     return 1
   fi
   repository=$(git rev-parse --path-format=absolute --git-common-dir)
 
-  for pid in $(lsof -nP -t -iTCP:"$range" -sTCP:LISTEN 2> /dev/null); do
-    folder=$(lsof -a -p "$pid" -d cwd -Fn 2> /dev/null | sed -n 's/^n//p' || true)
+  for pid in $(listening_pids "$first" "$last"); do
+    folder=$(working_folder "$pid" || true)
     command=$(ps -o command= -p "$pid" || true)
     # A folder that is gone was a worktree, removed after its run was killed
     if [[ "$command" != next* ]] || {
       [ -d "$folder" ] &&
         [ "$(git -C "$folder" rev-parse --path-format=absolute --git-common-dir 2> /dev/null)" != "$repository" ]
     }; then
-      echo "❌ The E2E tests need the ports ${range}, and another program listens there:"
-      lsof -nP -a -p "$pid" -iTCP:"$range" -sTCP:LISTEN
+      echo "❌ The E2E tests need the ports ${first}-${last}, and another program listens there:"
+      echo "   pid ${pid}: ${command}"
       return 1
     fi
     echo "🧹 Stopping a server that a killed E2E run left behind (pid ${pid}, ${folder})"
@@ -128,10 +149,10 @@ free_app_ports() {
   done
 
   for _ in $(seq 1 20); do
-    [ -z "$(lsof -nP -t -iTCP:"$range" -sTCP:LISTEN 2> /dev/null)" ] && return 0
+    [ -z "$(listening_pids "$first" "$last")" ] && return 0
     sleep 0.5
   done
-  echo "❌ A server on the ports ${range} did not stop within 10 seconds"
+  echo "❌ A server on the ports ${first}-${last} did not stop within 10 seconds"
   return 1
 }
 
