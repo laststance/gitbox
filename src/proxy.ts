@@ -301,7 +301,6 @@ const SENTRY_TUNNEL_FORWARDED_HEADERS = [
   'content-encoding',
   'user-agent',
   'origin',
-  'referer',
   'x-forwarded-for',
   'accept-encoding',
 ] as const
