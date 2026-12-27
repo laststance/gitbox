@@ -58,6 +58,9 @@ const READY: V1Plan = {
 
 const DONE: V1Plan = { ...READY, doneAt: '2026-12-28T09:00:00+00:00' }
 
+/** The title as text. The button of Compact Mode has the same words. */
+const TITLE = { selector: 'p' }
+
 const meta = {
   title: 'Board/V1Block',
   component: V1Block,
@@ -83,7 +86,7 @@ type Story = StoryObj<typeof meta>
 /** An agent wrote the plan. There is nothing to tick before the approval. */
 export const Draft: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('v1 · Draft')).toBeVisible()
+    await expect(canvas.getByText('Draft')).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Approve' })).toBeVisible()
     await expect(canvas.getAllByRole('listitem')).toHaveLength(3)
     await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument()
@@ -117,7 +120,7 @@ export const DraftWithoutSteps: Story = {
 export const DraftWithADoneStep: Story = {
   args: { plan: { ...APPROVED, approvedAt: null } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('v1 · Draft')).toBeVisible()
+    await expect(canvas.getByText('Draft')).toBeVisible()
     await expect(
       canvas.getByText('README.md has install and usage sections'),
     ).toHaveStyle({ textDecorationLine: 'line-through' })
@@ -161,7 +164,7 @@ export const EditButtonStandsClearOfProofAndApprove: Story = {
 export const Approved: Story = {
   args: { plan: APPROVED },
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByText('v1 · 2 left')).toBeVisible()
+    await expect(canvas.getByText('v1 · 2 left', TITLE)).toBeVisible()
     await expect(
       canvas.queryByRole('button', { name: 'Approve' }),
     ).not.toBeInTheDocument()
@@ -185,7 +188,7 @@ export const Approved: Story = {
 export const ReadyToRelease: Story = {
   args: { plan: READY },
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByText('v1 · Ready to release')).toBeVisible()
+    await expect(canvas.getByText('v1 · Ready to release', TITLE)).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Mark v1 Done' }))
     await expect(args.onAction).toHaveBeenCalledWith({ type: 'markDone' })
 
@@ -225,6 +228,95 @@ export const DoneWithRelease: Story = {
       'href',
       'https://github.com/laststance/md2pdf-cli/releases/tag/v1.0.0',
     )
+  },
+}
+
+/** Compact Mode is an attribute of the page; the block reads it in its CSS. */
+const useCompactMode = (): (() => void) => {
+  document.documentElement.dataset.density = 'compact'
+  return () => delete document.documentElement.dataset.density
+}
+
+/**
+ * In Compact Mode an approved plan is its title. A press opens the rest, a
+ * change inside leaves it open, and a second press closes it.
+ */
+export const CompactApproved: Story = {
+  args: { plan: APPROVED },
+  beforeEach: useCompactMode,
+  play: async ({ canvas, args }) => {
+    // Arrange
+    const title = canvas.getByRole('button', { name: 'v1 · 2 left' })
+    await expect(title).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument()
+    await expect(
+      canvas.getByText('Turns one .md file into a PDF with one command.'),
+    ).not.toBeVisible()
+    // One line, and as narrow as its text
+    const block = canvas.getByRole('group')
+    await expect(block.offsetHeight).toBeLessThanOrEqual(34)
+    await expect(block.offsetWidth).toBeLessThan(160)
+
+    // Act: with the keyboard
+    title.focus()
+    await userEvent.keyboard('{Enter}')
+
+    // Assert: the focus stays on the title
+    await expect(title).toHaveFocus()
+    await expect(title).toHaveAttribute('aria-expanded', 'true')
+    await expect(canvas.getAllByRole('checkbox')).toHaveLength(3)
+    await expect(
+      canvas.getByRole('button', { name: 'Edit v1 Plan' }),
+    ).toBeVisible()
+
+    // Act: a tick inside the open block
+    await userEvent.click(
+      canvas.getByRole('checkbox', { name: 'pnpm test passes in CI' }),
+    )
+
+    // Assert
+    await expect(args.onAction).toHaveBeenCalledWith({
+      type: 'checkStep',
+      step: 'pnpm test passes in CI',
+      done: true,
+    })
+    await expect(title).toHaveAttribute('aria-expanded', 'true')
+
+    // Act + Assert
+    await userEvent.click(title)
+    await expect(title).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument()
+  },
+}
+
+/** Nothing is left to tick: the short form says what comes next. */
+export const CompactReadyToRelease: Story = {
+  args: { plan: READY },
+  beforeEach: useCompactMode,
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.queryByRole('button', { name: 'Mark v1 Done' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'v1 · Ready to release' }),
+    )
+
+    await expect(
+      canvas.getByRole('button', { name: 'Mark v1 Done' }),
+    ).toBeVisible()
+  },
+}
+
+/** A draft waits for Approve, so it is whole in Compact Mode too. */
+export const CompactDraft: Story = {
+  beforeEach: useCompactMode,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Approve' })).toBeVisible()
+    await expect(canvas.getAllByRole('listitem')).toHaveLength(3)
+    await expect(
+      canvas.queryByRole('button', { name: /^v1/ }),
+    ).not.toBeInTheDocument()
   },
 }
 
@@ -322,7 +414,7 @@ export const ApproveHandsTheFocusToTheCard: Story = {
     })
 
     // Assert
-    await expect(await canvas.findByText('v1 · 3 left')).toBeVisible()
+    await expect(await canvas.findByText('v1 · 3 left', TITLE)).toBeVisible()
     await expect(
       document.activeElement?.getAttribute('data-repo-card-id'),
     ).toBe('card-1')
@@ -437,7 +529,7 @@ export const TickBoxKeepsTheFocus: Story = {
     })
 
     // Assert
-    await expect(await canvas.findByText('v1 · 1 left')).toBeVisible()
+    await expect(await canvas.findByText('v1 · 1 left', TITLE)).toBeVisible()
     await expect(tickBox).toHaveFocus()
     await expect(tickBox).toBeChecked()
   },
@@ -460,7 +552,9 @@ export const FocusStaysWhereTheUserWent: Story = {
     answer({ success: true, data: READY })
 
     // Assert
-    await expect(await canvas.findByText('v1 · Ready to release')).toBeVisible()
+    await expect(
+      await canvas.findByText('v1 · Ready to release', TITLE),
+    ).toBeVisible()
     await expect(openNote).toHaveFocus()
   },
 }
@@ -518,7 +612,7 @@ export const SavingANewPlanHandsTheFocusToTheCard: Story = {
     await waitFor(async () =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
-    await expect(await canvas.findByText('v1 · Draft')).toBeVisible()
+    await expect(await canvas.findByText('Draft')).toBeVisible()
     await waitFor(async () =>
       expect(document.activeElement?.getAttribute('data-repo-card-id')).toBe(
         'card-1',
