@@ -36,6 +36,7 @@ import { describeLastPush, listSignals } from '@/lib/portfolio/health'
 import type {
   PortfolioChange,
   PortfolioRepository,
+  Stage,
 } from '@/lib/portfolio/model'
 import { linkedCardHref } from '@/lib/utils/linked-card'
 
@@ -53,6 +54,11 @@ const PANEL_LINK_CLASS = `${LINK_TEXT_CLASS} focus-visible:ring-ring inline-flex
 interface RepositoryDetailsPanelProps {
   repository: PortfolioRepository
   saveChange: SaveChange
+  /**
+   * Saves a new stage in place of {@link saveChange}, for a page that does
+   * more with it: Focus Board offers "Mark v1 Done" after `Done`.
+   */
+  onStageChange?: (stage: Stage) => void
   /** Called when the panel has gone: nothing in it was unsaved, or the user said so. */
   onClose: () => void
   /**
@@ -94,6 +100,7 @@ interface RepositoryDetailsPanelProps {
 export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   repository,
   saveChange,
+  onStageChange = (stage) => void saveChange([repository], { stage }),
   onClose,
   onReturnFocus,
   onOpenAutoFocus,
@@ -192,9 +199,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
               label={`Stage of ${repository.fullName}`}
               stage={repository.stage}
               className="w-40"
-              onStageChange={(stage) =>
-                void saveChange([repository], { stage })
-              }
+              onStageChange={onStageChange}
             />
             {repository.card ? (
               <span>

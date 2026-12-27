@@ -164,7 +164,9 @@ describe('usePortfolio', () => {
     expect(result.current.repositories[1]?.stage).toBe('Inbox')
     expect(toast.success).toHaveBeenCalledWith(
       'laststance/nsx moved to Active',
-      expect.objectContaining({ id: 'portfolio-saved' }),
+      expect.objectContaining({
+        id: expect.stringMatching(/^portfolio-saved-\d+$/),
+      }),
     )
   })
 
@@ -212,9 +214,9 @@ describe('usePortfolio', () => {
     await answer.store({ nextAction: 'Ship it' })
 
     // Assert
-    expect(toast.success).toHaveBeenCalledWith('laststance/nsx saved', {
-      id: 'portfolio-saved',
-    })
+    const [title, options] = vi.mocked(toast.success).mock.lastCall ?? []
+    expect(title).toBe('laststance/nsx saved')
+    expect(options).toMatchObject({ action: undefined, cancel: undefined })
   })
 
   test('a save after a move takes the "Undo" of that move off the toast', async () => {
@@ -232,11 +234,13 @@ describe('usePortfolio', () => {
     // Assert: Sonner keeps what the new toast does not name
     const [, options] = vi.mocked(toast.success).mock.lastCall ?? []
     expect(options).toStrictEqual({
-      id: 'portfolio-saved',
+      id: vi.mocked(toast.success).mock.calls[0]?.[1]?.id,
       duration: undefined,
       action: undefined,
       cancel: undefined,
       classNames: undefined,
+      onAutoClose: expect.any(Function),
+      onDismiss: expect.any(Function),
     })
   })
 

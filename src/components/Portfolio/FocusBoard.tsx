@@ -158,7 +158,6 @@ export const FocusBoard = memo(function FocusBoard({
       void saveChange(
         [repository],
         { stage },
-        // Not from the details: no toast can be pressed while they are open
         stage === 'Done' ? offerV1Done(repository) : undefined,
       ),
     [saveChange, offerV1Done],
@@ -323,6 +322,7 @@ export const FocusBoard = memo(function FocusBoard({
           key={openRepository.id}
           repository={openRepository}
           saveChange={saveChange}
+          onStageChange={(stage) => moveToStage(openRepository, stage)}
           onClose={() => changeParams({ repo: '' })}
           onReturnFocus={() =>
             focusCard(openRepository.id, detailsOpenerRef.current)
