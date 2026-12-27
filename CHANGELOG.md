@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.35.4] - 2026-12-28
+
+### Fixed
+
+- The name of a private repository stays between you, GitHub and GitBox. Repository Inbox, Focus Board and Project Cockpit keep the search and the open repository in the address, and that address went into error reports (Sentry) and page counts (Vercel). Addresses are now cut before they are sent, and so are the names in requests to GitHub, the texts of saved notes, the names on pressed buttons, and the links in session replays. Page views are still counted.
+- The privacy policy names Sentry and the page counts.
+
 ## [0.7.35.3] - 2026-12-28
 
 ### Fixed

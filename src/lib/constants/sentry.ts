@@ -35,7 +35,7 @@ export const SENTRY_ENVELOPE_URL = `${sentryIngestBaseUrl}/envelope/?hsts=0`
 export const SENTRY_TUNNEL_MAX_BODY_BYTES = 20 * 1024 * 1024
 
 /**
- * `report-uri` of the Content-Security-Policy header in next.config.ts: the
- * browser posts this app's CSP violations straight to its Sentry project.
+ * Where `src/app/api/csp-report/route.ts` sends the CSP violations browsers
+ * report: the security endpoint of this app's own Sentry project.
  */
 export const SENTRY_CSP_REPORT_URI = `${sentryIngestBaseUrl}/security/?sentry_key=${sentryDsnUrl.username}`
