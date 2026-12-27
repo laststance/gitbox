@@ -15,28 +15,32 @@ import { expect, test } from '../fixtures/coverage'
 const PAGE = '/cockpit?repo=testuser%2Ftest-repo'
 
 test.describe('Repository names in the address of a page', () => {
-  test.use({ storageState: 'e2e/.auth/user.json' })
+  test.use({
+    storageState: 'e2e/.auth/user.json',
+    // The worker of MSW would fetch the script of Vercel Web Analytics itself,
+    // past `page.route`, on each run where it is ready first
+    serviceWorkers: 'block',
+  })
 
   test('requests of the page name its origin only as the page they come from', async ({
     page,
     baseURL,
   }) => {
     // Arrange
-    const referers: (string | undefined)[] = []
     await page.goto(PAGE)
     await expect(
-      page.getByRole('heading', { name: 'Project Cockpit', level: 1 }),
+      page.getByRole('dialog', { name: 'testuser/test-repo' }),
     ).toBeVisible()
+    const sentRequest = page.waitForRequest('**/api/csp-report')
 
     // Act: a request to GitBox, as the router and Server Actions send them
-    const request = page.waitForRequest('**/api/csp-report')
     await page.evaluate(async () => {
       await fetch('/api/csp-report', { method: 'POST', body: 'no report' })
     })
-    referers.push((await (await request).allHeaders()).referer)
+    const headers = await (await sentRequest).allHeaders()
 
     // Assert
-    expect(referers).toEqual([`${baseURL}/`])
+    expect(headers.referer).toBe(`${baseURL}/`)
   })
 
   test('a page view is counted under the path of the page', async ({
