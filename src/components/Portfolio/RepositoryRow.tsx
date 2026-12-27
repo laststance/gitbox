@@ -66,7 +66,8 @@ export const RepositoryRow = memo(function RepositoryRow({
       className={cn(
         ROW_GRID_CLASS,
         'relative text-sm',
-        isSelected ? 'bg-muted/40' : 'hover:bg-muted/25',
+        // No more than 25%: the edge of the checkbox needs 3:1 on it (Rust)
+        isSelected ? 'bg-muted/25' : 'hover:bg-muted/25',
       )}
     >
       <Checkbox

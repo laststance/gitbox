@@ -1,8 +1,8 @@
 /**
  * Unit Tests: contrast of the rows of Repository Inbox in every theme
  *
- * Computes what a row paints on its fills: at rest (`bg-card`), under the
- * pointer (`hover:bg-muted/25`) and selected (`bg-muted/40`). The bar above
+ * Computes what a row paints on its fills: at rest (`bg-card`), and under the
+ * pointer or selected (`bg-muted/25`). The bar above
  * the list and a link in the panel stand on fills other tests cover
  * (link-color-contrast.test.ts, accent-fill-contrast.test.ts).
  *
@@ -22,14 +22,10 @@ import {
   THEME_SELECTORS,
 } from './theme-color-math'
 
-/** The three fills of a row. */
+/** The two fills of a row. */
 function readRowFills(themeSelector: string): Srgb[] {
   const card = readThemeColor(themeSelector, 'card')
-  return [
-    card,
-    paintOver(readThemeColor(themeSelector, 'muted'), card, 0.25),
-    paintOver(readThemeColor(themeSelector, 'muted'), card, 0.4),
-  ]
+  return [card, paintOver(readThemeColor(themeSelector, 'muted'), card, 0.25)]
 }
 
 const lowestContrast = (color: Srgb, fills: Srgb[]): number =>
