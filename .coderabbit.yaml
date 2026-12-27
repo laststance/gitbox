@@ -16,7 +16,7 @@ early_access: true
 # Tone: Focus on critical issues, avoid excessive nitpicking
 tone_instructions: |
   Be concise and focus on critical issues.
-  Respect project conventions defined in CLAUDE.md and .claude/rules/.
+  Respect project conventions defined in CLAUDE.md.
   Do not suggest patterns that violate React Rules of Hooks.
 
 # =============================================================================
@@ -91,7 +91,7 @@ reviews:
 
         - Do NOT suggest `useReducer` - this project uses Redux Toolkit
         - Do NOT suggest passing setState as props (prop drilling) - extract to custom hooks
-        - Components should be wrapped in `memo()` (enforced by ESLint)
+        - Components should be wrapped in `memo()`. ESLint enforces it and knows the exemptions: do not report it
 
         ## TypeScript
 
@@ -102,36 +102,34 @@ reviews:
     # -------------------------------------------------------------------------
     # Test Files
     # -------------------------------------------------------------------------
-    - path: 'tests/**/*.{ts,tsx}'
+    - path: 'src/tests/**/*.{ts,tsx}'
       instructions: |
         ## Testing Stack
 
         - Unit tests: Vitest + React Testing Library
-        - E2E tests: Playwright
-        - Mocking: MSW (Mock Service Worker)
+        - Mocking: `vi.mock()` for modules. MSW answers for GitHub in the stories and the E2E tests
 
         ## Best Practices
 
         - Use `screen.getByTestId()` or semantic queries
         - Prefer `waitFor()` for async assertions
-        - Mock external APIs with MSW handlers, not jest.mock()
 
     - path: 'e2e/**/*.{ts,tsx}'
       instructions: |
         ## Playwright E2E Tests
 
-        - Use `networkidle` wait strategy for page loads
-        - Use CDP for drag-and-drop testing (@dnd-kit requires trusted events)
-        - Auth state is stored in `tests/e2e/.auth/user.json`
+        - Wait for the element the test needs, not for `networkidle`: it fails when one request of the page has no answer yet
+        - Drag with the helpers in `e2e/helpers/cdp-drag.ts`, or with `page.mouse` moved in steps. A dispatched `PointerEvent` starts no drag
+        - Auth state is stored in `e2e/.auth/user.json`
 
     # -------------------------------------------------------------------------
     # Server Actions
     # -------------------------------------------------------------------------
-    - path: 'lib/actions/**/*.ts'
+    - path: 'src/lib/actions/**/*.ts'
       instructions: |
         ## Next.js Server Actions (App Router)
 
-        - Return data for client-side state updates
+        - An action the client calls returns `ActionResult<T>`, with the data for its state update. The drag and drop actions throw instead, and a form action returns the state of its form
         - Do NOT use `revalidatePath` with Supabase (no Next.js cache)
         - Use lowercase table names for Supabase queries
 
@@ -168,7 +166,6 @@ knowledge_base:
     enabled: true
     filePatterns:
       - 'CLAUDE.md'
-      - '.claude/rules/*.md'
 
 # =============================================================================
 # CHAT

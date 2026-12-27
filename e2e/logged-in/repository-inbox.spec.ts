@@ -381,7 +381,7 @@ test.describe('Repository Inbox', () => {
       ).toBeVisible()
 
       // Act
-      await page.getByRole('link', { name: 'All Boards' }).click()
+      await page.getByRole('link', { name: 'Boards', exact: true }).click()
       await expect(page).toHaveTitle('My Boards | GitBox')
       await page.goBack()
 

@@ -25,9 +25,11 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { Sidebar } from '@/components/Sidebar/Sidebar'
 import settingsReducer from '@/lib/redux/slices/settingsSlice'
 
-// Mock next/navigation
+/** Path of the page the sidebar stands beside. A test sets another one. */
+const currentPage = vi.hoisted(() => ({ pathname: '/boards' }))
+
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/boards',
+  usePathname: () => currentPage.pathname,
 }))
 
 // Mock server actions
@@ -83,6 +85,7 @@ function renderSidebar(
 describe('Sidebar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    currentPage.pathname = '/boards'
   })
 
   describe('Expanded State', () => {
@@ -102,7 +105,7 @@ describe('Sidebar', () => {
     test('should display full navigation labels when expanded', () => {
       renderSidebar()
 
-      expect(screen.getByText('All Boards')).toBeInTheDocument()
+      expect(screen.getByText('Boards')).toBeInTheDocument()
       expect(screen.getByText('Favorites')).toBeInTheDocument()
       expect(screen.getByText('Settings')).toBeInTheDocument()
       expect(screen.getByText('Shortcuts')).toBeInTheDocument()
@@ -118,12 +121,6 @@ describe('Sidebar', () => {
       renderSidebar()
 
       expect(screen.getByText('Sign Out')).toBeInTheDocument()
-    })
-
-    test('should display collapsible Boards section header when expanded', () => {
-      renderSidebar()
-
-      expect(screen.getByText('Boards')).toBeInTheDocument()
     })
   })
 
@@ -145,14 +142,8 @@ describe('Sidebar', () => {
       renderSidebar({}, true)
 
       // These should be in tooltips only, not visible text
-      expect(screen.queryByText('All Boards')).not.toBeInTheDocument()
-      expect(screen.queryByText('Favorites')).not.toBeInTheDocument()
-    })
-
-    test('should NOT display Boards section header when collapsed', () => {
-      renderSidebar({}, true)
-
       expect(screen.queryByText('Boards')).not.toBeInTheDocument()
+      expect(screen.queryByText('Favorites')).not.toBeInTheDocument()
     })
 
     test('should NOT display user name text when collapsed', () => {
@@ -186,6 +177,17 @@ describe('Sidebar', () => {
         name: /expand sidebar/i,
       })
       expect(toggleButton).toBeInTheDocument()
+    })
+
+    // Value: protects=the toggle answers the pointer with the fill of a row, computed per theme in sidebar-label-contrast.test.ts; fails_when=it keeps the accent fill of a ghost button, which is the sidebar's own color in the system light theme; why_new=no test names the fill; seam=none; no_claim=what a browser paints
+    test('has the fill of a row under the pointer', () => {
+      renderSidebar()
+
+      const toggleButton = screen.getByRole('button', {
+        name: 'Collapse sidebar',
+      })
+      expect(toggleButton).toHaveClass('hover:bg-sidebar-foreground/5')
+      expect(toggleButton).not.toHaveClass('hover:bg-accent')
     })
 
     test('should dispatch toggle action when clicked', () => {
@@ -256,12 +258,27 @@ describe('Sidebar', () => {
       },
     )
 
-    test('should render All Boards link', () => {
+    test('should render Boards link', () => {
       renderSidebar()
 
-      const link = screen.getByRole('link', { name: /all boards/i })
+      const link = screen.getByRole('link', { name: 'Boards' })
       expect(link).toHaveAttribute('href', '/boards')
     })
+
+    // Value: protects=the logo leads to the boards, with a name also where the rail shows the mark alone; fails_when=the logo is a picture again or has no name in the rail; why_new=the logo was no link; seam=none; no_claim=that the press opens the page (sidebar-rows.spec.ts)
+    test.each([false, true])(
+      'the logo is a link to the boards (as the icon rail: %s)',
+      (isCollapsed) => {
+        // Arrange & Act
+        renderSidebar({}, isCollapsed)
+
+        // Assert
+        expect(screen.getByRole('link', { name: 'GitBox' })).toHaveAttribute(
+          'href',
+          '/boards',
+        )
+      },
+    )
 
     test('should render Favorites link', () => {
       renderSidebar()
@@ -277,7 +294,6 @@ describe('Sidebar', () => {
       expect(link).toHaveAttribute('href', '/settings')
     })
 
-    // Value: protects=the label of the page the user is on is readable in every theme; fails_when=the label is drawn in the theme color again, which on its own 10% tint is below 4.5:1 in 11 of the 14 themes; why_new=the test before read the tint alone, not the color of the label on it; seam=none; no_claim=the contrast itself (computed for every theme in sidebar-label-contrast.test.ts)
     test('opens the MCP Server guide in a new tab, so the board stays open beside it', () => {
       // Arrange
       renderSidebar()
@@ -302,90 +318,84 @@ describe('Sidebar', () => {
       expect(screen.queryByText('MCP Server')).not.toBeInTheDocument()
     })
 
-    test('marks the page the user is on with a tint of the theme color under a label in the color of the sidebar text', () => {
-      // Arrange & Act: /boards is mocked as the current path
+    // Value: protects=the row of the page the user is on stands out by a fill and by the text color, both computed per theme in sidebar-label-contrast.test.ts; fails_when=the label is drawn in the theme color or on another fill, which that test does not compute; why_new=no other test names the classes; seam=none; no_claim=the contrast itself
+    test('marks the page the user is on with a tint of the text color under a label in the text color', () => {
+      // Arrange & Act
       renderSidebar()
 
       // Assert
-      const allBoardsLink = screen.getByRole('link', { name: 'All Boards' })
-      expect(allBoardsLink).toHaveClass(
-        'bg-primary/10',
+      expect(screen.getByRole('link', { name: 'Boards' })).toHaveClass(
+        'bg-sidebar-foreground/10',
         'text-sidebar-foreground',
       )
-      expect(allBoardsLink).not.toHaveClass('text-primary')
       expect(screen.getByRole('link', { name: 'Favorites' })).toHaveClass(
         'text-muted-foreground',
+        'hover:bg-sidebar-foreground/5',
+        'hover:text-sidebar-foreground',
       )
     })
 
-    // Value: protects=a screen reader is told which page is open, in the open sidebar and in the icon rail; fails_when=aria-current leaves the active link or lands on another link; why_new=the one active-link test reads a CSS class, which a screen reader does not; seam=none; no_claim=how a screen reader announces it (DOM attribute only)
+    // Value: protects=who is on a page sees and hears which row it belongs to, in the open sidebar and in the icon rail; fails_when=a board or the account page marks no row again, or a second row is marked; why_new=only the list of boards was checked; seam=usePathname is mocked; no_claim=how a screen reader announces it
     test.each([
-      { state: 'open', isCollapsed: false },
-      { state: 'collapsed to the icon rail', isCollapsed: true },
+      { pathname: '/boards', row: 'Boards', ariaCurrent: 'page' },
+      { pathname: '/board/8f0e2c1a', row: 'Boards', ariaCurrent: 'true' },
+      { pathname: '/boards/new', row: 'Boards', ariaCurrent: 'true' },
+      {
+        pathname: '/boards/favorites',
+        row: 'Favorites',
+        ariaCurrent: 'page',
+      },
+      { pathname: '/inbox', row: 'Repository Inbox', ariaCurrent: 'page' },
+      { pathname: '/focus', row: 'Focus Board', ariaCurrent: 'page' },
+      { pathname: '/cockpit', row: 'Project Cockpit', ariaCurrent: 'page' },
+      { pathname: '/settings', row: 'Settings', ariaCurrent: 'page' },
+      { pathname: '/account', row: 'octocat', ariaCurrent: 'page' },
     ])(
-      'tells a screen reader which page is open when the sidebar is $state: the current link says so and no other link does',
-      ({ isCollapsed }) => {
-        // Arrange / Act: /boards is mocked as the current path
-        renderSidebar({}, isCollapsed)
+      '$pathname marks the row "$row" and no other, open and as the icon rail',
+      ({ pathname, row, ariaCurrent }) => {
+        for (const isCollapsed of [false, true]) {
+          // Arrange
+          currentPage.pathname = pathname
 
-        // Assert
-        expect(
-          screen.getByRole('link', { name: 'All Boards' }),
-        ).toHaveAttribute('aria-current', 'page')
-        expect(
-          screen.getByRole('link', { name: 'Favorites' }),
-        ).not.toHaveAttribute('aria-current')
-        expect(
-          screen.getByRole('link', { name: 'Settings' }),
-        ).not.toHaveAttribute('aria-current')
+          // Act
+          const { unmount } = renderSidebar({}, isCollapsed)
+
+          // Assert
+          const markedRows = screen
+            .getAllByRole('link')
+            .filter((link) => link.hasAttribute('aria-current'))
+          expect(markedRows).toEqual([screen.getByRole('link', { name: row })])
+          expect(markedRows[0]).toHaveAttribute('aria-current', ariaCurrent)
+          expect(markedRows[0]).toHaveClass('bg-sidebar-foreground/10')
+          unmount()
+        }
       },
     )
   })
 
   describe('Navigation Dividers', () => {
-    test('shows exactly one divider between the board links and Settings when expanded', () => {
-      // Arrange
-      renderSidebar()
+    test.each([false, true])(
+      'one divider stands between Favorites and Settings (as the icon rail: %s)',
+      (isCollapsed) => {
+        // Arrange
+        renderSidebar({}, isCollapsed)
 
-      // Act
-      const navigation = screen.getByRole('navigation')
-      const dividers = Array.from(navigation.children).filter((child) =>
-        child.classList.contains('border-t'),
-      )
+        // Act
+        const navigation = screen.getByRole('navigation')
+        const dividers = Array.from(navigation.children).filter((child) =>
+          child.classList.contains('border-t'),
+        )
 
-      // Assert
-      expect(dividers).toHaveLength(1)
-      expect(dividers[0]?.previousElementSibling).toHaveTextContent(
-        'All BoardsFavorites',
-      )
-      expect(dividers[0]?.nextElementSibling).toHaveAttribute(
-        'href',
-        '/settings',
-      )
-    })
-
-    test('shows exactly one divider between the board links and Settings when collapsed', () => {
-      // Arrange
-      renderSidebar({}, true)
-
-      // Act
-      const navigation = screen.getByRole('navigation')
-      const dividers = Array.from(navigation.children).filter((child) =>
-        child.classList.contains('border-t'),
-      )
-
-      // Assert
-      expect(dividers).toHaveLength(1)
-      expect(
-        dividers[0]?.previousElementSibling?.querySelector(
-          'a[href="/boards/favorites"]',
-        ),
-      ).not.toBeNull()
-      expect(dividers[0]?.nextElementSibling).toHaveAttribute(
-        'href',
-        '/settings',
-      )
-    })
+        // Assert
+        expect(dividers).toHaveLength(1)
+        expect(
+          dividers[0]?.previousElementSibling?.lastElementChild,
+        ).toHaveAttribute('href', '/boards/favorites')
+        expect(
+          dividers[0]?.nextElementSibling?.firstElementChild,
+        ).toHaveAttribute('href', '/settings')
+      },
+    )
   })
 
   describe('Shortcuts Button', () => {
@@ -463,21 +473,24 @@ describe('Sidebar', () => {
       expect(screen.getByText('Theme')).toBeInTheDocument()
     })
 
-    // Value: protects=the name of the current theme beside "Theme" is readable on the sidebar, at rest and under the pointer; fails_when=the 12px name is dimmed again (at 70% it was between 2.6:1 and 4.0:1 in every theme), or gets a color of its own, which stays muted on the button's hover fill (1.9:1 to 2.4:1 in six dark themes); why_new=no test named the color of that label; seam=none; no_claim=the contrast itself (computed for every theme in sidebar-label-contrast.test.ts)
+    // Value: protects=the name of the current theme beside "Theme" is readable on the sidebar, at rest and under the pointer; fails_when=the name is dimmed again (at 70% it was between 2.6:1 and 4.0:1 in every theme), or gets a color of its own, which would not follow the button under the pointer; why_new=no test named the color of that label; seam=none; no_claim=the contrast itself (computed for every theme in sidebar-label-contrast.test.ts)
     test('shows the name of the current theme in the color of its button, muted at rest, and not dimmed further', () => {
       // Arrange & Act: the store starts with the system theme
       renderSidebar()
 
-      // Assert: the button is muted and takes the foreground color under the
-      // pointer; the name follows it, with no color and no opacity of its own
+      // Assert: the button is muted and takes the text color of the sidebar
+      // under the pointer; the name follows it, with no color and no opacity of its own
       const currentThemeName = screen.getByText('System')
       const themeButton = screen.getByRole('button', { name: /Theme/ })
       expect(themeButton).toContainElement(currentThemeName)
       expect(themeButton).toHaveClass(
         'text-muted-foreground',
-        'hover:text-foreground',
+        'hover:text-sidebar-foreground',
       )
-      expect(currentThemeName).toHaveAttribute('class', 'text-xs')
+      expect(currentThemeName).toHaveAttribute(
+        'class',
+        'ml-auto truncate font-normal',
+      )
     })
   })
 
@@ -522,44 +535,6 @@ describe('Sidebar', () => {
       expect(sidebar).toHaveClass('md:transition-none')
       expect(sidebar).toHaveClass('duration-300')
       expect(sidebar).toHaveClass('ease-out')
-    })
-  })
-
-  describe('Boards Section Toggle', () => {
-    test('should toggle Boards section when header is clicked', () => {
-      renderSidebar()
-
-      // Initially both nav items should be visible
-      expect(screen.getByRole('link', { name: /all boards/i })).toBeVisible()
-      expect(screen.getByRole('link', { name: /favorites/i })).toBeVisible()
-
-      // Click the Boards header to collapse
-      const boardsHeader = screen.getByRole('button', { name: /boards/i })
-      fireEvent.click(boardsHeader)
-
-      // Nav items should be hidden (not in document after collapse)
-      // They're conditionally rendered based on boardsExpanded state
-      // After clicking, boardsExpanded = false, so the links won't render
-      expect(
-        screen.queryByRole('link', { name: /all boards/i }),
-      ).not.toBeInTheDocument()
-      expect(
-        screen.queryByRole('link', { name: /favorites/i }),
-      ).not.toBeInTheDocument()
-    })
-
-    // Value: protects=a screen reader hears whether the links of the Boards section are shown; fails_when=aria-expanded leaves the Boards header or stops following the click; why_new=the toggle test above checks that the links disappear, not the state assistive technology reads; seam=none; no_claim=how a screen reader announces the state (attribute only)
-    test('tells a screen reader whether the Boards links are shown: the header says expanded, and collapsed after a click', () => {
-      // Arrange
-      renderSidebar()
-      const boardsHeader = screen.getByRole('button', { name: /boards/i })
-      expect(boardsHeader).toHaveAttribute('aria-expanded', 'true')
-
-      // Act
-      fireEvent.click(boardsHeader)
-
-      // Assert
-      expect(boardsHeader).toHaveAttribute('aria-expanded', 'false')
     })
   })
 })

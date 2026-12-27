@@ -5,6 +5,11 @@
 import * as Sentry from '@sentry/nextjs'
 
 import { SENTRY_DSN as dsn } from '@/lib/constants/sentry'
+import { replayWithoutNames } from '@/lib/telemetry/replay-without-names'
+import {
+  removeNamesIntegration,
+  SENTRY_DATA_COLLECTION,
+} from '@/lib/telemetry/sentry-privacy'
 import { holdBrowserRequestsUntil } from '@/lib/utils/hold-browser-requests-until-msw'
 import { isMSWEnabled } from '@/lib/utils/isMSWEnabled'
 
@@ -88,8 +93,9 @@ Sentry.init({
   // Only enable Sentry in production environment (not localhost)
   enabled: isSentryEnabled(),
 
-  // Add optional integrations for additional features
-  integrations: [Sentry.replayIntegration()],
+  // Names of repositories stay out of the reports
+  dataCollection: SENTRY_DATA_COLLECTION,
+  integrations: [removeNamesIntegration(), replayWithoutNames()],
 
   // Define how likely traces are sampled. Adjust this value in production, or use tracesSampler for greater control.
   tracesSampleRate: 1,
