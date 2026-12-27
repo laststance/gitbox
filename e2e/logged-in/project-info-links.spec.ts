@@ -534,7 +534,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
         'href',
         'https://gitbox.example.com/backwards',
       )
-      await expect(dialog.getByTestId('add-url-button')).toBeFocused()
+      await expect(dialog.getByTestId('url-delete-0')).toBeFocused()
       await tabTo(page, 'save-button')
       await page.keyboard.press('Enter')
       await expect(dialog).toBeHidden()
@@ -572,7 +572,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       expect(sentActions).toEqual([])
 
       // Act 2: corrected where the focus is, and saved with the mouse at once.
-      // At the lower edge: the dialog gets lower when the message goes
+      // At the lower edge: the dialog got lower when the message went
       await page.keyboard.press('Home')
       await page.keyboard.type('https://')
       await dialog.getByTestId('save-button').click({
@@ -598,7 +598,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       // Act: the menu takes the focus from the field without a stop between
       await dialog
         .getByRole('toolbar')
-        .getByRole('button', { name: 'Text', exact: true })
+        .getByText('Text', { exact: true })
         .click()
       await expect(page.getByRole('menu')).toBeVisible()
       await page.keyboard.press('Escape')
@@ -632,24 +632,55 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       expect(await readAddresses()).toEqual(['https://docs.example.com'])
     })
 
-    test('Escape in the field throws the typed address away', async ({
+    test('Escape in the field throws the typed address away and leaves the dialog open', async ({
+      page,
+    }) => {
+      // Arrange
+      const dialog = await openNoteModal(page)
+      await dialog.getByTestId('url-edit-0').click()
+      await page.keyboard.press('End')
+      await page.keyboard.type('/thrown-away')
+
+      // Act
+      await page.keyboard.press('Escape')
+
+      // Assert
+      await expect(dialog.getByTestId('url-link-0')).toHaveText(
+        /^https:\/\/docs\.example\.com \(opens in new tab\)$/,
+      )
+      await expect(dialog.getByTestId('url-edit-0')).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+    })
+
+    test('an address is in the draft when a press beside the dialog closes it', async ({
       page,
     }) => {
       // Arrange
       const dialog = await openNoteModal(page)
       await dialog.getByTestId('add-url-button').click()
-      await page.keyboard.type('https://gitbox.example.com/thrown-away')
+      await page.keyboard.type('gitbox.example.com')
 
       // Act
-      await page.keyboard.press('Escape')
-
-      // Assert: it is not in the draft either
+      await page.mouse.click(5, 5)
       await expect(dialog).toBeHidden()
       await openNoteModal(page)
-      await expect(
-        dialog.getByText('https://gitbox.example.com/thrown-away'),
-      ).toBeHidden()
-      await expect(dialog.getByTestId('url-input-1')).toBeHidden()
+
+      // Assert: with the reason, and Save waits for a right one
+      const field = dialog.getByTestId('url-input-1')
+      await expect(field).toHaveValue('gitbox.example.com')
+      await expect(field).toHaveAccessibleDescription(
+        'URL must start with http:// or https://',
+      )
+      await dialog.getByTestId('save-button').click()
+      await expect(field).toBeFocused()
+      await field.fill('https://gitbox.example.com')
+      await dialog.getByTestId('save-button').click()
+      await expect(dialog).toBeHidden()
+      expect(await readAddresses()).toEqual([
+        'https://docs.example.com',
+        'https://gitbox.example.com',
+      ])
     })
   })
 

@@ -265,8 +265,8 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
      - Custom (user-created presets)
    - **Custom Presets**: User-defined link types (Lucide icon selection, stored in `user_link_presets` table)
    - **EditableUrlItem UI**: Inline editing component
-     - **The typed address is stored** with Enter, with "Save URL", and when the focus leaves the row, wherever it leaves from ([#432](https://github.com/laststance/gitbox/issues/432)). Escape and "Delete" throw it away
-     - **An address that is not valid** stays in its field with the reason, also while another row is edited. **Save** of the dialog sends nothing then and gives that field the focus
+     - **The typed address** ([#432](https://github.com/laststance/gitbox/issues/432)) is part of the draft with each key, and Save has it wherever the focus is. Enter, "Save URL" and leaving the row show it as a link again. Escape puts the address back that was there before and leaves the dialog open. "Delete" removes the row
+     - **An address that is not valid** stays in its field with the reason, also while another row is edited and when the draft is opened again. **Save** of the dialog sends nothing then and gives that field the focus
      - **URL Validation**: Max 2083 chars, http/https only
      - **Debounced Validation**: 300ms delay for input validation
      - **Change the type while typing**: the address that is typed stays, and the field has the focus again

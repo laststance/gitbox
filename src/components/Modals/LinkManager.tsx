@@ -27,7 +27,7 @@ interface LinkManagerProps {
  * Link management section within NoteModal.
  *
  * Manages link CRUD operations with:
- * - A typed address is stored when the focus leaves its row
+ * - `links` holds each address as it is typed, also one that is not valid yet
  * - Undo delete support
  * - User custom presets + built-in presets
  * - Create custom link type dialog

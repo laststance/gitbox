@@ -7,7 +7,7 @@
  * - Display mode: Clickable URL link with tooltip
  * - Edit mode: Input field with save/delete buttons
  * - Pen icon triggers edit (URL click opens link in new tab)
- * - The typed address is stored when the focus leaves the row
+ * - Each key goes to the list: Save has the typed address, wherever the focus is
  * - Delete with undo toast (8s duration)
  * - Save success animation
  * - Protocol whitelist (http/https only)
@@ -18,7 +18,7 @@
 
 'use client'
 
-import { Check, Loader2, Pencil, X } from 'lucide-react'
+import { Check, Pencil, X } from 'lucide-react'
 import { memo } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -50,7 +50,7 @@ export interface EditableUrlItemProps {
   link: ProjectLink
   /** Index for unique IDs and test selectors */
   index: number
-  /** Callback when URL changes */
+  /** Called for each key that is typed into the address */
   onUrlChange: (url: string) => void
   /** Callback when type changes */
   onTypeChange: (type: string) => void
@@ -82,10 +82,8 @@ export const EditableUrlItem = memo(function EditableUrlItem({
 }: EditableUrlItemProps) {
   const {
     isEditing,
-    editValue,
     error,
     isAddressValid,
-    isSaving,
     showSaveSuccess,
     announcement,
     inputRef,
@@ -129,7 +127,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             userPresets={userPresets}
             onAddCustomClick={onAddCustomClick}
             focusAfterPickRef={inputRef}
-            disabled={disabled || isSaving}
+            disabled={disabled}
           />
 
           <Label htmlFor={`url-input-${index}`} className="sr-only">
@@ -140,12 +138,12 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             ref={inputRef}
             id={`url-input-${index}`}
             type="url"
-            value={editValue}
+            value={link.url}
             onChange={(e) => handleInputChange(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="https://example.com"
             className={cn('min-w-0 flex-1', error && 'border-destructive')}
-            disabled={disabled || isSaving}
+            disabled={disabled}
             data-testid={`url-input-${index}`}
             aria-invalid={!!error}
             aria-describedby={error ? `url-error-${index}` : undefined}
@@ -159,17 +157,11 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             onPointerDown={(e) => e.stopPropagation()}
             // By the text, not by the message, which comes 300 ms later: Tab
             // would skip this button and end on Delete
-            disabled={!isAddressValid || isSaving}
+            disabled={!isAddressValid}
             data-testid={`url-save-${index}`}
-            data-role="url-save-button"
             aria-label="Save URL"
-            aria-busy={isSaving}
           >
-            {isSaving ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Check className="h-4 w-4" aria-hidden="true" />
-            )}
+            <Check className="h-4 w-4" aria-hidden="true" />
           </Button>
 
           <Button
@@ -178,7 +170,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             className={`${COARSE_HIT_TARGET_CLASS} shrink-0`}
             onClick={handleDelete}
             onPointerDown={(e) => e.stopPropagation()}
-            disabled={disabled || isSaving}
+            disabled={disabled}
             data-testid={`url-delete-${index}`}
             aria-label={`Delete ${link.type || 'link'}`}
           >

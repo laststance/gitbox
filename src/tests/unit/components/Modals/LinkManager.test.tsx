@@ -1,8 +1,8 @@
 /**
  * Component Tests: the links of the note dialog
  *
- * The address that is typed into a row is held by the row until it is saved
- * with Enter or the check button. A row that React builds anew loses it (#387).
+ * Each key that is typed into the address of a row goes to the list, so Save of
+ * the dialog has it however the user leaves the row (#432).
  *
  * @see src/components/Modals/LinkManager.tsx
  */
@@ -203,7 +203,7 @@ describe('leaving a row', () => {
     ])
   })
 
-  test('an address that was just corrected is stored, although the error is still shown', async () => {
+  test('the message goes as soon as the address is right, and "Add URL" keeps the address', async () => {
     // Arrange: the error appears 300 ms after the last key
     const { onLinksChange } = renderLinks([])
     await typeIntoNewRow('gitbox.example')
@@ -213,14 +213,16 @@ describe('leaving a row', () => {
     await userEvent.clear(addressField())
     await userEvent.type(addressField(), 'https://gitbox.example')
 
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+
     // Act
     await userEvent.click(screen.getByRole('button', { name: 'Add URL' }))
 
     // Assert
-    expect(onLinksChange).toHaveBeenCalledWith([
+    expect(onLinksChange).toHaveBeenLastCalledWith([
       { type: 'vercel', url: 'https://gitbox.example' },
+      { type: 'vercel', url: '' },
     ])
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   test('an address that is not valid stays in its field with the reason, also when another row is edited', async () => {
@@ -234,6 +236,7 @@ describe('leaving a row', () => {
     // Assert
     expect(screen.getByRole('textbox', { name: 'docs URL' })).toHaveFocus()
     expect(addressField()).toHaveValue('gitbox.example')
+    await screen.findByRole('alert')
     expect(addressField()).toHaveAccessibleDescription(
       'URL must start with http:// or https://',
     )
@@ -258,9 +261,6 @@ describe('leaving a row', () => {
 
     // Assert 2
     expect(onLinksChange).toHaveBeenLastCalledWith([])
-    expect(onLinksChange).not.toHaveBeenCalledWith([
-      { type: 'vercel', url: 'https://gitbox.example' },
-    ])
   })
 
   test('Escape throws the typed address away and leaves the saved one', async () => {
@@ -280,20 +280,45 @@ describe('leaving a row', () => {
     expect(
       screen.getByRole('link', { name: /^https:\/\/gitbox\.example \(/ }),
     ).toBeVisible()
-    expect(onLinksChange).not.toHaveBeenCalled()
+    expect(onLinksChange).toHaveBeenLastCalledWith([
+      { type: 'vercel', url: 'https://gitbox.example' },
+    ])
+  })
+
+  test('the list has the address while the focus is still in the field, also one that is not valid', async () => {
+    // Arrange
+    const { onLinksChange } = renderLinks([])
+
+    // Act
+    await typeIntoNewRow('gitbox.example')
+
+    // Assert
+    expect(onLinksChange).toHaveBeenLastCalledWith([
+      { type: 'vercel', url: 'gitbox.example' },
+    ])
+  })
+
+  test('an address that is not valid is in its field when the list opens, as from a draft', () => {
+    // Act
+    renderLinks([{ type: 'vercel', url: 'javascript:alert(1)' }])
+
+    // Assert
+    expect(addressField()).toHaveValue('javascript:alert(1)')
+    expect(addressField()).toHaveAccessibleDescription(
+      'URL must start with http:// or https://',
+    )
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 
   test('the address stays in its field when the browser window loses the focus', async () => {
     // Arrange
-    const { onLinksChange } = renderLinks([])
+    renderLinks([])
     await typeIntoNewRow('https://gitbox')
-    onLinksChange.mockClear()
 
     // Act: the field stays the active element then
     fireEvent.blur(addressField(), { relatedTarget: null })
 
     // Assert
     expect(addressField()).toHaveValue('https://gitbox')
-    expect(onLinksChange).not.toHaveBeenCalled()
   })
 })
