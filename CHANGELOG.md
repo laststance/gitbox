@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.47.0] - 2026-12-28
+
+### Changed
+
+- Nothing changes in the app. The end-to-end tests on CI take about 6 and a half minutes instead of 8 to 9. The tests that drag a column wait until the board has saved, not for a fixed time, and no longer run all in one of the twelve parallel jobs.
+
 ## [0.7.46.0] - 2026-12-28
 
 ### Changed

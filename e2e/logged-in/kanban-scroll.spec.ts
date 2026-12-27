@@ -7,18 +7,15 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
-import { BOARD_IDS } from '../helpers/db-query'
+import { openTestBoard } from '../helpers/board-at-rest'
 
 test.describe('Kanban Board Horizontal Scroll', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test('should have scrollable container with overflow-x-auto class', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find the scrollable container parent of KanbanBoard
     const scrollContainer = page.locator('.overflow-x-auto').first()
@@ -31,8 +28,7 @@ test.describe('Kanban Board Horizontal Scroll', () => {
   test('should have grid container with w-fit min-w-full classes', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     const gridContainer = page.locator('.grid.gap-4.pb-4').first()
@@ -46,8 +42,7 @@ test.describe('Kanban Board Horizontal Scroll', () => {
   test('should have KanbanBoard container with w-fit min-w-full classes', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find the outer KanbanBoard container (auto-height: no h-full constraint)
     const kanbanContainer = page.getByTestId('board-frame')
@@ -58,8 +53,7 @@ test.describe('Kanban Board Horizontal Scroll', () => {
   test('should enable horizontal scroll when content overflows viewport', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -90,8 +84,7 @@ test.describe('Kanban Board Horizontal Scroll', () => {
   test('should have grid with correct gridTemplateColumns style', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -114,8 +107,7 @@ test.describe('Kanban Board Horizontal Scroll', () => {
   test('should allow adding new columns via Add Column button', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find Add Column button
     const addColumnButton = page.getByRole('button', { name: /add column/i })
@@ -154,13 +146,10 @@ test.describe('Kanban Board Horizontal Scroll', () => {
 test.describe('Kanban Board Horizontal Scroll - Multi Column', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test('should scroll horizontally to reveal hidden columns', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -218,8 +207,7 @@ test.describe('Kanban Board Horizontal Scroll - Multi Column', () => {
   })
 
   test('should maintain column visibility after scroll', async ({ page }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -256,8 +244,7 @@ test.describe('Kanban Board Horizontal Scroll - Multi Column', () => {
   test('should calculate correct minimum width for columns', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
