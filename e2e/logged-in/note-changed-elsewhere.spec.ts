@@ -12,8 +12,8 @@
 import type { Locator, Page } from '@playwright/test'
 
 import { test, expect } from '../fixtures/coverage'
+import { openTestBoard } from '../helpers/board-at-rest'
 import {
-  BOARD_IDS,
   CARD_IDS,
   PROJECT_INFO_IDS,
   createServiceRoleSupabaseClient,
@@ -43,8 +43,7 @@ async function pressOpenNote(page: Page): Promise<void> {
 
 /** Opens the board and the note of card 1. */
 async function openNote(page: Page): Promise<void> {
-  await page.goto(`/board/${BOARD_IDS.testBoard}`)
-  await page.waitForLoadState('networkidle')
+  await openTestBoard(page)
   await pressOpenNote(page)
 }
 

@@ -14,19 +14,17 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
+import { openTestBoard } from '../helpers/board-at-rest'
 import {
   createServiceRoleSupabaseClient,
   querySingle,
   PROJECT_INFO_IDS,
-  BOARD_IDS,
   CARD_IDS,
   resetProjectInfoLinks,
 } from '../helpers/db-query'
 
 test.describe('ProjectInfo Links (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
-
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
 
   /**
    * Helper to open NoteModal from a repo card's Note button
@@ -54,8 +52,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
   }
 
   test.beforeEach(async ({ page }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
   })
 
   test('should open NoteModal from repo card Note button', async ({ page }) => {
@@ -808,8 +805,6 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
 test.describe('ProjectInfo Links - Edge Cases (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   /**
    * Helper to open NoteModal from a repo card's Note button
    */
@@ -834,8 +829,7 @@ test.describe('ProjectInfo Links - Edge Cases (Authenticated)', () => {
   }
 
   test.beforeEach(async ({ page }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
   })
 
   test('should handle localhost URLs for development', async ({ page }) => {
