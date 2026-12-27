@@ -24,6 +24,7 @@ import {
   removeStatusListWithCards,
   setStatusLists,
 } from '@/lib/redux/slices/boardSlice'
+import { boardRefreshRequested } from '@/lib/redux/slices/boardSyncSlice'
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import type { StatusListId } from '@/lib/types/brands'
 
@@ -162,6 +163,14 @@ export function useStatusListDialog({
           }
           // Update Redux
           dispatch(setStatusLists([...statusLists, created.data]))
+          // Its cell is taken on this page: another tab deleted or moved a
+          // column meanwhile, and the two would lie on each other
+          const { gridRow, gridCol } = created.data
+          const isCellTaken = statusLists.some(
+            (column) =>
+              column.gridRow === gridRow && column.gridCol === gridCol,
+          )
+          if (isCellTaken) dispatch(boardRefreshRequested())
           toast.success('Column created', {
             description: `"${data.name}" has been created.`,
           })
@@ -231,7 +240,13 @@ export function useStatusListDialog({
     }
 
     try {
-      await deleteStatusList(pendingDeleteStatusId, boardId)
+      const deleted = await deleteStatusList(pendingDeleteStatusId, boardId)
+      if (!deleted.success) {
+        toast.error('Failed to delete column', { description: deleted.error })
+        // Refused as the last column: another tab deleted the others
+        dispatch(boardRefreshRequested())
+        return
+      }
       // The cards went with the column: drop them too, so the picker offers
       // their repositories again on this board (issue #216)
       dispatch(removeStatusListWithCards(pendingDeleteStatusId))

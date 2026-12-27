@@ -42,7 +42,33 @@ describe('describeColumnDeletion', () => {
       const columnTitle = 'Done'
 
       // Act
-      const description = describeColumnDeletion(columnTitle, cardCount)
+      const description = describeColumnDeletion(columnTitle, cardCount, 2)
+
+      // Assert
+      expect(description).toBe(expected)
+    },
+  )
+})
+
+describe('describeColumnDeletion for the last but one column', () => {
+  test.each([
+    {
+      cards: 'no card',
+      cardCount: 0,
+      expected:
+        'Are you sure you want to delete "Done"? This action cannot be undone. One column is left then, and the board shows its cards without columns.',
+    },
+    {
+      cards: 'one card',
+      cardCount: 1,
+      expected:
+        'Are you sure you want to delete "Done"? This action cannot be undone. This will also remove 1 card in this column. The note, links and comment of its repository are kept for when you add it again. One column is left then, and the board shows its cards without columns.',
+    },
+  ])(
+    'says that the board will show no columns, for a column with $cards',
+    ({ cardCount, expected }) => {
+      // Act
+      const description = describeColumnDeletion('Done', cardCount, 1)
 
       // Assert
       expect(description).toBe(expected)
@@ -56,7 +82,7 @@ describe('holdColumnDeletionDescription', () => {
     // Arrange
     const live = {
       title: 'Done',
-      description: describeColumnDeletion('Done', 1),
+      description: describeColumnDeletion('Done', 1, 2),
     }
     const empty = { title: '', description: '' }
 

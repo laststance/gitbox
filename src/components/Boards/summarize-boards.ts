@@ -13,7 +13,10 @@ export interface BoardSummaryColumn {
 export interface BoardSummary {
   /** Repositories on the board */
   cardCount: number
-  /** The columns that hold cards, in the order of the board */
+  /**
+   * The columns that hold cards, in the order of the board. None for a board
+   * with one column: it shows its cards without a column
+   */
   columns: BoardSummaryColumn[]
   /** The last change of a column or a card, `null` when nothing says when */
   updatedAt: string | null
@@ -83,8 +86,13 @@ export function summarizeBoards(
       card.github_repo_id === null ? card.created_at : card.updated_at,
     )
   }
+  const columnCountByBoard = new Map<string, number>()
   for (const column of columns) {
     noteChange(column.board_id, column.updated_at)
+    columnCountByBoard.set(
+      column.board_id,
+      (columnCountByBoard.get(column.board_id) ?? 0) + 1,
+    )
   }
 
   const columnsInBoardOrder = columns.toSorted(
@@ -100,8 +108,10 @@ export function summarizeBoards(
       updatedAt: lastChangeByBoard.get(column.board_id) ?? null,
     })
     const cardCount = cardCountByColumn.get(column.id) ?? 0
-    // An empty column says nothing about what is on the board
-    if (cardCount > 0) {
+    const isOnlyColumn = columnCountByBoard.get(column.board_id) === 1
+    // An empty column says nothing about what is on the board, and the name
+    // of an only column stands nowhere on it
+    if (cardCount > 0 && !isOnlyColumn) {
       summary.columns.push({
         id: column.id,
         name: column.name,

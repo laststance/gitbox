@@ -65,6 +65,16 @@ function ideasColumn(): StatusListDomain {
   }
 }
 
+/** A second column: a board with one column shows none. */
+function doneColumn(): StatusListDomain {
+  return {
+    ...ideasColumn(),
+    id: toStatusListId('col-done'),
+    title: 'Done',
+    gridCol: 1,
+  }
+}
+
 /** The gitbox card in Ideas. */
 function gitboxCard(): RepoCardForRedux {
   return {
@@ -122,7 +132,7 @@ describe('the server HTML of a board', () => {
         <KanbanBoard
           boardId="board-1"
           initialComments={{}}
-          initialStatusLists={[ideasColumn()]}
+          initialStatusLists={[ideasColumn(), doneColumn()]}
           initialRepoCards={[gitboxCard()]}
         />
       </Provider>
@@ -140,11 +150,42 @@ describe('the server HTML of a board', () => {
     expect(consoleErrors).toEqual([])
   })
 
+  test('contains the cards of a board with one column without the name of that column, and hydrates without an error', async () => {
+    // Arrange
+    const store = makeStore()
+    const board = (
+      <Provider store={store}>
+        <KanbanBoard
+          boardId="board-1"
+          initialComments={{}}
+          initialStatusLists={[ideasColumn()]}
+          initialRepoCards={[gitboxCard()]}
+        />
+      </Provider>
+    )
+
+    // Act
+    const { serverHtml, hydrationErrors, consoleErrors } =
+      await renderOnTheServerAndHydrate(board)
+
+    // Assert
+    expect(serverHtml).toContain('laststance/gitbox')
+    expect(serverHtml).not.toContain('Ideas')
+    expect(serverHtml).not.toContain('animate-pulse')
+    expect(hydrationErrors).toEqual([])
+    expect(consoleErrors).toEqual([])
+  })
+
   // Value: protects=a rename that the store already has is not replaced by the page data; fails_when=the old column name comes back; why_new=the page data takes over until the store holds this board, and must stop then; seam=none; no_claim=the database
   test('shows the store once this board has been put there', () => {
     // Arrange
     const store = makeStore()
-    store.dispatch(setStatusLists([{ ...ideasColumn(), title: 'In progress' }]))
+    store.dispatch(
+      setStatusLists([
+        { ...ideasColumn(), title: 'In progress' },
+        doneColumn(),
+      ]),
+    )
     store.dispatch(serverSnapshotApplied(toBoardId('board-1')))
 
     // Act
@@ -153,7 +194,7 @@ describe('the server HTML of a board', () => {
         <KanbanBoard
           boardId="board-1"
           initialComments={{}}
-          initialStatusLists={[ideasColumn()]}
+          initialStatusLists={[ideasColumn(), doneColumn()]}
           initialRepoCards={[]}
         />
       </Provider>,
