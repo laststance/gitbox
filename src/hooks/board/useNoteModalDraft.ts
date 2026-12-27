@@ -16,6 +16,7 @@ import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import {
+  addSavedTextToTyped,
   getSlateTextLength,
   notesAreTheSame,
   parseSlateValue,
@@ -377,8 +378,9 @@ function endWithFullStop(message: string): string {
  *
  * What the user did not change follows the server: a link an agent added is
  * there next to the typed text, and Save does not delete it. The typed text
- * itself stays, whatever else of the repository was saved since. Only when the
- * note was saved elsewhere too, the later one of the two wins.
+ * itself stays, whatever else of the repository was saved since. Text that was
+ * added to the end of the saved note comes after it. Only when the note was
+ * changed elsewhere in another way, the later one of the two wins.
  *
  * Called by {@link useNoteModalDraft} when the dialog opens.
  *
@@ -400,7 +402,11 @@ function draftToShow(
   // A row without an address is not a link yet; Save leaves it out
   const typedLinks = draft.links.filter((link) => link.url)
   const areLinksEdited = !base || !linksAreTheSame(typedLinks, base.links)
-  const content = isNoteTyped ? draft.content : initialNote
+  // The typed text, and after it what was added to the end of the saved note
+  // since, as when an AI agent adds to it
+  const typed =
+    base && addSavedTextToTyped(base.note, draft.content, initialNote)
+  const content = isNoteTyped ? (typed ?? draft.content) : initialNote
   const links = areLinksEdited ? draft.links : initialLinks
 
   // The editor's copy of the saved note is not a draft
@@ -410,10 +416,8 @@ function draftToShow(
   ) {
     return null
   }
-  // The note was not saved elsewhere, or the user did not touch it
-  if (base && (!isNoteTyped || notesAreTheSame(base.note, initialNote))) {
-    return { content, links }
-  }
+  // The saved note did not change in another way, or the user did not touch it
+  if (base && (!isNoteTyped || typed !== null)) return { content, links }
   // Two versions of the note, or a draft of an older version, which does not
   // know what it started from. A time that is missing or cannot be read leaves
   // the draft, the only copy of its text
