@@ -240,14 +240,16 @@ export function useNoteModalDraft({
    * a draft of a note that was only opened.
    */
   const storeTypedDraft = useCallback(
-    (content: string, nextLinks: ProjectLink[]): void => {
+    (editorContent: string, nextLinks: ProjectLink[]): void => {
+      // The saved version is only looked at: the draft is the typed one
+      const content =
+        conflict && isSavedShown ? conflict.otherNote : editorContent
       if (conflict) {
         dispatch(
           updateDraftNote({
             repoKey: draftKey,
             legacyCardId: cardId,
-            // The saved version is only looked at: the draft is the typed one
-            content: isSavedShown ? conflict.otherNote : content,
+            content,
             links: nextLinks,
             // Not the note of today: the user has not chosen yet, and is asked
             // again when the draft is opened. The links are merged already
@@ -294,9 +296,11 @@ export function useNoteModalDraft({
   const handleNoteChange = useCallback(
     (value: string) => {
       setNote(value)
-      storeTypedDraft(value, links)
+      // The editor reports the text it was given, with ids of its own. That is
+      // no edit: as a newer draft it would replace what another tab typed since
+      if (!notesAreTheSame(value, note)) storeTypedDraft(value, links)
     },
-    [links, storeTypedDraft],
+    [links, note, storeTypedDraft],
   )
 
   /**
@@ -308,9 +312,15 @@ export function useNoteModalDraft({
   const handleLinksChange = useCallback(
     (newLinks: ProjectLink[]) => {
       setLinks(newLinks)
-      storeTypedDraft(note, newLinks)
+      // Escape in an address reports it as it was, and a new row is no link
+      // yet: neither is an edit, as above
+      const isEdited = !linksAreTheSame(
+        newLinks.filter(({ url }) => url),
+        links.filter(({ url }) => url),
+      )
+      if (isEdited) storeTypedDraft(note, newLinks)
     },
-    [note, storeTypedDraft],
+    [links, note, storeTypedDraft],
   )
 
   /**
@@ -402,6 +412,8 @@ export function useNoteModalDraft({
         links: merged.links,
         // The links are merged. The note is not: the user is asked again
         base: { note: initialNote, links: savedLinks },
+        // Nothing was typed: a newer text of another tab has to stay
+        lastModified: savedVersion ?? undefined,
       }),
     )
     flushSync(() => {
@@ -579,7 +591,8 @@ function endWithFullStop(message: string): string {
  * Only a draft of an older version, which does not know what it started from,
  * is judged by its time.
  *
- * Called by {@link useNoteModalDraft} when the dialog opens.
+ * Called by {@link useNoteModalDraft} when the dialog opens, and before that by
+ * {@link useNoteModal}, to drop a draft that was saved in another tab.
  *
  * @param draft - The draft stored for this account and repository.
  * @param initialNote - The note the server sent.
@@ -588,7 +601,7 @@ function endWithFullStop(message: string): string {
  * @returns The note and links to show, or null for the saved ones. `conflict`
  *   holds the saved note when the user has to choose, else it is null.
  */
-function draftToShow(
+export function draftToShow(
   draft: ReturnType<ReturnType<typeof selectDraftNote>>,
   initialNote: string,
   initialLinks: ProjectLink[],

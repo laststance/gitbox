@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.48.0] - 2026-12-28
+
+### Fixed
+
+- A note you typed and did not save is kept while GitBox is open in more than one tab. A tab that was open first dropped every such text another tab had kept since, also when you only changed the theme there.
+- The last words you type are there after a reload, also when it comes at once. After **Save** and a reload, the old text is no longer offered as an unsaved one.
+- When two tabs hold different text for the same repository, a reload shows each tab its own.
+- A note you open has the text another tab kept, without a reload.
+- Project Cockpit shows the note its dialog has read, also when you close the dialog without **Save**.
+- After you delete a link with the keyboard, the next link has the focus, or **Add URL** when no link is left.
+
 ## [0.7.47.3] - 2026-12-28
 
 ### Fixed

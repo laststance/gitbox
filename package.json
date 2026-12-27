@@ -1,6 +1,6 @@
 {
   "name": "gitbox",
-  "version": "0.7.47",
+  "version": "0.7.48",
   "private": true,
   "type": "module",
   "description": "A web application for managing GitHub repositories in Kanban board format",

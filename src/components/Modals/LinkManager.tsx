@@ -3,6 +3,7 @@
 import { nanoid } from '@reduxjs/toolkit'
 import { Plus } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { toast } from 'sonner'
 
 import { CreateLinkTypeDialog } from '@/components/Modals/CreateLinkTypeDialog'
@@ -50,6 +51,8 @@ export const LinkManager = memo(function LinkManager({
     // The dialog has opened, or a link was added at the end
     setRowKeys(links.map((_, index) => rowKeys[index] ?? nanoid()))
   }
+
+  const containerRef = useRef<HTMLDivElement>(null)
 
   // Undo delete support
   const [deletedLink, setDeletedLink] = useState<{
@@ -125,10 +128,21 @@ export const LinkManager = memo(function LinkManager({
     (index: number) => {
       const linkToDelete = links[index]
       if (!linkToDelete) return
-      setDeletedLink({ link: linkToDelete, index })
-      setRowKeys(rowKeys.filter((_, i) => i !== index))
       const newLinks = links.filter((_, i) => i !== index)
-      onLinksChange(newLinks)
+      // flushSync: the row that takes this place is on the page afterwards
+      flushSync(() => {
+        setDeletedLink({ link: linkToDelete, index })
+        setRowKeys(rowKeys.filter((_, i) => i !== index))
+        onLinksChange(newLinks)
+      })
+      // The pressed button is gone with its row, and the focus with it
+      const nextIndex = Math.min(index, newLinks.length - 1)
+      const nextControl = newLinks.length
+        ? `url-delete-${nextIndex}`
+        : 'add-url-button'
+      containerRef.current
+        ?.querySelector<HTMLElement>(`[data-testid="${nextControl}"]`)
+        ?.focus()
     },
     [links, onLinksChange, rowKeys],
   )
@@ -167,7 +181,7 @@ export const LinkManager = memo(function LinkManager({
   )
 
   return (
-    <div className="space-y-4">
+    <div ref={containerRef} className="space-y-4">
       <div className="flex items-center justify-between">
         <Label>Links</Label>
         <Button

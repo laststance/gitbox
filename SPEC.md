@@ -208,6 +208,8 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - **Markdown Autoformat**: `# `→H1, `* `→bullet, `1. `→numbered, `> `→quote
 - **Character count**: Maximum 20,000 characters, real-time display
 - **Auto draft save**: Auto-save during editing (Redux + localStorage persistence). A draft is kept per account and repository until it is saved
+  - The last keys are in it, too, when the page is reloaded, hidden or closed at once, and a draft that was saved is gone ([#438](https://github.com/laststance/gitbox/issues/438))
+  - Tabs do not touch each other's drafts of other repositories, and a dialog that opens has the draft another tab stored. When two tabs type for the same repository, a reload of either shows its own text; the text typed last is the one that stays when the tabs are closed
   - A comment, a v1 plan or a link that is saved meanwhile does not touch the typed text, whoever saves it. The half of the draft the user left alone (the note or the links) shows what the server has
   - Paragraphs that were added after the saved note meanwhile, as an AI agent does (3.13), come after the typed text
   - When the note itself was changed elsewhere in another way, the typed text opens with the choice of the next point
@@ -265,7 +267,7 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
      - Custom (user-created presets)
    - **Custom Presets**: User-defined link types (Lucide icon selection, stored in `user_link_presets` table)
    - **EditableUrlItem UI**: Inline editing component
-     - **The typed address** ([#432](https://github.com/laststance/gitbox/issues/432)) is part of the draft with each key, and Save has it wherever the focus is. Enter, "Save URL" and leaving the row show it as a link again. Escape puts the address back that was there before and leaves the dialog open. "Delete" removes the row, and "Undo" brings it back with the typed address
+     - **The typed address** ([#432](https://github.com/laststance/gitbox/issues/432)) is part of the draft with each key, and Save has it wherever the focus is. Enter, "Save URL" and leaving the row show it as a link again. Escape puts the address back that was there before and leaves the dialog open. "Delete" removes the row and gives the focus to the next one, to the one before when it was the last, or to "Add URL" when no link is left; "Undo" brings the row back with the typed address
      - **An address that is not valid** stays in its field with the reason, also while another row is edited and when the draft is opened again. **Save** of the dialog sends nothing then and gives that field the focus
      - **On a phone** (below 640px) the type stands above the address
      - **URL Validation**: Max 2083 chars, http/https only
@@ -755,7 +757,7 @@ The same rule says what a deployment is for **Deploy** and for the view No deplo
 
 #### Note and Links
 
-- "Edit Note & Links", "Add link" and "Add deploy" open the note dialog of the board (3.4), which reads the note each time it opens. A draft that was typed here is there on the board, and the other way around
+- "Edit Note & Links", "Add link" and "Add deploy" open the note dialog of the board (3.4), which reads the note each time it opens. A draft that was typed here is there on the board, and the other way around. The page shows the note the dialog has read
 - A save shows the new note, links and number at once, and then what the server stored. When it is refused or breaks off, the old ones are back, the dialog says so and the typed text stays. When the note was changed elsewhere, that note is shown until the user has chosen in the dialog. Without an answer in 15 seconds the new ones stay, with "Reload page"
 - Closing the dialog gives the focus back to the control that opened it, with the details still open. When that control is gone, because the link it added stands in its place, "Edit Note & Links" or "Note & links" of the card has it
 

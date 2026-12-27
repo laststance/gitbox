@@ -6,7 +6,7 @@
  */
 
 import { nanoid } from '@reduxjs/toolkit'
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import type { NoteModal } from '@/components/Modals/NoteModal'
@@ -37,6 +37,9 @@ import { warnWhenOverdue } from './usePortfolio'
  */
 const lastSaves = new Map<string, Promise<unknown>>()
 
+/** The saves without an answer, also after 15 seconds. Not in the page either. */
+const waitingSaves = new Set<{ cardId: string }>()
+
 /** A link type the user made: its value stands in a link, its label is shown. */
 export interface CustomLinkType {
   value: string
@@ -52,6 +55,8 @@ interface UseRepositoryNoteParams {
   customLinkTypes: readonly CustomLinkType[]
   /** The signed-in account: a draft is kept for it alone. */
   userId: string
+  /** When the server began to read the page's data. */
+  loadedAt: number
 }
 
 interface UseRepositoryNoteReturn {
@@ -79,7 +84,7 @@ interface UseRepositoryNoteReturn {
  *
  * @returns See {@link UseRepositoryNoteReturn}.
  * @example
- * const { openNote, noteDialog } = useRepositoryNote({ repositories, cardsWithoutRepository, customLinkTypes, userId })
+ * const { openNote, noteDialog } = useRepositoryNote({ repositories, cardsWithoutRepository, customLinkTypes, userId, loadedAt })
  * openNote(repository.card.id)
  * {noteDialog && <NoteModal {...noteDialog} onReturnFocus={focusOpener} />}
  */
@@ -88,6 +93,7 @@ export function useRepositoryNote({
   cardsWithoutRepository,
   customLinkTypes: loadedLinkTypes,
   userId,
+  loadedAt,
 }: UseRepositoryNoteParams): UseRepositoryNoteReturn {
   const dispatch = useAppDispatch()
   /** The link types read again since, with those made in the dialog. */
@@ -100,6 +106,13 @@ export function useRepositoryNote({
   )
   /** Counts what was asked for, so a note that was not waited for stays shut. */
   const openRequestRef = useRef(0)
+  // Nor on the page the user went on to
+  useEffect(
+    () => (): void => {
+      openRequestRef.current += 1
+    },
+    [],
+  )
 
   const repoCards = useMemo(
     () =>
@@ -146,11 +159,26 @@ export function useRepositoryNote({
         // of the address (the details close) sends the waiting one at once
         await lastSaves.get(cardId)
         if (openRequestRef.current !== request) return
-        await open(toRepoCardId(cardId))
+        // Asked before the read, which does not see what such a save writes
+        const isSaveWaiting = [...waitingSaves].some(
+          (waiting) => waiting.cardId === cardId,
+        )
+        const read = await open(toRepoCardId(cardId))
+        const repository = repositories.find(({ card }) => card?.id === cardId)
+        const savedAt = read?.updatedAt ? Date.parse(read.updatedAt) : 0
+        // The page has it already, or shows what is on its way
+        if (!read || !repository || isSaveWaiting || savedAt <= loadedAt) return
+        // Written elsewhere since: the page shows it, also when the dialog is
+        // closed without Save
+        const shown = { saveId: nanoid(), change: toShownMemory(read) }
+        dispatch(
+          portfolioSaveStarted({ ...shown, repositoryIds: [repository.id] }),
+        )
+        dispatch(portfolioSaveStored({ ...shown, savedAt }))
       }
       void readNote()
     },
-    [open, cancelNote],
+    [open, cancelNote, dispatch, loadedAt, repositories],
   )
 
   const saveNote = async (
@@ -176,6 +204,8 @@ export function useRepositoryNote({
     lastSaves.set(cardId, settleWithin(answer, SERVER_ANSWER_TIME_LIMIT_MS))
     void warnWhenOverdue(saveId, answer, 'upsertProjectInfo')
     let result: Awaited<ReturnType<typeof save>>
+    const waiting = { cardId }
+    waitingSaves.add(waiting)
     try {
       result = await answer
       dispatch(
@@ -193,6 +223,8 @@ export function useRepositoryNote({
       dispatch(portfolioSaveDropped(saveId))
       // The dialog tells the user, and keeps the text as a draft
       throw error
+    } finally {
+      waitingSaves.delete(waiting)
     }
 
     const isTypeKnown = ({ type }: ProjectLink): boolean =>

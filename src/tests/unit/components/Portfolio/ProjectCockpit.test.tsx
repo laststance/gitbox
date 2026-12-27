@@ -736,6 +736,35 @@ describe('Project Cockpit', () => {
       expect(servicesOf('Deployment')).toHaveTextContent('Vercel')
     })
 
+    test('is the one the dialog has read, also when the dialog is closed without Save', async () => {
+      // Arrange: written elsewhere after the page was loaded
+      vi.mocked(getProjectInfo).mockResolvedValue({
+        success: true,
+        data: {
+          note: 'Written in another tab',
+          links: [{ type: 'vercel', url: 'https://gitbox.vercel.app' }],
+          updatedAt: new Date(LOADED_AT + 1000).toISOString(),
+        },
+      })
+      const { user } = renderCockpit([gitbox], {
+        address: '/cockpit?repo=laststance/gitbox',
+      })
+
+      // Act
+      await openNoteWith(
+        user,
+        within(details()).getByRole('button', { name: 'Edit Note & Links' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+      // Assert
+      expect(
+        within(details()).getByText('Written in another tab'),
+      ).toBeVisible()
+      expect(servicesOf('Deployment')).toHaveTextContent('Vercel')
+      expect(upsertProjectInfo).not.toHaveBeenCalled()
+    })
+
     test('is the one that is stored when it was changed elsewhere, until the user has chosen', async () => {
       // Arrange
       vi.mocked(upsertProjectInfo).mockResolvedValue({
@@ -1010,6 +1039,60 @@ describe('Project Cockpit', () => {
         expect(servicesOf('Other')).toHaveTextContent('Status Page'),
       )
     })
+
+    test.each([
+      { which: 'the note', isReadFirst: true },
+      { which: 'the save', isReadFirst: false },
+    ])(
+      'a note asked for before a slow save was answered does not hide what that save stored, when $which is answered first',
+      async ({ isReadFirst }) => {
+        // Arrange: Save has no answer after 15 seconds, and the note is read again
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const answer = holdNextSave()
+        const { user } = renderCockpit([gitbox], {
+          address: '/cockpit?repo=laststance/gitbox',
+        })
+        const edit = within(details()).getByRole('button', {
+          name: 'Edit Note & Links',
+        })
+        await openNoteWith(user, edit)
+        await user.click(screen.getByRole('button', { name: 'Save Note' }))
+        await act(async () => vi.advanceTimersByTimeAsync(15_000))
+        vi.useRealTimers()
+        const read =
+          Promise.withResolvers<Awaited<ReturnType<typeof getProjectInfo>>>()
+        vi.mocked(getProjectInfo).mockReturnValueOnce(read.promise)
+        await user.click(edit)
+        await waitFor(() => expect(getProjectInfo).toHaveBeenCalledTimes(2))
+        const answerRead = async (): Promise<void> =>
+          act(async () =>
+            read.resolve({
+              success: true,
+              data: {
+                note: 'Stored before the slow save',
+                links: [],
+                updatedAt: new Date(LOADED_AT + 1000).toISOString(),
+              },
+            }),
+          )
+
+        // Act
+        if (isReadFirst) {
+          await answerRead()
+          await answer()
+        } else {
+          await answer()
+          await answerRead()
+        }
+        await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+        // Assert
+        expect(within(details()).getByText('Renew the domain')).toBeVisible()
+        expect(
+          within(details()).queryByText('Stored before the slow save'),
+        ).not.toBeInTheDocument()
+      },
+    )
 
     test('a save without an answer in 15 seconds is reported, and the text stays', async () => {
       // Arrange

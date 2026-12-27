@@ -9,20 +9,24 @@
  */
 
 import * as Sentry from '@sentry/nextjs'
-import { useState, useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import {
   getProjectInfo,
   upsertProjectInfo,
   type NoteSave,
+  type ProjectInfoData,
   type ProjectLink,
 } from '@/lib/actions/project-info'
 import { ActionUserError } from '@/lib/actions/types'
 import type { RepoCardForRedux } from '@/lib/models/domain'
+import { readDraftsOfOtherTabs } from '@/lib/redux/store'
 import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
+
+import { draftToShow } from './useNoteModalDraft'
 
 /** What the dialog has to know about a card. */
 type NoteCard = Pick<
@@ -50,8 +54,11 @@ interface UseNoteModalReturn {
   initialLinks: ProjectLink[]
   /** When the row of the repository was written. Null when nothing is saved. */
   savedAt: string | null
-  /** Open modal for a specific card */
-  open: (cardId: RepoCardId) => Promise<void>
+  /**
+   * Open modal for a specific card. Resolves with what was read, and with
+   * nothing when the dialog did not open.
+   */
+  open: (cardId: RepoCardId) => Promise<ProjectInfoData | null | undefined>
   /** Close modal and reset state */
   close: () => void
   /**
@@ -106,6 +113,13 @@ export function useNoteModal({
   // dropped, so a slow read cannot open its card over the one asked for later,
   // nor an older note of the same card.
   const openRequestRef = useRef(0)
+  // Nor over the dialog of the page the user went on to
+  useEffect(
+    () => (): void => {
+      openRequestRef.current += 1
+    },
+    [],
+  )
 
   /**
    * Open NoteModal for a card
@@ -146,13 +160,22 @@ export function useNoteModal({
         return
       }
 
+      const cardRepoKey = toRepoIdentifier(card.repoOwner, card.repoName)
+      const note = result.data?.note || ''
+      const links = result.data?.links || []
+      const updatedAt = result.data?.updatedAt ?? null
+      readDraftsOfOtherTabs(
+        cardRepoKey,
+        (draft) => draftToShow(draft, note, links, updatedAt) === null,
+      )
       setCardId(targetCardId)
-      setRepoKey(toRepoIdentifier(card.repoOwner, card.repoName))
+      setRepoKey(cardRepoKey)
       setCardTitle(card.title)
-      setInitialNote(result.data?.note || '')
-      setInitialLinks(result.data?.links || [])
-      setSavedAt(result.data?.updatedAt ?? null)
+      setInitialNote(note)
+      setInitialLinks(links)
+      setSavedAt(updatedAt)
       setIsOpen(true)
+      return result.data
     },
     [repoCards],
   )

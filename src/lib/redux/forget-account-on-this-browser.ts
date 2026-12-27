@@ -11,6 +11,7 @@
 
 import type { Dispatch } from '@reduxjs/toolkit'
 
+import { draftNoteStorage } from '@/lib/redux/draft-note-storage'
 import { PERSISTED_STATE_SAVE_DELAY_MS } from '@/lib/redux/persisted-slices'
 import { clearDraftNotes } from '@/lib/redux/slices/draftSlice'
 import { clearMoveDestinations } from '@/lib/redux/slices/settingsSlice'
@@ -34,6 +35,8 @@ export async function forgetAccountOnThisBrowser(
   store: AccountStore,
 ): Promise<void> {
   store.dispatch(clearDraftNotes())
+  // With those of other tabs, which an ordinary write leaves alone
+  draftNoteStorage.forgetDrafts()
   store.dispatch(clearMoveDestinations())
   await new Promise<void>((resolve) => {
     setTimeout(resolve, PERSISTED_STATE_SAVE_DELAY_MS)

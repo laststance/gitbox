@@ -271,6 +271,27 @@ describe('useNoteModalDraft', () => {
       })
     })
 
+    test('a text that is not saved because of a change elsewhere stays as old as it was', async () => {
+      // Arrange
+      const dialog = renderNoteDialog(async () => ({
+        outcome: 'changed',
+        note: 'written in another tab',
+        links: [],
+      }))
+      act(() => dialog.result.current.handleNoteChange('typed here'))
+      const typedAt = dialog.readDraft()?.lastModified
+
+      // Act
+      await act(async () => {
+        await dialog.result.current.handleSave()
+      })
+
+      // Assert: as a newer one it would replace the draft of another tab
+      expect(dialog.result.current.shownVersion).toBe('typed')
+      expect(typedAt).toBeTypeOf('number')
+      expect(dialog.readDraft()?.lastModified).toBe(typedAt)
+    })
+
     test('replaces the other version only when Save is pressed again', async () => {
       // Arrange
       let isFirst = true
@@ -865,6 +886,49 @@ describe('useNoteModalDraft', () => {
     /** Before anything the tests type, and after it. */
     const BEFORE = '2020-01-01T00:00:00.000Z'
     const LATER = '2099-01-01T00:00:00.000Z'
+
+    test('a draft that is opened and not edited stays as old as it was', () => {
+      // Arrange: with an address that was never typed, which the dialog leaves
+      // out, and a link an agent added since
+      const { openNote, store } = createBrowser()
+      store.dispatch(
+        updateDraftNote({
+          repoKey: 'user-1/laststance/gitbox',
+          content: 'typed here',
+          links: [{ type: 'docs', url: '' }],
+          base: { note: 'the saved note', links: [] },
+        }),
+      )
+      const before = store.getState().draft.notes['user-1/laststance/gitbox']
+      const { result } = openNote({
+        note: 'the saved note',
+        links: [SENTRY],
+        savedAt: LATER,
+      })
+
+      // Act: the editor reports the text it was given, ids included. Escape in
+      // an address reports it as it was, and "Add URL" makes an empty row
+      act(() =>
+        result.current.handleNoteChange(
+          JSON.stringify([
+            { id: 'n1', type: 'p', children: [{ text: 'typed here' }] },
+          ]),
+        ),
+      )
+      act(() => result.current.handleLinksChange([{ ...SENTRY }]))
+      act(() =>
+        result.current.handleLinksChange([
+          { ...SENTRY },
+          { type: 'docs', url: '' },
+        ]),
+      )
+
+      // Assert: as a newer one it would replace the draft of another tab
+      expect(result.current.links).toEqual([SENTRY, { type: 'docs', url: '' }])
+      expect(store.getState().draft.notes['user-1/laststance/gitbox']).toBe(
+        before,
+      )
+    })
 
     // Value: protects=typed text that was not saved outlives a comment, a v1
     //   plan press or a write of an agent on the same repository (#350);
