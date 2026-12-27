@@ -10,10 +10,11 @@ interface PlaywrightStart {
  * Say why Playwright may not run the tests the way it was started.
  *
  * `playwright.config.ts` asks before anything starts, so a refused run has
- * built nothing and touched no database. Only `playwright test` is refused:
- * `--list` runs no test, and `merge-reports` and the editor's `test-server`
- * are other commands. `--project=setup` alone, for an app that is up already,
- * only writes the sign-in cookies.
+ * built nothing and touched no database. The specs run in worker processes,
+ * which load the configuration too: there it stops the runs an editor starts
+ * through `playwright test-server`, which itself may load the file to list the
+ * specs. `--list` and `merge-reports` run none. `--project=setup` alone, for an
+ * app that is up already, only writes the sign-in cookies.
  *
  * @param start - How Playwright was started.
  * @returns
@@ -28,12 +29,19 @@ export function refusedRunReason({
   isBun,
   env,
 }: PlaywrightStart): string | null {
-  if (args[0] !== 'test' || args.includes('--list')) return null
+  // Playwright sets this in the processes that run the specs
+  const isWorker = env.TEST_WORKER_INDEX !== undefined
+  const isTestCommand = args[0] === 'test' && !args.includes('--list')
+  if (!isWorker && !isTestCommand) return null
 
-  // A run on Node passes too, so nobody would notice it
+  // A run on Node passes too, so nobody would notice it. An editor's run is on
+  // Node.
   if (!isBun) {
     return 'The E2E tests run on Bun. Use `pnpm e2e` or `pnpm e2e:parallel`.'
   }
+
+  // The command that started this worker was asked already
+  if (isWorker) return null
 
   // CI has a machine for each run
   if (env.CI || env.E2E_LOCK_HELD) return null

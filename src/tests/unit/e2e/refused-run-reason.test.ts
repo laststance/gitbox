@@ -80,6 +80,32 @@ test.each([
   expect(reason).toContain('a run has to lock it')
 })
 
+test('a run that an editor starts is refused where the specs would run', () => {
+  // Act: the worker process of `playwright test-server`, which runs on Node
+  const reason = refusedRunReason({
+    args: [],
+    isBun: false,
+    env: { TEST_WORKER_INDEX: '0' },
+  })
+
+  // Assert
+  expect(reason).toBe(
+    'The E2E tests run on Bun. Use `pnpm e2e` or `pnpm e2e:parallel`.',
+  )
+})
+
+test('the worker processes of a run that may go on are not refused', () => {
+  // Act
+  const reason = refusedRunReason({
+    args: [],
+    isBun: true,
+    env: { TEST_WORKER_INDEX: '0' },
+  })
+
+  // Assert
+  expect(reason).toBeNull()
+})
+
 test('writing the sign-in cookies needs no lock', () => {
   // Act
   const reason = refusedRunReason({
@@ -93,7 +119,7 @@ test('writing the sign-in cookies needs no lock', () => {
 })
 
 test.each([[['test', '--list']], [['merge-reports']], [['test-server']], [[]]])(
-  'playwright %j runs no test and goes on without a lock, on Node too',
+  'playwright %j may load the configuration without a lock, on Node too',
   (args) => {
     // Act
     const reason = refusedRunReason({ args, isBun: false, env: {} })

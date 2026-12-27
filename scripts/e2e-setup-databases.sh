@@ -11,9 +11,8 @@
 # Uses Docker exec for pg_dump/psql (no local PostgreSQL client needed).
 # All containers join Supabase's Docker network for DB access.
 #
-# scripts/e2e-parallel.sh calls it, with the lock of the E2E stack.
-#
-# Usage:
+# Called by scripts/e2e-parallel.sh, and by scripts/e2e-stack.sh when the stack
+# goes, with the lock of the E2E stack:
 #   bash scripts/e2e-setup-databases.sh setup 12
 #   bash scripts/e2e-setup-databases.sh cleanup 12
 #
@@ -24,6 +23,12 @@ SHARD_COUNT="${2:-12}"
 
 # shellcheck source=scripts/e2e-stack.sh
 source "$(dirname "$0")/e2e-stack.sh"
+
+# Without the lock this would take the databases away from a run
+if [ -z "${E2E_LOCK_HELD:-}" ]; then
+  echo "❌ Use pnpm e2e:parallel, or pnpm e2e:stop to clean up."
+  exit 1
+fi
 
 # The names the Supabase CLI gives, after the project id
 DB_CONTAINER="supabase_db_${E2E_PROJECT_ID}"

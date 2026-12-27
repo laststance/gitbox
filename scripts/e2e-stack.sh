@@ -250,6 +250,10 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     exit 1
   fi
   take_e2e_lock
+  # What a killed run left behind goes too: its servers, twelve by default and
+  # one for @real-auth, and its shards
+  free_app_ports "$((E2E_APP_BASE_PORT + 12))" || true
+  bash scripts/e2e-setup-databases.sh cleanup
   rm -f "${E2E_STATE_DIR}/stack"
   e2e_supabase stop --project-id "$E2E_PROJECT_ID" --no-backup
 fi
