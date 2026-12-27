@@ -12,8 +12,6 @@ import {
   ExternalLink,
   User,
   LogOut,
-  ChevronDown,
-  ChevronRight,
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react'
@@ -21,7 +19,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type React from 'react'
-import { useState, memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useRef } from 'react'
 
 import { GithubIcon } from '@/components/icons/GithubIcon'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -40,144 +38,139 @@ import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-b
 import { store } from '@/lib/redux/store'
 import { cn } from '@/lib/utils'
 
-const ICON_INBOX = <Inbox className="h-4 w-4" />
-const ICON_FOCUS = <Crosshair className="h-4 w-4" />
-const ICON_COCKPIT = <Gauge className="h-4 w-4" />
-const ICON_LAYOUT_DASHBOARD = <LayoutDashboard className="h-4 w-4" />
-const ICON_STAR = <Star className="h-4 w-4" />
-const ICON_SETTINGS = <Settings className="h-4 w-4" />
-const ICON_KEYBOARD = <Keyboard className="h-4 w-4" />
-const ICON_PLUG = <Plug className="h-4 w-4" />
+import { sidebarRowClass } from './sidebar-row'
 
-/** Base styles for navigation item */
-const NAV_ITEM_BASE =
-  'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors'
-// The page the user is on: a tint of the theme's primary under a label in
-// the sidebar's own text color. The label was text-primary, which on that
-// tint is below 4.5:1 in 11 of the 14 themes (2.7:1 on Plum): the themes
-// change the primary and leave the sidebar neutral. Checked in
-// sidebar-label-contrast.test.ts.
-const NAV_ITEM_ACTIVE = 'bg-primary/10 text-sidebar-foreground'
-const NAV_ITEM_INACTIVE =
-  'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+const ICON_INBOX = <Inbox className="h-4 w-4 shrink-0" />
+const ICON_FOCUS = <Crosshair className="h-4 w-4 shrink-0" />
+const ICON_COCKPIT = <Gauge className="h-4 w-4 shrink-0" />
+const ICON_BOARDS = <LayoutDashboard className="h-4 w-4 shrink-0" />
+const ICON_STAR = <Star className="h-4 w-4 shrink-0" />
+const ICON_SETTINGS = <Settings className="h-4 w-4 shrink-0" />
+const ICON_KEYBOARD = <Keyboard className="h-4 w-4 shrink-0" />
+const ICON_PLUG = <Plug className="h-4 w-4 shrink-0" />
+const ICON_SIGN_OUT = <LogOut className="h-4 w-4 shrink-0" />
+
+/**
+ * How a row stands to the page the user is on, as `aria-current` says it:
+ * `page` leads to that page, `true` to the page above it.
+ */
+type CurrentRow = 'page' | 'true' | undefined
+
+/**
+ * Where the user is, for the row "Boards".
+ * @param pathname - Path of the page.
+ * @returns `page` on the list of boards, `true` on a board and on the page
+ *   that creates one, which have no row of their own.
+ * @example
+ * findCurrentBoardsRow('/board/8f0e…') // => 'true'
+ * findCurrentBoardsRow('/boards/favorites') // => undefined, it has its own row
+ */
+function findCurrentBoardsRow(pathname: string): CurrentRow {
+  if (pathname === ROUTES.BOARDS) return 'page'
+  return pathname.startsWith('/board/') || pathname === ROUTES.BOARDS_NEW
+    ? 'true'
+    : undefined
+}
+
+interface RailTooltipProps {
+  /** The rail shows the icon alone; the open sidebar needs no tooltip. */
+  isRail: boolean
+  label: string
+  children: React.ReactElement
+}
+
+/** Names a row of the icon rail under the pointer or the keyboard. */
+const RailTooltip = memo(function RailTooltip({
+  isRail,
+  label,
+  children,
+}: RailTooltipProps) {
+  if (!isRail) return children
+  return (
+    <Tooltip delayDuration={0}>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  )
+})
 
 interface NavItemProps {
   href: string
   icon: React.ReactNode
   label: string
-  isActive: boolean
-  isCollapsed?: boolean
+  current: CurrentRow
+  isRail: boolean
   /** Called when the link is chosen, before the page changes. */
-  onNavigate?: () => void
+  onNavigate: () => void
   /** For a page without this sidebar: the page the user is on stays open. */
   opensNewTab?: boolean
 }
 
-/**
- * Navigation item component with tooltip support for collapsed state
- */
+/** A row of the sidebar that leads to a page. */
 const NavItem = memo(function NavItem({
   href,
   icon,
   label,
-  isActive,
-  isCollapsed = false,
+  current,
+  isRail,
   onNavigate,
   opensNewTab = false,
 }: NavItemProps) {
-  const linkClassName = useMemo(
-    () =>
-      cn(
-        NAV_ITEM_BASE,
-        isActive ? NAV_ITEM_ACTIVE : NAV_ITEM_INACTIVE,
-        isCollapsed && 'justify-center px-2',
-      ),
-    [isActive, isCollapsed],
+  // The rail shows the icon alone: the name the label gave is kept. A new
+  // tab is announced, the arrow beside the label is not read out.
+  const nameInRail = isRail ? label : undefined
+  const accessibleName = opensNewTab
+    ? `${label} (opens in a new tab)`
+    : nameInRail
+
+  return (
+    <RailTooltip isRail={isRail} label={label}>
+      <Link
+        href={href}
+        className={sidebarRowClass(current !== undefined)}
+        onClick={onNavigate}
+        target={opensNewTab ? '_blank' : undefined}
+        aria-label={accessibleName}
+        // Color alone marks the page the user is on
+        aria-current={current}
+      >
+        {icon}
+        {!isRail && <span>{label}</span>}
+        {!isRail && opensNewTab && (
+          <ExternalLink className="ml-auto h-3 w-3" aria-hidden="true" />
+        )}
+      </Link>
+    </RailTooltip>
   )
-
-  const linkContent = (
-    <Link
-      href={href}
-      className={linkClassName}
-      onClick={onNavigate}
-      target={opensNewTab ? '_blank' : undefined}
-      // The rail shows the icon alone: the name the label gave is kept. A new
-      // tab is announced, the arrow beside the label is not read out.
-      aria-label={
-        opensNewTab
-          ? `${label} (opens in a new tab)`
-          : isCollapsed
-            ? label
-            : undefined
-      }
-      // Color alone marks the page the user is on
-      aria-current={isActive ? 'page' : undefined}
-    >
-      {icon}
-      {!isCollapsed && <span>{label}</span>}
-      {!isCollapsed && opensNewTab && (
-        <ExternalLink className="ml-auto h-3 w-3" aria-hidden="true" />
-      )}
-    </Link>
-  )
-
-  if (isCollapsed) {
-    return (
-      <Tooltip delayDuration={0}>
-        <TooltipTrigger asChild>{linkContent}</TooltipTrigger>
-        <TooltipContent side="right">{label}</TooltipContent>
-      </Tooltip>
-    )
-  }
-
-  return linkContent
 })
 
 interface NavButtonProps {
   icon: React.ReactNode
   label: string
   onClick: () => void
-  isCollapsed?: boolean
+  isRail: boolean
 }
 
-/**
- * Navigation button component (for non-link items like Shortcuts)
- */
+/** A row of the sidebar that does something: Shortcuts and Sign Out. */
 const NavButton = memo(function NavButton({
   icon,
   label,
   onClick,
-  isCollapsed = false,
+  isRail,
 }: NavButtonProps) {
-  const buttonClassName = cn(
-    NAV_ITEM_BASE,
-    NAV_ITEM_INACTIVE,
-    'w-full',
-    isCollapsed && 'justify-center px-2',
+  return (
+    <RailTooltip isRail={isRail} label={label}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={sidebarRowClass()}
+        aria-label={isRail ? label : undefined}
+      >
+        {icon}
+        {!isRail && <span>{label}</span>}
+      </button>
+    </RailTooltip>
   )
-
-  const buttonContent = (
-    <button
-      type="button"
-      onClick={onClick}
-      className={buttonClassName}
-      aria-label={isCollapsed ? label : undefined}
-    >
-      {icon}
-      {!isCollapsed && <span>{label}</span>}
-    </button>
-  )
-
-  if (isCollapsed) {
-    return (
-      <Tooltip delayDuration={0}>
-        <TooltipTrigger asChild>{buttonContent}</TooltipTrigger>
-        <TooltipContent side="right">{label}</TooltipContent>
-      </Tooltip>
-    )
-  }
-
-  return buttonContent
 })
 
 interface SidebarToggleButtonProps {
@@ -204,8 +197,10 @@ const SidebarToggleButton = memo(function SidebarToggleButton({
           size="icon"
           onClick={onToggle}
           // pointer-coarse: on a touch screen this button is the way to the
-          // labels, so it gets a finger-sized target
-          className="h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+          // labels, so it gets a finger-sized target. Under the pointer it
+          // has the fill of a row: the accent of the ghost button is the
+          // sidebar's own color in the system light theme
+          className="hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {isCollapsed ? (
@@ -231,13 +226,14 @@ interface SidebarProps {
  * Sidebar Component
  *
  * A collapsible navigation sidebar for authenticated users.
- * - GitBox logo
- * - Repository Inbox, Focus Board and Project Cockpit
- * - Boards section (All Boards, Favorites)
- * - Settings and Shortcuts links
+ * - GitBox logo, a link to the boards
+ * - Repository Inbox, Focus Board, Project Cockpit, Boards and Favorites
+ * - Settings and Shortcuts
  * - MCP Server guide, in a new tab: that page has no sidebar to come back by
  * - Theme toggle
- * - User profile with sign out option
+ * - The account and Sign Out
+ * - Every row looks alike ({@link sidebarRowClass}). The one the user is on is
+ *   marked: a board marks Boards, the account page marks the account
  * - Collapse/expand toggle with state persistence via Redux
  * - Below 768px the icon rail: the open sidebar (256px) leaves a phone 119px
  *   for the page. The toggle opens it over the page there, with its labels,
@@ -250,7 +246,6 @@ export const Sidebar = memo(function Sidebar({
   userAvatar,
 }: SidebarProps) {
   const pathname = usePathname()
-  const [boardsExpanded, setBoardsExpanded] = useState(true)
   const { isCollapsed, isOverPage, toggle, closeOverPage, mounted } =
     useSidebar()
   // The toggle button, one element for both layouts
@@ -302,6 +297,10 @@ export const Sidebar = memo(function Sidebar({
     openShortcutsHelp()
   }
 
+  const isOnAccount = pathname === ROUTES.ACCOUNT
+  const markPage = (route: string): CurrentRow =>
+    pathname === route ? 'page' : undefined
+
   // The icon rail. SSR always renders the expanded sidebar, for stable
   // hydration; the client applies the stored state once it has mounted.
   const isRail = mounted && isCollapsed
@@ -342,7 +341,7 @@ export const Sidebar = memo(function Sidebar({
         <aside
           suppressHydrationWarning
           className={cn(
-            'border-border bg-sidebar text-sidebar-foreground flex h-screen flex-col border-r',
+            'border-sidebar-border bg-sidebar text-sidebar-foreground flex h-screen flex-col border-r',
             // The width is animated: what does not fit yet is cut off at the
             // edge, and no label wraps onto a second line on the way
             'overflow-hidden whitespace-nowrap',
@@ -369,19 +368,27 @@ export const Sidebar = memo(function Sidebar({
           <div
             suppressHydrationWarning
             className={cn(
-              'border-sidebar-border flex border-b px-2 pt-4',
+              'border-sidebar-border flex border-b pt-4',
               hasToggleRow
                 ? 'flex-col items-start pb-2'
-                : 'items-center justify-between pb-4',
+                : 'items-center justify-between pr-3 pb-4',
             )}
           >
-            {/* pl-3: the logo at the middle of the rail's 64px, name or no
-                name. leading-6: the name is as high as the logo, so the row
-                of the button does not move down when the name appears. */}
-            <div
-              className={cn('flex items-center gap-2', hasToggleRow && 'pl-3')}
+            {/* The logo begins 20px from the edge: that is the middle of the
+                rail's 64px, name or no name, and puts the name where the
+                texts of the rows begin. leading-6: the name is as high as
+                the logo, so the row of the button does not move down when
+                the name appears. after: a target larger than the 24px. */}
+            <Link
+              href={ROUTES.BOARDS}
+              onClick={closeOverPage}
+              className="relative ml-5 flex items-center gap-2 rounded-sm after:absolute after:-inset-2"
+              aria-label={isRail ? 'GitBox' : undefined}
             >
-              <GithubIcon className="text-sidebar-primary h-6 w-6 shrink-0" />
+              <GithubIcon
+                className="text-link h-6 w-6 shrink-0"
+                aria-hidden="true"
+              />
               {!isRail && (
                 <span
                   className={cn(
@@ -392,12 +399,12 @@ export const Sidebar = memo(function Sidebar({
                   GitBox
                 </span>
               )}
-            </div>
+            </Link>
             {mounted && (
               <div
                 className={cn(
                   hasToggleRow &&
-                    'border-sidebar-border -mx-2 mt-4 self-stretch border-t pt-2',
+                    'border-sidebar-border mt-4 self-stretch border-t pt-2',
                 )}
               >
                 <div className={cn(hasToggleRow && 'flex w-16 justify-center')}>
@@ -411,232 +418,129 @@ export const Sidebar = memo(function Sidebar({
             )}
           </div>
 
-          {/* Navigation */}
+          {/* Navigation. The same padding as the rail and open: the icons stay
+              where they are */}
           <nav
             suppressHydrationWarning
-            className={cn(
-              'flex-1 overflow-x-hidden overflow-y-auto py-4',
-              isRail ? 'px-2' : 'px-3',
-            )}
+            className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-3"
           >
-            <div className="mb-4 space-y-1">
+            <div className="space-y-0.5">
               <NavItem
                 href={ROUTES.INBOX}
                 icon={ICON_INBOX}
                 label="Repository Inbox"
-                isActive={pathname === ROUTES.INBOX}
-                isCollapsed={isRail}
+                current={markPage(ROUTES.INBOX)}
+                isRail={isRail}
                 onNavigate={closeOverPage}
               />
               <NavItem
                 href={ROUTES.FOCUS}
                 icon={ICON_FOCUS}
                 label="Focus Board"
-                isActive={pathname === ROUTES.FOCUS}
-                isCollapsed={isRail}
+                current={markPage(ROUTES.FOCUS)}
+                isRail={isRail}
                 onNavigate={closeOverPage}
               />
               <NavItem
                 href={ROUTES.COCKPIT}
                 icon={ICON_COCKPIT}
                 label="Project Cockpit"
-                isActive={pathname === ROUTES.COCKPIT}
-                isCollapsed={isRail}
+                current={markPage(ROUTES.COCKPIT)}
+                isRail={isRail}
+                onNavigate={closeOverPage}
+              />
+              <NavItem
+                href={ROUTES.BOARDS}
+                icon={ICON_BOARDS}
+                label="Boards"
+                current={findCurrentBoardsRow(pathname)}
+                isRail={isRail}
+                onNavigate={closeOverPage}
+              />
+              <NavItem
+                href={ROUTES.FAVORITES}
+                icon={ICON_STAR}
+                label="Favorites"
+                current={markPage(ROUTES.FAVORITES)}
+                isRail={isRail}
                 onNavigate={closeOverPage}
               />
             </div>
 
-            {/* Boards Section - collapsible header only when expanded */}
-            {/* SSR: Always render expanded content for stable hydration */}
-            {!isRail && (
-              <div className="mb-4">
-                <button
-                  type="button"
-                  onClick={() => setBoardsExpanded(!boardsExpanded)}
-                  className="text-sidebar-foreground hover:bg-sidebar-accent flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold"
-                  // The chevron alone says whether the links below are shown
-                  aria-expanded={boardsExpanded}
-                >
-                  <span>Boards</span>
-                  {boardsExpanded ? (
-                    <ChevronDown className="h-4 w-4" />
-                  ) : (
-                    <ChevronRight className="h-4 w-4" />
-                  )}
-                </button>
+            <div className="border-sidebar-border my-3 border-t" />
 
-                {boardsExpanded && (
-                  <div className="mt-1 ml-2 space-y-1">
-                    <NavItem
-                      href="/boards"
-                      icon={ICON_LAYOUT_DASHBOARD}
-                      label="All Boards"
-                      isActive={pathname === '/boards'}
-                      isCollapsed={isRail}
-                      onNavigate={closeOverPage}
-                    />
-                    <NavItem
-                      href="/boards/favorites"
-                      icon={ICON_STAR}
-                      label="Favorites"
-                      isActive={pathname === '/boards/favorites'}
-                      isCollapsed={isRail}
-                      onNavigate={closeOverPage}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Boards Section - flat icons when collapsed */}
-            {/* Only render collapsed content after hydration completes */}
-            {isRail && (
-              <div className="mb-4 space-y-1">
-                <NavItem
-                  href="/boards"
-                  icon={ICON_LAYOUT_DASHBOARD}
-                  label="All Boards"
-                  isActive={pathname === '/boards'}
-                  isCollapsed={isRail}
-                />
-                <NavItem
-                  href="/boards/favorites"
-                  icon={ICON_STAR}
-                  label="Favorites"
-                  isActive={pathname === '/boards/favorites'}
-                  isCollapsed={isRail}
-                />
-              </div>
-            )}
-
-            {/* Divider */}
-            <div className="border-sidebar-border my-4 border-t" />
-
-            {/* Settings */}
-            <NavItem
-              href="/settings"
-              icon={ICON_SETTINGS}
-              label="Settings"
-              isActive={pathname === '/settings'}
-              isCollapsed={isRail}
-              onNavigate={closeOverPage}
-            />
-
-            {/* Shortcuts - button that opens ShortcutsHelp modal */}
-            <NavButton
-              icon={ICON_KEYBOARD}
-              label="Shortcuts"
-              onClick={handleOpenShortcuts}
-              isCollapsed={isRail}
-            />
-
-            {/* MCP Server guide */}
-            <NavItem
-              href={ROUTES.DOCS_MCP}
-              icon={ICON_PLUG}
-              label="MCP Server"
-              isActive={false}
-              isCollapsed={isRail}
-              onNavigate={closeOverPage}
-              opensNewTab
-            />
-
-            {/* Theme Toggle. Over the page the list of themes opens below
-                the button, inside the sidebar: to the right of it there are
-                119px of a 375px screen, and the list is 224px wide. */}
-            <ThemeToggle
-              isCollapsed={isRail}
-              menuSide={isOverPage ? 'bottom' : 'right'}
-            />
+            <div className="space-y-0.5">
+              <NavItem
+                href={ROUTES.SETTINGS}
+                icon={ICON_SETTINGS}
+                label="Settings"
+                current={markPage(ROUTES.SETTINGS)}
+                isRail={isRail}
+                onNavigate={closeOverPage}
+              />
+              <NavButton
+                icon={ICON_KEYBOARD}
+                label="Shortcuts"
+                onClick={handleOpenShortcuts}
+                isRail={isRail}
+              />
+              <NavItem
+                href={ROUTES.DOCS_MCP}
+                icon={ICON_PLUG}
+                label="MCP Server"
+                current={undefined}
+                isRail={isRail}
+                onNavigate={closeOverPage}
+                opensNewTab
+              />
+              {/* Over the page the list of themes opens below the button,
+                  inside the sidebar: to the right of it there are 119px of a
+                  375px screen, and the list is 224px wide. */}
+              <ThemeToggle
+                isCollapsed={isRail}
+                menuSide={isOverPage ? 'bottom' : 'right'}
+              />
+            </div>
           </nav>
 
-          {/* Profile & Sign Out */}
+          {/* The account and Sign Out */}
           <div
             suppressHydrationWarning
-            className={cn(
-              'border-sidebar-border border-t py-4',
-              isRail ? 'px-2' : 'px-3',
-            )}
+            className="border-sidebar-border space-y-0.5 border-t px-3 py-3"
           >
-            {/* Profile Link */}
-            {isRail ? (
-              <Tooltip delayDuration={0}>
-                <TooltipTrigger asChild>
-                  <Link
-                    href="/account"
-                    className="hover:bg-sidebar-accent flex items-center justify-center rounded-lg py-2 transition-colors"
-                    // Without an avatar image nothing else names the link
-                    aria-label={userName}
-                  >
-                    {userAvatar ? (
-                      <Image
-                        src={userAvatar}
-                        alt={userName}
-                        width={32}
-                        height={32}
-                        className="h-8 w-8 rounded-full"
-                      />
-                    ) : (
-                      <div className="bg-sidebar-accent flex h-8 w-8 items-center justify-center rounded-full">
-                        <User className="h-4 w-4" />
-                      </div>
-                    )}
-                  </Link>
-                </TooltipTrigger>
-                <TooltipContent side="right">{userName}</TooltipContent>
-              </Tooltip>
-            ) : (
+            <RailTooltip isRail={isRail} label={userName}>
               <Link
-                href="/account"
+                href={ROUTES.ACCOUNT}
                 onClick={closeOverPage}
-                className="hover:bg-sidebar-accent flex items-center gap-3 rounded-lg px-3 py-2 transition-colors"
+                // The picture is 8px wider than an icon and has the same
+                // middle, so the name begins where the other texts do
+                className={cn(sidebarRowClass(isOnAccount), 'gap-2 px-2')}
+                // Without a picture nothing else names the link in the rail
+                aria-label={isRail ? userName : undefined}
+                aria-current={markPage(ROUTES.ACCOUNT)}
               >
                 {userAvatar ? (
                   <Image
                     src={userAvatar}
                     alt={userName}
-                    width={32}
-                    height={32}
-                    className="h-8 w-8 rounded-full"
+                    width={24}
+                    height={24}
+                    className="h-6 w-6 shrink-0 rounded-full"
                   />
                 ) : (
-                  <div className="bg-sidebar-accent flex h-8 w-8 items-center justify-center rounded-full">
+                  <span className="bg-sidebar-foreground/10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full">
                     <User className="h-4 w-4" />
-                  </div>
+                  </span>
                 )}
-                <div className="flex-1 truncate">
-                  <p className="truncate text-sm font-medium">{userName}</p>
-                </div>
+                {!isRail && <span className="truncate">{userName}</span>}
               </Link>
-            )}
-
-            {/* Sign Out Button */}
-            {isRail ? (
-              <Tooltip delayDuration={0}>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleSignOut}
-                    className="text-muted-foreground hover:text-foreground mt-2 w-full"
-                    aria-label="Sign Out"
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="right">Sign Out</TooltipContent>
-              </Tooltip>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleSignOut}
-                className="text-muted-foreground hover:text-foreground mt-2 w-full justify-start gap-2"
-              >
-                <LogOut className="h-4 w-4" />
-                Sign Out
-              </Button>
-            )}
+            </RailTooltip>
+            <NavButton
+              icon={ICON_SIGN_OUT}
+              label="Sign Out"
+              onClick={() => void handleSignOut()}
+              isRail={isRail}
+            />
           </div>
         </aside>
       </div>
