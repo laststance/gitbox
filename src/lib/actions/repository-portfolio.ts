@@ -74,7 +74,7 @@ interface SavedPortfolioChange {
  *   around it, and when. Or the reason it was refused.
  * @example
  * await saveRepositoryPortfolio([1, 2], { stage: 'Active' })
- * // => { success: true, data: { change: { stage: 'Active' }, savedAt: 1798380000000 } }
+ * // => { success: true, data: { change: { stage: 'Active' }, savedAt: Date.now() } }
  * await saveRepositoryPortfolio([1], {})
  * // => { success: false, error: 'Nothing to save.' }
  */

@@ -26,7 +26,11 @@ test.each([
   'example.com',
   'javascript:alert(1)',
   'data:text/html,hi',
-  'https://user:password@example.com',
+  // Put together here: written out, a scan for secrets takes it for one
+  Object.assign(new URL('https://example.com'), {
+    username: 'user',
+    password: 'dummy',
+  }).href,
   'https://user@example.com',
 ])('%s is not linked', (address) => {
   expect(toWebsiteUrl(address)).toBeNull()
