@@ -53,8 +53,18 @@ E2E_STATE_DIR="${E2E_STATE_DIR:-/tmp/gitbox-e2e}"
 lock_descriptor_9() {
   if command -v flock > /dev/null 2>&1; then
     if [ "$1" = "try" ]; then flock -n 9; else flock 9; fi
+  elif [ "$1" = "try" ]; then
+    lockf -s -t 0 9
   else
-    if [ "$1" = "try" ]; then lockf -s -t 0 9; else lockf -s 9; fi
+    # Not `lockf -s 9`: without -t it asks for the lock without a pause, and
+    # each waiting run kept a processor core busy that the tests need
+    until lockf -s -t 0 9; do
+      # 75: another process has the lock. Any other answer is an error.
+      [ $? -eq 75 ] || return 1
+      # $$ is the script, also in a background shell. Stop when it was killed.
+      kill -0 $$ 2> /dev/null || return 1
+      sleep 1
+    done
   fi
 }
 
