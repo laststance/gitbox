@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.33.0] - 2026-12-28
+
+### Added
+
+- **Project Cockpit** shows what each repository on your boards needs, in one place: its next action, its note and the services behind it. It is the third link of the sidebar, and **Open in Project Cockpit** in the menu of a card leads to the details of that repository.
+- The links of a repository stand in groups: Deployment, Database, Monitoring, Design, Product and Other. Your own link types are in Other, with the name you gave them.
+- **Deploy** opens the deployment of a repository, or its website on GitHub. Without either, **Add deploy** opens the note dialog.
+- Edit the note and the links without leaving the page. It is the dialog you know from the board, and both show the same note.
+- A card whose repository was deleted on GitHub says so and leads to its board. Its note is still there.
+- Three views (Active, Needs attention, All cards), search with `/`, and **Compare**, as on Focus Board.
+
+### Changed
+
+- `?repo=` in the address of the three pages finds a repository in any letter case, and Project Cockpit also by the name its card had before a rename.
+
+A card on a board looks as before. Nothing on this page changes anything on GitHub.
+
 ## [0.7.32.0] - 2026-12-28
 
 ### Added
