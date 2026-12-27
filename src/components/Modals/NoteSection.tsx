@@ -30,6 +30,8 @@ interface NoteSectionProps {
   draft: { lastModified: number } | null
   /** Lowercase `owner/name`. The show/hide choice is remembered under it. */
   repoKey: RepoIdentifier
+  /** `false` when the text was swapped by a button, which keeps the focus */
+  hasAutoFocus?: boolean
 }
 
 /**
@@ -59,6 +61,7 @@ export const NoteSection = memo(function NoteSection({
   charCountClass,
   draft,
   repoKey,
+  hasAutoFocus = true,
 }: NoteSectionProps) {
   const dispatch = useAppDispatch()
   const rememberedOpen = useAppSelector((state) =>
@@ -116,7 +119,7 @@ export const NoteSection = memo(function NoteSection({
               minHeight={`${heightPx}px`}
               maxHeight={`${heightPx}px`}
               data-testid="note-editor"
-              autoFocus
+              autoFocus={hasAutoFocus}
             />
             <NoteEditorResizeHandle height={heightPx} />
           </div>

@@ -26,7 +26,11 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { getProjectInfo, upsertProjectInfo } from '@/lib/actions/project-info'
+import {
+  getProjectInfo,
+  upsertProjectInfo,
+  type ProjectLink,
+} from '@/lib/actions/project-info'
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
 import { getUserPresets } from '@/lib/actions/user-presets'
 import type { V1Plan } from '@/lib/models/domain'
@@ -75,7 +79,7 @@ vi.mock('@/components/Modals/NoteModal', () => ({
         <button
           type="button"
           onClick={() => {
-            // As the real one: it closes at once, and the save goes on
+            // As when the user closes it while it saves
             onClose()
             void onSave(
               JSON.stringify([{ type: 'p', children: [{ text: typed.text }] }]),
@@ -204,9 +208,23 @@ function holdNextSave(): () => Promise<void> {
     Promise.withResolvers<Awaited<ReturnType<typeof upsertProjectInfo>>>()
   vi.mocked(upsertProjectInfo).mockReturnValueOnce(answer.promise)
   return async (): Promise<void> =>
-    act(async () =>
-      answer.resolve({ success: true, data: { savedAt: LOADED_AT + 1 } }),
-    )
+    act(async () => answer.resolve(storedAs(typed.text, typed.links)))
+}
+
+/** The answer to a save: the note and the links as they are stored. */
+function storedAs(
+  text: string,
+  links: ProjectLink[],
+): Awaited<ReturnType<typeof upsertProjectInfo>> {
+  return {
+    success: true,
+    data: {
+      outcome: 'stored',
+      note: JSON.stringify([{ type: 'p', children: [{ text }] }]),
+      links,
+      savedAt: LOADED_AT + 1,
+    },
+  }
 }
 
 /** Presses a button that opens the note dialog, and waits for it. */
@@ -227,10 +245,9 @@ describe('Project Cockpit', () => {
     typed.links = []
     typed.outcome = ''
     vi.mocked(getProjectInfo).mockResolvedValue({ success: true, data: null })
-    vi.mocked(upsertProjectInfo).mockResolvedValue({
-      success: true,
-      data: { savedAt: LOADED_AT + 1 },
-    })
+    vi.mocked(upsertProjectInfo).mockImplementation(async () =>
+      storedAs(typed.text, typed.links),
+    )
     vi.mocked(saveRepositoryPortfolio).mockImplementation(
       async (_ids, change) => ({
         success: true,
@@ -614,9 +631,7 @@ describe('Project Cockpit', () => {
           hidden: true,
         }),
       ).toBeInTheDocument()
-      await act(async () =>
-        answer.resolve({ success: true, data: { savedAt: LOADED_AT + 1 } }),
-      )
+      await act(async () => answer.resolve(storedAs(typed.text, typed.links)))
       expect(within(details()).getByText('Renew the domain')).toBeVisible()
     })
 
@@ -646,6 +661,64 @@ describe('Project Cockpit', () => {
       ).not.toBeInTheDocument()
       // The dialog keeps the draft for this alone
       expect(typed.outcome).toBe('refused')
+    })
+
+    test('shows the line an agent added meanwhile, as the server stored it', async () => {
+      // Arrange
+      vi.mocked(upsertProjectInfo).mockResolvedValue({
+        success: true,
+        data: {
+          outcome: 'stored',
+          note: 'Renew the domain\nv1 is live.',
+          links: [{ type: 'vercel', url: 'https://gitbox.vercel.app' }],
+          savedAt: LOADED_AT + 1,
+        },
+      })
+      const { user } = renderCockpit([gitbox], {
+        address: '/cockpit?repo=laststance/gitbox',
+      })
+
+      // Act
+      await openNoteWith(
+        user,
+        within(details()).getByRole('button', { name: 'Edit Note & Links' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Save Note' }))
+
+      // Assert
+      expect(await within(details()).findByText(/v1 is live\./)).toBeVisible()
+      expect(servicesOf('Deployment')).toHaveTextContent('Vercel')
+    })
+
+    test('is the old one again when the note was changed elsewhere, until the user has chosen', async () => {
+      // Arrange
+      vi.mocked(upsertProjectInfo).mockResolvedValue({
+        success: true,
+        data: {
+          outcome: 'changed',
+          note: 'Written in another tab',
+          links: [],
+          savedAt: LOADED_AT + 1,
+        },
+      })
+      const { user } = renderCockpit([gitbox], {
+        address: '/cockpit?repo=laststance/gitbox',
+      })
+
+      // Act
+      await openNoteWith(
+        user,
+        within(details()).getByRole('button', { name: 'Edit Note & Links' }),
+      )
+      await user.click(screen.getByRole('button', { name: 'Save Note' }))
+
+      // Assert
+      expect(
+        await within(details()).findByText('Ask about the license'),
+      ).toBeVisible()
+      expect(
+        within(details()).queryByText('Renew the domain'),
+      ).not.toBeInTheDocument()
     })
 
     test('a second edit starts from the note and the time the first one saved', async () => {
@@ -709,9 +782,7 @@ describe('Project Cockpit', () => {
 
       // Assert
       expect(getProjectInfo).toHaveBeenCalledTimes(1)
-      await act(async () =>
-        answer.resolve({ success: true, data: { savedAt: LOADED_AT + 1 } }),
-      )
+      await act(async () => answer.resolve(storedAs(typed.text, typed.links)))
       expect(getProjectInfo).toHaveBeenCalledTimes(2)
     })
 

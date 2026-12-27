@@ -13,7 +13,7 @@
 
 import { configureStore } from '@reduxjs/toolkit'
 import { act, renderHook } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Provider } from 'react-redux'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -23,6 +23,10 @@ import { useNoteModalDraft } from '@/hooks/board/useNoteModalDraft'
 import { ActionUserError } from '@/lib/actions/types'
 import draftReducer, { updateDraftNote } from '@/lib/redux/slices/draftSlice'
 import { toRepoCardId } from '@/lib/types/brands'
+import type { NoteAndLinks } from '@/lib/utils/merge-note-edits'
+
+/** What the server makes of a save. */
+type Answer = Parameters<typeof useNoteModalDraft>[0]['onSave']
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -92,138 +96,363 @@ describe('useNoteModalDraft', () => {
     })
 
     /**
-     * Renders the hook for an open note dialog with its own store and save.
-     * @param onSave - What saving does (the server action behind it).
-     * @returns The hook's result and the store, to read the draft.
+     * Renders the hook for an open note dialog, with its own store, on top of
+     * a stand-in for {@link useNoteModal}: a note that was changed elsewhere
+     * becomes the one the dialog starts from.
+     * @param answer - What the server makes of each save.
+     * @returns The hook's result, the store, and what the spies saw.
      * @example
-     * renderNoteDialog(vi.fn().mockResolvedValue(undefined)).store.getState().draft
+     * renderNoteDialog(async () => undefined).store.getState().draft
      */
-    function renderNoteDialog(onSave: () => Promise<void>) {
+    function renderNoteDialog(answer: Answer) {
       const store = configureStore({ reducer: { draft: draftReducer } })
+      const onSave = vi.fn(answer)
+      const onClose = vi.fn()
       const hook = renderHook(
-        () =>
-          useNoteModalDraft({
+        () => {
+          const [saved, setSaved] = useState<NoteAndLinks>({
+            note: 'old note',
+            links: [],
+          })
+          return useNoteModalDraft({
             cardId: toRepoCardId('card-1'),
             userId: 'user-1',
             repoKey: 'laststance/gitbox',
-            initialNote: 'old note',
-            initialLinks: [],
+            initialNote: saved.note,
+            initialLinks: saved.links,
             savedAt: null,
             isOpen: true,
-            onSave,
-            onClose: vi.fn(),
+            onSave: async (note, links) => {
+              const save = await onSave(note, links)
+              if (save?.outcome === 'changed') setSaved(save)
+              return save
+            },
+            onClose,
             cardTitle: 'laststance/gitbox',
-          }),
+          })
+        },
         {
           wrapper: ({ children }: { children: ReactNode }) => (
             <Provider store={store}>{children}</Provider>
           ),
         },
       )
-      return { ...hook, store }
+      const readDraft = () =>
+        store.getState().draft.notes['user-1/laststance/gitbox']
+      /** Types a note and presses Save. */
+      const typeAndSave = async (text: string): Promise<void> => {
+        act(() => hook.result.current.handleNoteChange(text))
+        await act(async () => {
+          await hook.result.current.handleSave()
+        })
+      }
+      return { ...hook, readDraft, typeAndSave, onSave, onClose }
     }
 
-    // Value: protects=a note the server refused is not lost (issue #216 review, Codex O1); fails_when=handleSave deletes the draft or says "saved" for a refused save again; why_new=no test saved a note through this hook; seam=none; no_claim=the server action's own refusal (mocked onSave)
-    test('keeps the typed note as a draft and says the save failed when the server refuses it', async () => {
-      // Arrange
-      const onSave = vi
-        .fn()
-        .mockRejectedValue(new Error('Failed to save project information'))
-      const { result, store } = renderNoteDialog(onSave)
-      act(() => {
-        result.current.handleNoteChange('typed before the refusal')
-      })
-
-      // Act
-      await act(async () => {
-        await result.current.handleSave()
-      })
-
-      // Assert
-      expect(
-        store.getState().draft.notes['user-1/laststance/gitbox']?.content,
-      ).toBe('typed before the refusal')
-      expect(toast.success).not.toHaveBeenCalled()
-      expect(toast.error).toHaveBeenCalledWith('Failed to save project info', {
-        description:
-          'Failed to save project information. Your text is kept: open the note again to save it.',
-      })
+    /** The server stores what it gets. */
+    const storeIt: Answer = async (note, links) => ({
+      outcome: 'stored',
+      note,
+      links,
     })
 
-    // Value: protects=a failed save without a server message still reads as one sentence each, without a doubled full stop (pre-landing review of #216); fails_when=the fallback loses its sentence or gets a second period; why_new=the test above covers a server message without punctuation only; seam=none; no_claim=what a Server Action rejects with in the browser (mocked onSave)
-    test('says to try again in one sentence when a failed save carries no message', async () => {
+    test('closes and says the note was saved only after the server stored it, and drops the draft', async () => {
       // Arrange
-      const onSave = vi.fn().mockRejectedValue('connection lost')
-      const { result } = renderNoteDialog(onSave)
+      const answer = Promise.withResolvers<void>()
+      const dialog = renderNoteDialog(async (note, links) => {
+        await answer.promise
+        return { outcome: 'stored', note, links }
+      })
+      act(() => dialog.result.current.handleNoteChange('a saved note'))
+
+      // Act 1: the answer is on its way
       act(() => {
-        result.current.handleNoteChange('typed before the failure')
+        void dialog.result.current.handleSave()
       })
 
-      // Act
-      await act(async () => {
-        await result.current.handleSave()
-      })
+      // Assert 1
+      expect(dialog.result.current.isSaving).toBe(true)
+      expect(dialog.onClose).not.toHaveBeenCalled()
+      expect(dialog.readDraft()?.content).toBe('a saved note')
 
-      // Assert
-      expect(toast.error).toHaveBeenCalledWith('Failed to save project info', {
-        description:
-          'Please try again. Your text is kept: open the note again to save it.',
-      })
-    })
+      // Act 2
+      await act(async () => answer.resolve())
 
-    // Value: protects="saved" is said only for a save the server confirmed; fails_when=the success toast comes before the answer again, or the draft stays after a save; why_new=no test saved a note through this hook; seam=none; no_claim=none beyond protects
-    test('says the note was saved only after the server confirmed it, and drops the draft', async () => {
-      // Arrange
-      const onSave = vi.fn().mockResolvedValue(undefined)
-      const { result, store } = renderNoteDialog(onSave)
-      act(() => {
-        result.current.handleNoteChange('a saved note')
-      })
-
-      // Act
-      await act(async () => {
-        await result.current.handleSave()
-      })
-
-      // Assert
-      expect(onSave).toHaveBeenCalledWith('a saved note', [])
-      expect(
-        store.getState().draft.notes['user-1/laststance/gitbox'],
-      ).toBeUndefined()
-      expect(
-        store.getState().draft.notes[toRepoCardId('card-1')],
-      ).toBeUndefined()
+      // Assert 2
+      expect(dialog.onSave).toHaveBeenCalledWith('a saved note', [])
+      expect(dialog.onClose).toHaveBeenCalledTimes(1)
+      expect(dialog.readDraft()).toBeUndefined()
       expect(toast.success).toHaveBeenCalledWith('Project info saved', {
         description: 'Note and links for laststance/gitbox have been saved.',
       })
     })
 
-    // Value: protects=a save refused because the card is gone does not tell the user to open that card, and the typed text stays under the repository; fails_when=the toast still says "open the note again" or the draft is stored only under the card id; why_new=a new card of the same repository could not see a draft keyed by the old card; seam=none; no_claim=the server deciding the card is gone (mocked onSave)
-    test('keeps the typed note under the repository when the card is gone', async () => {
+    test('tells that text an agent added meanwhile is in the saved note', async () => {
       // Arrange
-      const onSave = vi
-        .fn()
-        .mockRejectedValue(
-          new ActionUserError('Card not found', 'CARD_NOT_FOUND'),
-        )
-      const { result, store } = renderNoteDialog(onSave)
-      act(() => {
-        result.current.handleNoteChange('typed after the card left')
+      const dialog = renderNoteDialog(async (note, links) => ({
+        outcome: 'stored',
+        note: `${note}\nv1 is live.`,
+        links,
+      }))
+
+      // Act
+      await dialog.typeAndSave('typed')
+
+      // Assert
+      expect(toast.success).toHaveBeenCalledWith('Project info saved', {
+        description:
+          'Text that was added to the note of laststance/gitbox meanwhile is kept.',
       })
+    })
+
+    test('stays open with the typed text when the note was changed elsewhere, and shows either version', async () => {
+      // Arrange
+      const dialog = renderNoteDialog(async () => ({
+        outcome: 'changed',
+        note: 'written in another tab',
+        links: [],
+      }))
+
+      // Act 1
+      await dialog.typeAndSave('typed here')
+
+      // Assert 1
+      expect(dialog.onClose).not.toHaveBeenCalled()
+      expect(toast.success).not.toHaveBeenCalled()
+      expect(dialog.result.current).toMatchObject({
+        note: 'typed here',
+        shownVersion: 'typed',
+        isSaving: false,
+        problem: null,
+      })
+
+      // Act 2: the editor reports the text it was given, as Plate does
+      act(() => dialog.result.current.handleSwapVersions())
+      act(() =>
+        dialog.result.current.handleNoteChange(dialog.result.current.note),
+      )
+
+      // Assert 2: only looked at, so the draft is still the typed text
+      expect(dialog.result.current).toMatchObject({
+        note: 'written in another tab',
+        shownVersion: 'saved',
+      })
+      expect(dialog.readDraft()?.content).toBe('typed here')
+
+      // Act 3
+      act(() => dialog.result.current.handleSwapVersions())
+
+      // Assert 3
+      expect(dialog.result.current).toMatchObject({
+        note: 'typed here',
+        shownVersion: 'typed',
+      })
+    })
+
+    test('replaces the other version only when Save is pressed again', async () => {
+      // Arrange
+      let isFirst = true
+      const dialog = renderNoteDialog(async (note, links) => {
+        if (!isFirst) return { outcome: 'stored', note, links }
+        isFirst = false
+        return { outcome: 'changed', note: 'written in another tab', links: [] }
+      })
+      await dialog.typeAndSave('typed here')
 
       // Act
       await act(async () => {
-        await result.current.handleSave()
+        await dialog.result.current.handleSave()
       })
 
       // Assert
-      expect(
-        store.getState().draft.notes['user-1/laststance/gitbox']?.content,
-      ).toBe('typed after the card left')
-      expect(toast.error).toHaveBeenCalledWith('Failed to save project info', {
-        description:
-          'Your text is kept. Add the repository again and open its note to save it.',
+      expect(dialog.onSave).toHaveBeenLastCalledWith('typed here', [])
+      expect(dialog.onClose).toHaveBeenCalledTimes(1)
+      expect(dialog.readDraft()).toBeUndefined()
+    })
+
+    test('asks again when the dialog is closed without a choice, also after more typing', async () => {
+      // Arrange
+      const dialog = renderNoteDialog(async () => ({
+        outcome: 'changed',
+        note: 'written in another tab',
+        links: [],
+      }))
+      await dialog.typeAndSave('typed here')
+
+      // Act
+      act(() => dialog.result.current.handleNoteChange('typed here, and more'))
+
+      // Assert: the draft still says what the user started from
+      expect(dialog.readDraft()).toMatchObject({
+        content: 'typed here, and more',
+        base: { note: 'old note', links: [] },
       })
+    })
+
+    test('keeps the link of the user and the one that was saved elsewhere', async () => {
+      // Arrange
+      const docs = { type: 'docs', url: 'https://docs.example.com' }
+      const sentry = { type: 'sentry', url: 'https://sentry.example.com' }
+      const dialog = renderNoteDialog(async () => ({
+        outcome: 'changed',
+        note: 'written in another tab',
+        links: [sentry],
+      }))
+      act(() => dialog.result.current.handleLinksChange([docs]))
+
+      // Act
+      await dialog.typeAndSave('typed here')
+
+      // Assert
+      expect(dialog.result.current.links).toEqual([sentry, docs])
+    })
+
+    test('keeps a text on the screen and in the draft that is too long to save, and says by how much', () => {
+      // Arrange
+      const dialog = renderNoteDialog(storeIt)
+
+      // Act
+      act(() => dialog.result.current.handleNoteChange('x'.repeat(21234)))
+
+      // Assert
+      expect(dialog.result.current).toMatchObject({
+        charCount: 21234,
+        isFormValid: false,
+        problem: 'The note is 1,234 characters too long. Shorten it to save.',
+      })
+      expect(dialog.readDraft()?.content).toHaveLength(21234)
+    })
+
+    test('shows the typed text with what was added when the two are too long together', async () => {
+      // Arrange
+      const dialog = renderNoteDialog(async () => ({
+        outcome: 'changed',
+        note: `old note\n${'y'.repeat(60)}`,
+        links: [],
+      }))
+
+      // Act
+      await dialog.typeAndSave('x'.repeat(19950))
+
+      // Assert
+      expect(dialog.result.current).toMatchObject({
+        shownVersion: null,
+        charCount: 20010,
+        isFormValid: false,
+        problem: 'The note is 10 characters too long. Shorten it to save.',
+      })
+    })
+
+    test.each([
+      {
+        failure: 'a refusal of the server',
+        error: new Error('Failed to save project information'),
+        inDialog:
+          'Failed to save project information. Your text is still here: press Save to try again.',
+        inToast:
+          'Failed to save project information. Your text is kept: open the note again to save it.',
+      },
+      {
+        failure: 'a request that broke off',
+        error: 'connection lost',
+        inDialog:
+          'The save did not go through. Your text is still here: press Save to try again.',
+        inToast:
+          'The save did not go through. Your text is kept: open the note again to save it.',
+      },
+      {
+        failure: 'a card that is gone',
+        error: new ActionUserError('Card not found', 'CARD_NOT_FOUND'),
+        inDialog:
+          'The card is gone. Your text is kept: add the repository again and open its note to save it.',
+        inToast:
+          'Your text is kept. Add the repository again and open its note to save it.',
+      },
+    ])(
+      'keeps the typed text after $failure, and says so where the user is',
+      async ({ error, inDialog, inToast }) => {
+        // Arrange
+        const open = renderNoteDialog(async () => Promise.reject(error))
+        const closed = renderNoteDialog(async () => Promise.reject(error))
+
+        // Act: one dialog stays open, the other is closed while it saves
+        await open.typeAndSave('typed before the failure')
+        expect(toast.error).not.toHaveBeenCalled()
+        act(() =>
+          closed.result.current.handleNoteChange('typed before the failure'),
+        )
+        await act(async () => {
+          const saving = closed.result.current.handleSave()
+          closed.result.current.handleClose()
+          await saving
+        })
+
+        // Assert
+        expect(open.result.current.problem).toBe(inDialog)
+        expect(open.onClose).not.toHaveBeenCalled()
+        expect(open.readDraft()?.content).toBe('typed before the failure')
+        expect(toast.error).toHaveBeenCalledWith(
+          'Failed to save project info',
+          {
+            description: inToast,
+          },
+        )
+        expect(closed.readDraft()?.content).toBe('typed before the failure')
+      },
+    )
+
+    test('tells a user who closed the dialog that there is a choice to make', async () => {
+      // Arrange
+      const dialog = renderNoteDialog(async () => ({
+        outcome: 'changed',
+        note: 'written in another tab',
+        links: [],
+      }))
+      act(() => dialog.result.current.handleNoteChange('typed here'))
+
+      // Act: the page goes away, without a press on Cancel
+      await act(async () => {
+        const saving = dialog.result.current.handleSave()
+        dialog.unmount()
+        await saving
+      })
+
+      // Assert
+      expect(toast.error).toHaveBeenCalledWith('Project info not saved', {
+        description:
+          'The note of laststance/gitbox was changed elsewhere meanwhile. Your text is kept: open the note again to choose.',
+      })
+      expect(dialog.readDraft()?.content).toBe('typed here')
+    })
+
+    test('says so when the server does not answer, and still takes the late answer', async () => {
+      // Arrange
+      vi.useFakeTimers()
+      const answer = Promise.withResolvers<void>()
+      const dialog = renderNoteDialog(async (note, links) => {
+        await answer.promise
+        return { outcome: 'stored', note, links }
+      })
+      act(() => dialog.result.current.handleNoteChange('typed'))
+      act(() => {
+        void dialog.result.current.handleSave()
+      })
+
+      // Act 1
+      act(() => vi.advanceTimersByTime(15_000))
+
+      // Assert 1
+      expect(dialog.result.current.problem).toBe(
+        'The server has not answered yet. Your text is kept, so you can close this and open the note again.',
+      )
+
+      // Act 2
+      await act(async () => answer.resolve())
+      vi.useRealTimers()
+
+      // Assert 2
+      expect(dialog.onClose).toHaveBeenCalledTimes(1)
+      expect(dialog.readDraft()).toBeUndefined()
     })
 
     // Value: protects=adding a repository again shows the note typed against its previous card; fails_when=the dialog reads the draft by card id, so a new card opens empty; why_new=drafts were keyed by the card; seam=none; no_claim=adding the repository (the store is seeded)
@@ -300,37 +529,38 @@ describe('useNoteModalDraft', () => {
       expect(result.current.note).toBe('')
     })
 
-    // Value: protects=an edit made while a save is still in flight is not thrown away when that save succeeds; fails_when=the answer deletes the repository's draft whatever its version; why_new=a successful save used to delete the draft by repository, so a newer edit of the same repository went with it; seam=none; no_claim=the server (mocked onSave)
     test('keeps an edit made while an earlier save is still in flight', async () => {
       // Arrange
-      const save = Promise.withResolvers<void>()
-      const onSave = vi.fn(async () => save.promise)
-      const { result, store } = renderNoteDialog(onSave)
-      act(() => {
-        result.current.handleNoteChange('the note that was sent')
+      const answer = Promise.withResolvers<void>()
+      const dialog = renderNoteDialog(async (note, links) => {
+        await answer.promise
+        return { outcome: 'stored', note, links }
       })
-      await act(async () => {
-        void result.current.handleSave()
+      act(() =>
+        dialog.result.current.handleNoteChange('the note that was sent'),
+      )
+      act(() => {
+        void dialog.result.current.handleSave()
       })
 
       // Act: the note is opened again and edited before the server answers
-      act(() => {
-        result.current.handleNoteChange('typed while the save was in flight')
-      })
-      await act(async () => {
-        save.resolve()
-      })
+      act(() =>
+        dialog.result.current.handleNoteChange(
+          'typed while the save was in flight',
+        ),
+      )
+      await act(async () => answer.resolve())
 
       // Assert
-      expect(
-        store.getState().draft.notes['user-1/laststance/gitbox']?.content,
-      ).toBe('typed while the save was in flight')
+      expect(dialog.readDraft()?.content).toBe(
+        'typed while the save was in flight',
+      )
     })
 
     // Value: protects=opening a note and having the editor report that same note does not leave a draft, and returning to the saved note drops one; fails_when=the editor's first value (the saved note plus an id) is stored, so a note that was only opened comes back as a draft; why_new=the editor reports its first value as a change; seam=none; no_claim=Plate itself
     test('does not keep a draft when the editor reports the note that is already saved', () => {
       // Arrange
-      const { result, store } = renderNoteDialog(vi.fn(async () => undefined))
+      const { result, readDraft } = renderNoteDialog(storeIt)
       const echoedSavedNote = JSON.stringify([
         { id: 'n1', type: 'p', children: [{ text: 'old note' }] },
       ])
@@ -344,9 +574,7 @@ describe('useNoteModalDraft', () => {
       })
 
       // Assert
-      expect(
-        store.getState().draft.notes['user-1/laststance/gitbox'],
-      ).toBeUndefined()
+      expect(readDraft()).toBeUndefined()
       expect(result.current.hasChanges).toBe(false)
     })
 
@@ -686,7 +914,7 @@ describe('useNoteModalDraft', () => {
       expect(second.result.current.links).toEqual([DOCS])
     })
 
-    test('keeps the links of the draft when they were changed here and elsewhere', () => {
+    test('leaves a link away that the user removed, and shows the one that was added elsewhere', () => {
       // Arrange
       const { openNote } = createBrowser()
       const first = openNote({ note: '', links: [DOCS], savedAt: BEFORE })
@@ -703,10 +931,10 @@ describe('useNoteModalDraft', () => {
       })
 
       // Assert
-      expect(second.result.current.links).toEqual([])
+      expect(second.result.current.links).toEqual([SENTRY])
     })
 
-    test('shows the saved note when it was written after the typed text', () => {
+    test('opens the typed text and offers the saved note when both were rewritten, whichever is later', () => {
       // Arrange
       const { openNote, store } = createBrowser()
       const first = openNote({ note: 'old note', savedAt: BEFORE })
@@ -719,50 +947,15 @@ describe('useNoteModalDraft', () => {
       const second = openNote({ note: 'written elsewhere', savedAt: LATER })
 
       // Assert
+      expect(second.result.current).toMatchObject({
+        note: 'typed here',
+        shownVersion: 'typed',
+      })
+      act(() => second.result.current.handleSwapVersions())
       expect(second.result.current.note).toBe('written elsewhere')
       expect(
-        store.getState().draft.notes['user-1/laststance/gitbox'],
-      ).toBeUndefined()
-    })
-
-    test('keeps an edited link when the note itself was written elsewhere after the typed text', () => {
-      // Arrange
-      const { openNote } = createBrowser()
-      const first = openNote({ note: 'old note', savedAt: BEFORE })
-      act(() => {
-        first.result.current.handleNoteChange('typed here')
-      })
-      act(() => {
-        first.result.current.handleLinksChange([DOCS])
-      })
-      first.unmount()
-
-      // Act
-      const second = openNote({ note: 'written elsewhere', savedAt: LATER })
-
-      // Assert
-      expect(second.result.current.note).toBe('written elsewhere')
-      expect(second.result.current.links).toEqual([DOCS])
-    })
-
-    test('shows the link an agent added when the draft holds a row without an address', () => {
-      // Arrange: "Add URL" was pressed and nothing typed into the row
-      const { openNote } = createBrowser()
-      const first = openNote({ note: '', savedAt: BEFORE })
-      act(() => {
-        first.result.current.handleNoteChange('typed text')
-      })
-      act(() => {
-        first.result.current.handleLinksChange([{ type: 'vercel', url: '' }])
-      })
-      first.unmount()
-
-      // Act
-      const second = openNote({ note: '', links: [SENTRY], savedAt: LATER })
-
-      // Assert
-      expect(second.result.current.note).toBe('typed text')
-      expect(second.result.current.links).toEqual([SENTRY])
+        store.getState().draft.notes['user-1/laststance/gitbox']?.content,
+      ).toBe('typed here')
     })
 
     test('has no draft left when the typed text was saved elsewhere', () => {

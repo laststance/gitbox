@@ -120,9 +120,11 @@ export function notesAreTheSame(left: string, right: string): boolean {
  * @param base - The saved note the user started from.
  * @param typed - What the user made of it.
  * @param saved - The saved note now. All three are plain text or Slate JSON.
- * @returns The typed note with the added blocks after it, or `null` when the
- *   saved note changed in another way. A block that was typed and added too,
- *   in the same place, is there once.
+ * @returns
+ * - The typed note with the added blocks after it. A block that was typed and
+ *   added too, in the same place, is there once
+ * - The saved note when it begins with the typed one
+ * - `null` when the saved note changed in another way
  * @example
  * addSavedTextToTyped('One', 'One, typed', 'One\nTwo')
  * // => '[{"type":"p","children":[{"text":"One, typed"}]},{"type":"p","children":[{"text":"Two"}]}]'
@@ -137,7 +139,12 @@ export function addSavedTextToTyped(
   const typedBlocks = toBlocks(typed)
   const savedBlocks = toBlocks(saved)
   if (countSharedBlocks(baseBlocks, savedBlocks) < baseBlocks.length) {
-    return null
+    // The typed text can be saved already, with text after it: a save whose
+    // answer got lost
+    const isSavedAlready =
+      typedBlocks.length > 0 &&
+      countSharedBlocks(typedBlocks, savedBlocks) === typedBlocks.length
+    return isSavedAlready ? saved : null
   }
 
   const added = savedBlocks.slice(baseBlocks.length)

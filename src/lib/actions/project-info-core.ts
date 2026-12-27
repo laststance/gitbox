@@ -30,12 +30,19 @@ import type {
   TablesUpdate,
   CommentColor,
 } from '@/lib/supabase/types'
+import {
+  linksAreTheSame,
+  mergeNoteEdits,
+  type NoteAndLinks,
+} from '@/lib/utils/merge-note-edits'
+import { notesAreTheSame } from '@/lib/utils/slate-utils'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import {
   noteSchema,
   commentSchema,
   commentColorSchema,
   commentVisibilitySchema,
+  noteAndLinksSchema,
   projectLinkUrlSchema,
   DEFAULT_COMMENT_COLOR,
 } from '@/lib/validations/project-info'
@@ -859,27 +866,46 @@ export async function getProjectInfoCore(
 }
 
 /**
- * Create or update the project info of the repository a RepoCard holds.
+ * What became of a save of the note dialog. Both carry the note and the links
+ * as they are stored now.
  *
- * @param repoCardId - The RepoCard ID
- * @param data - ProjectInfoData to save
- * @throws The validation message when the note, comment or a URL is invalid;
- *   "Card not found" or "Failed to read the card" from the card read;
- *   "Failed to save project information" when the database refused the write.
+ * - `stored`: with what was added elsewhere meanwhile, if anything
+ * - `changed`: nothing was written. The note was changed elsewhere since the
+ *   dialog read it, and only the user can choose between the two
+ */
+export type NoteSave = NoteAndLinks & { outcome: 'stored' | 'changed' }
+
+/**
+ * Save the note and the links of the repository a RepoCard holds.
  *
+ * Another tab or an AI agent can have saved the note since the dialog read it.
+ * What only one side changed is kept, and text that was added to the end comes
+ * after the typed text ({@link mergeNoteEdits}).
+ *
+ * @param supabase - Client of the signed-in user.
+ * @param ownerId - The user the card must belong to.
+ * @param repoCardId - The RepoCard ID.
+ * @param data - What the user made of the note and the links.
+ * @param base - The note and the links the dialog started from.
+ * @returns The {@link NoteSave}. `changed` also when the typed and the added
+ *   text together are longer than a note may be.
+ * @throws {@link ActionUserError}: the validation message when the note, the
+ *   comment or a URL is invalid; "Card not found" (`CARD_NOT_FOUND`); "Failed
+ *   to save project information" when the database refused; a request to reload
+ *   the page when it was loaded before the dialog sent `base`.
  * @example
- * await upsertProjectInfoCore('card-uuid-123', {
- *   note: 'content',
- *   comment: 'text',
- *   links: [],
- * })
+ * await upsertProjectInfoCore(supabase, 'user-1', 'card-1',
+ *   { note: 'One, typed', links: [] },
+ *   { note: 'One', links: [] },
+ * ) // => { outcome: 'stored', note: 'One, typed', links: [] }
  */
 export async function upsertProjectInfoCore(
+  supabase: SupabaseClient<Database>,
+  ownerId: string,
   repoCardId: string,
   data: ProjectInfoData,
-): Promise<void> {
-  const supabase = await createClient()
-
+  base: NoteAndLinks,
+): Promise<NoteSave> {
   // Validation
   validateNote(data.note)
   if (data.comment !== undefined) {
@@ -890,22 +916,88 @@ export async function upsertProjectInfoCore(
       validateUrl(link.url)
     }
   })
-
-  const linksArray = data.links
-    .filter((link) => link.url && link.url.trim() !== '')
-    .map((link) => ({ type: link.type, url: link.url }))
-
-  const { repository, ownerId } = await readCardRepository(supabase, repoCardId)
-
-  const { error } = await writeRepositoryMemory(supabase, ownerId, repository, {
+  const typed: NoteAndLinks = {
     note: data.note,
-    ...(data.comment !== undefined && { comment: data.comment }),
-    links: linksArray,
-  })
-
-  if (error) {
-    reportDatabaseRefusal('Failed to save project information', error)
+    links: data.links
+      .filter((link) => link.url && link.url.trim() !== '')
+      .map((link) => ({ type: link.type, url: link.url })),
   }
+  // A signed-in browser can send anything. This is compared, never written
+  const started = noteAndLinksSchema.safeParse(base)
+  if (!started.success) {
+    explainToUser('This page is out of date. Reload it to save the note')
+  }
+
+  // Of the last round: the change can be asked for more than once
+  let isUsersChoice = false
+  const change = (
+    memory: ChangedMemory | null,
+  ): TablesUpdate<'projectinfo'> | null => {
+    const saved: NoteAndLinks = {
+      note: memory?.note ?? '',
+      links: normalizeLinks(memory?.links),
+    }
+    const { note, links } = mergeNoteEdits({
+      base: started.data,
+      typed,
+      saved,
+    })
+    isUsersChoice = note === null || !noteSchema.safeParse(note).success
+    if (note === null || isUsersChoice) return null
+    // Stored already: a repeated save moves no version
+    if (
+      data.comment === undefined &&
+      notesAreTheSame(note, saved.note) &&
+      linksAreTheSame(links, saved.links)
+    ) {
+      return null
+    }
+    return {
+      note,
+      // Plain literals so `links` satisfies the `Json` column type
+      links: links.map(({ type, url }) => ({ type, url })),
+      ...(data.comment !== undefined && { comment: data.comment }),
+    }
+  }
+
+  let result: Awaited<ReturnType<typeof changeRepositoryMemory>>
+  try {
+    result = await changeRepositoryMemory({
+      supabase,
+      ownerId,
+      cardId: repoCardId,
+      change,
+    })
+  } catch (error) {
+    if (
+      error instanceof ActionUserError &&
+      error.errorCode === 'CARD_NOT_FOUND'
+    ) {
+      throw error
+    }
+    return reportDatabaseRefusal(
+      'Failed to save project information',
+      toDatabaseError(error),
+    )
+  }
+  if (result.outcome === 'conflict') {
+    throw new ActionUserError(
+      'The note kept changing while it was saved. Try again.',
+    )
+  }
+  return {
+    outcome: isUsersChoice ? 'changed' : 'stored',
+    note: result.memory?.note ?? '',
+    links: normalizeLinks(result.memory?.links),
+  }
+}
+
+/** The error of the database behind a failure, or the failure itself. */
+function toDatabaseError(error: unknown): { message: string; code?: string } {
+  const cause = error instanceof Error ? (error.cause ?? error) : error
+  return typeof cause === 'object' && cause !== null && 'message' in cause
+    ? (cause as { message: string; code?: string })
+    : { message: String(cause) }
 }
 
 /**

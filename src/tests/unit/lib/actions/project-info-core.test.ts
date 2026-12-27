@@ -26,10 +26,8 @@ import {
   updateCommentColorCore,
   updateCommentVisibilityCore,
   updateCommentCore,
-  upsertProjectInfoCore,
   writeRepositoryMemory,
 } from '@/lib/actions/project-info-core'
-import { ActionUserError } from '@/lib/actions/types'
 import { lookupRepositoryByGitHubId } from '@/lib/github/verify-repository-identity'
 
 const { createClient, lookupRepositoryByGitHubId: lookupById } = vi.hoisted(
@@ -140,32 +138,8 @@ describe('project-info-core', () => {
     vi.clearAllMocks()
   })
 
-  // Value: protects=a note past the limit is explained and nothing is written; fails_when=the refusal is a plain Error, so the auth guard replaces it with "An unexpected error occurred" and the Note dialog no longer says why; why_new=the writes moved onto the guards; seam=none; no_claim=the toast wording (useNoteModalDraft.test.tsx)
-  test('a note past the limit is explained to the user and nothing is written', async () => {
-    // Arrange
-    const { upsert } = signInWithStub(NSX_CARD)
-
-    // Act
-    const attempt = upsertProjectInfoCore('card-1', {
-      note: 'x'.repeat(20001),
-      links: [],
-    })
-
-    // Assert
-    await expect(attempt).rejects.toBeInstanceOf(ActionUserError)
-    await expect(attempt).rejects.toThrow(
-      'Note must be 20000 characters or less',
-    )
-    expect(upsert).not.toHaveBeenCalled()
-  })
-
   // Value: protects=a note, comment or color is written only for a card the user holds; the card is the gate to a repository's row; fails_when=a write skips the card lookup or ignores its error; why_new=no unit test ran these functions after they were keyed by repository; seam=none; no_claim=the policy that also refuses a repository without a card (project-info-data-access.spec.ts)
   test.each([
-    {
-      write: 'saving a note and links',
-      run: async (): Promise<void> =>
-        upsertProjectInfoCore('missing-card', { note: 'a note', links: [] }),
-    },
     {
       write: 'editing the comment',
       run: async (): Promise<void> =>
@@ -232,12 +206,6 @@ describe('project-info-core', () => {
 
   // Value: protects=a write the database refuses reaches the caller as an error, which keeps the note draft and rolls back the comment; fails_when=a write error is ignored and the save reports success; why_new=testing review of #216: the stub accepted every write; seam=none; no_claim=what the dialog does with the error (useNoteModalDraft.test.tsx)
   test.each([
-    {
-      write: 'saving a note and links',
-      run: async (): Promise<void> =>
-        upsertProjectInfoCore('card-1', { note: 'a note', links: [] }),
-      message: 'Failed to save project information',
-    },
     {
       write: 'editing the comment',
       run: async (): Promise<void> => updateCommentCore('card-1', 'a comment'),
@@ -353,21 +321,6 @@ describe('project-info-core', () => {
         show_comment: null,
       },
     },
-    {
-      change: 'a note and a link without touching the comment',
-      run: async (): Promise<void> =>
-        upsertProjectInfoCore('card-1', {
-          note: 'CLI tool documentation',
-          links: [{ type: 'npm', url: 'https://www.npmjs.com/package/nsx' }],
-        }),
-      payload: {
-        repo_owner: 'laststance',
-        repo_name: 'nsx',
-        user_id: 'user-1',
-        note: 'CLI tool documentation',
-        links: [{ type: 'npm', url: 'https://www.npmjs.com/package/nsx' }],
-      },
-    },
   ])(
     'saves $change for the repository of the card and sends nothing else',
     async ({ run, payload }) => {
@@ -427,16 +380,12 @@ describe('project-info-core', () => {
     )
 
     // Act
-    await upsertProjectInfoCore('card-1', {
-      note: 'still the same repository',
-      links: [],
-    })
+    await updateCommentCore('card-1', 'still the same repository')
 
     // Assert
     expect(upsert).not.toHaveBeenCalled()
     expect(update).toHaveBeenCalledWith({
-      note: 'still the same repository',
-      links: [],
+      comment: 'still the same repository',
     })
     expect(filterUpdatedRows).toHaveBeenCalledWith('id', 'memory-1')
     expect(filterUpdatedRows).toHaveBeenCalledWith('user_id', 'user-1')
@@ -520,13 +469,10 @@ describe('project-info-core', () => {
     )
 
     // Act
-    const attempt = upsertProjectInfoCore('card-1', {
-      note: 'a note',
-      links: [],
-    })
+    const attempt = updateCommentCore('card-1', 'a comment')
 
     // Assert
-    await expect(attempt).rejects.toThrow('Failed to save project information')
+    await expect(attempt).rejects.toThrow('Failed to update comment')
     expect(upsert).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
     expect(lookupRepositoryByGitHubId).not.toHaveBeenCalled()
@@ -551,10 +497,7 @@ describe('project-info-core', () => {
     )
 
     // Act
-    await upsertProjectInfoCore('card-1', {
-      note: 'the new repository',
-      links: [],
-    })
+    await updateCommentCore('card-1', 'the new repository')
 
     // Assert
     expect(lookupRepositoryByGitHubId).toHaveBeenCalledWith(99)
@@ -568,8 +511,7 @@ describe('project-info-core', () => {
         repo_name: 'gitbox',
         user_id: 'user-1',
         github_repo_id: 42,
-        note: 'the new repository',
-        links: [],
+        comment: 'the new repository',
       },
       { onConflict: 'user_id,repo_key' },
     )
@@ -657,10 +599,7 @@ describe('project-info-core', () => {
     createClient.mockResolvedValue({ from })
 
     // Act
-    await upsertProjectInfoCore('card-1', {
-      note: 'the new repository',
-      links: [],
-    })
+    await updateCommentCore('card-1', 'the new repository')
 
     // Assert: the foreign card does not keep the memory in place — the
     // memory moves to the name GitHub gives repository 99, and the note is
@@ -676,8 +615,7 @@ describe('project-info-core', () => {
         repo_name: 'gitbox',
         user_id: 'user-1',
         github_repo_id: 42,
-        note: 'the new repository',
-        links: [],
+        comment: 'the new repository',
       },
       { onConflict: 'user_id,repo_key' },
     )
@@ -726,13 +664,10 @@ describe('project-info-core', () => {
     )
 
     // Act
-    const attempt = upsertProjectInfoCore('card-1', {
-      note: 'a note',
-      links: [],
-    })
+    const attempt = updateCommentCore('card-1', 'a comment')
 
     // Assert
-    await expect(attempt).rejects.toThrow('Failed to save project information')
+    await expect(attempt).rejects.toThrow('Failed to update comment')
     expect(upsert).not.toHaveBeenCalled()
     expect(update).not.toHaveBeenCalled()
   })
