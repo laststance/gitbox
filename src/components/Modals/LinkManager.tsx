@@ -3,6 +3,7 @@
 import { nanoid } from '@reduxjs/toolkit'
 import { Plus } from 'lucide-react'
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 
 import { CreateLinkTypeDialog } from '@/components/Modals/CreateLinkTypeDialog'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,7 @@ import {
 } from '@/components/ui/editable-url-item'
 import { Label } from '@/components/ui/label'
 import { type UserPresetOption } from '@/components/ui/link-type-combobox'
+import { LINK_DELETED_TOAST_ID } from '@/hooks/ui/useEditableUrl'
 import { getUserPresets, type UserPreset } from '@/lib/actions/user-presets'
 
 interface LinkManagerProps {
@@ -175,6 +177,14 @@ export const LinkManager = memo(function LinkManager({
   useEffect(() => {
     undoDeleteRef.current = handleUndoDelete
   }, [handleUndoDelete])
+
+  // Without the dialog there is no list to put it into
+  useEffect(
+    () => (): void => {
+      toast.dismiss(LINK_DELETED_TOAST_ID)
+    },
+    [],
+  )
 
   return (
     <div className="space-y-4">

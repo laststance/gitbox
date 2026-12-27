@@ -20,7 +20,9 @@ vi.mock('@/lib/actions/user-presets', () => ({
   createUserPreset: vi.fn(),
 }))
 
-const { toast } = vi.hoisted(() => ({ toast: vi.fn() }))
+const { toast } = vi.hoisted(() => ({
+  toast: Object.assign(vi.fn(), { dismiss: vi.fn() }),
+}))
 vi.mock('sonner', () => ({ toast }))
 
 /** The dialog's part: it holds the links. Tells each change to the test. */
@@ -38,8 +40,8 @@ function renderLinks(initialLinks: ProjectLink[]) {
       />
     )
   })
-  render(<Links />)
-  return onLinksChange
+  const { unmount } = render(<Links />)
+  return { onLinksChange, unmount }
 }
 
 /** Picks a type in the menu of a row. */
@@ -57,7 +59,7 @@ beforeEach(() => {
 
 test('an address that is being typed is still there after the type was changed, and Enter saves both', async () => {
   // Arrange
-  const onLinksChange = renderLinks([])
+  const { onLinksChange } = renderLinks([])
   await userEvent.click(screen.getByRole('button', { name: 'Add URL' }))
   await userEvent.type(
     screen.getByRole('textbox', { name: 'vercel URL' }),
@@ -125,4 +127,23 @@ test('"Undo" puts a deleted link back, and the address that is typed below it st
   expect(screen.getByRole('textbox', { name: 'docs URL' })).toHaveValue(
     'https://docs.example/guide',
   )
+})
+
+test('"Undo" goes with the dialog, which holds the list the link would go back to', async () => {
+  // Arrange
+  const { unmount } = renderLinks([
+    { type: 'vercel', url: 'https://gitbox.example' },
+  ])
+  await userEvent.click(screen.getByRole('button', { name: 'Delete vercel' }))
+  expect(toast).toHaveBeenCalledWith(
+    'Link deleted',
+    expect.objectContaining({ id: 'link-deleted' }),
+  )
+  toast.dismiss.mockClear()
+
+  // Act
+  unmount()
+
+  // Assert
+  expect(toast.dismiss).toHaveBeenCalledWith('link-deleted')
 })

@@ -259,7 +259,8 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
      - **Single-Edit Coordination**: Only one URL editable at a time (others auto-save)
      - **URL Validation**: Max 2083 chars, http/https only
      - **Debounced Validation**: 300ms delay for input validation
-     - **Delete with Undo**: 5-second undo window after deletion (Sonner toast)
+     - **Change the type while typing**: the address that is typed stays, and the field has the focus again
+     - **Delete with Undo**: an address that is being typed in another row stays. The message "Link deleted" offers "Undo" for eight seconds, for the last deleted link, while the dialog is open
      - **Blur Handler**: Prevent accidental save on Combobox/Dropdown click
 
 3. **Note** (rich text, max 20,000 chars. Edited with Plate Editor via NoteModal)
