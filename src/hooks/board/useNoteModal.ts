@@ -9,7 +9,7 @@
  */
 
 import * as Sentry from '@sentry/nextjs'
-import { useState, useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import {
@@ -111,6 +111,13 @@ export function useNoteModal({
   // dropped, so a slow read cannot open its card over the one asked for later,
   // nor an older note of the same card.
   const openRequestRef = useRef(0)
+  // Nor over the dialog of the page the user went on to
+  useEffect(
+    () => (): void => {
+      openRequestRef.current += 1
+    },
+    [],
+  )
 
   /**
    * Open NoteModal for a card

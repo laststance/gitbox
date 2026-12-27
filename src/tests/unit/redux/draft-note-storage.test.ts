@@ -195,6 +195,30 @@ describe('drafts of notes in two tabs', () => {
     expect(readSharedTexts()).toEqual({ [GITBOX]: 'typed in the second tab' })
   })
 
+  test('of two texts for one repository the one typed later stays, whichever is written last', () => {
+    // Arrange: the first tab typed first, and its write waits
+    const session = createSession()
+    const first = openTab(session)
+    const second = openTab(createSession())
+    second.setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed later', 2) }),
+    )
+
+    // Act
+    first.setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed first', 1) }),
+    )
+
+    // Assert: the first tab still has its own after a reload
+    expect(readSharedTexts()).toEqual({ [GITBOX]: 'typed later' })
+    expect(
+      readState(openTab(session).getItem('gitbox-state')).draft.notes[GITBOX]
+        ?.content,
+    ).toBe('typed first')
+  })
+
   test('a tab writes nothing while it only knows what other tabs stored', () => {
     // Arrange
     const first = openTab(createSession())
@@ -206,6 +230,8 @@ describe('drafts of notes in two tabs', () => {
         'rust',
       ),
     )
+
+    first.knowState({ settings: { theme: 'system' } })
 
     // Act: the first tab opens a note, and its theme is still the old one
     const drafts = first.readDrafts()
@@ -237,7 +263,6 @@ describe('drafts of notes in two tabs', () => {
     )
 
     // Act
-    vi.stubGlobal('sessionStorage', session)
     first.forgetDrafts()
     first.setItem('gitbox-state', stateWith({}, 'rust'))
 
@@ -248,6 +273,22 @@ describe('drafts of notes in two tabs', () => {
     ).toEqual({})
     expect(readState(localStorage.getItem('gitbox-state')).settings.theme).toBe(
       'rust',
+    )
+  })
+
+  test('after sign-out the settings of this tab are written, also when they have not changed', () => {
+    // Arrange: another tab stored a setting that goes with the account
+    const first = openTab(createSession())
+    first.knowState({ settings: { theme: 'system' } })
+    localStorage.setItem('gitbox-state', stateWith({}, 'of the other tab'))
+
+    // Act
+    first.forgetDrafts()
+    first.setItem('gitbox-state', stateWith({}, 'system'))
+
+    // Assert
+    expect(readState(localStorage.getItem('gitbox-state')).settings.theme).toBe(
+      'system',
     )
   })
 

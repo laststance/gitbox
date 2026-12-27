@@ -113,6 +113,7 @@ export const ProjectCockpit = memo(function ProjectCockpit({
       cardsWithoutRepository,
       customLinkTypes: loadedLinkTypes,
       userId,
+      loadedAt: portfolio.loadedAt,
     })
   useRefreshWhenOutdated(portfolio)
   const { picked, isFull, setPicked, clearPicked } = useCompare(repositories)

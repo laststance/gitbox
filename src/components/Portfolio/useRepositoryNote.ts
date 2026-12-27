@@ -52,6 +52,8 @@ interface UseRepositoryNoteParams {
   customLinkTypes: readonly CustomLinkType[]
   /** The signed-in account: a draft is kept for it alone. */
   userId: string
+  /** When the server began to read the page's data. */
+  loadedAt: number
 }
 
 interface UseRepositoryNoteReturn {
@@ -79,7 +81,7 @@ interface UseRepositoryNoteReturn {
  *
  * @returns See {@link UseRepositoryNoteReturn}.
  * @example
- * const { openNote, noteDialog } = useRepositoryNote({ repositories, cardsWithoutRepository, customLinkTypes, userId })
+ * const { openNote, noteDialog } = useRepositoryNote({ repositories, cardsWithoutRepository, customLinkTypes, userId, loadedAt })
  * openNote(repository.card.id)
  * {noteDialog && <NoteModal {...noteDialog} onReturnFocus={focusOpener} />}
  */
@@ -88,6 +90,7 @@ export function useRepositoryNote({
   cardsWithoutRepository,
   customLinkTypes: loadedLinkTypes,
   userId,
+  loadedAt,
 }: UseRepositoryNoteParams): UseRepositoryNoteReturn {
   const dispatch = useAppDispatch()
   /** The link types read again since, with those made in the dialog. */
@@ -148,23 +151,20 @@ export function useRepositoryNote({
         if (openRequestRef.current !== request) return
         const read = await open(toRepoCardId(cardId))
         const repository = repositories.find(({ card }) => card?.id === cardId)
-        if (!read?.updatedAt || !repository) return
-        // It can be newer than the page, which shows it then, also when the
-        // dialog is closed without Save
+        const savedAt = read?.updatedAt ? Date.parse(read.updatedAt) : 0
+        // The page has it already, or shows a save the read did not see
+        if (!read || !repository || savedAt <= loadedAt) return
+        // Written elsewhere since: the page shows it, also when the dialog is
+        // closed without Save
         const shown = { saveId: nanoid(), change: toShownMemory(read) }
         dispatch(
           portfolioSaveStarted({ ...shown, repositoryIds: [repository.id] }),
         )
-        dispatch(
-          portfolioSaveStored({
-            ...shown,
-            savedAt: Date.parse(read.updatedAt),
-          }),
-        )
+        dispatch(portfolioSaveStored({ ...shown, savedAt }))
       }
       void readNote()
     },
-    [open, cancelNote, dispatch, repositories],
+    [open, cancelNote, dispatch, loadedAt, repositories],
   )
 
   const saveNote = async (

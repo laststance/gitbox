@@ -173,5 +173,13 @@ test.describe('Drafts of notes', () => {
     await expect(editorOf(page)).toHaveText('Typed in the first tab')
     await openNote(secondTab, CARD_IDS.card1)
     await expect(editorOf(secondTab)).toHaveText('Typed in the second tab')
+
+    // The first tab only looked at its text, so the later one is still the
+    // one a new tab gets
+    await closeNote(page)
+    await secondTab.close()
+    const newTab = await openSecondTab(page)
+    await openNote(newTab, CARD_IDS.card1)
+    await expect(editorOf(newTab)).toHaveText('Typed in the second tab')
   })
 })

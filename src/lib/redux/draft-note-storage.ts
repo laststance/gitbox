@@ -44,6 +44,7 @@ interface StoredState {
  *
  * @returns
  * - `getItem`, `setItem`, `removeItem`: for the middleware
+ * - `knowState`: the state the page started with, so a write knows its changes
  * - `readDrafts`: the drafts as a page that is loaded now would have them
  * - `forgetDrafts`: empties the drafts in both storages, for sign-out
  * @example
@@ -53,6 +54,7 @@ export function createDraftNoteStorage(): {
   getItem: (key: string) => string | null
   setItem: (key: string, value: string) => void
   removeItem: (key: string) => void
+  knowState: (persistedState: StoredState['state']) => void
   readDrafts: () => DraftNotes
   forgetDrafts: () => void
 } {
@@ -63,17 +65,14 @@ export function createDraftNoteStorage(): {
   let knownVersions: Record<string, number> = {}
   /** The rest of the state when this tab last read or wrote it. */
   let knownRest: string | null = null
-  /** The drafts typed in this tab and not saved. */
-  let typedDrafts: DraftNotes = {}
 
-  const keepTypedDrafts = (drafts: DraftNotes): void => {
-    typedDrafts = drafts
-    ofThisTab.setItem(TYPED_DRAFTS_KEY, JSON.stringify(drafts))
-  }
+  /** Read each time: Back can show a page from before the last ones. */
+  const readTypedDrafts = (): DraftNotes =>
+    parseObject(ofThisTab.getItem(TYPED_DRAFTS_KEY))
 
   /** The drafts of all tabs, those of this one over them. */
   const takeDrafts = (stored: StoredState | null): DraftNotes => {
-    const drafts = { ...stored?.state.draft?.notes, ...typedDrafts }
+    const drafts = { ...stored?.state.draft?.notes, ...readTypedDrafts() }
     knownVersions = readVersions(drafts)
     return drafts
   }
@@ -85,8 +84,6 @@ export function createDraftNoteStorage(): {
       // The middleware tells a value that cannot be read
       if (!stored) return text
 
-      typedDrafts = parseObject<DraftNotes>(ofThisTab.getItem(TYPED_DRAFTS_KEY))
-      knownRest = readRest(stored)
       return JSON.stringify(withDrafts(stored, takeDrafts(stored)))
     },
 
@@ -101,41 +98,52 @@ export function createDraftNoteStorage(): {
       const changedKeys = [
         ...new Set([...Object.keys(knownVersions), ...Object.keys(versions)]),
       ].filter((repoKey) => versions[repoKey] !== knownVersions[repoKey])
-      const rest = readRest(next)
+      const rest = readRest(next.state)
       // Only drafts of other tabs were read: they are stored already
       if (changedKeys.length === 0 && rest === knownRest) return
 
       const storedDrafts = {
         ...parseStoredState(shared.getItem(key))?.state.draft?.notes,
       }
-      const typed = { ...typedDrafts }
+      const typed = readTypedDrafts()
       for (const repoKey of changedKeys) {
         const draft = drafts[repoKey]
+        const storedVersion = storedDrafts[repoKey]?.lastModified
         if (draft) {
-          storedDrafts[repoKey] = draft
           typed[repoKey] = draft
+          // This write waited, and another tab can have typed later
+          if ((storedVersion ?? 0) < draft.lastModified) {
+            storedDrafts[repoKey] = draft
+          }
           continue
         }
         // Saved or thrown away here. What another tab typed since stays
         Reflect.deleteProperty(typed, repoKey)
-        if (storedDrafts[repoKey]?.lastModified === knownVersions[repoKey]) {
+        if (storedVersion === knownVersions[repoKey]) {
           Reflect.deleteProperty(storedDrafts, repoKey)
         }
       }
       shared.setItem(key, JSON.stringify(withDrafts(next, storedDrafts)))
-      if (changedKeys.length > 0) keepTypedDrafts(typed)
+      ofThisTab.setItem(TYPED_DRAFTS_KEY, JSON.stringify(typed))
       knownVersions = versions
       knownRest = rest
     },
 
     removeItem: (key): void => shared.removeItem(key),
 
+    knowState: (persistedState): void => {
+      knownRest = readRest(persistedState)
+    },
+
     readDrafts: () =>
       takeDrafts(parseStoredState(shared.getItem(PERSISTED_STATE_KEY))),
 
     forgetDrafts: (): void => {
-      keepTypedDrafts({})
+      ofThisTab.removeItem(TYPED_DRAFTS_KEY)
       knownVersions = {}
+      // The next write goes through, also when nothing has changed here: other
+      // tabs can have stored settings that go with the account
+      knownRest = null
       const stored = parseStoredState(shared.getItem(PERSISTED_STATE_KEY))
       if (!stored) return
       shared.setItem(
@@ -159,7 +167,7 @@ function readVersions(drafts: DraftNotes): Record<string, number> {
 }
 
 /** All but the drafts, to be compared. */
-function readRest({ state }: StoredState): string {
+function readRest(state: StoredState['state']): string {
   return JSON.stringify({ ...state, draft: undefined })
 }
 

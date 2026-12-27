@@ -240,14 +240,25 @@ export function useNoteModalDraft({
    * a draft of a note that was only opened.
    */
   const storeTypedDraft = useCallback(
-    (content: string, nextLinks: ProjectLink[]): void => {
+    (editorContent: string, nextLinks: ProjectLink[]): void => {
+      // The saved version is only looked at: the draft is the typed one
+      const content =
+        conflict && isSavedShown ? conflict.otherNote : editorContent
+      // The editor's report of a draft it opened is no edit: as a newer one it
+      // would replace what another tab typed since
+      if (
+        draft?.repoKey === draftKey &&
+        notesAreTheSame(content, draft.content) &&
+        linksAreTheSame(nextLinks, draft.links)
+      ) {
+        return
+      }
       if (conflict) {
         dispatch(
           updateDraftNote({
             repoKey: draftKey,
             legacyCardId: cardId,
-            // The saved version is only looked at: the draft is the typed one
-            content: isSavedShown ? conflict.otherNote : content,
+            content,
             links: nextLinks,
             // Not the note of today: the user has not chosen yet, and is asked
             // again when the draft is opened. The links are merged already
@@ -277,6 +288,7 @@ export function useNoteModalDraft({
       cardId,
       conflict,
       dispatch,
+      draft,
       draftKey,
       initialLinks,
       initialNote,

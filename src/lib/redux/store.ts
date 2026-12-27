@@ -56,6 +56,8 @@ const {
   storage: typeof window === 'undefined' ? undefined : draftNoteStorage,
   onHydrationComplete: (state) => {
     writtenState = state
+    const { settings, draft } = state
+    draftNoteStorage.knowState({ settings, draft })
   },
   onSaveComplete: (state) => {
     writtenState = state

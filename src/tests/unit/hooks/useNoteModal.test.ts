@@ -186,6 +186,24 @@ describe('useNoteModal', () => {
     })
 
     // Value: protects=opening a second card drops the note of the first when that read answers later; fails_when=the slower read opens its card over the one the user asked for last; why_new=open() applied every answer, whichever card it was for; seam=none; no_claim=how long a read takes
+    test('a read that breaks off after the user has left the page tells nothing', async () => {
+      // Arrange
+      const answer = Promise.withResolvers<never>()
+      mockGetProjectInfo.mockReturnValueOnce(answer.promise)
+      const { result, unmount } = renderHook(() =>
+        useNoteModal({ repoCards: mockRepoCards }),
+      )
+      const opening = result.current.open(toRepoCardId('card-1'))
+
+      // Act
+      unmount()
+      answer.reject(new Error('Failed to fetch'))
+      await opening
+
+      // Assert
+      expect(toast.error).not.toHaveBeenCalled()
+    })
+
     test('keeps the card that was opened later when an earlier note arrives after it', async () => {
       // Arrange
       let finishFirst: (
