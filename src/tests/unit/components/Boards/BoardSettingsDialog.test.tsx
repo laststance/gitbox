@@ -496,12 +496,36 @@ describe('BoardSettingsDialog', () => {
   })
 
   describe('Cards Tab - Save', () => {
+    /** The settings the last save sent to the server. */
+    function readLastSentSettings(): unknown {
+      const formData = vi.mocked(updateBoardSettingsAction).mock.lastCall?.[1]
+      return JSON.parse(String(formData?.get('settings')))
+    }
+
     // Value: protects=every save of the Cards tab reaches the board and closes the dialog, not only the first of a visit; fails_when=the dialog waits for another `success` value, and a second save answers with the same one; why_new=every other test saves once; seam=the server action is a stand-in; no_claim=what is stored, which board-settings-card-display.spec.ts reads after a reload
     test('hands the board the choice of a second save as well', async () => {
       // Arrange: a fresh answer each time, as the server sends it
-      vi.mocked(updateBoardSettingsAction).mockImplementation(async () => ({
-        success: true,
-      }))
+      vi.mocked(updateBoardSettingsAction)
+        .mockImplementationOnce(async () => ({
+          success: true,
+          settings: {
+            cardDisplay: {
+              showGitHubDescription: true,
+              showComment: true,
+              commentText: { fontSize: 'lg', fontWeight: 'normal' },
+            },
+          },
+        }))
+        .mockImplementationOnce(async () => ({
+          success: true,
+          settings: {
+            cardDisplay: {
+              showGitHubDescription: true,
+              showComment: true,
+              commentText: { fontSize: 'lg', fontWeight: 'semibold' },
+            },
+          },
+        }))
       render(<BoardSettingsDialog {...defaultProps} />)
       fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
 
@@ -526,6 +550,115 @@ describe('BoardSettingsDialog', () => {
         }),
       )
       expect(mockOnClose).toHaveBeenCalledTimes(2)
+    })
+
+    // Value: protects=a tab that was opened earlier does not put back what another tab changed since (issue #371); fails_when=Save Settings sends every setting the dialog shows; why_new=the test above looks at what the board is told, not at what is sent; seam=the server action is a stand-in; no_claim=that the database leaves the other settings, which board-settings-data-access.spec.ts shows
+    test('sends the one setting the user changed and no other', async () => {
+      // Arrange
+      vi.mocked(updateBoardSettingsAction).mockResolvedValue({
+        error: 'Failed to update board settings',
+      })
+      render(<BoardSettingsDialog {...defaultProps} />)
+      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+
+      // Assert
+      await waitFor(() =>
+        expect(updateBoardSettingsAction).toHaveBeenCalledTimes(1),
+      )
+      expect(readLastSentSettings()).toEqual({
+        cardDisplay: { commentText: { fontWeight: 'semibold' } },
+      })
+    })
+
+    // Value: protects=a choice another tab saved shows on this board after a save here, instead of the older one until a reload; fails_when=the board is told what this dialog showed; why_new=no test had an answer that differs from the dialog; seam=the server action is a stand-in; no_claim=none
+    test('tells the board the settings as they are stored after the save', async () => {
+      // Arrange: another tab turned the description and the subtitle off
+      const onShowSubtitleChange = vi.fn()
+      vi.mocked(updateBoardSettingsAction).mockResolvedValue({
+        success: true,
+        settings: {
+          showSubtitle: false,
+          cardDisplay: {
+            showGitHubDescription: false,
+            showComment: true,
+            commentText: { fontSize: 'sm', fontWeight: 'semibold' },
+          },
+        },
+      })
+      render(
+        <BoardSettingsDialog
+          {...defaultProps}
+          onShowSubtitleChange={onShowSubtitleChange}
+        />,
+      )
+      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+
+      // Assert
+      await waitFor(() =>
+        expect(mockOnCardDisplayChange).toHaveBeenCalledWith({
+          showGitHubDescription: false,
+          showComment: true,
+          commentText: { fontSize: 'sm', fontWeight: 'semibold' },
+        }),
+      )
+      expect(onShowSubtitleChange).toHaveBeenCalledWith(false)
+    })
+
+    // Value: protects=Save Settings without a change closes the dialog and writes nothing; fails_when=an empty save is sent, or the button does nothing; why_new=no test pressed Save without a change; seam=the server action is a stand-in; no_claim=none
+    test('closes without a request when nothing was changed', async () => {
+      // Arrange
+      render(<BoardSettingsDialog {...defaultProps} />)
+      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      // There and back again is no change either
+      fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Normal' }))
+
+      // Act
+      fireEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
+
+      // Assert
+      await waitFor(() => expect(mockOnClose).toHaveBeenCalledTimes(1))
+      expect(updateBoardSettingsAction).not.toHaveBeenCalled()
+    })
+
+    // Value: protects=a choice of the Cards tab that is not saved yet stays when the subtitle is hidden in between; fails_when=every new settings object of the page resets the Cards tab; why_new=no test changed the settings of the page while a choice was open; seam=the page is a rerender; no_claim=none
+    test('keeps an unsaved choice when the subtitle is hidden in between', () => {
+      // Arrange
+      const cardDisplay = {
+        showGitHubDescription: true,
+        showComment: true,
+        commentText: { fontSize: 'sm', fontWeight: 'normal' },
+      }
+      const { rerender } = render(
+        <BoardSettingsDialog
+          {...defaultProps}
+          boardSettings={{ cardDisplay, showSubtitle: true }}
+        />,
+      )
+      fireEvent.click(screen.getByRole('tab', { name: 'Cards' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Bold' }))
+
+      // Act
+      rerender(
+        <BoardSettingsDialog
+          {...defaultProps}
+          boardSettings={{ cardDisplay, showSubtitle: false }}
+        />,
+      )
+
+      // Assert
+      expect(screen.getByRole('button', { name: 'Bold' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
     })
   })
 
