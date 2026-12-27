@@ -187,7 +187,7 @@ test.describe('An agent adds to a note', REAL_AUTH, () => {
     // Assert
     await expect(
       page.getByText(
-        'What was changed in the note of laststance/nsx elsewhere meanwhile is kept.',
+        'What was changed in the note or the links of laststance/nsx elsewhere meanwhile is kept.',
       ),
     ).toBeVisible()
     await expect(dialog).toBeHidden()

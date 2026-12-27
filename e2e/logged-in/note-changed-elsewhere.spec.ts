@@ -241,6 +241,8 @@ test.describe('A note that is changed elsewhere while its dialog is open', () =>
     const details = page.getByRole('dialog', {
       name: 'testuser/test-repo',
       exact: true,
+      // The note dialog lies over it
+      includeHidden: true,
     })
     await details.getByRole('button', { name: 'Edit Note & Links' }).click()
     await typeNote(page, 'Typed on Project Cockpit')

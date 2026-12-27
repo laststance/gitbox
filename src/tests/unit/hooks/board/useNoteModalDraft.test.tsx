@@ -204,7 +204,26 @@ describe('useNoteModalDraft', () => {
       // Assert
       expect(toast.success).toHaveBeenCalledWith('Project info saved', {
         description:
-          'What was changed in the note of laststance/gitbox elsewhere meanwhile is kept.',
+          'What was changed in the note or the links of laststance/gitbox elsewhere meanwhile is kept.',
+      })
+    })
+
+    test('tells that a link that was added elsewhere is in the saved links', async () => {
+      // Arrange
+      const sentry = { type: 'sentry', url: 'https://sentry.example.com' }
+      const dialog = renderNoteDialog(async (note) => ({
+        outcome: 'stored',
+        note,
+        links: [sentry],
+      }))
+
+      // Act
+      await dialog.typeAndSave('typed')
+
+      // Assert
+      expect(toast.success).toHaveBeenCalledWith('Project info saved', {
+        description:
+          'What was changed in the note or the links of laststance/gitbox elsewhere meanwhile is kept.',
       })
     })
 

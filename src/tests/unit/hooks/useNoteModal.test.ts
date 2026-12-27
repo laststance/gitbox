@@ -376,6 +376,46 @@ describe('useNoteModal', () => {
       )
     })
 
+    test('an answer to a save from before the dialog was opened again leaves its note alone', async () => {
+      // Arrange
+      mockGetProjectInfo.mockResolvedValue({
+        success: true,
+        data: { note: 'Old note', comment: '', links: [] },
+      })
+      const answer =
+        Promise.withResolvers<Awaited<ReturnType<typeof upsertProjectInfo>>>()
+      mockUpsertProjectInfo.mockReturnValueOnce(answer.promise)
+      const { result } = renderHook(() =>
+        useNoteModal({ repoCards: mockRepoCards }),
+      )
+      await act(async () => {
+        await result.current.open(toRepoCardId('card-1'))
+      })
+      act(() => {
+        void result.current.save('Typed here', [])
+      })
+
+      // Act
+      act(() => result.current.close())
+      await act(async () => {
+        await result.current.open(toRepoCardId('card-1'))
+      })
+      await act(async () =>
+        answer.resolve({
+          success: true,
+          data: {
+            outcome: 'changed',
+            note: 'Written in another tab',
+            links: [],
+            savedAt: 1798380000000,
+          },
+        }),
+      )
+
+      // Assert
+      expect(result.current.initialNote).toBe('Old note')
+    })
+
     test('starts the next save from the stored note when it was changed elsewhere', async () => {
       // Arrange
       mockGetProjectInfo.mockResolvedValueOnce({

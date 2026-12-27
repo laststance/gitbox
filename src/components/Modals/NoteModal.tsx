@@ -114,6 +114,7 @@ export const NoteModal = memo(function NoteModal({
     hasChanges,
     isFormValid,
     editorVersion,
+    linksVersion,
     shownVersion,
     problem,
     draft,
@@ -215,7 +216,11 @@ export const NoteModal = memo(function NoteModal({
             repoKey={repoKey}
           />
 
-          <LinkManager links={links} onLinksChange={handleLinksChange} />
+          <LinkManager
+            key={linksVersion}
+            links={links}
+            onLinksChange={handleLinksChange}
+          />
         </div>
 
         <FormError message={problem} testId="note-problem" />

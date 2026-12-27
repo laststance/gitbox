@@ -96,6 +96,8 @@ interface UseNoteModalDraftReturn {
   isFormValid: boolean
   /** Counts the times the editor has to start again with another text */
   editorVersion: number
+  /** Counts the times the list of links has to start again with other links */
+  linksVersion: number
   /**
    * The note was changed elsewhere and by the user. Which of the two the
    * editor shows, or `null` when there is nothing to choose
@@ -166,6 +168,7 @@ export function useNoteModalDraft({
   const [isSaving, setIsSaving] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [editorVersion, setEditorVersion] = useState(0)
+  const [linksVersion, setLinksVersion] = useState(0)
   const [conflict, setConflict] = useState(shownDraft?.conflict ?? null)
   const [isSavedShown, setIsSavedShown] = useState(false)
   // Counts the times the dialog was closed. The answer to a save of an earlier
@@ -362,11 +365,12 @@ export function useNoteModalDraft({
         }),
       )
       const isWithOthers = save
-        ? !notesAreTheSame(save.note, noteToSave)
+        ? !notesAreTheSame(save.note, noteToSave) ||
+          !linksAreTheSame(save.links, typedLinks)
         : false
       toast.success('Project info saved', {
         description: isWithOthers
-          ? `What was changed in the note of ${cardTitle} elsewhere meanwhile is kept.`
+          ? `What was changed in the note or the links of ${cardTitle} elsewhere meanwhile is kept.`
           : `Note and links for ${cardTitle} have been saved.`,
       })
       if (isStillOpen()) {
@@ -393,6 +397,8 @@ export function useNoteModalDraft({
       // It can say by now that there is no answer
       setProblem(null)
       setLinks(merged.links)
+      // An address that was being typed belongs to a row that can be gone
+      setLinksVersion((version) => version + 1)
       setConflict({ otherNote: savedNote, baseNote: initialNote })
     })
     return 'choose'
@@ -466,6 +472,7 @@ export function useNoteModalDraft({
     hasChanges,
     isFormValid,
     editorVersion,
+    linksVersion,
     shownVersion: conflict ? (isSavedShown ? 'saved' : 'typed') : null,
     // Before a problem of the last save: this one is there now
     problem:
