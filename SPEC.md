@@ -623,7 +623,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 - **Filter**: open PRs, open issues, forks, archived on GitHub, no description, private, public, or a stage (in All repositories). **Sort**: recently pushed, oldest push, needs attention, priority, name
 - **Address**: `view`, `q`, `filter`, `sort` and `repo` (the open repository, `owner/name`). A reload and a shared link show the same
 - **Rows**: 50, then "Show 50 more", which puts the focus on the first new row. The whole row opens the details
-- **CI and last human commit in a row**: a badge "CI failing" behind the name, and nothing for the other states. Under "Pushed 2d ago" stands "Human commit 8mo ago" when it is a day or more older than the push, or "No human commit in the last 10": a push of a bot, or to another branch, makes a repository look fresher than it is. `Sleeping` and Active this month still go by the last push
+- **CI and last human commit in a row**: a badge "CI failing" behind the name, and nothing for the other states. Under "Pushed 2d ago" stands "Human commit 8mo ago" when it is a day or more older than the push and the two ages read differently, or "No human commit in the last 10": a push of a bot, or to another branch, makes a repository look fresher than it is. `Sleeping` and Active this month still go by the last push
 - **Selection**: a checkbox for each row, and one for every match, also those that are not shown, 5,000 at most. "Move selected to" moves them with one request. Another view, search or filter clears the selection, another order does not
 - **After a new stage** a row can leave the view. The focus then goes to the stage of the row that took its place, so a list can be sorted with the keyboard alone
 

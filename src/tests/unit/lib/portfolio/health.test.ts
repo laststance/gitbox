@@ -228,6 +228,19 @@ describe('the last human commit', () => {
     },
   )
 
+  test('is not set against a push of the same age in words: 4mo ago and 4mo ago', () => {
+    expect(
+      isPushWithoutHuman({
+        lastPush: { at: '2026-08-29T12:00:00Z', hoursAgo: 120 * 24 },
+        defaultBranch: {
+          status: 'known',
+          ci: 'none',
+          lastHumanCommit: { status: 'found', hoursAgo: 125 * 24 },
+        },
+      }),
+    ).toBe(false)
+  })
+
   test.each(['loading', 'unavailable'] as const)(
     'is not set against the push while GitHub has not said: %s',
     (status) => {

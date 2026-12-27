@@ -161,6 +161,13 @@ const defaultBranches: DefaultBranchById = {
       lastHumanCommit: { status: 'found', hoursAgo: 130 * 24 },
     },
   },
+  5: {
+    defaultBranch: {
+      status: 'known',
+      ci: 'passing',
+      lastHumanCommit: { status: 'found', hoursAgo: 200 * 24 },
+    },
+  },
 }
 
 const meta = {

@@ -179,7 +179,8 @@ const PUSH_WITHOUT_HUMAN_HOURS = 24
  * Whether the last push makes a repository look fresher than the people who
  * work on it do: their last commit on the default branch is a day or more
  * older, or none of the last ones is theirs. A bot pushed since, or somebody
- * pushed to another branch.
+ * pushed to another branch. Two ages that read the same (`4mo ago`) do not
+ * count.
  *
  * Called by {@link OlderHumanCommit}: a list shows the human commit only
  * then, because everywhere else it would say the same as the last push.
@@ -200,7 +201,8 @@ export function isPushWithoutHuman({
     return lastHumanCommit.status === 'not-found'
   }
   return (
-    lastHumanCommit.hoursAgo - lastPush.hoursAgo >= PUSH_WITHOUT_HUMAN_HOURS
+    lastHumanCommit.hoursAgo - lastPush.hoursAgo >= PUSH_WITHOUT_HUMAN_HOURS &&
+    describeAge(lastHumanCommit.hoursAgo) !== describeAge(lastPush.hoursAgo)
   )
 }
 
