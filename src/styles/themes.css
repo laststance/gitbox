@@ -93,7 +93,7 @@ html[data-theme='sunrise'] {
   --link: oklch(0.48 0.18 60);
   --border: oklch(0.84 0.045 70);
   --input: oklch(0.86 0.04 72);
-  --ring: oklch(0.62 0.18 60);
+  --ring: oklch(0.6 0.18 60);
   --theme-accent: oklch(0.769 0.165 70);
 }
 
@@ -434,7 +434,7 @@ html[data-theme='plum'] {
   --link: oklch(0.65 0.22 300);
   --border: oklch(0.25 0.04 298);
   --input: oklch(0.265 0.038 298);
-  --ring: oklch(0.52 0.22 300);
+  --ring: oklch(0.54 0.22 300);
   --column: oklch(0.167 0.035 298);
   --theme-accent: oklch(0.496 0.237 302);
 }

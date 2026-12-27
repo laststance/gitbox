@@ -22,7 +22,7 @@ interface PresetSelectorProps {
 
 /**
  * Radio card grid for selecting a board preset.
- * Shows one card per entry of {@link SELECTABLE_PRESET_IDS} (6 today) with
+ * Shows one card per entry of {@link SELECTABLE_PRESET_IDS} (7 today) with
  * color-coded column previews. Presets that only the server accepts
  * ({@link PRESET_IDS} holds them too) get no card here.
  *
@@ -30,7 +30,7 @@ interface PresetSelectorProps {
  * @param onChange - Callback when preset selection changes
  * @param disabled - Disable all interactions (e.g., during form submission)
  * @param aria-labelledby - Id of the label of the group. Without it a screen
- *   reader reads six radio cards and never says what they choose.
+ *   reader reads the radio cards and never says what they choose.
  * @param aria-describedby - Id of the help text of the group.
  * @example
  * <Label id="preset-label">Column Preset</Label>
