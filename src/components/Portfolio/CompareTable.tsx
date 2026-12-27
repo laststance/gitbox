@@ -5,6 +5,7 @@ import { memo, type ReactNode } from 'react'
 import { describeLastPush } from '@/lib/portfolio/health'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
 
+import { CiText, LastHumanCommitText } from './DefaultBranchTexts'
 import { OpenWorkText } from './OpenWorkText'
 import { RepositoryHealth } from './RepositoryHealth'
 
@@ -26,6 +27,16 @@ const COMPARED: readonly {
   {
     label: 'Last push',
     render: ({ lastPush }) => describeLastPush(lastPush),
+  },
+  {
+    label: 'Last human commit',
+    render: ({ defaultBranch }) => (
+      <LastHumanCommitText defaultBranch={defaultBranch} />
+    ),
+  },
+  {
+    label: 'CI',
+    render: ({ defaultBranch }) => <CiText defaultBranch={defaultBranch} />,
   },
   {
     label: 'Open issues and PRs',

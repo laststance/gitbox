@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.41.0] - 2026-12-28
+
+### Added
+
+- Repository Inbox, Focus Board and Project Cockpit show **CI failing** on a repository whose last commit on the default branch fails its checks. It counts for Needs attention and for the health, like an open pull request. The details and **Compare** also name CI that passes, is pending or is not there.
+- They show how old the last human commit is when a bot, or a push to another branch, makes a repository look fresher: "Pushed 1d ago", "Human commit 8mo ago". When none of the last ten commits is by a person, they say "No human commit in the last 10".
+- When GitHub does not answer about this, the list and the counts stay, and a line says for how many repositories it is missing.
+
 ## [0.7.40.0] - 2026-12-28
 
 ### Added

@@ -27,10 +27,16 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { RepositoryInbox } from '@/components/Portfolio/RepositoryInbox'
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
-import type { OpenWorkById } from '@/lib/portfolio/load-portfolio'
+import type {
+  DefaultBranchById,
+  OpenWorkById,
+} from '@/lib/portfolio/load-portfolio'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
 import portfolioReducer from '@/lib/redux/slices/portfolioSlice'
-import { buildRepository } from '@/tests/unit/portfolio-repository'
+import {
+  buildRepository,
+  toDefaultBranches,
+} from '@/tests/unit/portfolio-repository'
 
 vi.mock('@/lib/actions/repository-portfolio', () => ({
   saveRepositoryPortfolio: vi.fn(),
@@ -52,7 +58,12 @@ function renderInbox(
   {
     address = '/inbox',
     openWorkById = Promise.resolve(toCounts(repositories)),
-  }: { address?: string; openWorkById?: Promise<OpenWorkById> } = {},
+    defaultBranchById = Promise.resolve(toDefaultBranches(repositories)),
+  }: {
+    address?: string
+    openWorkById?: Promise<OpenWorkById>
+    defaultBranchById?: Promise<DefaultBranchById>
+  } = {},
 ): { user: UserEvent } {
   window.history.replaceState(null, '', address)
   render(
@@ -60,7 +71,12 @@ function renderInbox(
       store={configureStore({ reducer: { portfolio: portfolioReducer } })}
     >
       <RepositoryInbox
-        portfolio={{ repositories, openWorkById, loadedAt: LOADED_AT }}
+        portfolio={{
+          repositories,
+          openWorkById,
+          defaultBranchById,
+          loadedAt: LOADED_AT,
+        }}
       />
     </Provider>,
   )
@@ -206,6 +222,45 @@ describe('Repository Inbox', () => {
       expect(namesBeforeCounts).toEqual(['laststance/gitbox', 'laststance/nsx'])
       expect(textWhileWaiting).toBe('Loading counts…')
       expect(rowNames()).toEqual(['laststance/gitbox'])
+    })
+
+    test('failing CI alone brings a repository into Needs attention, which waits for CI too', async () => {
+      // Arrange: nothing else is open about either of them
+      const { promise, resolve } = Promise.withResolvers<DefaultBranchById>()
+      const nsx = buildRepository({ id: 1, name: 'nsx' })
+      const gitbox = buildRepository({
+        id: 2,
+        name: 'gitbox',
+        defaultBranch: {
+          status: 'known',
+          ci: 'failing',
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-12-26T12:00:00Z',
+            hoursAgo: 24,
+          },
+        },
+      })
+      const { user } = renderInbox([nsx, gitbox], {
+        defaultBranchById: promise,
+      })
+      expect(await screen.findAllByText('0 issues · 0 PRs')).toHaveLength(2)
+
+      // Act
+      await user.click(
+        screen.getByRole('button', {
+          name: /Needs attention.*Loading counts…/,
+        }),
+      )
+      const textWhileWaiting = screen.getByRole('status').textContent
+      await act(async () => resolve(toDefaultBranches([nsx, gitbox])))
+
+      // Assert
+      expect(textWhileWaiting).toBe('Loading counts…')
+      expect(rowNames()).toEqual(['laststance/gitbox'])
+      expect(
+        screen.getByRole('button', { name: 'Needs attention 1' }),
+      ).toBeVisible()
     })
 
     test('a selection made before the counts arrive is kept', async () => {

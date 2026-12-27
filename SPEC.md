@@ -627,8 +627,10 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 - **Stage**: `Inbox`, `Active`, `Polish`, `Waiting`, `Someday`, `Paused`, `Maintenance`, `Done`, `Archived`. A repository without a row in `repository_portfolio` is in `Inbox`. A stage is kept in GitBox: nothing on this page writes to GitHub, and the menu says so. What GitHub calls archived is written "Archived on GitHub"
 - **Priority**: `High`, `Normal`, `Low`. **Next action**: one sentence, 280 characters
-- **Signals**: archived on GitHub, no push in 90 days, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
-- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts of a repository without a signal are missing
+- **CI**: what all checks and statuses of the last commit on the default branch say together (`statusCheckRollup` of GitHub): `CI failing`, `CI pending`, `CI passing`, `No CI`, or `CI unavailable` when GitHub does not say
+- **Last human commit**: the newest commit on the default branch whose author is no bot, among the last 10. A bot has GitHub's mark `[bot]` in its name, its login or its address, or commits as `github-actions@github.com`. A person who merges the pull request of a bot with a merge commit has committed, one who squashes it has not: the bot stays the author
+- **Signals**: archived on GitHub, no push in 90 days, CI failing, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
+- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts or CI of a repository without a signal are missing
 - **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website given on GitHub
 
 #### The Page
@@ -639,17 +641,20 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 - **Filter**: open PRs, open issues, forks, archived on GitHub, no description, private, public, or a stage (in All repositories). **Sort**: recently pushed, oldest push, needs attention, priority, name
 - **Address**: `view`, `q`, `filter`, `sort` and `repo` (the open repository, `owner/name`). A reload and a shared link show the same
 - **Rows**: 50, then "Show 50 more", which puts the focus on the first new row. The whole row opens the details
+- **CI and last human commit in a row**: a badge "CI failing" behind the name, and nothing for the other states. Under "Pushed 2d ago" stands "Human commit 8mo ago" when it is a day or more older than the push and the two ages read differently, or "No human commit in the last 10": a push of a bot, or to another branch, makes a repository look fresher than it is. `Sleeping` and Active this month still go by the last push
 - **Selection**: a checkbox for each row, and one for every match, also those that are not shown, 5,000 at most. "Move selected to" moves them with one request. Another view, search or filter clears the selection, another order does not
 - **After a new stage** a row can leave the view. The focus then goes to the stage of the row that took its place, so a list can be sorted with the keyboard alone
 
 #### Details Panel
 
-Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
+Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, CI in every state, last push, last human commit, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
 
 #### Loading
 
 - The list waits for the catalog and the database only. The counts of open issues and pull requests come from GitHub's GraphQL API, 25 repositories in a request and 10 requests at once, and stream in behind the list in the same response. They also bring the last push, which is newer than the catalog of the day
-- Until then Needs attention, Open PRs, Open issues and the order "Needs attention" show "Loading counts…". A count that could not be read says "Counts unavailable" and is never a 0
+- CI and the last human commit are a query of their own beside the counts, 15 repositories in a request and 17 requests at once. The counts do not wait for it
+- Until the counts are there, Open PRs and Open issues show "Loading counts…". Needs attention, the view and the order, waits for CI too. A count that could not be read says "Counts unavailable" and is never a 0
+- Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub did not name the author of a commit newer than any human one
 - Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/inbox`
 
 #### Saving
@@ -683,7 +688,7 @@ A repository is on Focus Board when it has a card on a board, or when its stage 
 
 #### A Card
 
-Owner and name, the next action or "Set next action", health, last push, priority, the stage where the column does not say it (`Polish`, `Inbox`, `Paused`, `Maintenance`), `Compare`, "Details", and one button for the next step: `Start` (to Active), `Polish` (Active to Polish), `Ship` (Polish to Done), `Reopen` (Done to Active). The whole card opens the details.
+Owner and name, the next action or "Set next action", health, the badge "CI failing", last push, the last human commit where a row of Repository Inbox has it, priority, the stage where the column does not say it (`Polish`, `Inbox`, `Paused`, `Maintenance`), `Compare`, "Details", and one button for the next step: `Start` (to Active), `Polish` (Active to Polish), `Ship` (Polish to Done), `Reopen` (Done to Active). The whole card opens the details.
 
 #### Moving a Card
 
@@ -708,7 +713,7 @@ A repository can ship without a v1 plan, and one that reached v1 can stay active
 #### Search, Filter, Sort and Compare
 
 - Search and sort as on Repository Inbox, sorted by priority at first, and a filter for one priority. `q`, `priority`, `sort` and `repo` stand in the address
-- `Compare` takes two or three repositories. A bar at the bottom of the window says how many are picked, opens the comparison and clears it. Side by side: stage, priority, next action, health, last push, open issues and PRs, steps of the v1 plan. What is picked survives a search, a filter and a move, and ends when the user leaves the page
+- `Compare` takes two or three repositories. A bar at the bottom of the window says how many are picked, opens the comparison and clears it. Side by side: stage, priority, next action, health, last push, last human commit, CI, open issues and PRs, steps of the v1 plan. What is picked survives a search, a filter and a move, and ends when the user leaves the page
 
 #### Data That Is Too Old
 
@@ -722,7 +727,7 @@ Back shows the page with the data it had before, and a visit can begin before a 
 
 - **Views** with counts: Active (`Active`, `Polish`, `Waiting`, `Maintenance`), Needs attention, All cards. The page opens on Active, or on All cards when nothing is active. That is decided once: a repository that is done leaves the view, and the view stays
 - **Search** and **Sort** as in Repository Inbox, `Compare` as on Focus Board. `view`, `q`, `sort` and `repo` stand in the address
-- **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), open issues and PRs, last push, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
+- **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), the badge "CI failing", open issues and PRs, last push, the last human commit where a row of Repository Inbox has it, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
 - **A card whose repository GitHub does not return** (deleted, out of the user's reach, or no answer) stands in All cards too: its name, the board it is on, and **Edit Note & Links**. So All cards has the number of the cards on the boards. Nothing else is known, so it has no stage
 - **`?repo=<owner>/<name>`** opens the details, by the name GitHub uses now or the one the card has, in any letter case. A repository on no board gets a message with a link to Repository Inbox, and one GitHub does not return a message with a link to its card
 
