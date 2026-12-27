@@ -3,9 +3,9 @@
  *
  * The stages, priorities, next actions and notes saved, and the v1 plans marked
  * done, since the browser loaded the app, in the order they were made. A page
- * shows them over what the server sent. They live here and not in the page, because Back shows a page with
- * the data it had before: a stage saved on another page, or on this one
- * before leaving it, would be the old one again.
+ * shows them over what the server sent. They live here and not in the page,
+ * because Back shows a page with the data it had before: a stage saved on
+ * another page, or on this one before leaving it, would be the old one again.
  *
  * Not persisted: a page that is loaded anew reads them from the database.
  */

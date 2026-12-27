@@ -668,6 +668,7 @@ A repository can ship without a v1 plan, and one that reached v1 can stay active
 
 - After `Ship` or a drag to Shipped, the message "… moved to Done" offers **Mark v1 Done** beside "Undo" when the repository has a card and its v1 plan is approved, with steps left or ready. Without a plan, with a draft, with a done plan and on no board it offers "Undo" only
 - The message comes when the server has stored the move. A move that was refused or got no answer offers nothing
+- The message of the next save takes its place, and the offer goes with it. The card on the board has the button too
 - Mark v1 Done saves the plan as the v1 plan dialog does with the state v1 done: every step counts as done. "… marked v1 done" confirms it, and the stage stays
 - A plan that changed since the move is refused: "The v1 plan has changed". Nothing is marked, the stage stays `Done`, and the page loads the current plan
 - `Reopen` and "Undo" leave the plan alone. A stage chosen in the details offers nothing
