@@ -30,6 +30,7 @@ import {
 import type { BoardOption } from '@/lib/actions/types'
 import boardSyncReducer, {
   selectIsBoardRefreshDue,
+  boardRefreshSent,
   selectMayApplyServerSnapshot,
   serverSnapshotApplied,
 } from '@/lib/redux/slices/boardSyncSlice'
@@ -959,8 +960,9 @@ describe('MoveToAnotherBoardDialog', () => {
       await act(async () => {
         answerMove({ success: true, data: undefined })
       })
+      store.dispatch(boardRefreshSent())
 
-      // Assert
+      // Assert: a fetch sent after the answer is shown
       expect(mayApplyBoardDataWhileMoving).toBe(false)
       expect(
         selectMayApplyServerSnapshot(store.getState(), toBoardId('board-1')),
