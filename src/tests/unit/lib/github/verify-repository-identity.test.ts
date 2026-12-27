@@ -86,178 +86,185 @@ describe('backfillVerifiedRepositoryIds', () => {
     vi.clearAllMocks()
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-10-16T00:00:00.000Z'))
+    vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
   })
 
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  function supabaseFor(
-    cards: { id: string; repo_owner: string; repo_name: string }[],
-    cardUpdate: ReturnType<typeof vi.fn>,
-    memoryUpdate: ReturnType<typeof vi.fn>,
+  /** A card from before the ids. */
+  const card = { id: 'card-1', repo_owner: 'laststance', repo_name: 'gitbox' }
+
+  /**
+   * A Supabase client that lists `cards` and answers the updates of a card in
+   * order. An update past the last answer succeeds.
+   */
+  function supabaseWith(
+    cards: (typeof card)[],
+    updateErrors: ({ code: string; message: string } | null)[] = [],
   ) {
-    return {
-      from: vi.fn((table: string) => {
-        if (table === 'repocard') {
-          return {
-            select: () => ({
-              eq: () => ({
-                is: () => ({
-                  or: () => ({
-                    order: () => ({
-                      order: () => ({
-                        limit: async () =>
-                          Promise.resolve({ data: cards, error: null }),
-                      }),
-                    }),
-                  }),
-                }),
-              }),
+    const updates: unknown[] = []
+    const query = {
+      select: () => query,
+      eq: () => query,
+      is: () => query,
+      or: () => query,
+      order: () => query,
+      limit: async () => Promise.resolve({ data: cards, error: null }),
+    }
+    const from = vi.fn(() => ({
+      ...query,
+      update: (fields: unknown) => {
+        const error = updateErrors[updates.length] ?? null
+        updates.push(fields)
+        return { eq: () => ({ is: async () => Promise.resolve({ error }) }) }
+      },
+    }))
+    return { client: { from } as never, updates }
+  }
+
+  /** GitHub answers every question with this repository, or with this status. */
+  function answerWith(answer: object | number) {
+    const get =
+      typeof answer === 'number'
+        ? vi.fn().mockRejectedValue(
+            new AxiosError('refused', String(answer), undefined, undefined, {
+              status: answer,
+              statusText: 'refused',
+              headers: {},
+              config: {} as never,
+              data: {},
             }),
-            update: cardUpdate,
-          }
-        }
-        return { update: memoryUpdate }
-      }),
-    }
+          )
+        : vi.fn().mockResolvedValue({ data: answer })
+    vi.mocked(createGitHubAxios).mockReturnValue({ get } as never)
+    return get
   }
 
-  function updateResult(error: { code: string; message: string } | null) {
-    return {
-      eq: () => ({
-        is: async () => Promise.resolve({ error }),
-      }),
-    }
-  }
-
-  test('writes the confirmed id onto the card and its memory when GitHub renamed it', async () => {
-    // Arrange: the card still spells gitbox; GitHub redirects to the new name
-    const cardUpdate = vi.fn().mockReturnValue(updateResult(null))
-    const memoryUpdate = vi.fn().mockReturnValue({
-      eq: () => ({
-        eq: () => ({
-          is: async () => Promise.resolve({ error: null }),
-        }),
-      }),
-    })
-    const supabase = supabaseFor(
-      [{ id: 'card-1', repo_owner: 'laststance', repo_name: 'gitbox' }],
-      cardUpdate,
-      memoryUpdate,
-    )
-    vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
-    vi.mocked(createGitHubAxios).mockReturnValue({
-      get: vi.fn().mockResolvedValue({
-        data: {
-          id: 42,
-          name: 'gitbox-renamed',
-          owner: { login: 'laststance' },
-        },
-      }),
-    } as never)
+  test('does not confirm a card with the repository that has its name now, because that can be another one', async () => {
+    // Arrange
+    const { client, updates } = supabaseWith([card])
+    answerWith({ id: 42, name: 'gitbox', owner: { login: 'laststance' } })
 
     // Act
-    await backfillVerifiedRepositoryIds(supabase as never, 'user-1')
+    await backfillVerifiedRepositoryIds(client, 'user-1')
 
     // Assert
-    expect(cardUpdate).toHaveBeenCalledWith({
+    expect(updates).toEqual([
+      { github_identity_checked_at: '2026-10-16T00:00:00.000Z' },
+    ])
+  })
+
+  test('gives the card of a renamed repository its id and its new name', async () => {
+    // Arrange: GitHub redirects the old name to the new one
+    const { client, updates } = supabaseWith([card])
+    answerWith({
+      id: 42,
+      name: 'gitbox-renamed',
+      owner: { login: 'ryota-murakami' },
+    })
+
+    // Act
+    await backfillVerifiedRepositoryIds(client, 'user-1')
+
+    // Assert
+    expect(updates).toEqual([
+      {
+        github_repo_id: 42,
+        github_identity_checked_at: '2026-10-16T00:00:00.000Z',
+        repo_owner: 'ryota-murakami',
+        repo_name: 'gitbox-renamed',
+      },
+    ])
+  })
+
+  test('stores the id alone when the new name is taken by another card or memory', async () => {
+    // Arrange
+    const { client, updates } = supabaseWith(
+      [card],
+      [{ code: '23505', message: 'duplicate key' }, null],
+    )
+    answerWith({
+      id: 42,
+      name: 'gitbox-renamed',
+      owner: { login: 'laststance' },
+    })
+
+    // Act
+    await backfillVerifiedRepositoryIds(client, 'user-1')
+
+    // Assert
+    expect(updates).toHaveLength(2)
+    expect(updates[1]).toEqual({
       github_repo_id: 42,
       github_identity_checked_at: '2026-10-16T00:00:00.000Z',
     })
-    expect(memoryUpdate).toHaveBeenCalledWith({ github_repo_id: 42 })
   })
 
-  test("does not store an id when GitHub still answers with the card's name", async () => {
-    // Arrange: the name may have been taken by a different repository
-    const cardUpdate = vi.fn().mockReturnValue(updateResult(null))
-    const memoryUpdate = vi.fn()
-    const supabase = supabaseFor(
-      [{ id: 'card-1', repo_owner: 'laststance', repo_name: 'gitbox' }],
-      cardUpdate,
-      memoryUpdate,
+  test('remembers a card whose id is already on another card, so it does not fill the next batch', async () => {
+    // Arrange
+    const { client, updates } = supabaseWith(
+      [card],
+      [
+        { code: '23505', message: 'duplicate key' },
+        { code: '23505', message: 'duplicate key' },
+        null,
+      ],
     )
-    vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
-    vi.mocked(createGitHubAxios).mockReturnValue({
-      get: vi.fn().mockResolvedValue({
-        data: { id: 42, name: 'gitbox', owner: { login: 'laststance' } },
-      }),
-    } as never)
+    answerWith({
+      id: 42,
+      name: 'gitbox-renamed',
+      owner: { login: 'laststance' },
+    })
 
     // Act
-    await backfillVerifiedRepositoryIds(supabase as never, 'user-1')
+    await backfillVerifiedRepositoryIds(client, 'user-1')
 
     // Assert
-    expect(cardUpdate).toHaveBeenCalledWith({
+    expect(updates).toHaveLength(3)
+    expect(updates[2]).toEqual({
       github_identity_checked_at: '2026-10-16T00:00:00.000Z',
     })
-    expect(memoryUpdate).not.toHaveBeenCalled()
   })
 
-  // Value: protects=a 404 the MCP token gets for a repository it cannot see
-  //   does not stamp github_identity_checked_at, so the next picker opening
-  //   retries the card instead of deferring the rename repair by the retry
-  //   window; fails_when=the gone branch writes checked_at again;
-  //   why_new=the stamp was just removed; seam=none
-  test('leaves a card unchecked when GitHub answers 404, so the next opening retries it', async () => {
+  test('stops and reports when the database fails for another reason', async () => {
     // Arrange
-    const cardUpdate = vi.fn()
-    const memoryUpdate = vi.fn()
-    const supabase = supabaseFor(
-      [{ id: 'card-1', repo_owner: 'laststance', repo_name: 'gone' }],
-      cardUpdate,
-      memoryUpdate,
+    const { client, updates } = supabaseWith(
+      [card],
+      [{ code: '42501', message: 'permission denied' }],
     )
-    vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
-    vi.mocked(createGitHubAxios).mockReturnValue({
-      get: vi.fn().mockRejectedValue(
-        new AxiosError('Not Found', '404', undefined, undefined, {
-          status: 404,
-          statusText: 'Not Found',
-          headers: {},
-          config: {} as never,
-          data: {},
-        }),
-      ),
-    } as never)
+    answerWith({
+      id: 42,
+      name: 'gitbox-renamed',
+      owner: { login: 'laststance' },
+    })
 
     // Act
-    await backfillVerifiedRepositoryIds(supabase as never, 'user-1')
+    const backfill = backfillVerifiedRepositoryIds(client, 'user-1')
 
     // Assert
-    expect(cardUpdate).not.toHaveBeenCalled()
-    expect(memoryUpdate).not.toHaveBeenCalled()
-  })
-
-  test('leaves a card unchecked when GitHub rate-limits the confirmation', async () => {
-    // Arrange
-    const cardUpdate = vi.fn()
-    const memoryUpdate = vi.fn()
-    const supabase = supabaseFor(
-      [{ id: 'card-1', repo_owner: 'laststance', repo_name: 'gitbox' }],
-      cardUpdate,
-      memoryUpdate,
+    await expect(backfill).rejects.toThrow(
+      'Failed to store the confirmed GitHub id',
     )
-    vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
-    vi.mocked(createGitHubAxios).mockReturnValue({
-      get: vi.fn().mockRejectedValue(
-        new AxiosError('rate limit', '429', undefined, undefined, {
-          status: 429,
-          statusText: 'Too Many Requests',
-          headers: {},
-          config: {} as never,
-          data: {},
-        }),
-      ),
-    } as never)
-
-    // Act
-    await backfillVerifiedRepositoryIds(supabase as never, 'user-1')
-
-    // Assert
-    expect(cardUpdate).not.toHaveBeenCalled()
-    expect(memoryUpdate).not.toHaveBeenCalled()
+    expect(updates).toHaveLength(1)
   })
+
+  // A token that cannot see the repository gets a 404 too
+  test.each([404, 429])(
+    'leaves a card unchecked when GitHub answers %i, so the next opening asks again',
+    async (status) => {
+      // Arrange
+      const { client, updates } = supabaseWith([card])
+      answerWith(status)
+
+      // Act
+      await backfillVerifiedRepositoryIds(client, 'user-1')
+
+      // Assert
+      expect(updates).toEqual([])
+    },
+  )
 
   // Value: protects=an MCP add cannot spend its whole request budget on the
   //   backfill — once the budget is out no new GitHub fetch is dispatched;
@@ -266,22 +273,12 @@ describe('backfillVerifiedRepositoryIds', () => {
   test('stops dispatching GitHub fetches once the backfill budget runs out', async () => {
     // Arrange: six cards — one more than the five in-flight slots — and the
     // clock moves past the deadline while the first fetches are out
-    const cardUpdate = vi.fn().mockReturnValue(updateResult(null))
-    const memoryUpdate = vi.fn().mockReturnValue({
-      eq: () => ({
-        eq: () => ({
-          is: async () => Promise.resolve({ error: null }),
-        }),
-      }),
-    })
-    const supabase = supabaseFor(
+    const { client, updates } = supabaseWith(
       [1, 2, 3, 4, 5, 6].map((n) => ({
+        ...card,
         id: `card-${n}`,
-        repo_owner: 'laststance',
         repo_name: `repo-${n}`,
       })),
-      cardUpdate,
-      memoryUpdate,
     )
     const get = vi.fn().mockImplementation(async () => {
       vi.setSystemTime(new Date('2026-10-16T00:01:00.000Z'))
@@ -289,54 +286,13 @@ describe('backfillVerifiedRepositoryIds', () => {
         data: { id: 42, name: 'renamed', owner: { login: 'laststance' } },
       }
     })
-    vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
     vi.mocked(createGitHubAxios).mockReturnValue({ get } as never)
 
     // Act — the deadline is 1s after the fixed start time
-    await backfillVerifiedRepositoryIds(
-      supabase as never,
-      'user-1',
-      undefined,
-      1000,
-    )
+    await backfillVerifiedRepositoryIds(client, 'user-1', undefined, 1000)
 
     // Assert: only the first five went out; the sixth was left unchecked
     expect(get).toHaveBeenCalledTimes(5)
-    expect(cardUpdate).toHaveBeenCalledTimes(5)
-  })
-
-  test('remembers a card whose confirmed id is already on another card', async () => {
-    // Arrange
-    const cardUpdate = vi
-      .fn()
-      .mockReturnValueOnce(
-        updateResult({ code: '23505', message: 'duplicate key' }),
-      )
-      .mockReturnValueOnce(updateResult(null))
-    const memoryUpdate = vi.fn()
-    const supabase = supabaseFor(
-      [{ id: 'card-2', repo_owner: 'laststance', repo_name: 'gitbox-copy' }],
-      cardUpdate,
-      memoryUpdate,
-    )
-    vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
-    vi.mocked(createGitHubAxios).mockReturnValue({
-      get: vi.fn().mockResolvedValue({
-        data: { id: 42, name: 'gitbox', owner: { login: 'laststance' } },
-      }),
-    } as never)
-
-    // Act
-    await backfillVerifiedRepositoryIds(supabase as never, 'user-1')
-
-    // Assert
-    expect(cardUpdate).toHaveBeenNthCalledWith(1, {
-      github_repo_id: 42,
-      github_identity_checked_at: '2026-10-16T00:00:00.000Z',
-    })
-    expect(cardUpdate).toHaveBeenNthCalledWith(2, {
-      github_identity_checked_at: '2026-10-16T00:00:00.000Z',
-    })
-    expect(memoryUpdate).not.toHaveBeenCalled()
+    expect(updates).toHaveLength(5)
   })
 })
