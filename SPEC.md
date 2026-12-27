@@ -120,6 +120,7 @@
 - **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board), and whether its card shows the comment. Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color or a hidden comment alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
   - The card and its memory follow their repository through a rename or a transfer on GitHub ([#347](https://github.com/laststance/gitbox/issues/347), [#368](https://github.com/laststance/gitbox/issues/368)). They are known by GitHub's repository id. The card gets the new name when its repository is added under that name, or when another repository is added that has the old name now, and its memory gets the name in the same step. A card from before 2026-10-16 can be without an id: it gets the id and the new name once GitHub redirects its name, which GitBox asks for when the combobox opens or a repository is added, at most once an hour for each card
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
+- **Return to the requested page**: a visitor without a session who opens a link (a board, a card, a repository on Project Cockpit, Settings) goes to `/login?next=…` and lands on that page after GitHub. Without such a link a sign-in ends on `/boards`.
 - **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
 - **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, and Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance
 
@@ -394,7 +395,7 @@ interface BoardSettings {
 #### Specifications
 
 - **Error Boundary** (`src/app/error.tsx`): Global error boundary with Sentry integration
-  - Retry and "Go to Boards" recovery actions
+  - "Try again" asks the server for the page again; "Go to Boards" leaves it. The same on every per-route error page
 - **Global Error** (`src/app/global-error.tsx`): Root-level error boundary
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
@@ -508,10 +509,12 @@ type ActionErrorCode =
   | 'BOARD_CREATION_UNCONFIRMED'
   | 'MOVE_UNCONFIRMED'
   | 'CARD_NOT_FOUND'
+  | 'MEMORY_NAME_TAKEN'
   | 'V1_PLAN_CHANGED'
+  | 'PORTFOLIO_SAVE_UNCONFIRMED'
 ```
 
-`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`).
+`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`). `MEMORY_NAME_TAKEN` is for the MCP tools (3.13): the browser shows its sentence and does not read the code.
 
 #### Auth Guard Wrappers (`src/lib/actions/auth-guard.ts`)
 
@@ -585,12 +588,16 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 - **`check_v1_step` and `mark_v1_done`** take `approvedAt` as `get_project_info` answered it. When the owner approved another plan since, they refuse with `V1_PLAN_CHANGED`. A step is addressed by its text. `mark_v1_done` also takes `releaseUrl` and stores it.
 - **The owner's changes on a card** (3.2) go through the same rules. The five Server Actions `approveV1Plan`, `writeV1Plan`, `checkV1Step`, `markV1Done` and `clearV1Plan` send the plan the card drew, and one that is not the stored plan is refused with `V1_PLAN_CHANGED`. "Mark v1 Done" on Focus Board (3.15) calls `writeV1Plan`.
 - **`writeV1Plan`** stores what the owner typed in the state the owner chose, over a plan in any state. `draft` takes the approval, the done date and the release link away. `approved` sets a new approval and takes the other two away, so an agent that read the plan from before is refused, and a repeated `mark_v1_done` does not close a reopened plan. `done` marks every step done and keeps the dates and the release link a done plan has. A step keeps its done flag when its text stays. The same text in the same state writes nothing. An agent may rewrite a draft until the owner approves it.
-- **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`updateMemoryIfUnchanged`), up to three times. Then it answers `CONFLICT`.
+- **Every write is conditional**: `src/lib/actions/v1-plan-core.ts` reads the row, checks the rule and updates only while `updated_at` is what it read (`changeRepositoryMemory`), up to three times. Then it answers `CONFLICT`. `add_project_links` writes the same way.
 - **Limits** (280 characters, 120 per step, 3 steps, 2,048 per link, `https` only) are checked by the schemas in `src/lib/validations/project-info.ts` and by the table.
 
 #### Error Envelope
 
 Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
+
+`INTERNAL` and `CONFLICT` ask for the same call again. `OPERATION_FAILED` does not: a value, a constraint or a missing right that makes the database refuse a write would do so again. The reason goes to Sentry, not to the agent. The one exception says so in its hint: a move that could not be confirmed can be sent again. Text that PostgreSQL cannot store (U+0000, half of a surrogate pair) is refused before that, with the name of the argument.
+
+The memory of a repository that was renamed can still have the name of the repository a tool is called for. The tool moves it to the name of its card, or to the one GitHub gives a repository without a card. The token of the server is not the user's, so a repository that GitHub does not call public counts as one it does not show. The answer is `OPERATION_FAILED` then, with the hint that a save of the note in the app can free the name: the app asks with the token of the user.
 
 The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUIRED`, `V1_NO_PLAN`, `V1_NOT_APPROVED`, `V1_PLAN_APPROVED`, `V1_PLAN_CHANGED` and `V1_ALREADY_DONE` (the last four with the stored plan in `v1`), `V1_STEP_NOT_FOUND` (with the `steps`) and `V1_STEPS_LEFT` (with the `steps` that are left).
 
