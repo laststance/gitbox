@@ -40,6 +40,7 @@ const CommentOnACard = memo(function CommentOnACard({
       onSave={async (value: string, options: CommentSaveOptions) => {
         setComment(value)
         if (options.closeOnSave) setIsEditing(false)
+        return true
       }}
       onCancel={(): void => setIsEditing(false)}
       onColorChange={(): void => undefined}

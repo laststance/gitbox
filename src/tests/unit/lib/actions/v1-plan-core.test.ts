@@ -20,6 +20,7 @@ import {
   writeDrawnV1PlanCore,
   writeV1DraftCore,
 } from '@/lib/actions/v1-plan-core'
+import { lookupRepositoryByGitHubId } from '@/lib/github/verify-repository-identity'
 import type {
   V1Draft,
   V1Plan,
@@ -37,6 +38,10 @@ import {
 vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
   captureMessage: vi.fn(),
+}))
+
+vi.mock('@/lib/github/verify-repository-identity', () => ({
+  lookupRepositoryByGitHubId: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase/server', () => ({
@@ -328,8 +333,9 @@ describe('writing a draft', () => {
     expect(database.memory?.v1_definition).toBe('A user can share a board.')
   })
 
-  test("says so when another repository's memory holds the name, instead of asking for another try", async () => {
-    // Arrange: a renamed repository left its memory under this name
+  test("says so when another repository's memory keeps the name, instead of asking for another try", async () => {
+    // Arrange: GitHub does not say what repository 7 is called now
+    vi.mocked(lookupRepositoryByGitHubId).mockResolvedValue({ outcome: 'gone' })
     const { supabase } = createV1PlanDatabase({
       memory: null,
       isNameTaken: true,
@@ -339,9 +345,10 @@ describe('writing a draft', () => {
     const writing = writeV1DraftCore(supabase, 'user-1', 'card-1', NEW_DRAFT)
 
     // Assert
-    await expect(writing).rejects.toThrow(
-      'Memory belongs to another repository',
-    )
+    await expect(writing).rejects.toMatchObject({
+      message: 'Memory belongs to another repository',
+      errorCode: 'MEMORY_NAME_TAKEN',
+    })
   })
 
   test('finds no card for another user', async () => {
@@ -375,7 +382,7 @@ describe('writing a draft', () => {
       const writing = writeV1DraftCore(supabase, 'user-1', 'card-1', NEW_DRAFT)
 
       // Assert
-      await expect(writing).rejects.toThrow('Failed to save the v1 plan')
+      await expect(writing).rejects.toThrow('Failed to save project info')
     },
   )
 })

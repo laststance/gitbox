@@ -28,17 +28,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { match } from 'ts-pattern'
 
-import {
-  BOARD_OF_CARD_RELATION,
-  V1_PLAN_COLUMNS,
-} from '@/lib/constants/board-bundle'
 import type {
   V1Draft,
   V1Plan,
   V1PlanAction,
   V1PlanEdit,
 } from '@/lib/models/domain'
-import type { Database, TablesInsert } from '@/lib/supabase/types'
+import type { Database } from '@/lib/supabase/types'
 import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { readV1State } from '@/lib/utils/read-v1-state'
@@ -49,12 +45,7 @@ import {
 } from '@/lib/validations/project-info'
 
 import { toV1Plan } from './mappers'
-import {
-  MEMORY_WRITE_MAX_ATTEMPTS,
-  updateMemoryIfUnchanged,
-  type MemoryVersion,
-} from './project-info-core'
-import { isUniqueViolation } from './repo-card-duplicates'
+import { changeRepositoryMemory } from './project-info-core'
 import { ActionUserError } from './types'
 
 /**
@@ -90,24 +81,13 @@ type V1PlanTransition = (plan: V1Plan | null) => V1PlanVerdict
  * - `stored`: `plan` is the plan as the database holds it now
  * - `refused`: nothing was written; `plan` is the stored plan the change was
  *   refused for
- * - `conflict`: other writes came first {@link MEMORY_WRITE_MAX_ATTEMPTS}
- *   times; nothing was written and the call can be made again
+ * - `conflict`: other writes came first three times; nothing was written and
+ *   the call can be made again
  */
 export type V1PlanChange =
   | { outcome: 'stored'; plan: V1Plan | null }
   | { outcome: 'refused'; refusal: V1PlanRefusal; plan: V1Plan | null }
   | { outcome: 'conflict' }
-
-/** The card's repository and what is saved for it. */
-interface CardMemory {
-  repository: Pick<
-    TablesInsert<'projectinfo'>,
-    'repo_owner' | 'repo_name' | 'github_repo_id'
-  >
-  /** `null` while nothing is saved for the repository. */
-  memory: MemoryVersion | null
-  plan: V1Plan | null
-}
 
 /**
  * Write the plan of a repository as a draft, in place of the draft it has.
@@ -120,6 +100,8 @@ interface CardMemory {
  * @param ownerId - The user the card must belong to.
  * @param cardId - A card of the repository.
  * @param draft - The plan, already validated and trimmed.
+ * @param githubToken - Bearer to send GitHub, for a repository without a
+ *   memory whose name another one's memory still has.
  * @returns The {@link V1PlanChange}; refused with `V1_PLAN_APPROVED`.
  * @throws {@link ActionUserError} when the card is gone or the name belongs to
  *   another repository's memory; a plain `Error` when the database fails.
@@ -133,20 +115,26 @@ export async function writeV1DraftCore(
   ownerId: string,
   cardId: string,
   draft: V1Draft,
+  githubToken?: string,
 ): Promise<V1PlanChange> {
-  return changeV1Plan(supabase, ownerId, cardId, (plan) =>
-    isWritableByAgents(plan)
-      ? {
-          next: {
-            definition: draft.definition,
-            steps: draft.steps.map((text) => ({ text, done: false })),
-            proofUrl: draft.proofUrl,
-            releaseUrl: null,
-            approvedAt: null,
-            doneAt: null,
-          },
-        }
-      : { refusal: 'V1_PLAN_APPROVED' },
+  return changeV1Plan(
+    supabase,
+    ownerId,
+    cardId,
+    (plan) =>
+      isWritableByAgents(plan)
+        ? {
+            next: {
+              definition: draft.definition,
+              steps: draft.steps.map((text) => ({ text, done: false })),
+              proofUrl: draft.proofUrl,
+              releaseUrl: null,
+              approvedAt: null,
+              doneAt: null,
+            },
+          }
+        : { refusal: 'V1_PLAN_APPROVED' },
+    githubToken,
   )
 }
 
@@ -414,105 +402,38 @@ function onApprovalRead(
 
 /**
  * Reads the plan, asks the transition what to make of it, and stores that
- * only while the row is unchanged. Reads and asks again when another write
- * came first.
+ * only while the row is unchanged ({@link changeRepositoryMemory}).
  */
 async function changeV1Plan(
   supabase: SupabaseClient<Database>,
   ownerId: string,
   cardId: string,
   transition: V1PlanTransition,
+  githubToken?: string,
 ): Promise<V1PlanChange> {
-  let refusedInserts = 0
+  // Of the last round: the transition can be asked more than once
+  let refusal = null as V1PlanRefusal | null
 
-  for (let attempt = 0; attempt < MEMORY_WRITE_MAX_ATTEMPTS; attempt++) {
-    const { repository, memory, plan } = await readCardMemory(
-      supabase,
-      ownerId,
-      cardId,
-    )
-    const verdict = transition(plan)
-    if ('refusal' in verdict) {
-      return { outcome: 'refused', refusal: verdict.refusal, plan }
-    }
-    // The same plan again: a repeated call moves no version
-    if (isSameV1Plan(plan, verdict.next)) return { outcome: 'stored', plan }
-
-    if (memory) {
-      const { written, error } = await updateMemoryIfUnchanged(
-        supabase,
-        ownerId,
-        memory,
-        toV1Columns(verdict.next),
-      )
-      if (error) {
-        throw new Error('Failed to save the v1 plan', { cause: error })
-      }
-      if (written) return { outcome: 'stored', plan: toV1Plan(written) }
-      continue
-    }
-
-    // Nothing is saved yet. A plain insert, because the upsert of
-    // writeRepositoryMemory would write over a row made meanwhile.
-    const { data: created, error } = await supabase
-      .from('projectinfo')
-      .insert({
-        ...repository,
-        // The service role has no auth.uid() to fill the column with
-        user_id: ownerId,
-        ...toV1Columns(verdict.next),
-      })
-      .select(V1_PLAN_COLUMNS)
-      .single()
-    if (!error) return { outcome: 'stored', plan: toV1Plan(created) }
-    if (!isUniqueViolation(error)) {
-      throw new Error('Failed to save the v1 plan', { cause: error })
-    }
-    // A row holds the name. The next read shows it when it is this
-    // repository's. When the card still sees none, the row carries another
-    // repository's GitHub id, and no further try would change that.
-    refusedInserts++
-    if (refusedInserts > 1) {
-      throw new ActionUserError('Memory belongs to another repository')
-    }
-  }
-
-  return { outcome: 'conflict' }
-}
-
-/** Reads the repository of a card of the owner, and the plan saved for it. */
-async function readCardMemory(
-  supabase: SupabaseClient<Database>,
-  ownerId: string,
-  cardId: string,
-): Promise<CardMemory> {
-  const { data: card, error } = await supabase
-    .from('repocard')
-    .select(
-      `repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}!inner(), projectinfo(id, updated_at, ${V1_PLAN_COLUMNS})`,
-    )
-    .eq('id', cardId)
-    .eq('board.user_id', ownerId)
-    .maybeSingle()
-
-  if (error) throw new Error('Failed to read the v1 plan', { cause: error })
-  if (!card) throw new ActionUserError('Card not found', 'CARD_NOT_FOUND')
-
-  return {
-    repository: {
-      repo_owner: card.repo_owner,
-      repo_name: card.repo_name,
-      // Without a confirmed id the column is left out, not set to null
-      ...(typeof card.github_repo_id === 'number'
-        ? { github_repo_id: card.github_repo_id }
-        : {}),
+  const result = await changeRepositoryMemory({
+    supabase,
+    ownerId,
+    cardId,
+    ...(githubToken ? { githubToken } : {}),
+    change: (memory) => {
+      const plan = toV1Plan(memory)
+      const verdict = transition(plan)
+      refusal = 'refusal' in verdict ? verdict.refusal : null
+      // The same plan again: a repeated call moves no version
+      if ('refusal' in verdict || isSameV1Plan(plan, verdict.next)) return null
+      return toV1Columns(verdict.next)
     },
-    memory: card.projectinfo && {
-      id: card.projectinfo.id,
-      updatedAt: card.projectinfo.updated_at,
-    },
-    plan: toV1Plan(card.projectinfo),
-  }
+  })
+  if (result.outcome === 'conflict') return result
+
+  const plan = toV1Plan(result.memory)
+  return refusal
+    ? { outcome: 'refused', refusal, plan }
+    : { outcome: 'stored', plan }
 }
 
 /** The six columns that hold a plan. No plan sets every one of them back. */

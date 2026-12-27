@@ -67,3 +67,23 @@ export function mcpError(
     ? { ok: false, error, code }
     : { ok: false, error, code, hints }
 }
+
+/**
+ * What a tool answers when what is saved for another repository keeps the name
+ * of the one it was called for (`MEMORY_NAME_TAKEN`).
+ *
+ * The GitHub token of the MCP server sees public repositories only, and that
+ * of the user sees all of theirs, so a save in the app can free the name. The
+ * answer does not say more: that GitHub hides a repository from this server
+ * tells an agent that it is there.
+ *
+ * @param message - The sentence of the refusal.
+ * @returns The refusal envelope.
+ * @example
+ * nameTakenError('Memory belongs to another repository')
+ */
+export function nameTakenError(message: string): McpErrorEnvelope {
+  return mcpError('OPERATION_FAILED', message, {
+    hint: 'saving the note of this repository in GitBox can free its name: ask the user to do that once, then run the call again',
+  })
+}
