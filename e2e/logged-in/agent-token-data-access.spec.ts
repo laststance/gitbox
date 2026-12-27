@@ -32,6 +32,7 @@ const EXPOSED_RELATIONS = [
   'board',
   'projectinfo',
   'repocard',
+  'repository_portfolio',
   'saved_repository_mark',
   'statuslist',
   'user_link_presets',
@@ -45,7 +46,7 @@ const SPEC_CARD_ID = '00000000-0000-0000-0000-0000000003a1'
 const SPEC_PRESET_ID = '00000000-0000-0000-0000-0000000005a1'
 const SPEC_RPC_BOARD_NAME = 'Agent token: board of a function'
 
-/** The rows of the seed do not cover this view and this table. */
+/** The rows of the seed do not cover this view and these tables. */
 const UNPLACED_MEMORY = {
   user_id: TEST_USER_ID,
   repo_owner: 'laststance',
@@ -57,6 +58,10 @@ const SPEC_PRESET = {
   user_id: TEST_USER_ID,
   value: 'agent-token-probe',
   label: 'Agent token',
+} as const
+const SPEC_PORTFOLIO_ROW = {
+  user_id: TEST_USER_ID,
+  github_repo_id: 37600003,
 } as const
 
 /** A policy refused the row. */
@@ -122,6 +127,12 @@ const WRITES = [
     browserErrorCode: null,
   },
   {
+    table: 'repository_portfolio',
+    row: SPEC_PORTFOLIO_ROW,
+    agentErrorCode: REFUSED_BY_POLICY,
+    browserErrorCode: null,
+  },
+  {
     table: 'user_settings',
     row: { user_id: TEST_USER_ID, boards_page_title: 'Agent token' },
     agentErrorCode: REFUSED_BY_POLICY,
@@ -146,6 +157,10 @@ async function removeSpecRows(): Promise<void> {
     serviceRole.from('repocard').delete().eq('id', SPEC_CARD_ID),
     serviceRole.from('statuslist').delete().eq('id', SPEC_COLUMN_ID),
     serviceRole.from('user_link_presets').delete().eq('id', SPEC_PRESET_ID),
+    serviceRole
+      .from('repository_portfolio')
+      .delete()
+      .eq('github_repo_id', SPEC_PORTFOLIO_ROW.github_repo_id),
     serviceRole.from('board').delete().eq('id', SPEC_BOARD_ID),
     serviceRole.from('board').delete().eq('name', SPEC_RPC_BOARD_NAME),
   ])
@@ -171,14 +186,18 @@ test.describe('Agent token data access', () => {
   //   existed before; seam=none; no_claim=that the token of a real agent
   //   carries client_id (minted here)
   test('an agent reads no row, where the same user in a browser reads theirs', async () => {
-    // Arrange: with these two rows the test user has one in every relation
+    // Arrange: with these three rows the test user has one in every relation
     const serviceRole = createServiceRoleSupabaseClient()
     const memory = await serviceRole.from('projectinfo').insert(UNPLACED_MEMORY)
     const preset = await serviceRole
       .from('user_link_presets')
       .insert(SPEC_PRESET)
+    const portfolio = await serviceRole
+      .from('repository_portfolio')
+      .insert(SPEC_PORTFOLIO_ROW)
     expect(memory.error).toBeNull()
     expect(preset.error).toBeNull()
+    expect(portfolio.error).toBeNull()
 
     for (const relation of EXPOSED_RELATIONS) {
       // Act

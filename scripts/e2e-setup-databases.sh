@@ -173,8 +173,8 @@ setup() {
     # PostgreSQL default, because the dump carries no REVOKE. Repeat the rights
     # of the migrations that take EXECUTE away from visitors, so a shard
     # refuses the same callers as a database built from the migrations (CI
-    # and production). A migration that revokes EXECUTE on another function
-    # needs its lines here too.
+    # and production). A migration that revokes EXECUTE on another function, or
+    # a right on a table, needs its lines here too.
     psql_stop -d "$DB_NAME" -c "
       REVOKE ALL ON FUNCTION public.create_board_with_status_lists(text, jsonb) FROM PUBLIC, anon;
       GRANT EXECUTE ON FUNCTION public.create_board_with_status_lists(text, jsonb) TO authenticated, service_role;
@@ -196,6 +196,9 @@ setup() {
       GRANT EXECUTE ON FUNCTION public.projectinfo_v1_steps_are_valid(jsonb) TO authenticated, service_role;
       REVOKE ALL ON TABLE public.saved_repository_mark FROM PUBLIC, anon;
       GRANT SELECT ON TABLE public.saved_repository_mark TO authenticated;
+      REVOKE ALL ON TABLE public.repository_portfolio FROM PUBLIC, anon, authenticated;
+      GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.repository_portfolio TO authenticated;
+      GRANT ALL ON TABLE public.repository_portfolio TO service_role;
     " > /dev/null
 
     # Start PostgREST container (internal only, no port mapping). Its row cap
