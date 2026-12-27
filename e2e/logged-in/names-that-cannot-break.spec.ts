@@ -235,6 +235,10 @@ test.describe('Names without a place to break', () => {
     await resetRepoCards()
     await resetUserSettings()
     await removeV1PlanOfCard5()
+    await createServiceRoleSupabaseClient()
+      .from('repository_portfolio')
+      .delete()
+      .eq('user_id', TEST_USER_ID)
   })
 
   // Value: protects=the menu of a card ("Move to Another Board", "Remove from Board") can be reached with the mouse whatever the repository is called; fails_when=the title of a card cannot shrink below its longest piece, so a name in snake_case pushes the menu button out of the card and under the next column; why_new=every card of the seed has a short name with hyphens; seam=none; no_claim=how the broken title looks, and the keyboard, which reached the menu before
@@ -913,6 +917,79 @@ test.describe('Names without a place to break', () => {
     const name = page.getByRole('heading', {
       name: 'laststance/create-react-app-vite',
     })
+
+    // Assert
+    expect((await measureTextLines(name)).lines).toBe(1)
+  })
+
+  // Value: protects=the handle and the three controls of a card on Focus Board can be reached whatever the repository and its next action are called; fails_when=the name or the next action cannot break and runs under the handle, over the next column or out of the comparison; why_new=Focus Board is a new place with a name beside a control; seam=none; no_claim=how the broken name looks
+  test('leaves the controls of a card on Focus Board in reach when name and next action are one long word', async ({
+    page,
+  }) => {
+    // Arrange
+    await useGitHubScenario(page, 'long-name')
+    const { error } = await createServiceRoleSupabaseClient()
+      .from('repository_portfolio')
+      .upsert(
+        {
+          user_id: TEST_USER_ID,
+          github_repo_id: 2001,
+          stage: 'Active',
+          next_action: 'W'.repeat(280),
+        },
+        { onConflict: 'user_id,github_repo_id' },
+      )
+    expect(error).toBeNull()
+    const card = page
+      .getByRole('region', { name: 'Now', exact: true })
+      .getByRole('listitem')
+
+    for (const viewport of [PHONE_VIEWPORT, { width: 1440, height: 900 }]) {
+      await page.setViewportSize(viewport)
+
+      // Act
+      await page.goto('/focus')
+      await expect(card).toBeVisible()
+
+      // Assert
+      expect(
+        await measureTextBeyondItsBox(card.getByRole('heading', { level: 3 })),
+      ).toBe(0)
+      for (const control of ['handle', 'compare', 'next-step']) {
+        const selector = `[data-card-control="${control}"]`
+        await card.locator(selector).scrollIntoViewIfNeeded()
+        expect(await measureControl(card, selector)).toEqual({
+          beyondRightEdgePx: 0,
+          isReachedByAPress: true,
+        })
+      }
+    }
+
+    // The comparison gives the name a third of a phone
+    await page.setViewportSize(PHONE_VIEWPORT)
+    await card.getByRole('checkbox').click()
+    await page.getByRole('checkbox', { name: 'Compare laststance/nsx' }).click()
+    await page
+      .getByRole('checkbox', { name: 'Compare testuser/test-repo' })
+      .click()
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Compare repositories' })
+    await expect(dialog).toBeVisible()
+    await expect
+      .poll(async () => measureLayer(dialog))
+      .toEqual({ beyondScreenPx: 0, hiddenWidthPx: 0 })
+  })
+
+  // Value: protects=an ordinary repository name on a card of Focus Board is read in one piece; fails_when=the box of the name is squeezed below the word, which then breaks wherever the line ends; why_new=the long-name test uses a word no card can hold; seam=none; no_claim=a name with hyphens that is wider than the card
+  test('leaves an ordinary repository name whole on a card of Focus Board', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    // Act
+    await page.goto('/focus')
+    const name = page.getByRole('heading', { name: 'testuser/test-repo' })
 
     // Assert
     expect((await measureTextLines(name)).lines).toBe(1)
