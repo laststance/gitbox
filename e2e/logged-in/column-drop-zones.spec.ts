@@ -37,6 +37,7 @@ import {
   resetStatusListPositions,
   STATUS_IDS,
 } from '../helpers/db-query'
+
 test.describe('10.3 Column Drag & Drop', () => {
   // Five columns are 280px each. In the default 1280px window the ones on
   // the right are past the viewport, so a press there never starts and a

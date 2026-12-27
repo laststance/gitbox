@@ -10,8 +10,8 @@
  * - 10.3.1 カラムSwap（位置入れ替え）
  * - 10.3.4 同一Row内横移動
  *
- * The other sections are in column-swap-two-rows.spec.ts (10.3.5, 10.3.6)
- * and ../column-drop-zones.spec.ts (10.3.2, 10.3.3).
+ * The other sections are in ../board-column-swap-two-rows.spec.ts (10.3.5,
+ * 10.3.6) and ../column-drop-zones.spec.ts (10.3.2, 10.3.3).
  *
  * @see Spec/PRD.md Section 10.3
  * @see e2e/helpers/board-at-rest.ts for the board at rest before and after a drag
@@ -26,6 +26,7 @@ import {
   swapColumns,
 } from '../../helpers/board-at-rest'
 import { resetStatusListPositions, STATUS_IDS } from '../../helpers/db-query'
+
 test.describe('10.3 Column Drag & Drop', () => {
   // Five columns are 280px each. In the default 1280px window the ones on
   // the right are past the viewport, so a press there never starts and a

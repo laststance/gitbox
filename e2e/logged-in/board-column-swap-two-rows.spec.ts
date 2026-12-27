@@ -7,20 +7,23 @@
  * - 10.3.5 縦方向Column Swap（Row間位置入れ替え）
  * - 10.3.6 斜め方向Column Swap（対角線位置入れ替え）
  *
+ * Not in kanban-dnd/, on purpose: column-drop-zones.spec.ts says why.
+ *
  * @see Spec/PRD.md Section 10.3
  * @see e2e/helpers/board-at-rest.ts for the board at rest before and after a drag
  * @see e2e/helpers/cdp-drag.ts for CDP drag helper implementation
  */
 
-import { expect, test } from '../../fixtures/coverage'
+import { expect, test } from '../fixtures/coverage'
 import {
   getColumnTitles,
   getGridPositions,
   moveColumnToNewRow,
   openBoardWithResetColumns,
   swapColumns,
-} from '../../helpers/board-at-rest'
-import { resetStatusListPositions, STATUS_IDS } from '../../helpers/db-query'
+} from '../helpers/board-at-rest'
+import { resetStatusListPositions, STATUS_IDS } from '../helpers/db-query'
+
 test.describe('10.3 Column Drag & Drop', () => {
   // Five columns are 280px each. In the default 1280px window the ones on
   // the right are past the viewport, so a press there never starts and a

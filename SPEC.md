@@ -1584,8 +1584,8 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | Card: statusId update        | ✅ Verified in above tests                                     |
 | Column: Grid position verify | ✅ Added (`should have correct initial column grid positions`) |
 | Column: Swap operation       | ✅ Added (`should execute column drag operation successfully`) |
-| Column: Vertical Swap        | ✅ Added (11.3.5 - 2 tests in `column-swap-two-rows.spec.ts`)  |
-| Column: Diagonal Swap        | ✅ Added (11.3.6 - 3 tests in `column-swap-two-rows.spec.ts`)  |
+| Column: Vertical Swap        | ✅ Added (2 tests in `board-column-swap-two-rows.spec.ts`)     |
+| Column: Diagonal Swap        | ✅ Added (3 tests in `board-column-swap-two-rows.spec.ts`)     |
 | Column: NewRowDropZone       | ✅ Added (7 test cases in `column-drop-zones.spec.ts`)         |
 | Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-drop-zones.spec.ts`)         |
 | Column: Auto-Height          | ✅ Added (`e2e/kanban.spec.ts` - 6 tests)                      |
@@ -1655,7 +1655,7 @@ export async function cdpBoardDragAndDrop(
 | ---------- | ------------------------------------------ | -------------------------------------------- |
 | Kanban D&D | `kanban-dnd/card-dnd.spec.ts`              | Card drag & drop                             |
 | Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column swaps within a row                    |
-| Kanban D&D | `kanban-dnd/column-swap-two-rows.spec.ts`  | Column swaps between rows                    |
+| Kanban D&D | `board-column-swap-two-rows.spec.ts`       | Column swaps between rows                    |
 | Kanban D&D | `column-drop-zones.spec.ts`                | New row and empty cells for a dragged column |
 | Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag        |
 | Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations                      |
