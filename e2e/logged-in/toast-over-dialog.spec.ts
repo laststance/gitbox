@@ -233,9 +233,13 @@ test.describe('A toast over an open dialog', () => {
       await page.goto(`/board/${BOARD_IDS.testBoard}`)
       await openBoardSettings(page)
       const dialog = page.getByRole('dialog', { name: 'Board Settings' })
-      // First the name: it is selected when the dialog opens, and Sonner takes
-      // no swipe while text is selected
+      // Sonner takes no swipe while text is selected. The name is selected a
+      // moment after the dialog has opened, when the menu that led to it gives
+      // the focus back, so a name typed before that would be selected as well
       const name = dialog.getByPlaceholder('Board name')
+      await expect
+        .poll(async () => page.evaluate(() => getSelection()?.toString()))
+        .toBe('Test Board')
       await name.fill('Swiped')
       await dialog.getByTestId('toggle-show-subtitle').click()
       const toast = toastWith(page, 'Subtitle is now hidden')
