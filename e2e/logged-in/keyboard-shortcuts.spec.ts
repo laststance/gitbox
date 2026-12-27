@@ -13,17 +13,15 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
-import { BOARD_IDS, CARD_IDS } from '../helpers/db-query'
+import { openTestBoard } from '../helpers/board-at-rest'
+import { CARD_IDS } from '../helpers/db-query'
 import { openBoardSettings } from '../helpers/open-board-settings'
 
 test.describe('Keyboard Shortcuts (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test.beforeEach(async ({ page }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for board content to fully render
     const card = page.locator('[data-testid^="repo-card-"]').first()

@@ -11,21 +11,16 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
-import { BOARD_IDS } from '../helpers/db-query'
+import { openTestBoard } from '../helpers/board-at-rest'
 
 test.describe('Kanban Board (Authenticated)', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test('should display the kanban board page', async ({ page }) => {
-    await page.goto(BOARD_URL)
+    await openTestBoard(page)
 
     // Should show the board page (not redirected to login)
     await expect(page).toHaveURL(/\/board\//)
-
-    // Wait for page to stabilize
-    await page.waitForLoadState('networkidle')
 
     // The page is one main region, the layout's, and the board is in it. A
     // second <main> around the board made this locator match two elements.
@@ -35,10 +30,7 @@ test.describe('Kanban Board (Authenticated)', () => {
   })
 
   test('should display board header with action buttons', async ({ page }) => {
-    await page.goto(BOARD_URL)
-
-    // Wait for page to stabilize
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Look for Add Repositories button (visible in the snapshot)
     const addRepoButton = page.getByRole('button', {
@@ -54,20 +46,14 @@ test.describe('Kanban Board (Authenticated)', () => {
   test('should have the menu with the settings of the board', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-
-    // Wait for page to stabilize
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     const optionsButton = page.getByRole('button', { name: 'Board options' })
     await expect(optionsButton).toBeVisible({ timeout: 10000 })
   })
 
   test('should have navigation back to boards', async ({ page }) => {
-    await page.goto(BOARD_URL)
-
-    // Wait for page to stabilize
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Look for the Boards link in navigation
     const boardsLink = page.getByRole('link', { name: 'Boards', exact: true })
@@ -79,10 +65,7 @@ test.describe('Kanban Board (Authenticated)', () => {
   })
 
   test('should display user info in sidebar', async ({ page }) => {
-    await page.goto(BOARD_URL)
-
-    // Wait for page to stabilize
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Look for user info (Test User text or avatar)
     const userInfo = page.locator('img[alt="Test User"], :text("Test User")')
@@ -90,10 +73,7 @@ test.describe('Kanban Board (Authenticated)', () => {
   })
 
   test('should have sign out button', async ({ page }) => {
-    await page.goto(BOARD_URL)
-
-    // Wait for page to stabilize
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Look for sign out button
     const signOutButton = page.getByRole('button', { name: /sign out/i })

@@ -10,18 +10,15 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
-import { BOARD_IDS } from '../helpers/db-query'
+import { openTestBoard } from '../helpers/board-at-rest'
 
 test.describe('Kanban Column Width Constraints', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test('CSS variable --column-width should be defined as 320px', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(
@@ -38,8 +35,7 @@ test.describe('Kanban Column Width Constraints', () => {
   })
 
   test('grid should use CSS variable for column sizing', async ({ page }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - grid appears after isMounted is true
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -59,8 +55,7 @@ test.describe('Kanban Column Width Constraints', () => {
   test('columns should not expand beyond max-width when few columns exist', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - columns appear after isMounted is true
     await expect(
@@ -90,8 +85,7 @@ test.describe('Kanban Column Width Constraints', () => {
   test('column width should remain consistent regardless of column count', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for hydration - columns appear after isMounted is true
     await expect(

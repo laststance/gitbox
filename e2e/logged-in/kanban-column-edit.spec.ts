@@ -9,23 +9,20 @@
  */
 
 import { test, expect } from '../fixtures/coverage'
+import { openTestBoard } from '../helpers/board-at-rest'
 import {
   querySingle,
   STATUS_IDS,
-  BOARD_IDS,
   resetStatusListNames,
 } from '../helpers/db-query'
 
 test.describe('Kanban Board Column Edit Dialog', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
-  const BOARD_URL = `/board/${BOARD_IDS.testBoard}`
-
   test('should allow typing "z" character in column name input', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Find and click on the first column options button
     const columnOptionsButton = page
@@ -65,8 +62,7 @@ test.describe('Kanban Board Column Edit Dialog', () => {
   test('should allow typing lowercase and uppercase "z" in column name input', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Open column edit dialog
     const columnOptionsButton = page
@@ -103,8 +99,7 @@ test.describe('Kanban Board Column Edit Dialog', () => {
   test('should still allow Z key undo shortcut outside of input fields', async ({
     page,
   }) => {
-    await page.goto(BOARD_URL)
-    await page.waitForLoadState('networkidle')
+    await openTestBoard(page)
 
     // Wait for board to load
     await expect(page.locator('.grid.gap-4.pb-4').first()).toBeVisible({
@@ -135,8 +130,7 @@ test.describe('Kanban Board Column Edit Dialog', () => {
       // Use status-1 (Pending) for this test
       const statusId = STATUS_IDS.pending
 
-      await page.goto(BOARD_URL)
-      await page.waitForLoadState('networkidle')
+      await openTestBoard(page)
 
       // Open column edit dialog for the first column
       const columnOptionsButton = page
