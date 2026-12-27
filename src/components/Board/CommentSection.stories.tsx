@@ -32,9 +32,10 @@ const CommentOnACard = memo(function CommentOnACard({
       onSave={async (
         value: string,
         options: CommentSaveOptions,
-      ): Promise<void> => {
+      ): Promise<boolean> => {
         setComment(value)
         if (options.closeOnSave) setIsEditing(false)
+        return true
       }}
       onCancel={(): void => setIsEditing(false)}
       onColorChange={(): void => undefined}
@@ -68,7 +69,7 @@ export const EscapeReturnsToTheComment: Story = {
     comment: 'ship the focus',
     isEditing: false,
     onStartEdit: (): void => undefined,
-    onSave: async (): Promise<void> => undefined,
+    onSave: async (): Promise<boolean> => true,
     onCancel: (): void => undefined,
     onColorChange: (): void => undefined,
     onDelete: (): void => undefined,
@@ -100,7 +101,7 @@ export const EscapeReturnsToAddComment: Story = {
     comment: '',
     isEditing: false,
     onStartEdit: (): void => undefined,
-    onSave: async (): Promise<void> => undefined,
+    onSave: async (): Promise<boolean> => true,
     onCancel: (): void => undefined,
     onColorChange: (): void => undefined,
     onDelete: (): void => undefined,
@@ -132,7 +133,7 @@ export const EnterReturnsToTheComment: Story = {
     comment: 'ship the focus',
     isEditing: false,
     onStartEdit: (): void => undefined,
-    onSave: async (): Promise<void> => undefined,
+    onSave: async (): Promise<boolean> => true,
     onCancel: (): void => undefined,
     onColorChange: (): void => undefined,
     onDelete: (): void => undefined,

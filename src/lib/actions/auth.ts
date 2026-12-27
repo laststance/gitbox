@@ -30,8 +30,8 @@ import { sanitizeNextPath } from '@/lib/utils/sanitize-next'
  * Sign in with GitHub OAuth
  *
  * The form action of the login page. The page passes on where the visitor
- * was going in the field `next`: the consent page of an agent, which cannot
- * be found again from the boards.
+ * was going in the field `next`: a link to a board, or the consent page of an
+ * agent, which cannot be found again from the boards.
  *
  * @param formData - The submitted form. `next` is a path of this app; anything
  *   else is dropped, and the visitor lands on the boards.

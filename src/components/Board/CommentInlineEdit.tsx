@@ -44,8 +44,11 @@ export interface CommentSaveOptions {
 interface CommentInlineEditProps {
   /** Initial comment value */
   initialValue: string
-  /** Callback when comment is saved */
-  onSave: (value: string, options: CommentSaveOptions) => Promise<void>
+  /**
+   * Sends the comment. Resolves `true` once the server has stored it, `false`
+   * when it was refused or got no answer: the caller says why.
+   */
+  onSave: (value: string, options: CommentSaveOptions) => Promise<boolean>
   /** Callback when editing is cancelled */
   onCancel: () => void
   /** Maximum character limit */
@@ -62,10 +65,12 @@ interface CommentInlineEditProps {
  * CommentInlineEdit Component
  *
  * Renders an inline editor for comments with save/cancel functionality.
- * Saves automatically on blur (when focus is lost).
+ * Saves automatically on blur (when focus is lost). The field stays open for
+ * typing while a save is on its way, and typed text stays when that save is
+ * refused or gets no answer.
  *
  * @param initialValue - The starting comment value
- * @param onSave - Async callback to save the comment
+ * @param onSave - Sends the comment and resolves whether it was stored
  * @param onCancel - Callback when user cancels editing
  * @param maxLength - Character limit (default: 300)
  * @param style - Styling configuration
@@ -75,7 +80,7 @@ interface CommentInlineEditProps {
  * @example
  * <CommentInlineEdit
  *   initialValue="Current comment"
- *   onSave={async (value) => await updateComment(cardId, value)}
+ *   onSave={async (value) => (await updateComment(cardId, value)).success}
  *   onCancel={() => setIsEditing(false)}
  * />
  */
@@ -89,29 +94,21 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     className,
     autoFocus = true,
   }) => {
-    const [editValue, setEditValue] = useState(initialValue)
-    const [isSaving, setIsSaving] = useState(false)
-    // The comment as this editor last saw it, and as it was before its last
-    // save, which comes back when that save is refused
-    const [knownValue, setKnownValue] = useState(initialValue)
-    const [replacedValue, setReplacedValue] = useState<string | null>(null)
-    if (initialValue !== knownValue) {
-      setKnownValue(initialValue)
-      // The editor stays on the page while it is closed or hidden. Without
-      // unsaved text it follows the comment: leaving it would otherwise save
-      // the old text over one that another tab wrote. After a refused save
-      // the typed text stays.
-      if (editValue === knownValue && initialValue !== replacedValue) {
-        setEditValue(initialValue)
-      }
-      // Any text but its own save ends the wait for a refusal
-      if (initialValue !== editValue) setReplacedValue(null)
-    }
+    // What was typed and is not stored yet, `null` without it. The editor
+    // stays on the page while it is closed: without a draft it shows the
+    // comment as it is by now, also one that another tab wrote. A draft stays
+    // until the server has stored it, whatever the card shows meanwhile
+    const [draft, setDraft] = useState<string | null>(null)
+    const editValue = draft ?? initialValue
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     // Ties the counter to the field, so a screen reader reads it with the field
     const counterId = useId()
-    // Track if cancel is in progress to prevent blur from auto-saving
-    const isCancellingRef = useRef(false)
+    const saveCountRef = useRef(0)
+    const pendingSaveCountRef = useRef(0)
+    // Escape and Enter close the editor, which takes the focus from the field.
+    // That blur has nothing to save, and state cannot tell: React puts off
+    // the updates of a part it is hiding, so the blur still sees the draft
+    const isClosingRef = useRef(false)
 
     // Merge with default styles
     const mergedStyle = { ...DEFAULT_COMMENT_STYLE, ...style }
@@ -131,42 +128,46 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
      */
     const handleSave = useCallback(
       async (closeOnSave: boolean) => {
-        if (isSaving || isOverLimit) return
+        if (isOverLimit) return
 
         // Don't save if value hasn't changed
         if (editValue === initialValue) {
+          // The card shows a text while it is being saved. The draft has to
+          // outlive that: the server may still refuse it
+          if (pendingSaveCountRef.current === 0) setDraft(null)
           if (closeOnSave) {
             onCancel()
           }
           return
         }
 
-        setIsSaving(true)
-        setReplacedValue(initialValue)
-        try {
-          await onSave(editValue, { closeOnSave })
-          // Show toast only on explicit save (Enter/button), not on blur auto-save
-          if (closeOnSave) {
-            toast.success('Comment saved')
-          }
-        } catch {
-          toast.error('Failed to save comment')
-        } finally {
-          setIsSaving(false)
+        isClosingRef.current = closeOnSave
+        saveCountRef.current += 1
+        const save = saveCountRef.current
+        pendingSaveCountRef.current += 1
+        const isStored = await onSave(editValue, { closeOnSave })
+        pendingSaveCountRef.current -= 1
+        if (!isStored) return
+        // Typed on since, or a later save is still on its way: that text is
+        // the draft now
+        if (save === saveCountRef.current) {
+          setDraft((current) => (current === editValue ? null : current))
         }
+        // Show toast only on explicit save (Enter/button), not on blur auto-save
+        if (closeOnSave) toast.success('Comment saved')
       },
-      [editValue, initialValue, isSaving, isOverLimit, onSave, onCancel],
+      [editValue, initialValue, isOverLimit, onSave, onCancel],
     )
 
     /**
      * Handle cancel action
-     * Sets isCancellingRef to prevent blur from auto-saving
+     * Drops the draft
      */
     const handleCancel = useCallback(() => {
-      if (isSaving) return
-      isCancellingRef.current = true
+      isClosingRef.current = true
+      setDraft(null)
       onCancel()
-    }, [isSaving, onCancel])
+    }, [onCancel])
 
     /**
      * Handle keyboard shortcuts
@@ -199,7 +200,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
      */
     const handleChange = useCallback(
       (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        setEditValue(e.target.value)
+        setDraft(e.target.value)
       },
       [],
     )
@@ -207,16 +208,12 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     /**
      * Handle blur event - auto-save when focus is lost
      * Skips save if:
-     * - Focus moves to cancel/save buttons (they handle their own actions)
-     * - Cancel is in progress (Escape key was pressed)
+     * - Focus moves to the save button, which saves itself
+     * - Escape or Enter is closing the editor
      */
     const handleBlur = useCallback(
       (e: React.FocusEvent<HTMLTextAreaElement>) => {
-        // Skip auto-save if cancel is in progress (Escape key race condition)
-        if (isCancellingRef.current) {
-          return
-        }
-
+        if (isClosingRef.current) return
         const relatedTarget = e.relatedTarget as HTMLElement | null
         // Skip auto-save if focus is moving to the save button
         if (relatedTarget?.closest('[data-testid="comment-save-btn"]')) {
@@ -227,6 +224,11 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
       },
       [handleSave],
     )
+
+    /** The editor is open again: the next blur saves */
+    const handleFocus = useCallback(() => {
+      isClosingRef.current = false
+    }, [])
 
     // Auto-focus on mount
     /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- focusing imperatively on mount is a valid effect, not a derived event handler */
@@ -261,9 +263,9 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
+          onFocus={handleFocus}
           placeholder="Add a comment..."
           maxLength={maxLength + 50} // Allow slight overflow for better UX
-          disabled={isSaving}
           aria-invalid={isOverLimit}
           aria-describedby={counterId}
           data-testid="comment-textarea"
@@ -309,7 +311,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
             size="sm"
             variant="ghost"
             onClick={async () => handleSave(true)}
-            disabled={isSaving || isOverLimit}
+            disabled={isOverLimit}
             data-testid="comment-save-btn"
             className="text-foreground hover:text-foreground h-7 px-2"
             aria-label="Save comment"

@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.37.3] - 2026-12-28
+
+### Fixed
+
+- **Try again** on an error page asks the server for the page again. On the boards, a board, the account page and Settings it drew the same error once more until you reloaded the page.
+
+## [0.7.37.2] - 2026-12-28
+
+### Fixed
+
+- A link you open without being signed in leads to its page after the sign-in: a board, a card, a repository on Project Cockpit, Settings. It ended on the list of boards.
+
+## [0.7.37.1] - 2026-12-28
+
+### Fixed
+
+- The browser's Back button shows a board with its comments and v1 plans as they are stored, also after a visit to another board and after a change by an AI agent or in another tab. Before, it showed those of the first visit until a reload.
+- A comment or a v1 plan you changed is no longer replaced on the card by an older copy that was still on its way, and one whose save got no answer shows what is stored once the board has loaded again.
+- **Comment saved** is said once the comment is stored, not before. A text that could not be saved stays in the editor.
+- After Escape in a comment, the editor saves again when you leave it the next time. Escape drops what you typed.
+
 ## [0.7.37.0] - 2026-12-28
 
 ### Changed
