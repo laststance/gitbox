@@ -103,10 +103,16 @@ jobs:
             # Without the volume, or the next attempt would keep a database
             # that has only some of the migrations
             supabase stop --no-backup || true
+            # The next attempt may take the images from any registry
+            unset SUPABASE_INTERNAL_IMAGE_REGISTRY
             sleep "${SUPABASE_RETRY_DELAY_SECONDS}"
           done
         env:
           UNUSED_SUPABASE_SERVICES: studio,mailpit,logflare,vector,realtime,storage-api,imgproxy,edge-runtime,postgres-meta
+          # The CLI asks public.ecr.aws first, which refuses some runners with
+          # "Data limit exceeded". It asks three times before it takes ghcr.io,
+          # and the step took 100 s there in place of 50 (#431)
+          SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
 
       # The database this job just built, not a shard. Each matrix job has
       # its own stack; the script reads that stack's postgres database.

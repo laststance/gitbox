@@ -18,6 +18,8 @@
  * @see e2e/helpers/cdp-drag.ts for CDP drag helper implementation
  */
 
+import type { Locator, Page } from '@playwright/test'
+
 import { expect, test } from '../fixtures/coverage'
 import {
   dropOnBoard,
@@ -26,7 +28,6 @@ import {
   moveColumnToNewRow,
   openBoardWithResetColumns,
   swapColumns,
-  waitForBoardSave,
 } from '../helpers/board-at-rest'
 import {
   cdpColumnToInsertZone,
@@ -37,6 +38,48 @@ import {
   resetStatusListPositions,
   STATUS_IDS,
 } from '../helpers/db-query'
+
+/**
+ * Picks up the column "Pending" by its title and holds it 150px lower, over
+ * its own cell and no drop zone.
+ *
+ * @param page - The board page, with the columns at rest.
+ * @returns Where the pointer holds the column.
+ * @example
+ * const lifted = await liftPendingColumn(page)
+ */
+async function liftPendingColumn(
+  page: Page,
+): Promise<{ x: number; y: number }> {
+  const title = page
+    .getByTestId(`sortable-column-${STATUS_IDS.pending}`)
+    .getByRole('heading', { name: 'Pending' })
+  // hover waits until the title stands still and puts the mouse on it
+  await title.hover()
+  const box = await title.boundingBox()
+  if (!box) throw new Error('the column title is not on the page')
+  const lifted = { x: box.x + box.width / 2, y: box.y + 150 }
+  await page.mouse.down()
+  await page.mouse.move(lifted.x, lifted.y, { steps: 10 })
+  return lifted
+}
+
+/**
+ * Moves the pointer to the middle of a drop zone. Measures the zone now and
+ * not before the lift: a lifted column moves the rows below it.
+ *
+ * @param page - The board page, with a column in the air.
+ * @param zone - The drop zone.
+ * @example
+ * await moveOnto(page, page.getByLabel('Insert column at row 1, column 3'))
+ */
+async function moveOnto(page: Page, zone: Locator): Promise<void> {
+  const box = await zone.boundingBox()
+  if (!box) throw new Error('the drop zone is not on the page')
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+    steps: 10,
+  })
+}
 
 test.describe('10.3 Column Drag & Drop', () => {
   // Five columns are 280px each. In the default 1280px window the ones on
@@ -320,116 +363,34 @@ test.describe('10.3 Column Drag & Drop', () => {
       expect(positions[STATUS_IDS.planning]?.gridRow).toBe(2)
     })
 
-    /**
-     * Test NewRowDropZone visual feedback states.
-     *
-     * When hovering over the drop zone during drag:
-     * - Border changes to primary color
-     * - Background shows primary/10 opacity
-     * - Text changes to "✓ Drop to create new row"
-     */
+    // Value: protects=the zone for a new row says and shows that a column can be dropped on it, only while the pointer holds a column over it; fails_when=NewRowDropZone ignores isOver, or the board no longer reports the zone under the pointer; seam=the board page in a browser with a real mouse; no_claim=the colors of the zone in each theme
     test('should show visual feedback on NewRowDropZone hover', async ({
       page,
     }) => {
+      // Arrange: a column in the air, not over the zone yet
       await openBoardWithResetColumns(page)
+      const column = page.getByTestId(`sortable-column-${STATUS_IDS.pending}`)
+      const zone = page.getByText(/create new row/)
+      const lifted = await liftPendingColumn(page)
+      await expect(column).toHaveCSS('opacity', '0.5')
+      await expect(zone).toBeVisible()
+      await expect(zone).toHaveText('Drop column here to create new row')
+      await expect(zone).toHaveCSS('scale', 'none')
 
-      const client = await page.context().newCDPSession(page)
+      // Act
+      await moveOnto(page, zone)
 
-      try {
-        const columnElement = page.locator(
-          `[data-testid="sortable-column-${STATUS_IDS.pending}"]`,
-        )
-        await columnElement.waitFor({ state: 'visible' })
-        const box = await columnElement.boundingBox()
-        if (!box) throw new Error('Column not visible')
+      // Assert: the zone says what a drop does, and grows
+      await expect(zone).toHaveText('✓ Drop to create new row')
+      await expect(zone).toHaveCSS('scale', '1.02')
 
-        // Get grid container for accurate drop zone positioning
-        const gridContainer = page.locator('.grid.gap-4.pb-4').first()
-        const gridBox = await gridContainer.boundingBox()
-        if (!gridBox) throw new Error('Grid container not visible')
+      // Act: away from the zone again
+      await page.mouse.move(lifted.x, lifted.y, { steps: 10 })
 
-        const sourceX = Math.round(box.x + box.width / 2)
-        const sourceY = Math.round(box.y + 30)
-
-        // Start drag
-        await client.send('Input.dispatchMouseEvent', {
-          type: 'mouseMoved',
-          x: sourceX,
-          y: sourceY,
-          button: 'none',
-          buttons: 0,
-        })
-
-        await client.send('Input.dispatchMouseEvent', {
-          type: 'mousePressed',
-          x: sourceX,
-          y: sourceY,
-          button: 'left',
-          clickCount: 1,
-          buttons: 1,
-        })
-
-        // Target: bottom of grid container where NewRowDropZone appears
-        const targetX = Math.round(gridBox.x + gridBox.width / 2)
-        const targetY = Math.round(gridBox.y + gridBox.height + 40)
-
-        // Drag down with intermediate steps (more steps for reliable hover)
-        for (let i = 1; i <= 20; i++) {
-          const x = sourceX + Math.round((targetX - sourceX) * (i / 20))
-          const y = sourceY + Math.round((targetY - sourceY) * (i / 20))
-          await client.send('Input.dispatchMouseEvent', {
-            type: 'mouseMoved',
-            x,
-            y,
-            button: 'left',
-            buttons: 1,
-          })
-          await page.waitForTimeout(35)
-        }
-
-        await expect(columnElement).toHaveCSS('opacity', '0.5')
-        await expect(page.getByText(/create new row/)).toBeVisible()
-
-        // Check for hover state visual feedback
-        const hoverFeedback = await page.evaluate(() => {
-          const dropZones = Array.from(
-            document.querySelectorAll('[class*="border-dashed"]'),
-          )
-          for (const zone of dropZones) {
-            const text = zone.textContent || ''
-            // Match either hover state or default state
-            if (text.includes('new row') || text.includes('Drop column')) {
-              const isHoverState = text.includes('✓')
-              const hasPrimaryBorder = zone.className.includes('border-primary')
-              return {
-                found: true,
-                text,
-                isHoverState,
-                hasPrimaryBorder,
-              }
-            }
-          }
-          return { found: false }
-        })
-
-        // Verify drop zone was found during drag (either default or hover state)
-        expect(hoverFeedback.found).toBe(true)
-
-        // Release: a drop. Its save has to land before the next test resets
-        await Promise.all([
-          waitForBoardSave(page),
-          client.send('Input.dispatchMouseEvent', {
-            type: 'mouseReleased',
-            x: targetX,
-            y: targetY,
-            button: 'left',
-            clickCount: 1,
-            buttons: 0,
-          }),
-        ])
-      } finally {
-        await client.detach()
-      }
+      // Assert
+      await expect(zone).toHaveText('Drop column here to create new row')
+      await expect(zone).toHaveCSS('scale', 'none')
+      await page.mouse.up()
     })
 
     /**
@@ -699,97 +660,42 @@ test.describe('10.3 Column Drag & Drop', () => {
       expect(after[STATUS_IDS.pending]).not.toEqual(before[STATUS_IDS.pending])
     })
 
-    /**
-     * Test: ColumnInsertZone visual feedback states.
-     */
+    // Value: protects=an empty cell says and shows that a column can be dropped into it, only while the pointer holds a column over it; fails_when=ColumnInsertZone ignores isOver, or the board no longer reports the cell under the pointer; seam=the board page in a browser with a real mouse; no_claim=the colors of the cell in each theme
     test('should show visual feedback on ColumnInsertZone hover', async ({
       page,
     }) => {
+      // Arrange: the third cell of the first row is empty, and a column is in
+      // the air, not over that cell yet
       await openBoardWithResetColumns(page)
-
-      // First create an empty slot
       await moveColumnToNewRow(page, STATUS_IDS.focusDevelopment, {
         steps: 25,
         stepDelay: 35,
         dropDelay: 300,
       })
-
       const positions = await getGridPositions(page)
       expect(positions[STATUS_IDS.focusDevelopment]?.gridRow).toBe(2)
+      const column = page.getByTestId(`sortable-column-${STATUS_IDS.pending}`)
+      const zone = page.getByLabel('Insert column at row 1, column 3')
+      const lifted = await liftPendingColumn(page)
+      await expect(column).toHaveCSS('opacity', '0.5')
+      await expect(zone).toBeVisible()
+      await expect(zone).toHaveText('Empty slot')
+      await expect(zone).toHaveCSS('scale', 'none')
 
-      const client = await page.context().newCDPSession(page)
+      // Act
+      await moveOnto(page, zone)
 
-      try {
-        const columnElement = page.locator(
-          `[data-testid="sortable-column-${STATUS_IDS.pending}"]`,
-        )
-        const box = await columnElement.boundingBox()
-        if (!box) throw new Error('Column not visible')
+      // Assert: the cell says what a drop does, and grows
+      await expect(zone).toHaveText('Drop here to insert')
+      await expect(zone).toHaveCSS('scale', '1.05')
 
-        const sourceX = Math.round(box.x + box.width / 2)
-        const sourceY = Math.round(box.y + 30)
+      // Act: away from the cell again
+      await page.mouse.move(lifted.x, lifted.y, { steps: 10 })
 
-        // Initiate drag
-        await client.send('Input.dispatchMouseEvent', {
-          type: 'mouseMoved',
-          x: sourceX,
-          y: sourceY,
-          button: 'none',
-          buttons: 0,
-        })
-        await client.send('Input.dispatchMouseEvent', {
-          type: 'mousePressed',
-          x: sourceX,
-          y: sourceY,
-          button: 'left',
-          clickCount: 1,
-          buttons: 1,
-        })
-
-        // Move to trigger InsertZone
-        await client.send('Input.dispatchMouseEvent', {
-          type: 'mouseMoved',
-          x: sourceX + 200,
-          y: sourceY,
-          button: 'left',
-          buttons: 1,
-        })
-        await expect(page.getByLabel(/^Insert column/).first()).toBeVisible()
-
-        // Check for InsertZone with hover state
-        const insertZoneInfo = await page.evaluate(() => {
-          const zones = document.querySelectorAll(
-            '[aria-label*="Insert column"]',
-          )
-          if (zones.length === 0) return null
-
-          const zone = zones[0]
-          const classes = zone.className
-          const text = zone.textContent || ''
-
-          return {
-            hasZone: true,
-            hasEmptySlotText: text.includes('Empty slot'),
-            hasBorderDashed: classes.includes('border-dashed'),
-          }
-        })
-
-        await expect(columnElement).toHaveCSS('opacity', '0.5')
-        expect(insertZoneInfo).not.toBeNull()
-        expect(insertZoneInfo?.hasZone).toBe(true)
-
-        // Release drag
-        await client.send('Input.dispatchMouseEvent', {
-          type: 'mouseReleased',
-          x: sourceX + 200,
-          y: sourceY,
-          button: 'left',
-          clickCount: 1,
-          buttons: 0,
-        })
-      } finally {
-        await client.detach()
-      }
+      // Assert
+      await expect(zone).toHaveText('Empty slot')
+      await expect(zone).toHaveCSS('scale', 'none')
+      await page.mouse.up()
     })
 
     /**
