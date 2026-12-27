@@ -6,11 +6,16 @@ import type { Page } from '@playwright/test'
  *
  * - `token-rejected`: it does not know the token any more
  * - `many-repositories`: the account has 60 repositories
+ * - `long-name`: one repository more, with a name of 100 letters
  * - `counts-held`: the counts of issues and pull requests do not arrive
  * - `counts-failing`: it answers the counts with an error
  */
 type GitHubScenario =
-  'token-rejected' | 'many-repositories' | 'counts-held' | 'counts-failing'
+  | 'token-rejected'
+  | 'many-repositories'
+  | 'long-name'
+  | 'counts-held'
+  | 'counts-failing'
 
 /**
  * Picks what the mock GitHub answers to the pages this test opens.

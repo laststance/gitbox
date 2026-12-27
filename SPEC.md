@@ -611,7 +611,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 #### Details Panel
 
-Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside and Close ask "Discard your changes?" while the form holds something that is not saved.
+Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
 
 #### Loading
 
@@ -623,7 +623,7 @@ Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no bo
 
 `saveRepositoryPortfolio(githubRepoIds, change)` stores the named fields of `change` (`stage`, `priority`, `nextAction`) for 1 to 5,000 repositories, all or none.
 
-- A change shows at once, and nothing on the page is locked. Saves are sent one after another, in the order they were made
+- A change shows at once, and the list is never locked. Saves are sent one after another, in the order they were made. Behind one without an answer the later ones wait, and a reload drops them
 - Refused, or the connection broke off: the change goes, and what was there before shows again. A later change of the same repository stays
 - No answer in 15 seconds: the change stays, with "Could not confirm that the change was saved" and "Reload page". A refusal that comes later still takes it back
 

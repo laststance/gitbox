@@ -29,6 +29,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import { isStalePageAction } from '@/lib/utils/is-stale-page-action'
 import { reloadPage } from '@/lib/utils/reload-page'
+import { settleWithin } from '@/lib/utils/settle-within'
 
 /** One toast for the saves that landed: sorting many repositories stacks none. */
 const SAVED_TOAST_ID = 'portfolio-saved'
@@ -148,7 +149,13 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
         }
       }
 
-      return withinTimeLimit(readAnswer(), () => reportUnconfirmedSave(saveId))
+      const outcome = await settleWithin(
+        readAnswer(),
+        SERVER_ANSWER_TIME_LIMIT_MS,
+      )
+      if (outcome.status === 'answered') return outcome.answer
+      reportUnconfirmedSave(saveId)
+      return false
     },
     [dispatch],
   )
@@ -215,23 +222,6 @@ function useArrivedOpenWork(
     counts: arrived?.counts ?? null,
     isLatest: arrived?.source === openWorkById,
   }
-}
-
-/** Resolves with the answer, or with `false` once the time is up. */
-async function withinTimeLimit(
-  answer: Promise<boolean>,
-  onOverdue: () => void,
-): Promise<boolean> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      onOverdue()
-      resolve(false)
-    }, SERVER_ANSWER_TIME_LIMIT_MS)
-    void answer.then((isStored) => {
-      clearTimeout(timer)
-      resolve(isStored)
-    })
-  })
 }
 
 /** `laststance/nsx moved to Active`, `51 repositories moved to Active`. */

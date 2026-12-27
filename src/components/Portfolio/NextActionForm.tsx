@@ -17,7 +17,7 @@ import { NEAR_LIMIT_COUNTER_TEXT_CLASS } from '@/lib/constants/character-counter
 import {
   NEXT_ACTION_MAX_LENGTH,
   priorities,
-  type PortfolioDecision,
+  type PortfolioEntry,
 } from '@/lib/portfolio/model'
 import { cn } from '@/lib/utils'
 
@@ -31,7 +31,7 @@ const PRIORITY_ID = 'portfolio-priority'
 const NEAR_LIMIT = Math.floor(NEXT_ACTION_MAX_LENGTH * 0.9)
 
 /** What the form edits. */
-export type NextActionDraft = Pick<PortfolioDecision, 'nextAction' | 'priority'>
+export type NextActionDraft = Pick<PortfolioEntry, 'nextAction' | 'priority'>
 
 interface NextActionFormProps {
   /** The field of the next action, so the focus can be put into it. */

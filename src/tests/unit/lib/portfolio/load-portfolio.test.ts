@@ -1,7 +1,7 @@
 /**
  * Unit Tests: loading Repository Inbox
  *
- * Every repository of the catalog, joined with the decisions of the user and
+ * Every repository of the catalog, joined with what the user gave it and
  * with the card and the memory it has. The counts are asked for and not
  * awaited, and no error carries the GitHub token.
  *
@@ -23,6 +23,7 @@ const USER_ID = '00000000-0000-0000-0000-000000000001'
 const harness = vi.hoisted(() => ({
   /** What each table answers, page by page of 1,000 rows. */
   rows: new Map<string, unknown[]>(),
+  filters: [] as string[],
   databaseError: null as { message: string } | null,
   getGitHubToken: vi.fn<() => Promise<string | null>>(),
   getCatalog: vi.fn<(token: string) => Promise<unknown>>(),
@@ -42,7 +43,10 @@ vi.mock('@/lib/auth/require-claims', () => ({
       from: (table: string) => {
         const query = {
           select: () => query,
-          eq: () => query,
+          eq: (column: string, value: string) => {
+            harness.filters.push(`${table}: ${column} = ${value}`)
+            return query
+          },
           order: () => query,
           range: async (from: number, to: number) => ({
             data: harness.rows.get(table)?.slice(from, to + 1) ?? [],
@@ -135,6 +139,7 @@ describe('loadPortfolio', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW })
     harness.rows.clear()
+    harness.filters.length = 0
     harness.databaseError = null
     harness.getGitHubToken.mockResolvedValue('fake-token')
     harness.getCatalog.mockResolvedValue({
@@ -172,7 +177,7 @@ describe('loadPortfolio', () => {
     })
   })
 
-  test('the decision of the user belongs to the repository with that GitHub id', async () => {
+  test('stage, priority and next action belong to the repository with that GitHub id', async () => {
     // Arrange
     harness.rows.set('repository_portfolio', [
       {
@@ -197,7 +202,7 @@ describe('loadPortfolio', () => {
     })
   })
 
-  test('a user with more than 1,000 decisions gets the last one too', async () => {
+  test('a user with more than 1,000 stored rows gets the last one too', async () => {
     // Arrange
     harness.rows.set(
       'repository_portfolio',
@@ -341,6 +346,17 @@ describe('loadPortfolio', () => {
     )
     expect(error).not.toHaveProperty('cause')
     expect(JSON.stringify(error)).not.toContain('fake-token')
+  })
+
+  test('asks the database for rows of the signed-in user only', async () => {
+    // Act
+    await loadReady()
+
+    // Assert
+    expect(harness.filters).toEqual([
+      `repocard: board.user_id = ${USER_ID}`,
+      `repository_portfolio: user_id = ${USER_ID}`,
+    ])
   })
 
   test('a failure of the database ends on the error page', async () => {

@@ -94,7 +94,9 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
     nextAction: repository.nextAction,
     priority: repository.priority,
   })
-  const [isSaving, setIsSaving] = useState(false)
+  // Counted: Save can be pressed again before the first answer
+  const [pendingSaveCount, setPendingSaveCount] = useState(0)
+  const isSaving = pendingSaveCount > 0
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false)
   const nextActionRef = useRef<HTMLTextAreaElement>(null)
   const edit = toEdit(draft, repository)
@@ -111,9 +113,9 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   const saveEdit = async (): Promise<void> => {
     // Nothing changed: there is nothing to send
     if (!hasUnsavedEdit) return
-    setIsSaving(true)
+    setPendingSaveCount((count) => count + 1)
     await saveChange([repository], edit)
-    setIsSaving(false)
+    setPendingSaveCount((count) => count - 1)
   }
 
   const signals = listSignals(repository)
@@ -180,9 +182,9 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
                   )}
                   // It leaves the page, and an unsaved text would go with it
                   onClick={(event) => {
-                    if (!hasUnsavedEdit) return
+                    if (!isSaving && !hasUnsavedEdit) return
                     event.preventDefault()
-                    setIsAskingToDiscard(true)
+                    requestClose()
                   }}
                   // Underlined: it stands in a sentence, without an arrow
                   className={`${PANEL_LINK_CLASS} underline`}

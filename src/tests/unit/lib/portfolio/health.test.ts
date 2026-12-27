@@ -55,6 +55,12 @@ describe('the state of a repository', () => {
     )
   })
 
+  test('names an archived repository also when somebody pushed yesterday', () => {
+    expect(listSignals(buildRepository({ isArchivedOnGitHub: true }))).toEqual([
+      'Archived on GitHub',
+    ])
+  })
+
   test.each(['loading', 'unavailable'] as const)(
     'is Unknown, not Clear, while the counts are %s',
     (status) => {

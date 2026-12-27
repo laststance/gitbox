@@ -158,12 +158,12 @@ describe('usePortfolio', () => {
 
     // Act
     await save(result.current.saveChange, { stage: 'Done' })
-    await answer.refuse('Too many repository decision requests.')
+    await answer.refuse('Too many repository stage requests.')
 
     // Assert
     expect(result.current.repositories[0]?.stage).toBe('Inbox')
     expect(toast.error).toHaveBeenCalledWith('Failed to save the change', {
-      description: 'Too many repository decision requests.',
+      description: 'Too many repository stage requests.',
     })
   })
 
@@ -353,6 +353,24 @@ describe('usePortfolio', () => {
           'The connection broke off. Reload the page to see what was saved.',
       }),
     )
+  })
+
+  test('without a connection the user is told so', async () => {
+    // Arrange
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    const answer = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' })
+    await answer.breakOff()
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Inbox')
+    expect(toast.error).toHaveBeenCalledWith('Failed to save the change', {
+      description: "You're offline. Try again when the connection is back.",
+    })
+    vi.mocked(vi.spyOn(navigator, 'onLine', 'get')).mockRestore()
   })
 
   test('a stage keeps the next action and the priority of the repository', async () => {

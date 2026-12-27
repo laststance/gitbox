@@ -37,20 +37,20 @@ interface PortfolioRow {
   next_action: string
 }
 
-/** Every decision the test user has in the database, by repository id. */
-async function readDecisions(): Promise<Map<number, PortfolioRow>> {
+/** Every row the test user has in `repository_portfolio`, by repository id. */
+async function readEntries(): Promise<Map<number, PortfolioRow>> {
   const rows = await querySupabase<PortfolioRow>('repository_portfolio', {
     user_id: TEST_USER_ID,
   })
   return new Map(rows.map((row) => [row.github_repo_id, row]))
 }
 
-async function removeDecisions(): Promise<void> {
+async function removeEntries(): Promise<void> {
   const { error } = await createServiceRoleSupabaseClient()
     .from('repository_portfolio')
     .delete()
     .eq('user_id', TEST_USER_ID)
-  if (error) throw new Error(`removeDecisions failed: ${error.message}`)
+  if (error) throw new Error(`removeEntries failed: ${error.message}`)
 }
 
 const rowNames = (page: Page): Locator =>
@@ -97,8 +97,8 @@ async function interceptSaves(
 
 test.describe('Repository Inbox', () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
-  test.beforeEach(removeDecisions)
-  test.afterAll(removeDecisions)
+  test.beforeEach(removeEntries)
+  test.afterAll(removeEntries)
 
   test('lists every repository of GitHub, the last push first, and is titled after itself', async ({
     page,
@@ -195,7 +195,7 @@ test.describe('Repository Inbox', () => {
     // Assert
     await expect(rowNames(page)).toHaveCount(4)
     await expect
-      .poll(async () => (await readDecisions()).get(NSX_ID)?.stage)
+      .poll(async () => (await readEntries()).get(NSX_ID)?.stage)
       .toBe('Active')
   })
 
@@ -277,9 +277,9 @@ test.describe('Repository Inbox', () => {
       // Assert
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Active')
       await expect(stageOf(page, 'testuser/test-repo')).toHaveText('Paused')
-      expect((await readDecisions()).size).toBe(0)
+      expect((await readEntries()).size).toBe(0)
       release()
-      await expect.poll(async () => (await readDecisions()).size).toBe(2)
+      await expect.poll(async () => (await readEntries()).size).toBe(2)
     })
 
     test('changed twice while the view changes ends as the second one', async ({
@@ -304,7 +304,7 @@ test.describe('Repository Inbox', () => {
 
       // Assert
       await expect
-        .poll(async () => (await readDecisions()).get(NSX_ID)?.stage)
+        .poll(async () => (await readEntries()).get(NSX_ID)?.stage)
         .toBe('Paused')
       expect(saveCount).toBe(2)
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Paused')
@@ -330,7 +330,7 @@ test.describe('Repository Inbox', () => {
       ).toBeVisible()
       await expect(rowNames(page)).toHaveCount(5)
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Inbox')
-      expect((await readDecisions()).size).toBe(0)
+      expect((await readEntries()).size).toBe(0)
     })
 
     test('without an answer in 15 seconds stays, and "Reload page" shows what was saved', async ({
@@ -406,10 +406,8 @@ test.describe('Repository Inbox', () => {
     ).toBeVisible()
     await expect(page.getByText('No repository matches.')).toBeVisible()
     await expect(page.getByText('55 of 60 out of Inbox')).toBeVisible()
-    const decisions = [...(await readDecisions()).values()]
-    expect(decisions.filter(({ stage }) => stage === 'Someday')).toHaveLength(
-      55,
-    )
+    const entries = [...(await readEntries()).values()]
+    expect(entries.filter(({ stage }) => stage === 'Someday')).toHaveLength(55)
     expect(saveCount).toBe(1)
   })
 
@@ -516,7 +514,7 @@ test.describe('Repository Inbox', () => {
 
       // Assert
       await expect
-        .poll(async () => (await readDecisions()).get(TEST_REPO_ID))
+        .poll(async () => (await readEntries()).get(TEST_REPO_ID))
         .toMatchObject({
           stage: 'Waiting',
           priority: 'High',
@@ -550,7 +548,7 @@ test.describe('Repository Inbox', () => {
       await question.getByRole('button', { name: 'Discard Changes' }).click()
       await expect(page.getByRole('dialog')).toHaveCount(0)
       await expect(detailsOf(page, 'laststance/nsx')).toBeFocused()
-      expect((await readDecisions()).size).toBe(0)
+      expect((await readEntries()).size).toBe(0)
     })
 
     test('lead to the card of the repository on its board', async ({
@@ -679,7 +677,7 @@ test.describe('Repository Inbox', () => {
       // Assert
       await expect(rowNames(page)).toHaveCount(4)
       await expect
-        .poll(async () => (await readDecisions()).get(NSX_ID)?.stage)
+        .poll(async () => (await readEntries()).get(NSX_ID)?.stage)
         .toBe('Done')
     })
   })

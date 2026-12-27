@@ -9,7 +9,14 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
@@ -622,6 +629,50 @@ describe('Repository Inbox', () => {
       )
     })
 
+    test('another view ends the search and the filter', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx, gitbox], {
+        address: '/inbox?q=zebra&filter=forks&sort=name',
+      })
+
+      // Act
+      await user.click(
+        screen.getByRole('button', { name: 'All repositories 2' }),
+      )
+
+      // Assert
+      expect(rowNames()).toEqual(['laststance/gitbox', 'laststance/nsx'])
+      expect(window.location.search).toBe('?sort=name&view=all')
+    })
+
+    test('another order starts with 50 rows again', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(60))
+      await user.click(screen.getByRole('button', { name: 'Show 10 more' }))
+      const rowCountBefore = rows().length
+
+      // Act
+      await choose(user, 'Sort', 'Name')
+
+      // Assert
+      expect(rowCountBefore).toBe(60)
+      expect(rows()).toHaveLength(50)
+    })
+
+    test('the order by attention waits for the counts', () => {
+      // Act
+      renderInbox([nsx, gitbox], {
+        address: '/inbox?view=all&sort=needs-attention',
+        openWorkById: new Promise(() => undefined),
+      })
+
+      // Assert
+      expect(screen.getByRole('status')).toHaveTextContent('Loading counts…')
+      expect(
+        screen.queryByRole('list', { name: 'Repositories' }),
+      ).not.toBeInTheDocument()
+    })
+
     test('the filter of a stage looks in all repositories, not in Inbox', async () => {
       // Arrange
       const { user } = renderInbox([nsx, gitbox])
@@ -765,6 +816,57 @@ describe('Repository Inbox', () => {
       )
     })
 
+    test('keep the key / for themselves', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+      const close = screen.getByRole('button', { name: 'Close' })
+      close.focus()
+
+      // Act
+      await user.keyboard('/')
+
+      // Assert
+      expect(close).toHaveFocus()
+    })
+
+    test('stay open for the Escape that ends the conversion of an input method', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      const panel = await openDetails(user)
+
+      // Act
+      fireEvent.keyDown(panel, { key: 'Escape', isComposing: true })
+      const isOpenAfterConversion = panel.isConnected
+      fireEvent.keyDown(panel, { key: 'Escape' })
+
+      // Assert
+      expect(isOpenAfterConversion).toBe(true)
+      expect(panel.isConnected).toBe(false)
+    })
+
+    test('warn with the color of the counter from 252 characters on', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+      const field = screen.getByRole('textbox', { name: 'Next action' })
+      const replaceWith = async (text: string): Promise<void> => {
+        await user.clear(field)
+        await user.click(field)
+        await user.paste(text)
+      }
+
+      // Act
+      await replaceWith('x'.repeat(251))
+      const classFar = screen.getByText('251/280').className
+      await replaceWith('x'.repeat(252))
+      const classNear = screen.getByText('252/280').className
+
+      // Assert
+      expect(classFar).not.toContain('text-warning')
+      expect(classNear).toContain('text-warning')
+    })
+
     test('Save sends only what was changed', async () => {
       // Arrange
       const { user } = renderInbox([nsx])
@@ -877,6 +979,45 @@ describe('Repository Inbox', () => {
           screen.getByRole('searchbox', { name: 'Search repositories' }),
         ).toHaveFocus(),
       )
+    })
+
+    test('wait for each of two saves, so the refusal of the second finds its text', async () => {
+      // Arrange
+      const answers = [0, 1].map(() =>
+        Promise.withResolvers<
+          Awaited<ReturnType<typeof saveRepositoryPortfolio>>
+        >(),
+      )
+      for (const { promise } of answers) {
+        vi.mocked(saveRepositoryPortfolio).mockReturnValueOnce(promise)
+      }
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+      const field = screen.getByRole('textbox', { name: 'Next action' })
+      const saveButton = screen.getByRole('button', { name: 'Save' })
+      await user.type(field, ' today')
+      await user.click(saveButton)
+      await user.type(field, ' at noon')
+      await user.click(saveButton)
+
+      // Act
+      await act(async () =>
+        answers[0]?.resolve({
+          success: true,
+          data: {
+            change: { nextAction: 'Publish the guide today' },
+            savedAt: LOADED_AT + 1,
+          },
+        }),
+      )
+      await user.keyboard('{Escape}')
+      await act(async () =>
+        answers[1]?.resolve({ success: false, error: 'Refused' }),
+      )
+
+      // Assert
+      expect(field).toHaveValue('Publish the guide today at noon')
+      expect(screen.getByText('Not saved yet')).toBeVisible()
     })
 
     describe('with an unsaved next action', () => {

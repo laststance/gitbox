@@ -35,7 +35,7 @@ export const NEXT_ACTION_MAX_LENGTH = 280
 export const MAX_REPOSITORIES_PER_SAVE = 5000
 
 /** What the owner decided about one repository: a row of `repository_portfolio`. */
-export interface PortfolioDecision {
+export interface PortfolioEntry {
   stage: Stage
   priority: Priority
   /** One sentence, `''` without one. */
@@ -49,7 +49,7 @@ export interface PortfolioDecision {
  * @example
  * const change: PortfolioChange = { stage: 'Active' }
  */
-export type PortfolioChange = Partial<PortfolioDecision>
+export type PortfolioChange = Partial<PortfolioEntry>
 
 /**
  * When somebody last pushed. The hours are counted by the server, so the page
@@ -72,7 +72,7 @@ export type OpenWork =
   | { status: 'known'; issues: number; pullRequests: number }
 
 /** One repository as Repository Inbox shows it. */
-export interface PortfolioRepository extends PortfolioDecision {
+export interface PortfolioRepository extends PortfolioEntry {
   /** GitHub's numeric id. It stays through a rename and is the key of the row. */
   id: number
   owner: string

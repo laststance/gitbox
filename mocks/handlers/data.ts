@@ -515,6 +515,15 @@ export const mockManyGitHubRepos = Array.from({ length: 55 }, (_, index) => {
   }
 })
 
+/** A repository with a name of 100 letters in one word, the longest GitHub allows. */
+export const mockRepositoryWithLongName = {
+  ...mockManyGitHubRepos[0]!,
+  id: 2001,
+  node_id: 'R_long_name',
+  name: 'W'.repeat(100),
+  full_name: `testuser/${'W'.repeat(100)}`,
+}
+
 /**
  * A public repository of somebody else: GitHub knows it by name, and the
  * picker does not list it, because it is in no account or organization of the

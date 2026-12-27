@@ -58,7 +58,7 @@ interface SavedPortfolioChange {
 }
 
 /**
- * Saves one decision for one or many repositories.
+ * Saves one change for one or many repositories.
  *
  * Writes the named fields only: a new stage keeps the next action and the
  * priority of each repository. All rows are stored or none. The ids are not

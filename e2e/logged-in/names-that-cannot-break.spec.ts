@@ -37,6 +37,7 @@ import {
   resetUserSettings,
 } from '../helpers/db-query'
 import { removeV1PlanOfCard5, saveV1PlanOfCard5 } from '../helpers/v1-plan'
+import { useGitHubScenario } from '../helpers/github-scenario'
 import { openBoardSettings } from '../helpers/open-board-settings'
 
 /** 50 characters, the longest name of a board, a column and the boards page, as one word. */
@@ -864,5 +865,56 @@ test.describe('Names without a place to break', () => {
     ).toBe(1)
     const tickBox = await card.getByRole('checkbox').boundingBox()
     expect(tickBox?.width).toBe(16)
+  })
+
+  test('keeps the stage and the details of a repository in Repository Inbox reachable when its name is one word of 100 letters', async ({
+    page,
+  }) => {
+    // Arrange
+    await useGitHubScenario(page, 'long-name')
+    const row = page.locator('[data-repository-id="2001"]')
+
+    // Every layout of a row: on a phone, beside the rail, in columns
+    for (const widthPx of [375, 1024, 1440]) {
+      await page.setViewportSize({ width: widthPx, height: 900 })
+
+      // Act
+      await page.goto('/inbox?q=WWWW')
+      await row.scrollIntoViewIfNeeded()
+
+      // Assert
+      expect(await measureControl(row, '[data-row-control="stage"]')).toEqual({
+        beyondRightEdgePx: 0,
+        isReachedByAPress: true,
+      })
+      expect(await measureControl(row, '[data-row-control="details"]')).toEqual(
+        { beyondRightEdgePx: 0, isReachedByAPress: true },
+      )
+    }
+
+    // The panel is a layer like any dialog
+    await page.setViewportSize(PHONE_VIEWPORT)
+    await page.goto(`/inbox?repo=testuser%2F${'W'.repeat(100)}`)
+    const panel = page.getByRole('dialog')
+    await expect(panel).toBeVisible()
+    await expect
+      .poll(async () => measureLayer(panel))
+      .toEqual({ beyondScreenPx: 0, hiddenWidthPx: 0 })
+  })
+
+  test('leaves an ordinary repository name whole in a row of Repository Inbox', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    // Act
+    await page.goto('/inbox')
+    const name = page.getByRole('heading', {
+      name: 'laststance/create-react-app-vite',
+    })
+
+    // Assert
+    expect((await measureTextLines(name)).lines).toBe(1)
   })
 })

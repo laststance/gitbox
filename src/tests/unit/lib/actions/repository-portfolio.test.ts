@@ -177,7 +177,7 @@ describe('saveRepositoryPortfolio', () => {
     // Arrange
     vi.mocked(checkRateLimit).mockReturnValueOnce({
       allowed: false,
-      error: 'Too many repository decision requests. Please try again later.',
+      error: 'Too many repository stage requests. Please try again later.',
     })
 
     // Act
@@ -187,7 +187,7 @@ describe('saveRepositoryPortfolio', () => {
     expect(checkRateLimit).toHaveBeenCalledWith('repositoryPortfolio', USER_ID)
     expect(result).toEqual({
       success: false,
-      error: 'Too many repository decision requests. Please try again later.',
+      error: 'Too many repository stage requests. Please try again later.',
     })
     expect(upsert).not.toHaveBeenCalled()
   })

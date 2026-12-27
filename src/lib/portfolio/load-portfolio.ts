@@ -1,6 +1,6 @@
 /**
  * Reads what Repository Inbox shows: every repository of the user on GitHub,
- * joined with their decisions and with the card and the memory it has here.
+ * joined with the stage, priority and next action they gave it and with the card and the memory it has here.
  */
 
 import { isAxiosError } from 'axios'
@@ -34,7 +34,7 @@ import {
   stages,
   type LastPush,
   type OpenWork,
-  type PortfolioDecision,
+  type PortfolioEntry,
   type PortfolioRepository,
 } from './model'
 import { toWebsiteUrl } from './to-website-url'
@@ -42,7 +42,7 @@ import { toWebsiteUrl } from './to-website-url'
 const HOUR_MS = 60 * 60 * 1000
 
 /** What a repository without a row in `repository_portfolio` stands for. */
-const NO_DECISION: PortfolioDecision = {
+const NO_ENTRY: PortfolioEntry = {
   stage: 'Inbox',
   priority: 'Normal',
   nextAction: '',
@@ -111,7 +111,7 @@ export async function loadPortfolio(): Promise<PortfolioLoad> {
 
   // Before the reads: a save that lands during them counts as not read yet
   const loadedAt = Date.now()
-  const [catalog, cards, decisions] = await Promise.all([
+  const [catalog, cards, entries] = await Promise.all([
     readCatalog(token),
     readEveryRow((from, to) =>
       supabase
@@ -135,9 +135,7 @@ export async function loadPortfolio(): Promise<PortfolioLoad> {
   if (!catalog) return { status: 'sign-in-needed' }
 
   const findCard = toCardLookup(cards)
-  const decisionById = new Map(
-    decisions.map((row) => [row.github_repo_id, row]),
-  )
+  const entryById = new Map(entries.map((row) => [row.github_repo_id, row]))
 
   return {
     status: 'ready',
@@ -146,7 +144,7 @@ export async function loadPortfolio(): Promise<PortfolioLoad> {
         const card = findCard(repository)
         return {
           ...toRepositoryFacts(repository, loadedAt),
-          ...toDecision(decisionById.get(repository.id)),
+          ...toEntry(entryById.get(repository.id)),
           ...toMemory(card?.projectinfo, repository.id),
           openWork: { status: 'loading' },
           card: card
@@ -287,10 +285,10 @@ function toLastPush(
 }
 
 /** The row of the user, or what a repository without a row stands for. */
-function toDecision(
+function toEntry(
   row: { stage: string; priority: string; next_action: string } | undefined,
-): PortfolioDecision {
-  if (!row) return NO_DECISION
+): PortfolioEntry {
+  if (!row) return NO_ENTRY
   return {
     // The table refuses other values. A build from before a new stage still
     // has to open the page

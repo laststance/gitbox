@@ -377,7 +377,7 @@ On a card `V1Block` draws the plan, and `Edit v1 Plan` and `Clear v1 Plan` stand
 
 ### Repository Inbox and the portfolio
 
-`/inbox` lists every repository of the catalog with its stage (SPEC.md §3.14). The parts it is made of are shared: a page about stages takes them from `src/lib/portfolio/` and `src/components/Portfolio/`, and builds none of its own. `views.ts`, `RepositoryInbox`, `RepositoryRow` and `InboxFilterSelect` belong to this page alone.
+`/inbox` lists every repository of the catalog with its stage (SPEC.md §3.14). The parts it is made of are shared: a page about stages takes them from `src/lib/portfolio/` and `src/components/Portfolio/`, and builds none of its own. `views.ts`, `RepositoryInbox`, `RepositoryRow` with its layout, skeletons and `row-focus.ts`, and `InboxFilterSelect` belong to this page alone.
 
 `loadPortfolio` (`src/lib/portfolio/load-portfolio.ts`) joins the catalog of the picker with `repository_portfolio` and with the cards, by GitHub's id, and by name only for a card that has no id. Note, links and v1 plan come along for a repository with a card only. The counts of issues and pull requests are a promise in what it returns (`openWorkById`): hand it to the Client Component and never await it on the server, or the list waits for GitHub's GraphQL API again (11.7 s for 247 repositories, 2026-12-27). `readOpenWorkCounts` asks for 25 repositories in a request, 10 requests at once: that took 1.7 s, and 60 in a request, 3 at once, 5.6 s. A missing count is `{ status: 'unavailable' }`; a number exists in `known` alone. What a page throws ends up in Sentry, and the error of Axios holds the GitHub token, so `readCatalog` throws one of its own.
 

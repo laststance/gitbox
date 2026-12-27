@@ -73,7 +73,7 @@ export const RATE_LIMIT_CONFIG = {
   repositoryPortfolio: {
     maxRequests: 60,
     windowMs: 60_000,
-    description: 'repository decision',
+    description: 'repository stage',
   },
 
   // One card is one GitHub request. Ten a minute stays well under the

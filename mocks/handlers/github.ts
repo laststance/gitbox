@@ -18,6 +18,7 @@ import {
   mockManyGitHubRepos,
   mockOpenWork,
   mockPublicRepoOfAnotherUser,
+  mockRepositoryWithLongName,
 } from './data'
 
 /**
@@ -41,6 +42,7 @@ function requireBearerAuth(request: Request) {
  *
  * - `token-rejected`: GitHub does not know the token any more
  * - `many-repositories`: 60 repositories, more than a page of rows
+ * - `long-name`: one repository more, with a name of 100 letters
  * - `counts-held`: the counts of issues and pull requests do not arrive
  * - `counts-failing`: GitHub answers the counts with an error
  *
@@ -75,6 +77,9 @@ export const githubApiHandlers: HttpHandler[] = [
     const repos = [
       ...mockGitHubRepos,
       ...(hasScenario(request, 'many-repositories') ? mockManyGitHubRepos : []),
+      ...(hasScenario(request, 'long-name')
+        ? [mockRepositoryWithLongName]
+        : []),
     ]
 
     switch (sort) {
