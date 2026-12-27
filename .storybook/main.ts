@@ -25,7 +25,7 @@ const config: StorybookConfig = {
     },
   ],
   features: {
-    experimentalComponentsManifest: true,
+    componentsManifest: true,
   },
   framework: '@storybook/nextjs-vite',
   staticDirs: ['../public'],
