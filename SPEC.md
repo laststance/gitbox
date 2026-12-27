@@ -152,7 +152,8 @@
   - A plan an agent writes shows when the board is loaded the next time
   - **In Compact Mode** an approved plan is one button on the card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the block on that card, a second press closes it. It stays open after a change made in it; that it is open is not stored. A draft is always whole, because it waits for Approve, and a done plan is one line already
 - **⋯ (Overflow menu)**: external links, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
-- **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
+- **A save without an answer**: a drag, an undo, a removal or a comment edit that gets no answer from the server within 15 seconds stays on screen until the board has been fetched again, which happens at once and a second time when the answer comes late. A notice says that the change could not be confirmed and offers **Reload page**
+- **Back and Forward**: a board that the browser's Back or Forward button brings shows the cards, comments and v1 plans as they are stored. The page opens at once with what the app still has, and the board is read again behind it
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
@@ -1657,6 +1658,7 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |
 | Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)                 |
 | Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card          |
+| Comment    | `back-after-a-change.spec.ts`              | Comments and v1 plans after Back             |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                       |
 | Links      | `project-info-links.spec.ts`               | Project info links                           |
 | V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |

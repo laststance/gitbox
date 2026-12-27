@@ -8,9 +8,11 @@
  * @see src/components/Board/RepoCard.tsx
  */
 
+import { configureStore } from '@reduxjs/toolkit'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { memo, useState } from 'react'
+import { Provider } from 'react-redux'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { RestingRepoCard } from '@/components/Board/RepoCard'
@@ -19,6 +21,7 @@ import {
   updateComment,
   updateCommentVisibility,
 } from '@/lib/actions/project-info'
+import boardSyncReducer from '@/lib/redux/slices/boardSyncSlice'
 import { toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
 vi.mock('@/lib/actions/project-info', () => ({
@@ -64,6 +67,19 @@ const CardOfABoard = memo(function CardOfABoard({
   )
 })
 
+/** Renders the card on a board of its own store: a comment is a board save. */
+function renderCardOfABoard(
+  isShownByBoard: boolean,
+  cardChoice: boolean | null,
+): void {
+  const store = configureStore({ reducer: { boardSync: boardSyncReducer } })
+  render(
+    <Provider store={store}>
+      <CardOfABoard isShownByBoard={isShownByBoard} cardChoice={cardChoice} />
+    </Provider>,
+  )
+}
+
 /**
  * The comment of the card. A hidden one stays on the page, so look at whether
  * it is visible. The editor beside it holds the same text, so no query by text.
@@ -102,12 +118,7 @@ describe('the comment of one card', () => {
     'on a board that $board comments, a card that chose $cardChoice shows it: $isShown',
     ({ isShownByBoard, cardChoice, isShown }) => {
       // Act
-      render(
-        <CardOfABoard
-          isShownByBoard={isShownByBoard}
-          cardChoice={cardChoice}
-        />,
-      )
+      renderCardOfABoard(isShownByBoard, cardChoice)
 
       // Assert
       if (isShown) expect(commentOfCard()).toBeVisible()
@@ -118,7 +129,7 @@ describe('the comment of one card', () => {
   test('Hide Comment takes the comment off the card, and Show Comment brings it back with its text', async () => {
     // Arrange
     const user = userEvent.setup()
-    render(<CardOfABoard isShownByBoard cardChoice={null} />)
+    renderCardOfABoard(true, null)
 
     // Act
     await chooseFromMenu(user, 'Hide Comment')
@@ -138,7 +149,7 @@ describe('the comment of one card', () => {
   test('Show Comment shows the comment of one card on a board that hides comments', async () => {
     // Arrange
     const user = userEvent.setup()
-    render(<CardOfABoard isShownByBoard={false} cardChoice={null} />)
+    renderCardOfABoard(false, null)
 
     // Act
     await chooseFromMenu(user, 'Show Comment')
@@ -155,7 +166,7 @@ describe('the comment of one card', () => {
   test('a comment hidden while it is edited is saved, and comes back in the editor it was in', async () => {
     // Arrange: the editor is open with a change in it
     const user = userEvent.setup()
-    render(<CardOfABoard isShownByBoard cardChoice={null} />)
+    renderCardOfABoard(true, null)
     await user.click(screen.getByTestId('comment-display'))
     await user.type(screen.getByTestId('comment-textarea'), ', after lunch')
 
@@ -179,7 +190,7 @@ describe('the comment of one card', () => {
   test('Hide Comment does not lose a text that is too long to be saved', async () => {
     // Arrange: 2,001 characters, one more than a comment may have
     const user = userEvent.setup()
-    render(<CardOfABoard isShownByBoard cardChoice={null} />)
+    renderCardOfABoard(true, null)
     await user.click(screen.getByTestId('comment-display'))
     const tooLongText = 'x'.repeat(2001)
     fireEvent.change(screen.getByTestId('comment-textarea'), {
