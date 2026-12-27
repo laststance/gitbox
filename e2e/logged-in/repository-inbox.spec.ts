@@ -328,7 +328,6 @@ test.describe('Repository Inbox', () => {
         page.getByText('Could not confirm that the change was saved'),
       ).toBeVisible()
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Active')
-      await page.context().unrouteAll({ behavior: 'ignoreErrors' })
       await page.getByRole('button', { name: 'Reload page' }).click()
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Inbox')
     })
