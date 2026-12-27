@@ -1,5 +1,5 @@
 /**
- * Unit Tests: forgivingCollisionDetection()
+ * Unit Tests: forgivingCollisionDetection() and cardGridCollisionDetection()
  *
  * What a dragged column or card is held to be over.
  *
@@ -9,7 +9,10 @@
 import type { CollisionDetection } from '@dnd-kit/core'
 import { describe, expect, test } from 'vitest'
 
-import { forgivingCollisionDetection } from '@/hooks/board/useKanbanDnD'
+import {
+  cardGridCollisionDetection,
+  forgivingCollisionDetection,
+} from '@/hooks/board/useKanbanDnD'
 
 type Arguments = Parameters<CollisionDetection>[0]
 
@@ -61,5 +64,49 @@ describe('forgivingCollisionDetection()', () => {
 
   test('a dragged card still finds the card it is over', () => {
     expect(dragOverStuckName({ sortable: {} })).toContain('card-1')
+  })
+})
+
+/** A tall card, a gap of 16px and a short card, as on a board without columns. */
+function dragOverGrid(pointer: { x: number; y: number } | null) {
+  const targets = [
+    makeTarget('left', { top: 0, left: 0, width: 280, height: 400 }, {}),
+    makeTarget('right', { top: 0, left: 296, width: 280, height: 120 }, {}),
+  ]
+  const collisions = cardGridCollisionDetection({
+    active: { id: 'left', data: { current: {} } },
+    // The tall card has just been picked up. Its copy holds the title only
+    collisionRect: { ...targets[0]!.rect, height: 70, bottom: 70 },
+    droppableRects: new Map(targets.map(({ id, rect }) => [id, rect])),
+    droppableContainers: targets.map(({ container }) => container),
+    pointerCoordinates: pointer,
+  } as unknown as Arguments)
+  return collisions.map(({ id }) => id)
+}
+
+describe('cardGridCollisionDetection()', () => {
+  test.each([
+    { place: 'on a card', pointer: { x: 100, y: 50 }, first: 'left' },
+    {
+      place: 'in the gap, nearer to the left card',
+      pointer: { x: 284, y: 50 },
+      first: 'left',
+    },
+    {
+      place: 'in the gap, nearer to the right card',
+      pointer: { x: 292, y: 50 },
+      first: 'right',
+    },
+    {
+      place: 'under the short card',
+      pointer: { x: 500, y: 200 },
+      first: 'right',
+    },
+  ])('a card dropped $place goes to the $first one', ({ pointer, first }) => {
+    expect(dragOverGrid(pointer)[0]).toBe(first)
+  })
+
+  test('a tall card picked up with the keyboard is over its own place until it is moved', () => {
+    expect(dragOverGrid(null)[0]).toBe('left')
   })
 })

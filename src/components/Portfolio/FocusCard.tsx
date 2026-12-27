@@ -18,7 +18,9 @@ import { describeLastPush } from '@/lib/portfolio/health'
 import type { PortfolioRepository, Stage } from '@/lib/portfolio/model'
 import { cn } from '@/lib/utils'
 
+import { CiFailingBadge } from './CiFailingBadge'
 import { CompareCheckbox } from './CompareCheckbox'
+import { OlderHumanCommit } from './DefaultBranchTexts'
 import { RepositoryHealth } from './RepositoryHealth'
 
 export interface FocusCardProps {
@@ -99,9 +101,11 @@ export const FocusCard = memo(function FocusCard({
       <div className="text-muted-foreground space-y-1.5 text-xs">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <RepositoryHealth repository={repository} />
+          <CiFailingBadge defaultBranch={repository.defaultBranch} />
           <span className="whitespace-nowrap">
             {describeLastPush(repository.lastPush)}
           </span>
+          <OlderHumanCommit repository={repository} />
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {!isStageOfItsColumn(stage) && (

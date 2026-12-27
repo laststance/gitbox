@@ -680,6 +680,7 @@ describe('the tools that write a plan', () => {
         repo,
         links: [{ type: 'docs', url: 'https://example.com' }],
       },
+      append_project_note: { repo, text: 'v1 is live.' },
       move_card: { repo, column: 'Done' },
       list_v1_queue: {},
       check_v1_step: { repo, approvedAt, step: 'pnpm test passes', done: true },

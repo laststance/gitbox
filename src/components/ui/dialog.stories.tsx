@@ -8,6 +8,10 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
+import { toast } from 'sonner'
+import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
+
+import { ThemedToaster } from '@/components/ThemedToaster'
 
 import { Button } from './button'
 import {
@@ -128,4 +132,54 @@ export const WithForm: Story = {
       </DialogContent>
     </Dialog>
   ),
+}
+
+const undo = fn()
+
+/**
+ * A toast above an open dialog: Alt+T leads to it, its button works, and the
+ * focus comes back into the dialog, which stays open. Dialog and toaster are
+ * drawn at once here, as on a page that opens with a dialog.
+ */
+export const ToastAboveTheDialog: Story = {
+  render: () => (
+    <>
+      <Dialog open>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Rename</DialogTitle>
+            <DialogDescription>The name of the board</DialogDescription>
+          </DialogHeader>
+          <Button
+            onClick={() =>
+              toast('Saved', { action: { label: 'Undo', onClick: undo } })
+            }
+          >
+            Save
+          </Button>
+        </DialogContent>
+      </Dialog>
+      <ThemedToaster />
+    </>
+  ),
+  play: async () => {
+    // Arrange
+    const save = await screen.findByRole('button', { name: 'Save' })
+    await userEvent.click(save)
+    const undoButton = await screen.findByRole('button', { name: 'Undo' })
+
+    // Act: the list of toasts, the toast, its button
+    await userEvent.keyboard('{Alt>}t{/Alt}')
+    await expect(document.querySelector('[data-sonner-toaster]')).toHaveFocus()
+    await userEvent.tab()
+    await userEvent.tab()
+    await expect(undoButton).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+
+    // Assert
+    await expect(undo).toHaveBeenCalledTimes(1)
+    await waitFor(async () => expect(undoButton).not.toBeInTheDocument())
+    await waitFor(async () => expect(save).toHaveFocus())
+    await expect(screen.getByRole('dialog')).toBeVisible()
+  },
 }

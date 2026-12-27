@@ -2,8 +2,9 @@
  * usePortfolio Hook
  *
  * The repositories of a page with everything that changes after the page has
- * loaded: the counts of issues and pull requests, which arrive later, and the
- * stage, priority and next action the user saves.
+ * loaded: the counts of issues and pull requests, CI and the last human
+ * commit, which arrive later, and the stage, priority and next action the user
+ * saves.
  */
 
 import { nanoid } from '@reduxjs/toolkit'
@@ -15,11 +16,12 @@ import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
 import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import { PAGE_OUT_OF_DATE_MESSAGE } from '@/lib/constants/stale-page'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
-import type { OpenWorkById, Portfolio } from '@/lib/portfolio/load-portfolio'
+import type { Portfolio } from '@/lib/portfolio/load-portfolio'
 import type {
   PortfolioChange,
   PortfolioRepository,
 } from '@/lib/portfolio/model'
+import { hasToWait } from '@/lib/portfolio/views'
 import {
   collectChanges,
   portfolioSaveDropped,
@@ -31,19 +33,48 @@ import { isStalePageAction } from '@/lib/utils/is-stale-page-action'
 import { reloadPage } from '@/lib/utils/reload-page'
 import { settleWithin } from '@/lib/utils/settle-within'
 
+/** How many toasts of {@link describeSavedToast} have left the page. */
+let closedSavedToastCount = 0
+
+/** Id of the toast the next save that lands is told in. */
+const readSavedToastId = (): string =>
+  `portfolio-saved-${closedSavedToastCount}`
+
 /**
- * One toast for the saves that landed: sorting many repositories stacks none.
+ * One toast for the saves that landed: sorting many repositories stacks none,
+ * because a new one is laid over the one on the page.
  *
- * It names what it has not: Sonner lays a toast over the one with the same id,
- * and the buttons of the move before would stay on it.
+ * It names what it has not: Sonner lays the new one over the old one key by
+ * key, and the buttons of the move before would stay on it.
+ *
+ * A toast that is leaving takes no part in this. Sonner takes it off the page
+ * 200ms after its button was pressed, by its id, and a new one with that id
+ * would leave with it: "Undo" was answered faster than that, and its message
+ * was gone at once. So the next toast gets another id
+ * ({@link retireSavedToast}).
  */
-const PLAIN_SAVED_TOAST = {
-  id: 'portfolio-saved',
-  duration: undefined,
-  action: undefined,
-  cancel: undefined,
-  classNames: undefined,
-} satisfies ExternalToast
+function describeSavedToast() {
+  return {
+    id: readSavedToastId(),
+    duration: undefined,
+    action: undefined,
+    cancel: undefined,
+    classNames: undefined,
+    onAutoClose: ({ id }) => retireSavedToast(id),
+    onDismiss: ({ id }) => retireSavedToast(id),
+  } satisfies ExternalToast
+}
+
+/**
+ * Gives the next save a toast of its own. Called when the one on the page
+ * starts to leave: a press on one of its buttons, a swipe, or its time is up.
+ *
+ * @param toastId - The toast that leaves. One that was followed by another
+ *   already changes nothing.
+ */
+function retireSavedToast(toastId: number | string): void {
+  if (toastId === readSavedToastId()) closedSavedToastCount += 1
+}
 
 /**
  * A size for a finger, and a frame that tells which of the two has the focus:
@@ -100,8 +131,11 @@ export type SaveChange = (
 interface UsePortfolioReturn {
   /** The repositories as the page shows them. */
   repositories: PortfolioRepository[]
-  /** The counts of issues and pull requests have not arrived yet. */
-  isLoadingOpenWork: boolean
+  /**
+   * Whether a view, a filter or a sort order still waits for GitHub
+   * ({@link hasToWait}). Another function once something has arrived.
+   */
+  isWaitingFor: (id: string) => boolean
   /** Never changes, so a row that gets it is not drawn again for it. */
   saveChange: SaveChange
 }
@@ -131,31 +165,49 @@ interface UsePortfolioReturn {
  * await saveChange([repository], { stage: 'Active' }) // => true
  */
 export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
-  const { repositories: sentRepositories, openWorkById, loadedAt } = portfolio
+  const {
+    repositories: sentRepositories,
+    openWorkById,
+    defaultBranchById,
+    loadedAt,
+  } = portfolio
   const dispatch = useAppDispatch()
   const saves = useAppSelector((state) => state.portfolio.saves)
-  const { counts, isLatest } = useArrivedOpenWork(openWorkById)
+  const openWork = useArrived(openWorkById)
+  const defaultBranch = useArrived(defaultBranchById)
 
-  const countedRepositories = useMemo(
-    () =>
-      counts === null
-        ? sentRepositories
-        : sentRepositories.map((repository): PortfolioRepository => ({
-            ...repository,
-            // A repository only the next counts can name is still counted
-            openWork: { status: isLatest ? 'unavailable' : 'loading' },
-            ...counts[repository.id],
-          })),
-    [sentRepositories, counts, isLatest],
+  const answeredRepositories = useMemo(() => {
+    // As the server sent them: everything that arrives later is loading
+    if (!openWork.byId && !defaultBranch.byId) return sentRepositories
+    return sentRepositories.map((repository): PortfolioRepository => ({
+      ...repository,
+      // A repository only the next answer can name is still loading
+      openWork: { status: openWork.isLatest ? 'unavailable' : 'loading' },
+      defaultBranch: {
+        status: defaultBranch.isLatest ? 'unavailable' : 'loading',
+      },
+      ...openWork.byId?.[repository.id],
+      ...defaultBranch.byId?.[repository.id],
+    }))
+  }, [sentRepositories, openWork, defaultBranch])
+  const isLoadingOpenWork = openWork.byId === null
+  const isLoadingDefaultBranch = defaultBranch.byId === null
+  const isWaitingFor = useCallback(
+    (id: string): boolean =>
+      hasToWait(id, {
+        openWork: isLoadingOpenWork,
+        defaultBranch: isLoadingDefaultBranch,
+      }),
+    [isLoadingOpenWork, isLoadingDefaultBranch],
   )
   const repositories = useMemo(() => {
     const changes = collectChanges(saves, loadedAt)
-    return countedRepositories.map((repository) => {
+    return answeredRepositories.map((repository) => {
       const change = changes.get(repository.id)
       // Without a change the same object, so its row is not drawn again
       return change ? { ...repository, ...change } : repository
     })
-  }, [countedRepositories, saves, loadedAt])
+  }, [answeredRepositories, saves, loadedAt])
 
   const saveChange = useCallback<SaveChange>(
     // Named, because the "Undo" of its toast is a save as well
@@ -185,9 +237,11 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
             return false
           }
           dispatch(portfolioSaveStored({ saveId, ...result.data }))
+          const savedToast = describeSavedToast()
           const undo = {
             label: 'Undo',
             onClick: (): void => {
+              retireSavedToast(savedToast.id)
               const byOldStage = Map.groupBy(targets, (target) => target.stage)
               for (const [stage, moved] of byOldStage) {
                 void save(moved, { stage })
@@ -195,14 +249,20 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
             },
           }
           toast.success(describeSavedChange(targets, change), {
-            ...PLAIN_SAVED_TOAST,
+            ...savedToast,
             // One press can move hundreds, and they leave the view with it
             ...(change.stage && {
               duration: TOAST_WITH_ACTION_DURATION_MS,
               ...(offer
                 ? {
                     cancel: undo,
-                    action: offer,
+                    action: {
+                      label: offer.label,
+                      onClick: (): void => {
+                        retireSavedToast(savedToast.id)
+                        offer.onClick()
+                      },
+                    },
                     classNames: TWO_BUTTON_TOAST_CLASSES,
                   }
                 : { action: undo }),
@@ -230,7 +290,7 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
 
   return {
     repositories,
-    isLoadingOpenWork: counts === null,
+    isWaitingFor,
     saveChange,
   }
 }
@@ -253,43 +313,45 @@ async function saveInOrder(
   return answer
 }
 
-/** The counts that have arrived, and whether they are those of this page. */
-interface ArrivedOpenWork {
-  /** `null` until the first have arrived. */
-  counts: OpenWorkById | null
+/** An answer that has arrived, and whether it is the one of this page. */
+interface Arrived<Facts> {
+  /** By GitHub's repository id. `null` until the first has arrived. */
+  byId: Record<number, Facts> | null
   /**
-   * `false` while the server sent the page again and its counts are still on
-   * their way: the ones of before stay on screen meanwhile.
+   * `false` while the server sent the page again and its answer is still on
+   * the way: the one of before stays on screen meanwhile.
    */
   isLatest: boolean
 }
 
-/** Waits for the counts that stream in behind the page. */
-function useArrivedOpenWork(
-  openWorkById: Promise<OpenWorkById>,
-): ArrivedOpenWork {
+/**
+ * Waits for an answer of GitHub that streams in behind the page. The counts
+ * and the default branches each have one, and neither waits for the other.
+ */
+function useArrived<Facts>(
+  answer: Promise<Record<number, Facts>>,
+): Arrived<Facts> {
   const [arrived, setArrived] = useState<{
-    source: Promise<OpenWorkById>
-    counts: OpenWorkById
+    source: Promise<Record<number, Facts>>
+    byId: Record<number, Facts>
   } | null>(null)
 
   useEffect(() => {
     let isCurrent = true
-    const show = (counts: OpenWorkById): void => {
-      if (isCurrent) setArrived({ source: openWorkById, counts })
+    const show = (byId: Record<number, Facts>): void => {
+      if (isCurrent) setArrived({ source: answer, byId })
     }
-    // The stream can break off with the connection: then nothing was counted.
+    // The stream can break off with the connection: then nothing was read.
     // Both handlers in one call: React's promise returns nothing from `then`
-    void openWorkById.then(show, () => show({}))
+    void answer.then(show, () => show({}))
     return (): void => {
       isCurrent = false
     }
-  }, [openWorkById])
+  }, [answer])
 
-  return {
-    counts: arrived?.counts ?? null,
-    isLatest: arrived?.source === openWorkById,
-  }
+  const isLatest = arrived?.source === answer
+  const byId = arrived?.byId ?? null
+  return useMemo(() => ({ byId, isLatest }), [byId, isLatest])
 }
 
 /** `laststance/nsx moved to Active`, `51 repositories moved to Active`. */

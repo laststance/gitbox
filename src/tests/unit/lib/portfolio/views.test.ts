@@ -8,9 +8,9 @@ import { describe, expect, test } from 'vitest'
 
 import type { PortfolioRepository } from '@/lib/portfolio/model'
 import {
+  hasToWait,
   INBOX_VIEWS,
   isInView,
-  needsOpenWork,
   passesFilter,
   STAGE_FILTERS,
   type InboxFilterId,
@@ -116,7 +116,7 @@ describe('the filters', () => {
   })
 })
 
-test('only Needs attention, Open PRs and Open issues wait for the counts', () => {
+test('only Needs attention, Open PRs and Open issues wait for the counts, and CI holds up Needs attention alone', () => {
   const ids = [
     ...INBOX_VIEWS.map(({ id }) => id),
     'none',
@@ -128,9 +128,16 @@ test('only Needs attention, Open PRs and Open issues wait for the counts', () =>
     'recently-pushed',
     'name',
   ]
-  expect(ids.filter(needsOpenWork)).toEqual([
+  const idsWaitingFor = (loading: Parameters<typeof hasToWait>[1]): string[] =>
+    ids.filter((id) => hasToWait(id, loading))
+
+  expect(idsWaitingFor({ openWork: true, defaultBranch: false })).toEqual([
     'needs-attention',
     'open-prs',
     'open-issues',
   ])
+  expect(idsWaitingFor({ openWork: false, defaultBranch: true })).toEqual([
+    'needs-attention',
+  ])
+  expect(idsWaitingFor({ openWork: false, defaultBranch: false })).toEqual([])
 })

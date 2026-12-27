@@ -12,6 +12,7 @@ import { delay } from 'msw/utils/delay'
 import {
   GITHUB_API_URL,
   getSearchParams,
+  mockFailingDefaultBranches,
   mockGitHubUser,
   mockGitHubRepos,
   mockGitHubOrgs,
@@ -20,6 +21,7 @@ import {
   mockPublicRepoOfAnotherUser,
   mockRenamedRepositories,
   mockRepositoryWithLongName,
+  toQuietDefaultBranch,
 } from './data'
 
 /**
@@ -46,6 +48,10 @@ function requireBearerAuth(request: Request) {
  * - `long-name`: one repository more, with a name of 100 letters
  * - `counts-held`: the counts of issues and pull requests do not arrive
  * - `counts-failing`: GitHub answers the counts with an error
+ * - `ci-failing`: CI fails for two repositories, and bots pushed to three
+ * - `ci-held`: CI and the last human commits do not arrive
+ * - `ci-unanswered`: GitHub answers them with an error
+ * - `ci-refused`: the token may not read the checks of one repository
  * - `list-failing`: GitHub answers the list of repositories with an error
  *
  * @see e2e/helpers/github-scenario.ts
@@ -56,6 +62,9 @@ function hasScenario(request: Request, scenario: string): boolean {
 
 /** Longer than any request waits ({@link GITHUB_API_TIMEOUT_MS} is 10 s). */
 const HELD_ANSWER_MS = 30_000
+
+/** `testuser/private-project`, in the scenario `ci-refused`. */
+const MOCK_ID_WITH_REFUSED_CHECKS = 'R_kgDOGq0qMz'
 
 export const githubApiHandlers: HttpHandler[] = [
   http.get(`${GITHUB_API_URL}/user`, ({ request }) => {
@@ -161,28 +170,53 @@ export const githubApiHandlers: HttpHandler[] = [
       : HttpResponse.json({ message: 'Not Found' }, { status: 404 })
   }),
 
-  // The one GraphQL query of the app: readOpenWorkCounts
+  // The two GraphQL queries of the app: readOpenWorkCounts and readDefaultBranches
   http.post(`${GITHUB_API_URL}/graphql`, async ({ request }) => {
     const unauthorized = requireBearerAuth(request)
     if (unauthorized) return unauthorized
-    if (hasScenario(request, 'counts-failing')) {
-      return HttpResponse.json({ message: 'Bad Gateway' }, { status: 502 })
-    }
-    if (hasScenario(request, 'counts-held')) await delay(HELD_ANSWER_MS)
 
-    const { variables } = (await request.json()) as {
+    const { query, variables } = (await request.json()) as {
+      query: string
       variables: { ids: string[] }
     }
+    const isAboutBranches = query.startsWith('query DefaultBranches')
+    if (
+      hasScenario(request, isAboutBranches ? 'ci-unanswered' : 'counts-failing')
+    ) {
+      return HttpResponse.json({ message: 'Bad Gateway' }, { status: 502 })
+    }
+    if (hasScenario(request, isAboutBranches ? 'ci-held' : 'counts-held')) {
+      await delay(HELD_ANSWER_MS)
+    }
+
     const repos = [
       ...mockGitHubRepos,
       ...mockManyGitHubRepos,
       mockPublicRepoOfAnotherUser,
     ]
+    const refusedIndex = hasScenario(request, 'ci-refused')
+      ? variables.ids.indexOf(MOCK_ID_WITH_REFUSED_CHECKS)
+      : -1
     return HttpResponse.json({
       data: {
         nodes: variables.ids.map((id) => {
           const repo = repos.find(({ node_id }) => node_id === id)
           if (!repo) return null
+          if (isAboutBranches) {
+            const branch =
+              (hasScenario(request, 'ci-failing') &&
+                mockFailingDefaultBranches[id]) ||
+              toQuietDefaultBranch(repo.pushed_at)
+            return {
+              databaseId: repo.id,
+              defaultBranchRef: {
+                target: {
+                  statusCheckRollup: branch.statusCheckRollup,
+                  history: { nodes: branch.commits },
+                },
+              },
+            }
+          }
           const { issues, pullRequests } = mockOpenWork[id] ?? {
             issues: 0,
             pullRequests: 0,
@@ -195,6 +229,23 @@ export const githubApiHandlers: HttpHandler[] = [
           }
         }),
       },
+      // As GitHub does it: the part that was refused is null, and this says so
+      ...(isAboutBranches &&
+        refusedIndex !== -1 && {
+          errors: [
+            {
+              type: 'FORBIDDEN',
+              path: [
+                'nodes',
+                refusedIndex,
+                'defaultBranchRef',
+                'target',
+                'statusCheckRollup',
+              ],
+              message: 'Resource not accessible by integration',
+            },
+          ],
+        }),
     })
   }),
 

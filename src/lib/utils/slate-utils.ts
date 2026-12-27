@@ -111,6 +111,62 @@ export function notesAreTheSame(left: string, right: string): boolean {
 }
 
 /**
+ * Puts text that was added to the end of a saved note after what the user
+ * typed, when that is all that changed in the saved note.
+ *
+ * An AI agent adds text to a note while the user has typed another version and
+ * not saved it. Called by {@link useNoteModalDraft} when the dialog opens.
+ *
+ * @param base - The saved note the user started from.
+ * @param typed - What the user made of it.
+ * @param saved - The saved note now. All three are plain text or Slate JSON.
+ * @returns The typed note with the added blocks after it, or `null` when the
+ *   saved note changed in another way. A block that was typed and added too,
+ *   in the same place, is there once.
+ * @example
+ * addSavedTextToTyped('One', 'One, typed', 'One\nTwo')
+ * // => '[{"type":"p","children":[{"text":"One, typed"}]},{"type":"p","children":[{"text":"Two"}]}]'
+ * addSavedTextToTyped('One', 'One, typed', 'Two') // => null
+ */
+export function addSavedTextToTyped(
+  base: string,
+  typed: string,
+  saved: string,
+): string | null {
+  const baseBlocks = toBlocks(base)
+  const typedBlocks = toBlocks(typed)
+  const savedBlocks = toBlocks(saved)
+  if (countSharedBlocks(baseBlocks, savedBlocks) < baseBlocks.length) {
+    return null
+  }
+
+  const added = savedBlocks.slice(baseBlocks.length)
+  if (added.length === 0) return typed
+  // Text the user only added to can hold what was saved since already
+  const isOnlyLonger =
+    countSharedBlocks(baseBlocks, typedBlocks) === baseBlocks.length
+  const alreadyTyped = isOnlyLonger
+    ? countSharedBlocks(typedBlocks.slice(baseBlocks.length), added)
+    : 0
+  return serializeSlateValue([...typedBlocks, ...added.slice(alreadyTyped)])
+}
+
+/** The blocks of a note. The empty paragraph of an empty note is none. */
+function toBlocks(note: string): SlateValue {
+  return notesAreTheSame(note, '') ? [] : parseSlateValue(note)
+}
+
+/** How many blocks two notes have in common from the start. */
+function countSharedBlocks(left: SlateValue, right: SlateValue): number {
+  const difference = left.findIndex(
+    (block, index) =>
+      JSON.stringify(documentWithoutIds(block)) !==
+      JSON.stringify(documentWithoutIds(right[index])),
+  )
+  return difference === -1 ? left.length : difference
+}
+
+/**
  * Drops editor ids and sorts keys so two serializations of one document match.
  *
  * Plate puts an id on the node it reports. The saved note has none.

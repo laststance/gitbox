@@ -1,9 +1,17 @@
 /**
- * How a repository is doing, read from its last push, its open work and what
- * the owner decided about it. The words here are what every page shows.
+ * How a repository is doing, read from its last push, its open work, its
+ * default branch and what the owner decided about it. The words here are what
+ * every page shows.
  */
 
-import type { LastPush, PortfolioRepository, Stage } from './model'
+import {
+  HUMAN_COMMIT_SEARCH_DEPTH,
+  type Ci,
+  type LastHumanCommit,
+  type LastPush,
+  type PortfolioRepository,
+  type Stage,
+} from './model'
 
 /** A repository without a push for this long is asleep. */
 const SLEEPING_AFTER_HOURS = 90 * 24
@@ -25,7 +33,7 @@ const SET_ASIDE_STAGES: readonly Stage[] = [
  * - `Sleeping`: archived on GitHub, or no push in 90 days
  * - `Review`: something is open (see {@link listSignals})
  * - `Clear`: pushed to lately, and nothing is open
- * - `Unknown`: nothing is known to be open, and the counts are missing
+ * - `Unknown`: nothing is known to be open, and the counts or CI are missing
  */
 export type Health = 'Clear' | 'Review' | 'Sleeping' | 'Unknown'
 
@@ -49,7 +57,7 @@ export function isSleeping({
 /**
  * Names what is open about a repository, for the owner to read.
  *
- * A count that has not arrived or could not be read adds no sentence.
+ * What has not arrived or could not be read adds no sentence.
  * Called by {@link readHealth}, {@link needsAttention}, the sort by attention
  * and {@link RepositoryDetailsPanel}.
  *
@@ -59,10 +67,13 @@ export function isSleeping({
  * listSignals(repository) // => ['2 open pull requests', 'No next action']
  */
 export function listSignals(repository: PortfolioRepository): string[] {
-  const { openWork, stage } = repository
+  const { openWork, defaultBranch, stage } = repository
   const signals: string[] = []
   if (repository.isArchivedOnGitHub) signals.push('Archived on GitHub')
   if (isSleeping(repository)) signals.push('No push in 90 days')
+  if (defaultBranch.status === 'known' && defaultBranch.ci === 'failing') {
+    signals.push(describeCi('failing'))
+  }
   if (openWork.status === 'known' && openWork.pullRequests > 0) {
     signals.push(count(openWork.pullRequests, 'open pull request'))
   }
@@ -87,7 +98,13 @@ export function listSignals(repository: PortfolioRepository): string[] {
 export function readHealth(repository: PortfolioRepository): Health {
   if (repository.isArchivedOnGitHub || isSleeping(repository)) return 'Sleeping'
   if (listSignals(repository).length > 0) return 'Review'
-  return repository.openWork.status === 'known' ? 'Clear' : 'Unknown'
+  const { openWork, defaultBranch } = repository
+  // CI that failed must not hide behind a word that says all is well
+  const isEverythingKnown =
+    openWork.status === 'known' &&
+    defaultBranch.status === 'known' &&
+    defaultBranch.ci !== 'unavailable'
+  return isEverythingKnown ? 'Clear' : 'Unknown'
 }
 
 /**
@@ -126,13 +143,97 @@ export function needsAttention(repository: PortfolioRepository): boolean {
  * describeLastPush(null)                   // => 'Never pushed'
  */
 export function describeLastPush(lastPush: LastPush | null): string {
-  if (lastPush === null) return 'Never pushed'
-  const days = Math.floor(lastPush.hoursAgo / 24)
-  if (lastPush.hoursAgo < 1) return 'Pushed <1h ago'
-  if (days < 1) return `Pushed ${lastPush.hoursAgo}h ago`
-  if (days < 60) return `Pushed ${days}d ago`
-  if (days < 365) return `Pushed ${Math.floor(days / 30)}mo ago`
-  return `Pushed ${Math.floor(days / 365)}y ago`
+  return lastPush === null
+    ? 'Never pushed'
+    : `Pushed ${describeAge(lastPush.hoursAgo)}`
+}
+
+/**
+ * Says when a person last committed to the default branch.
+ *
+ * Called by {@link LastHumanCommitText}.
+ *
+ * @param lastHumanCommit - What was found among the last commits.
+ * @returns The age, or that no person is among them.
+ * @example
+ * describeLastHumanCommit({ status: 'found', at: '2026-05-01T12:00:00Z', hoursAgo: 5760 }) // => 'Human commit 8mo ago'
+ * describeLastHumanCommit({ status: 'not-found' }) // => 'No human commit in the last 10'
+ */
+export function describeLastHumanCommit(
+  lastHumanCommit: LastHumanCommit,
+): string {
+  switch (lastHumanCommit.status) {
+    case 'found':
+      return `Human commit ${describeAge(lastHumanCommit.hoursAgo)}`
+    case 'not-found':
+      return `No human commit in the last ${HUMAN_COMMIT_SEARCH_DEPTH}`
+    case 'no-commits':
+      return 'No commits'
+    case 'unavailable':
+      return 'Human commit unavailable'
+  }
+}
+
+/** From here on a last push is newer than the last human commit by more than chance. */
+const PUSH_WITHOUT_HUMAN_MS = 24 * 60 * 60 * 1000
+
+/**
+ * Whether the last push makes a repository look fresher than the people who
+ * work on it do: their last commit on the default branch is a day or more
+ * older, or none of the last ones is theirs. A bot pushed since, or somebody
+ * pushed to another branch. Two ages that read the same (`4mo ago`) do not
+ * count.
+ *
+ * Called by {@link OlderHumanCommit}: a list shows the human commit only
+ * then, because everywhere else it would say the same as the last push.
+ *
+ * @param repository - The repository.
+ * @returns `false` too while GitHub has not said.
+ * @example
+ * // pushed 2 hours ago, human commit 8 months ago
+ * isPushWithoutHuman(repository) // => true
+ */
+export function isPushWithoutHuman({
+  lastPush,
+  defaultBranch,
+}: Pick<PortfolioRepository, 'lastPush' | 'defaultBranch'>): boolean {
+  if (defaultBranch.status !== 'known' || lastPush === null) return false
+  const { lastHumanCommit } = defaultBranch
+  if (lastHumanCommit.status !== 'found') {
+    return lastHumanCommit.status === 'not-found'
+  }
+  // The moments and not the ages: while the page is sent again, the two ages
+  // can be counted from different ones
+  const gap = Date.parse(lastPush.at) - Date.parse(lastHumanCommit.at)
+  return (
+    gap >= PUSH_WITHOUT_HUMAN_MS &&
+    describeAge(lastHumanCommit.hoursAgo) !== describeAge(lastPush.hoursAgo)
+  )
+}
+
+/**
+ * Says what CI reports about the default branch.
+ *
+ * Called by {@link listSignals}, {@link CiText} and {@link CiFailingBadge}.
+ *
+ * @param ci - The state.
+ * @returns Two words.
+ * @example
+ * describeCi('failing') // => 'CI failing'
+ * describeCi('none')    // => 'No CI'
+ */
+export function describeCi(ci: Ci): string {
+  return ci === 'none' ? 'No CI' : `CI ${ci}`
+}
+
+/** `<1h ago`, `5h ago`, `2d ago`, `8mo ago`, `1y ago`. */
+function describeAge(hoursAgo: number): string {
+  const days = Math.floor(hoursAgo / 24)
+  if (hoursAgo < 1) return '<1h ago'
+  if (days < 1) return `${hoursAgo}h ago`
+  if (days < 60) return `${days}d ago`
+  if (days < 365) return `${Math.floor(days / 30)}mo ago`
+  return `${Math.floor(days / 365)}y ago`
 }
 
 /** `1 open issue`, `2 open issues`. */

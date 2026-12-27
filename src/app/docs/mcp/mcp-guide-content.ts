@@ -74,6 +74,7 @@ export const EXAMPLE_REQUESTS = [
   'Add laststance/gitbox to First Board.',
   'Move laststance/gitbox to Planning.',
   'Save https://gitbox-laststance.vercel.app as a link of laststance/gitbox.',
+  'Add to the note of laststance/gitbox where to start next time.',
   'What is saved for laststance/gitbox?',
   'Draft a v1 plan for laststance/gitbox.',
   'Which repository is closest to v1?',
@@ -117,6 +118,11 @@ export const WRITING_TOOLS: readonly GuideRow[] = [
     description: 'Adds links to a repository and keeps the ones it has.',
   },
   {
+    term: 'append_project_note',
+    description:
+      'Adds text to the end of the note of a repository. It cannot change or delete what the note holds.',
+  },
+  {
     term: 'set_v1_definition',
     description:
       'Writes or clears the draft of a v1 plan. It cannot change an approved plan.',
@@ -156,7 +162,7 @@ export const PROBLEMS: readonly GuideRow[] = [
   },
   {
     term: EXPLAINED_CODE.rateLimited,
-    description: `Wait a minute. Your agents can make ${RATE_LIMIT_CONFIG.mcpCall.maxRequests} calls a minute together. Of these, ${RATE_LIMIT_CONFIG.addReposToBoard.maxRequests} may add a repository, ${RATE_LIMIT_CONFIG.boardCrud.maxRequests} may move a card and ${RATE_LIMIT_CONFIG.projectInfo.maxRequests} may change links and v1 plans.`,
+    description: `Wait a minute. Your agents can make ${RATE_LIMIT_CONFIG.mcpCall.maxRequests} calls a minute together. Of these, ${RATE_LIMIT_CONFIG.addReposToBoard.maxRequests} may add a repository, ${RATE_LIMIT_CONFIG.boardCrud.maxRequests} may move a card and ${RATE_LIMIT_CONFIG.projectInfo.maxRequests} may change notes, links and v1 plans.`,
   },
   {
     term: `503 ${EXPLAINED_CODE.disabled}`,

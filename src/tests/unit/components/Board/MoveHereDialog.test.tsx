@@ -56,16 +56,16 @@ function makeColumn(
   }
 }
 
-function renderHeldList() {
+function renderHeldList(
+  columns = [
+    makeColumn(TODO_COLUMN_ID, 'To Do', 0),
+    makeColumn('00000000-0000-4000-8000-0000000000a2', 'Done', 1),
+  ],
+) {
   const store = configureStore({
     reducer: { board: boardReducer, boardSync: boardSyncReducer },
   })
-  store.dispatch(
-    setStatusLists([
-      makeColumn(TODO_COLUMN_ID, 'To Do', 0),
-      makeColumn('00000000-0000-4000-8000-0000000000a2', 'Done', 1),
-    ]),
-  )
+  store.dispatch(setStatusLists(columns))
   const onMoved = vi.fn()
   render(
     <Provider store={store}>
@@ -134,6 +134,52 @@ describe('Move Here from a held row', () => {
     expect(onMoved).toHaveBeenCalledTimes(1)
     expect(selectIsBoardRefreshDue(store.getState())).toBe(true)
     expect(screen.queryByRole('dialog', { name: 'Move Here' })).toBeNull()
+  })
+
+  test('asks for no column on a board with one, and moves the repository there', async () => {
+    // Arrange
+    vi.mocked(moveCardToBoard).mockResolvedValue({
+      success: true,
+      data: undefined,
+    })
+    renderHeldList([makeColumn(TODO_COLUMN_ID, 'Repositories', 0)])
+    const { user, dialog } = await openDialog()
+
+    // Act
+    await user.click(within(dialog).getByRole('button', { name: 'Move Here' }))
+
+    // Assert
+    expect(within(dialog).queryByRole('combobox')).toBeNull()
+    expect(moveCardToBoard).toHaveBeenCalledWith(
+      CARD_ID,
+      BOARD_ID,
+      TODO_COLUMN_ID,
+    )
+  })
+
+  test('moves to the column that is left when the picked one was deleted in another tab', async () => {
+    // Arrange: Done is picked, then a fetch of the board brings To Do only
+    vi.mocked(moveCardToBoard).mockResolvedValue({
+      success: true,
+      data: undefined,
+    })
+    const { store } = renderHeldList()
+    const { user, dialog } = await openDialog()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Column' }))
+    await user.click(await screen.findByRole('option', { name: 'Done' }))
+    act(() => {
+      store.dispatch(setStatusLists([makeColumn(TODO_COLUMN_ID, 'To Do', 0)]))
+    })
+
+    // Act
+    await user.click(within(dialog).getByRole('button', { name: 'Move Here' }))
+
+    // Assert
+    expect(moveCardToBoard).toHaveBeenCalledWith(
+      CARD_ID,
+      BOARD_ID,
+      TODO_COLUMN_ID,
+    )
   })
 
   test('says why a refused move did not happen', async () => {

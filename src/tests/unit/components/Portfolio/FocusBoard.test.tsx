@@ -19,7 +19,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type * as FocusBoardModule from '@/components/Portfolio/FocusBoard'
 import type { ActionResult } from '@/lib/actions/types'
 import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
-import type { OpenWorkById } from '@/lib/portfolio/load-portfolio'
+import type {
+  DefaultBranchById,
+  OpenWorkById,
+} from '@/lib/portfolio/load-portfolio'
 import type {
   PortfolioChange,
   PortfolioRepository,
@@ -28,7 +31,10 @@ import portfolioReducer, {
   portfolioSaveStarted,
   portfolioSaveStored,
 } from '@/lib/redux/slices/portfolioSlice'
-import { buildRepository } from '@/tests/unit/portfolio-repository'
+import {
+  buildRepository,
+  toDefaultBranches,
+} from '@/tests/unit/portfolio-repository'
 
 type SaveResult = ActionResult<{ change: PortfolioChange; savedAt: number }>
 
@@ -109,10 +115,12 @@ describe('Focus Board', () => {
       address = '/focus',
       leftOutCount = 0,
       areCountsHeld = false,
+      defaultBranchById = Promise.resolve(toDefaultBranches(repositories)),
     }: {
       address?: string
       leftOutCount?: number
       areCountsHeld?: boolean
+      defaultBranchById?: Promise<DefaultBranchById>
     } = {},
   ) => {
     window.history.replaceState(null, '', address)
@@ -129,7 +137,12 @@ describe('Focus Board', () => {
     return render(
       <Provider store={store}>
         <FocusBoard
-          portfolio={{ repositories, openWorkById, loadedAt: LOADED_AT }}
+          portfolio={{
+            repositories,
+            openWorkById,
+            defaultBranchById,
+            loadedAt: LOADED_AT,
+          }}
           leftOutCount={leftOutCount}
         />
       </Provider>,
@@ -367,6 +380,19 @@ describe('Focus Board', () => {
     ])
   })
 
+  test('guesses no order by attention while CI is on its way, although the counts are there', async () => {
+    // Arrange + Act
+    renderFocusBoard([nsx, gitbox], {
+      address: '/focus?sort=needs-attention',
+      defaultBranchById: new Promise(() => undefined),
+    })
+    await act(async () => undefined)
+
+    // Assert
+    expect(within(column('Later')).getByText('Loading counts…')).toBeVisible()
+    expect(cardsIn('Later')).toEqual([])
+  })
+
   test('guesses no order by attention while the counts are on their way', () => {
     // Arrange + Act
     renderFocusBoard([nsx, gitbox], {
@@ -446,13 +472,19 @@ describe('Focus Board', () => {
       // Arrange: the details were opened with the old priority
       const user = userEvent.setup()
       const openWorkById = Promise.resolve({})
+      const defaultBranchById = Promise.resolve({})
       const renderPortfolio = (
         repository: PortfolioRepository,
         loadedAt = 0,
       ) => (
         <Provider store={store}>
           <FocusBoard
-            portfolio={{ repositories: [repository], openWorkById, loadedAt }}
+            portfolio={{
+              repositories: [repository],
+              openWorkById,
+              defaultBranchById,
+              loadedAt,
+            }}
             leftOutCount={0}
           />
         </Provider>
@@ -686,6 +718,32 @@ describe('Focus Board', () => {
       expect(readToastLabels()).toEqual(['Undo'])
     })
 
+    // Value: protects=a repository shipped from its details gets the same offer as one shipped on its card; fails_when=the panel saves the stage past the page; why_new=the panel offered nothing while no toast could be pressed over it (#356); seam=sonner is a stand-in, toast-over-dialog.spec.ts presses the button in a browser; no_claim=none
+    test('is offered as well when the stage is chosen in the details', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([buildPolished(approvedPlan)])
+      await press(user, 'Details of laststance/nsx')
+      const panel = screen.getByRole('dialog', { name: 'laststance/nsx' })
+
+      // Act
+      await user.click(
+        within(panel).getByRole('combobox', {
+          name: 'Stage of laststance/nsx',
+        }),
+      )
+      await user.click(await screen.findByRole('option', { name: 'Done' }))
+
+      // Assert
+      await waitFor(() =>
+        expect(readToastLabels()).toEqual(['Undo', 'Mark v1 Done']),
+      )
+      await pressInToast('Mark v1 Done')
+      expect(
+        within(panel).getByRole('heading', { name: 'v1 · Done' }),
+      ).toBeVisible()
+    })
+
     test('"Undo" beside it brings the stage back and leaves the plan alone', async () => {
       // Arrange
       const user = userEvent.setup()
@@ -873,6 +931,10 @@ describe('Focus Board', () => {
         'Health: Review',
         'Pushed 1d ago',
         'Pushed 1d ago',
+        'Human commit 1d ago',
+        'Human commit 1d ago',
+        'CI passing',
+        'CI passing',
         '4 issues · 1 PR',
         '0 issues · 0 PRs',
         '1 of 2 steps done',

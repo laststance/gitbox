@@ -74,7 +74,7 @@ test.describe('Create Board Page (Authenticated)', () => {
       await expect(webAppCard).toBeChecked()
     })
 
-    test('should display all 7 preset cards', async ({ page }) => {
+    test('should display all 8 preset cards', async ({ page }) => {
       const presetLabels = [
         'Software Release',
         'Web App',
@@ -83,6 +83,7 @@ test.describe('Create Board Page (Authenticated)', () => {
         'Mobile',
         'macOS',
         'Tiers',
+        'No Columns',
       ]
       for (const label of presetLabels) {
         await expect(page.getByText(label, { exact: true })).toBeVisible()

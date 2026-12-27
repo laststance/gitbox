@@ -35,7 +35,6 @@ import {
   sortRepositories,
 } from '@/lib/portfolio/search'
 import { toRepositoryHref } from '@/lib/portfolio/to-repository-href'
-import { needsOpenWork } from '@/lib/portfolio/views'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { isHTMLElement } from '@/lib/utils/dom'
 import { linkedCardHref } from '@/lib/utils/linked-card'
@@ -107,8 +106,7 @@ export const ProjectCockpit = memo(function ProjectCockpit({
   customLinkTypes: loadedLinkTypes,
   userId,
 }: ProjectCockpitProps) {
-  const { repositories, isLoadingOpenWork, saveChange } =
-    usePortfolio(portfolio)
+  const { repositories, isWaitingFor, saveChange } = usePortfolio(portfolio)
   const { openNote, cancelNote, noteDialog, customLinkTypes } =
     useRepositoryNote({
       repositories: portfolio.repositories,
@@ -145,11 +143,10 @@ export const ProjectCockpit = memo(function ProjectCockpit({
   const noteOpenerRef = useRef<HTMLElement>(null)
 
   // The cards are not guessed while what they depend on is on its way
-  const isWaitingForOpenWork =
-    isLoadingOpenWork && [viewId, sortId].some(needsOpenWork)
+  const isWaiting = [viewId, sortId].some(isWaitingFor)
   const matching = useMemo(
     () =>
-      isWaitingForOpenWork
+      isWaiting
         ? []
         : sortRepositories(
             searchRepositories(
@@ -158,10 +155,10 @@ export const ProjectCockpit = memo(function ProjectCockpit({
             ),
             sortId,
           ),
-    [repositories, isWaitingForOpenWork, viewId, searchText, sortId],
+    [repositories, isWaiting, viewId, searchText, sortId],
   )
   const lostCards =
-    viewId === 'all' && !isWaitingForOpenWork
+    viewId === 'all' && !isWaiting
       ? cardsWithoutRepository.filter(({ owner, name, boardName }) =>
           matchesSearch(searchText, [`${owner}/${name}`, boardName]),
         )
@@ -260,11 +257,10 @@ export const ProjectCockpit = memo(function ProjectCockpit({
         views={COCKPIT_VIEWS.map(({ id, label }) => ({
           id,
           label,
-          count:
-            isLoadingOpenWork && needsOpenWork(id)
-              ? null
-              : repositories.filter((other) => isInCockpitView(other, id))
-                  .length + (id === 'all' ? cardsWithoutRepository.length : 0),
+          count: isWaitingFor(id)
+            ? null
+            : repositories.filter((other) => isInCockpitView(other, id))
+                .length + (id === 'all' ? cardsWithoutRepository.length : 0),
         }))}
         onViewChange={(view) => {
           cancelNote()
@@ -292,12 +288,12 @@ export const ProjectCockpit = memo(function ProjectCockpit({
 
       {/* The number of the view covers all of its cards, this one the search */}
       <p role="status" className="sr-only">
-        {isWaitingForOpenWork
+        {isWaiting
           ? 'Loading counts…'
           : `${shownCount.toLocaleString('en-US')} ${shownCount === 1 ? 'card' : 'cards'}`}
       </p>
 
-      {isWaitingForOpenWork ? (
+      {isWaiting ? (
         <ul className={COCKPIT_GRID_CLASS}>
           <CockpitCardSkeletons />
         </ul>
@@ -325,7 +321,7 @@ export const ProjectCockpit = memo(function ProjectCockpit({
         </ul>
       )}
 
-      {!isWaitingForOpenWork && shownCount === 0 && (
+      {!isWaiting && shownCount === 0 && (
         <EmptyCockpit
           hasCards={repositories.length + cardsWithoutRepository.length > 0}
           isViewEmpty={viewId === 'active' && searchText === ''}

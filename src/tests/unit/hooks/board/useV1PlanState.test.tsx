@@ -11,12 +11,14 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit'
+import * as Sentry from '@sentry/nextjs'
 import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { Provider } from 'react-redux'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import type { V1PlanSaveOutcome } from '@/hooks/board/useV1PlanForm'
 import { useV1PlanState } from '@/hooks/board/useV1PlanState'
 import {
   approveV1Plan,
@@ -438,20 +440,20 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
       })
 
       // Act
-      let isStored: boolean | undefined
+      let outcome: V1PlanSaveOutcome | undefined
       await act(async () => {
-        isStored = await current().saveV1PlanEdit('card-1', TYPED)
+        outcome = await current().saveV1PlanEdit('card-1', TYPED)
       })
 
       // Assert
-      expect(isStored).toBe(true)
+      expect(outcome).toBe('stored')
       expect(writeV1Plan).toHaveBeenCalledWith('card-1', sentPlan, TYPED)
       expect(current().v1Plans['card-1']).toEqual(WRITTEN)
       expect(current().pendingV1PlanCardIds.size).toBe(0)
     },
   )
 
-  test('answers false and gives the reason when the server refuses to save', async () => {
+  test('answers "not stored" and gives the reason when the server refuses to save', async () => {
     // Arrange
     const { current } = renderPlans({ 'card-1': DRAFT })
     vi.mocked(writeV1Plan).mockResolvedValue({
@@ -460,13 +462,13 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     })
 
     // Act
-    let isStored: boolean | undefined
+    let outcome: V1PlanSaveOutcome | undefined
     await act(async () => {
-      isStored = await current().saveV1PlanEdit('card-1', TYPED)
+      outcome = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert
-    expect(isStored).toBe(false)
+    expect(outcome).toBe('not stored')
     expect(toast.error).toHaveBeenCalledWith('Failed to save the v1 plan', {
       description: 'Too many project info requests. Please try again later.',
     })
@@ -484,13 +486,13 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     })
 
     // Act
-    let isStored: boolean | undefined
+    let outcome: V1PlanSaveOutcome | undefined
     await act(async () => {
-      isStored = await current().saveV1PlanEdit('card-1', TYPED)
+      outcome = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert: the modal dialog is open, so the card behind it gets no focus
-    expect(isStored).toBe(false)
+    expect(outcome).toBe('not stored')
     expect(store.getState().boardSync.isRefreshWanted).toBe(true)
     expect(toast.warning).toHaveBeenCalledWith('The v1 plan has changed', {
       description: 'Nothing was saved. The card loads the current plan.',
@@ -499,45 +501,46 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     expect(document.activeElement).not.toBe(card)
   })
 
-  test('answers false after 15 seconds without an answer, without waiting for it', async () => {
+  test('answers "unconfirmed" after 15 seconds, without waiting for the answer and without a toast', async () => {
     // Arrange: the request never settles
     vi.useFakeTimers()
     const { current } = renderPlans({ 'card-1': DRAFT })
     holdAnswer(writeV1Plan)
-    let isStored: boolean | undefined
+    let outcome: V1PlanSaveOutcome | undefined
     act(() => {
       void current()
         .saveV1PlanEdit('card-1', TYPED)
         .then((answer) => {
-          isStored = answer
+          outcome = answer
         })
     })
 
     // Act
     await act(async () => vi.advanceTimersByTimeAsync(15_000))
 
-    // Assert
-    expect(isStored).toBe(false)
+    // Assert: the dialog is open and says so, a toast over it says it twice
+    expect(outcome).toBe('unconfirmed')
     expect(current().pendingV1PlanCardIds.size).toBe(0)
-    expect(toast.warning).toHaveBeenCalledWith(
-      'Could not confirm that the change was saved',
-      expect.anything(),
+    expect(toast.warning).not.toHaveBeenCalled()
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      'A board save got no answer in time',
+      { level: 'warning', tags: { action: 'v1Plan.write' } },
     )
   })
 
-  test('answers false and has the board fetched when the request broke off', async () => {
+  test('answers "not stored" and has the board fetched when the request broke off', async () => {
     // Arrange
     const { store, current } = renderPlans({ 'card-1': DRAFT })
     vi.mocked(writeV1Plan).mockRejectedValue(new TypeError('fetch failed'))
 
     // Act
-    let isStored: boolean | undefined
+    let outcome: V1PlanSaveOutcome | undefined
     await act(async () => {
-      isStored = await current().saveV1PlanEdit('card-1', TYPED)
+      outcome = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert
-    expect(isStored).toBe(false)
+    expect(outcome).toBe('not stored')
     expect(store.getState().boardSync.isRefreshWanted).toBe(true)
     expect(toast.error).toHaveBeenCalledWith(
       'Failed to save the v1 plan',
@@ -556,13 +559,13 @@ describe('useV1PlanState, saving the v1 plan dialog', () => {
     })
 
     // Act
-    let isStored: boolean | undefined
+    let outcome: V1PlanSaveOutcome | undefined
     await act(async () => {
-      isStored = await current().saveV1PlanEdit('card-1', TYPED)
+      outcome = await current().saveV1PlanEdit('card-1', TYPED)
     })
 
     // Assert
-    expect(isStored).toBe(false)
+    expect(outcome).toBe('not stored')
     expect(writeV1Plan).not.toHaveBeenCalled()
   })
 })

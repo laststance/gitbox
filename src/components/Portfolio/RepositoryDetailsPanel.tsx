@@ -36,9 +36,11 @@ import { describeLastPush, listSignals } from '@/lib/portfolio/health'
 import type {
   PortfolioChange,
   PortfolioRepository,
+  Stage,
 } from '@/lib/portfolio/model'
 import { linkedCardHref } from '@/lib/utils/linked-card'
 
+import { CiText, LastHumanCommitText } from './DefaultBranchTexts'
 import { NextActionForm, type NextActionDraft } from './NextActionForm'
 import { OpenWorkText } from './OpenWorkText'
 import { RepositoryHealth } from './RepositoryHealth'
@@ -52,6 +54,11 @@ const PANEL_LINK_CLASS = `${LINK_TEXT_CLASS} focus-visible:ring-ring inline-flex
 interface RepositoryDetailsPanelProps {
   repository: PortfolioRepository
   saveChange: SaveChange
+  /**
+   * Saves a new stage in place of {@link saveChange}, for a page that does
+   * more with it: Focus Board offers "Mark v1 Done" after `Done`.
+   */
+  onStageChange?: (stage: Stage) => void
   /** Called when the panel has gone: nothing in it was unsaved, or the user said so. */
   onClose: () => void
   /**
@@ -93,6 +100,7 @@ interface RepositoryDetailsPanelProps {
 export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   repository,
   saveChange,
+  onStageChange = (stage) => void saveChange([repository], { stage }),
   onClose,
   onReturnFocus,
   onOpenAutoFocus,
@@ -133,9 +141,11 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   }
 
   const signals = listSignals(repository)
-  const { openWork } = repository
+  const { openWork, defaultBranch } = repository
   const isWorkOpen =
     openWork.status === 'known' && openWork.issues + openWork.pullRequests > 0
+  const isCiFailing =
+    defaultBranch.status === 'known' && defaultBranch.ci === 'failing'
   const gitHubUrl = `https://github.com/${repository.fullName}`
 
   return (
@@ -189,9 +199,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
               label={`Stage of ${repository.fullName}`}
               stage={repository.stage}
               className="w-40"
-              onStageChange={(stage) =>
-                void saveChange([repository], { stage })
-              }
+              onStageChange={onStageChange}
             />
             {repository.card ? (
               <span>
@@ -222,14 +230,22 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
         <PanelSection title="Health">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <RepositoryHealth repository={repository} />
-            {/* What is open is listed below */}
+            {/* What asks for something is listed below */}
             {!isWorkOpen && (
               <span className="text-muted-foreground">
                 <OpenWorkText openWork={openWork} />
               </span>
             )}
+            {!isCiFailing && (
+              <span className="text-muted-foreground">
+                <CiText defaultBranch={defaultBranch} />
+              </span>
+            )}
             <span className="text-muted-foreground">
               {describeLastPush(repository.lastPush)}
+            </span>
+            <span className="text-muted-foreground">
+              <LastHumanCommitText defaultBranch={defaultBranch} />
             </span>
           </div>
           {signals.length > 0 && (

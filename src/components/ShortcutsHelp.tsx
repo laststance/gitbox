@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Bell,
   Keyboard,
   Command,
   CornerDownLeft,
@@ -69,6 +70,12 @@ const shortcuts: ShortcutItem[] = [
     icon: <Search className="h-4 w-4" />,
     category: 'Navigation',
     worksOn: hasRepositorySearch,
+  },
+  {
+    key: '⌥ T',
+    description: 'Go to the notifications',
+    icon: <Bell className="h-4 w-4" />,
+    category: 'Navigation',
   },
   {
     key: 'Enter',
