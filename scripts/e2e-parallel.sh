@@ -157,7 +157,9 @@ else
 fi
 
 # ─── Step 5: Clean previous reports ───────────────────────────
-rm -rf blob-report playwright-report
+# A shard empties its own folder in test-results only, and the last run may have
+# had more shards
+rm -rf blob-report playwright-report test-results
 mkdir -p blob-report
 
 # ─── Step 6: Start Next.js servers ────────────────────────────

@@ -8,7 +8,11 @@ import { ROUTES } from '@/lib/constants/routes'
 
 interface RouteErrorFallbackProps {
   error: Error & { digest?: string }
-  reset: () => void
+  /**
+   * Asks the server for the page again. Next.js also passes `reset`, which
+   * draws the answer that failed once more.
+   */
+  retry: () => void
   title: string
   description: string
   /** 'page' for full-screen (root error.tsx), 'section' for route-level (default). */
@@ -22,7 +26,7 @@ interface RouteErrorFallbackProps {
  */
 export const RouteErrorFallback = memo(function RouteErrorFallback({
   error,
-  reset,
+  retry,
   title,
   description,
   variant = 'section',
@@ -56,7 +60,7 @@ export const RouteErrorFallback = memo(function RouteErrorFallback({
         )}
       </div>
       <div className="flex gap-3">
-        <Button onClick={reset} variant="default">
+        <Button onClick={retry} variant="default">
           Try again
         </Button>
         <Button
