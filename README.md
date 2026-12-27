@@ -60,7 +60,7 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - Node.js >=24.12.0
 - pnpm, at the version in the `packageManager` field of `package.json`
 - Docker Desktop or OrbStack, running (it hosts the local Supabase)
-- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). The workflows pin 2.120.0 (`version:` in `.github/workflows/supabase-production.yml`), and 3.8.0 works too
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). Use the version the workflows pin, 3.8.0 (`version:` in `.github/workflows/supabase-production.yml`)
 - For the E2E tests only: Bun 1.5.0, which the Playwright test runner runs on, and the browser of Playwright (`pnpm exec playwright install chromium`)
 - A GitHub account, to register the OAuth App that signs you in
 

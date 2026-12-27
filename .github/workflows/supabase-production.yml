@@ -26,30 +26,34 @@ jobs:
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
-      - uses: supabase/setup-cli@df56b21da46c98abb12a9804e4fb1f657773e333 # v2.0.0
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
           # Pinned: a migration is rehearsed locally with this CLI version
           # before it runs here. Raise it together with the local CLI.
-          version: 2.120.0
+          version: 3.8.0
 
       - name: Link to Production Project
         run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
+      # `--remote` is the linked project. Without it the CLI asks for a local
+      # stack, which this job does not have.
       - name: Show Pending Migrations
-        run: supabase migration list
+        run: supabase migration list --remote
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
       # Production is on the Free plan, which keeps no backups. Dump it first
       # when a migration deletes data ("Backup Strategy" in CLAUDE.md).
+      # Without `--yes` the CLI refuses to change a hosted project, because
+      # nobody can answer its question here.
       - name: Apply Migrations
-        run: supabase db push --linked
+        run: supabase db push --yes --remote
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
 
       - name: Verify Migration Status
-        run: supabase migration list
+        run: supabase migration list --remote
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
