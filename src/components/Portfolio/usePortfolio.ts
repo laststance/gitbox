@@ -38,8 +38,11 @@ const UNCONFIRMED_TOAST_ID = 'portfolio-save-unconfirmed'
 
 const RELOAD_PAGE_ACTION = { label: 'Reload page', onClick: reloadPage }
 
-/** What a save is about: its id is sent, its name is told to the user. */
-export type SaveTarget = Pick<PortfolioRepository, 'id' | 'fullName'>
+/**
+ * What a save is about: its id is sent, its name is told to the user, and its
+ * stage is the one "Undo" brings back.
+ */
+export type SaveTarget = Pick<PortfolioRepository, 'id' | 'fullName' | 'stage'>
 
 /**
  * Saves one change for one or many repositories. Shows it at once.
@@ -70,7 +73,7 @@ interface UsePortfolioReturn {
  * save locks nothing, a second change can be made before the first is
  * answered, and a refusal takes back its own change only:
  *
- * - stored: the change stays
+ * - stored: the change stays. A new stage can be undone from its toast
  * - refused, or the connection broke off: the change goes, and what was there
  *   before it shows again
  * - no answer in 15 seconds, or none from the database: the change stays, and
@@ -111,7 +114,8 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
   }, [countedRepositories, saves, loadedAt])
 
   const saveChange = useCallback<SaveChange>(
-    async (targets, change) => {
+    // Named, because the "Undo" of its toast is a save as well
+    async function save(targets, change) {
       if (targets.length === 0) return false
       const saveId = nanoid()
       const repositoryIds = targets.map(({ id }) => id)
@@ -139,6 +143,22 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
           dispatch(portfolioSaveStored({ saveId, ...result.data }))
           toast.success(describeSavedChange(targets, change), {
             id: SAVED_TOAST_ID,
+            // One press can move hundreds, and they leave the view with it
+            ...(change.stage && {
+              duration: TOAST_WITH_ACTION_DURATION_MS,
+              action: {
+                label: 'Undo',
+                onClick: (): void => {
+                  const byOldStage = Map.groupBy(
+                    targets,
+                    (target) => target.stage,
+                  )
+                  for (const [stage, moved] of byOldStage) {
+                    void save(moved, { stage })
+                  }
+                },
+              },
+            }),
           })
           return true
         } catch (error) {

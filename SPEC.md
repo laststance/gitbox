@@ -595,7 +595,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 - **Stage**: `Inbox`, `Active`, `Polish`, `Waiting`, `Someday`, `Paused`, `Maintenance`, `Done`, `Archived`. A repository without a row in `repository_portfolio` is in `Inbox`. A stage is kept in GitBox: nothing on this page writes to GitHub, and the menu says so. What GitHub calls archived is written "Archived on GitHub"
 - **Priority**: `High`, `Normal`, `Low`. **Next action**: one sentence, 280 characters
 - **Signals**: archived on GitHub, no push in 90 days, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
-- **Health**: `Dormant` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts of a repository without a signal are missing
+- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts of a repository without a signal are missing
 - **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website given on GitHub
 
 #### The Page
@@ -625,6 +625,7 @@ Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no bo
 
 - A change shows at once, and the list is never locked. Saves are sent one after another, in the order they were made. Behind one without an answer the later ones wait, and a reload drops them
 - Refused, or the connection broke off: the change goes, and what was there before shows again. A later change of the same repository stays
+- Stored: "… moved to Active" with "Undo" for eight seconds, which brings back the stage each repository had
 - No answer in 15 seconds: the change stays, with "Could not confirm that the change was saved" and "Reload page". A refusal that comes later still takes it back
 
 ---

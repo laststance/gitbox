@@ -42,16 +42,16 @@ describe('the state of a repository', () => {
     expect(listSignals(withPullRequests)).toEqual(['2 open pull requests'])
   })
 
-  test('is Dormant from 90 days without a push on, and when GitHub archived it', () => {
+  test('is Sleeping from 90 days without a push on, and when GitHub archived it', () => {
     expect(readHealth(buildRepository({ lastPush: PUSHED_89_DAYS_AGO }))).toBe(
       'Clear',
     )
     expect(readHealth(buildRepository({ lastPush: PUSHED_90_DAYS_AGO }))).toBe(
-      'Dormant',
+      'Sleeping',
     )
-    expect(readHealth(buildRepository({ lastPush: null }))).toBe('Dormant')
+    expect(readHealth(buildRepository({ lastPush: null }))).toBe('Sleeping')
     expect(readHealth(buildRepository({ isArchivedOnGitHub: true }))).toBe(
-      'Dormant',
+      'Sleeping',
     )
   })
 

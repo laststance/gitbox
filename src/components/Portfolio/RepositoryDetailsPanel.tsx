@@ -54,7 +54,7 @@ const PANEL_LINK_CLASS = `${LINK_TEXT_CLASS} focus-visible:ring-ring inline-flex
 interface RepositoryDetailsPanelProps {
   repository: PortfolioRepository
   saveChange: SaveChange
-  /** Called when the panel may go: nothing in it is unsaved, or the user said so. */
+  /** Called when the panel has gone: nothing in it was unsaved, or the user said so. */
   onClose: () => void
   /**
    * Puts the keyboard focus back on the page once the panel is gone: Radix
@@ -98,6 +98,8 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   const [pendingSaveCount, setPendingSaveCount] = useState(0)
   const isSaving = pendingSaveCount > 0
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false)
+  // Closed, and still on the page until it has slid out
+  const [isClosing, setIsClosing] = useState(false)
   const nextActionRef = useRef<HTMLTextAreaElement>(null)
   const edit = toEdit(draft, repository)
   const hasUnsavedEdit = Object.keys(edit).length > 0
@@ -107,7 +109,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
     // gone with the form. The wait ends after 15 seconds at the latest
     if (isSaving) return
     if (hasUnsavedEdit) setIsAskingToDiscard(true)
-    else onClose()
+    else setIsClosing(true)
   }
 
   const saveEdit = async (): Promise<void> => {
@@ -125,16 +127,22 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   const gitHubUrl = `https://github.com/${repository.fullName}`
 
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && requestClose()}>
+    <Dialog
+      open={!isClosing}
+      onOpenChange={(isOpen) => !isOpen && requestClose()}
+    >
       <DialogContent
         isCloseDisabled={isSaving}
-        className="data-[state=open]:slide-in-from-right data-[state=open]:zoom-in-100 top-0 right-0 left-auto h-dvh max-h-none max-w-xl translate-x-0 translate-y-0 content-start gap-6 border-y-0 border-r-0 max-sm:border-l-0 sm:rounded-none"
+        className="data-[state=open]:slide-in-from-right-[100%] data-[state=closed]:slide-out-to-right-[100%] data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 top-0 right-0 left-auto h-dvh max-h-none max-w-xl translate-x-0 translate-y-0 content-start gap-6 border-y-0 border-r-0 max-sm:border-l-0 sm:rounded-none"
         onEscapeKeyDown={(event) => {
           // This Escape ends the conversion of an input method
           if (event.isComposing) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          // Radix asks once the panel is gone. Without a press on Close it is
+          // the page that took it away, and nothing is left to close
+          if (isClosing) onClose()
           onReturnFocus()
         }}
       >
@@ -275,7 +283,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
             <AlertDialogFooter>
               <AlertDialogCancel>Keep Editing</AlertDialogCancel>
               <AlertDialogAction
-                onClick={onClose}
+                onClick={() => setIsClosing(true)}
                 className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
               >
                 Discard Changes

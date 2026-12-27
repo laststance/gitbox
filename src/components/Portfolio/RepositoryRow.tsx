@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 
 import { OpenWorkText } from './OpenWorkText'
 import {
+  CHECKBOX_FOCUS_CLASS,
   ROW_DETAILS_CLASS,
   ROW_GRID_CLASS,
   ROW_STAGE_CLASS,
@@ -26,7 +27,7 @@ const BELOW_BAR_CLASS = 'scroll-mt-20'
 const ROW_MARK_CLASS =
   'text-muted-foreground mr-1 inline size-3.5 align-[-0.125em]'
 /** A word behind the name. It stays in one piece. */
-const ROW_BADGE_CLASS = 'mr-1 font-normal whitespace-nowrap'
+const ROW_BADGE_CLASS = 'mr-1 py-0 font-normal whitespace-nowrap'
 
 interface RepositoryRowProps {
   repository: PortfolioRepository
@@ -68,13 +69,16 @@ export const RepositoryRow = memo(function RepositoryRow({
       data-repository-id={repository.id}
       className={cn(
         ROW_GRID_CLASS,
-        'relative text-sm',
-        // No more than 25%: the edge of the checkbox needs 3:1 on it (Rust)
-        isSelected ? 'bg-muted/25' : 'hover:bg-muted/25',
+        'group relative text-sm',
+        // No more than 25%: the edge of the checkbox needs 3:1 on it (Rust).
+        // That fill alone can hardly be seen, so a selected row has a bar too
+        isSelected
+          ? 'bg-muted/25 shadow-[inset_3px_0_0_var(--primary)]'
+          : 'hover:bg-muted/25',
       )}
     >
       <Checkbox
-        className={cn('z-10', BELOW_BAR_CLASS)}
+        className={cn('z-10', CHECKBOX_FOCUS_CLASS, BELOW_BAR_CLASS)}
         aria-label={`Select ${fullName}`}
         checked={isSelected}
         onCheckedChange={(checked) =>
@@ -86,7 +90,7 @@ export const RepositoryRow = memo(function RepositoryRow({
         {/* One flow of text, with spaces between its parts: a mark follows the
             last word of a name that takes two lines */}
         <div className="wrap-anywhere">
-          <h2 className="inline">
+          <h2 className="inline pr-1 group-hover:underline">
             <span className="text-muted-foreground">{repository.owner}/</span>
             <span className="font-medium">{repository.name}</span>
           </h2>{' '}
@@ -132,7 +136,7 @@ export const RepositoryRow = memo(function RepositoryRow({
       </div>
 
       {/* One wrapping line on a narrow list, four columns on a wide one */}
-      <div className="text-muted-foreground col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 @4xl:contents">
+      <div className="text-muted-foreground col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 @max-md:gap-x-3 @max-md:text-xs @4xl:contents">
         <span className="truncate @max-4xl:empty:hidden">
           {repository.language}
         </span>
@@ -148,7 +152,7 @@ export const RepositoryRow = memo(function RepositoryRow({
           data-row-control="stage"
           label={`Stage of ${fullName}`}
           stage={repository.stage}
-          className={cn('w-36', BELOW_BAR_CLASS)}
+          className={cn('w-36 bg-transparent', BELOW_BAR_CLASS)}
           onStageChange={(stage) => onStageChange(repository, stage)}
         />
       </div>
@@ -159,7 +163,7 @@ export const RepositoryRow = memo(function RepositoryRow({
         size="icon"
         className={cn(
           // The button itself is not `relative`: the row is what it covers
-          'text-muted-foreground after:absolute after:inset-0',
+          'text-muted-foreground -mr-2 cursor-pointer after:absolute after:inset-0 focus-visible:ring-2',
           ROW_DETAILS_CLASS,
           BELOW_BAR_CLASS,
         )}

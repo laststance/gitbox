@@ -663,7 +663,8 @@ test.describe('Repository Inbox', () => {
       // Assert
       await expect(
         page.getByRole('button', { name: 'Maintenance 0' }),
-      ).toBeInViewport({ ratio: 1 })
+        // Not 1: the edge of the strip can lie on a part of a pixel
+      ).toBeInViewport({ ratio: 0.95 })
     })
 
     test('the stage of a row changes under a finger', async ({ page }) => {

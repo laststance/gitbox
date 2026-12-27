@@ -9,14 +9,14 @@ import { Skeleton } from '@/components/ui/skeleton'
  */
 const Loading = memo(function Loading() {
   return (
-    <div className="@container mx-auto max-w-7xl px-4 py-8">
+    <div className="@container container mx-auto px-4 py-8">
       <p role="status" className="sr-only">
         Loading your repositories…
       </p>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
           <h1 className="text-3xl font-bold">Repository Inbox</h1>
-          <p className="text-muted-foreground mt-2">
+          <p className="text-muted-foreground mt-2 @max-lg:mt-1 @max-lg:text-sm">
             Decide what to work on, keep or set aside.
           </p>
         </div>
@@ -35,12 +35,12 @@ const Loading = memo(function Loading() {
         ))}
       </div>
       <div className="flex flex-wrap gap-2 py-4">
-        <Skeleton className="h-9 flex-1 basis-56" />
-        <Skeleton className="h-9 w-32" />
-        <Skeleton className="h-9 w-44" />
+        <Skeleton className="h-9 flex-1 basis-56 @max-lg:basis-full" />
+        <Skeleton className="h-9 w-32 @max-lg:w-auto @max-lg:flex-1" />
+        <Skeleton className="h-9 w-44 @max-lg:w-auto @max-lg:flex-1" />
       </div>
       <div className="bg-card rounded-lg border">
-        <div className="flex min-h-13 items-center gap-3 border-b px-4 @4xl:gap-4">
+        <div className="flex min-h-[53px] items-center gap-3 border-b px-4 @4xl:gap-4 pointer-coarse:min-h-[61px]">
           <Skeleton className="size-4 rounded-sm" />
           <Skeleton className="h-4 w-28" />
         </div>

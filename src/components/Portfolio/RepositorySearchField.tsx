@@ -58,7 +58,7 @@ export const RepositorySearchField = memo(function RepositorySearchField({
         value={searchText}
         onChange={(event) => onSearchTextChange(event.target.value)}
         autoComplete="off"
-        className="bg-background pl-9 pointer-coarse:h-11"
+        className="bg-background pl-9 shadow-none pointer-coarse:h-11"
       />
     </div>
   )

@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils'
 const HEALTH_MARKS: Record<Health, { Icon: LucideIcon; className: string }> = {
   Clear: { Icon: CircleCheck, className: 'text-muted-foreground' },
   Review: { Icon: CircleAlert, className: 'text-warning' },
-  Dormant: { Icon: Moon, className: 'text-muted-foreground' },
+  Sleeping: { Icon: Moon, className: 'text-muted-foreground' },
   Unknown: { Icon: CircleDashed, className: 'text-muted-foreground' },
 }
 

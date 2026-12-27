@@ -22,12 +22,12 @@ const SET_ASIDE_STAGES: readonly Stage[] = [
 /**
  * The state of a repository in one word.
  *
- * - `Dormant`: archived on GitHub, or no push in 90 days
+ * - `Sleeping`: archived on GitHub, or no push in 90 days
  * - `Review`: something is open (see {@link listSignals})
  * - `Clear`: pushed to lately, and nothing is open
  * - `Unknown`: nothing is known to be open, and the counts are missing
  */
-export type Health = 'Clear' | 'Review' | 'Dormant' | 'Unknown'
+export type Health = 'Clear' | 'Review' | 'Sleeping' | 'Unknown'
 
 /**
  * Whether nobody has pushed for 90 days. A repository without any push counts.
@@ -85,7 +85,7 @@ export function listSignals(repository: PortfolioRepository): string[] {
  * readHealth({ ...repository, openWork: { status: 'unavailable' } }) // => 'Unknown'
  */
 export function readHealth(repository: PortfolioRepository): Health {
-  if (repository.isArchivedOnGitHub || isSleeping(repository)) return 'Dormant'
+  if (repository.isArchivedOnGitHub || isSleeping(repository)) return 'Sleeping'
   if (listSignals(repository).length > 0) return 'Review'
   return repository.openWork.status === 'known' ? 'Clear' : 'Unknown'
 }

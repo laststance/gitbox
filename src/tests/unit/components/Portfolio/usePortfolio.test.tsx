@@ -147,8 +147,57 @@ describe('usePortfolio', () => {
     expect(result.current.repositories[1]?.stage).toBe('Inbox')
     expect(toast.success).toHaveBeenCalledWith(
       'laststance/nsx moved to Active',
-      { id: 'portfolio-saved' },
+      expect.objectContaining({ id: 'portfolio-saved' }),
     )
+  })
+
+  test('"Undo" brings back the stage each repository had before one move of many', async () => {
+    // Arrange
+    saveRepositoryPortfolio.mockImplementation(async (_ids, change) => ({
+      success: true,
+      data: { change, savedAt: AFTER_LOAD },
+    }))
+    const paused = { ...gitbox, stage: 'Paused' as const }
+    const { result } = renderPortfolio(
+      buildPortfolio({ repositories: [nsx, paused] }),
+    )
+    await save(result.current.saveChange, { stage: 'Archived' }, [nsx, paused])
+    const [, options] = vi.mocked(toast.success).mock.calls[0] ?? []
+
+    // Act
+    const { action } = options as {
+      action: { label: string; onClick: () => void }
+    }
+    await act(async () => {
+      action.onClick()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    // Assert
+    expect(action.label).toBe('Undo')
+    expect(result.current.repositories.map(({ stage }) => stage)).toEqual([
+      'Inbox',
+      'Paused',
+    ])
+    expect(saveRepositoryPortfolio.mock.calls.slice(1)).toEqual([
+      [[1], { stage: 'Inbox' }],
+      [[2], { stage: 'Paused' }],
+    ])
+  })
+
+  test('a next action has no "Undo": the text stands in its field', async () => {
+    // Arrange
+    const answer = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { nextAction: 'Ship it' })
+    await answer.store({ nextAction: 'Ship it' })
+
+    // Assert
+    expect(toast.success).toHaveBeenCalledWith('laststance/nsx saved', {
+      id: 'portfolio-saved',
+    })
   })
 
   test('a refused stage goes back to the one before it and the message of the server is shown', async () => {

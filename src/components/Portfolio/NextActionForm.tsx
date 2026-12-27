@@ -79,7 +79,10 @@ export const NextActionForm = memo(function NextActionForm({
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor={NEXT_ACTION_ID}>Next action</Label>
+        {/* block: a label is inline, and no margin holds its field off it */}
+        <Label htmlFor={NEXT_ACTION_ID} className="block">
+          Next action
+        </Label>
         {/* No maxLength: it would cut a pasted text without a word */}
         <Textarea
           ref={nextActionRef}
@@ -93,7 +96,8 @@ export const NextActionForm = memo(function NextActionForm({
           aria-invalid={error !== null}
           aria-describedby={error ? `${COUNTER_ID} ${ERROR_ID}` : COUNTER_ID}
           autoComplete="off"
-          className="md:text-sm"
+          // It grows with the text, so a long next action is read whole
+          className="field-sizing-content max-h-60 md:text-sm"
         />
         <p
           id={COUNTER_ID}
@@ -142,7 +146,14 @@ export const NextActionForm = memo(function NextActionForm({
           <p role="status" className="text-muted-foreground text-xs">
             {saveStatus}
           </p>
-          <Button type="submit" className="pointer-coarse:h-11">
+          {/* Filled while there is something to save. Never `disabled`: that
+              would take the focus from it after each save */}
+          <Button
+            type="submit"
+            variant={saveStatus ? 'default' : 'outline'}
+            aria-disabled={saveStatus === ''}
+            className="pointer-coarse:h-11"
+          >
             Save
           </Button>
         </div>

@@ -18,6 +18,9 @@ import {
   type InboxFilterId,
 } from '@/lib/portfolio/views'
 
+/** Smaller and calmer than the options: a heading cannot be picked. */
+const HEADING_CLASS = 'text-muted-foreground pt-3 pl-2 text-xs font-medium'
+
 interface InboxFilterSelectProps {
   filterId: InboxFilterId
   onFilterChange: (filterId: InboxFilterId) => void
@@ -59,7 +62,7 @@ export const InboxFilterSelect = memo(function InboxFilterSelect({
       <SelectContent>
         <SelectItem value="none">No filter</SelectItem>
         <SelectGroup>
-          <SelectLabel>On GitHub</SelectLabel>
+          <SelectLabel className={HEADING_CLASS}>On GitHub</SelectLabel>
           {GITHUB_FILTERS.map(({ id, label }) => (
             <SelectItem key={id} value={id}>
               {label}
@@ -67,7 +70,7 @@ export const InboxFilterSelect = memo(function InboxFilterSelect({
           ))}
         </SelectGroup>
         <SelectGroup>
-          <SelectLabel>Stage</SelectLabel>
+          <SelectLabel className={HEADING_CLASS}>Stage</SelectLabel>
           {STAGE_FILTERS.map(({ id, label }) => (
             <SelectItem key={id} value={id}>
               {label}

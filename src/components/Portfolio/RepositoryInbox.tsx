@@ -41,11 +41,13 @@ import {
   STAGE_FILTERS,
   type InboxFilterId,
 } from '@/lib/portfolio/views'
+import { cn } from '@/lib/utils'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { isHTMLElement } from '@/lib/utils/dom'
 import { reloadPage } from '@/lib/utils/reload-page'
 
 import { InboxFilterSelect } from './InboxFilterSelect'
+import { CHECKBOX_FOCUS_CLASS } from './repository-row-layout'
 import { RepositoryDetailsPanel } from './RepositoryDetailsPanel'
 import { RepositoryRow } from './RepositoryRow'
 import { RepositoryRowSkeletons } from './RepositoryRowSkeletons'
@@ -253,7 +255,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   ).length
 
   return (
-    <div ref={pageRef} className="@container mx-auto max-w-7xl px-4 py-8">
+    <div ref={pageRef} className="@container container mx-auto px-4 py-8">
       <InboxHeader
         repositoryCount={repositories.length}
         inboxCount={inboxCount}
@@ -319,16 +321,21 @@ export const RepositoryInbox = memo(function RepositoryInbox({
         <p role="status" className="text-muted-foreground mb-4 text-sm">
           Counts unavailable for {uncountedCount.toLocaleString('en-US')}{' '}
           {uncountedCount === 1 ? 'repository' : 'repositories'}.{' '}
-          <Button variant="link" className="h-auto p-0" onClick={reloadPage}>
+          <Button
+            variant="link"
+            className="h-auto p-0 pointer-coarse:h-11"
+            onClick={reloadPage}
+          >
             Reload page
           </Button>
         </p>
       )}
 
       <div className="bg-card rounded-lg border">
-        <div className="bg-card sticky top-0 z-20 flex min-h-13 flex-wrap items-center gap-x-3 gap-y-2 rounded-t-lg border-b px-4 py-2 text-sm @4xl:gap-x-4">
+        <div className="bg-card sticky top-0 z-20 flex min-h-[53px] items-center gap-x-3 rounded-t-lg border-b px-4 py-2 text-sm @4xl:gap-x-4 pointer-coarse:min-h-[61px]">
           <Checkbox
             ref={selectAllRef}
+            className={CHECKBOX_FOCUS_CLASS}
             aria-label="Select all matching repositories"
             checked={readSelectAllState(selected.length, matching.length)}
             disabled={matching.length === 0}
@@ -344,7 +351,15 @@ export const RepositoryInbox = memo(function RepositoryInbox({
               )
             }
           />
-          <p role="status" className="tabular-nums">
+          {/* As high with a selection as without, so the rows below stay where
+              they are. On a phone the menu says how many are selected */}
+          <p
+            role="status"
+            className={cn(
+              'whitespace-nowrap tabular-nums',
+              selected.length > 0 && '@max-md:sr-only',
+            )}
+          >
             {isWaitingForOpenWork
               ? 'Loading counts…'
               : describeList(selected.length, matching.length)}
@@ -353,12 +368,17 @@ export const RepositoryInbox = memo(function RepositoryInbox({
             <>
               <StageSelect
                 label="Move selected to"
-                placeholder="Move selected to…"
+                placeholder={`Move ${selected.length.toLocaleString('en-US')} to…`}
                 stage={null}
-                className="w-44"
+                className="w-44 @max-md:flex-1"
                 onStageChange={(stage) => void moveSelectionToStage(stage)}
               />
-              <Button variant="ghost" size="sm" onClick={clearSelection}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="pointer-coarse:h-11"
+                onClick={clearSelection}
+              >
                 Clear
               </Button>
             </>
@@ -441,7 +461,8 @@ const InboxHeader = memo(function InboxHeader({
     <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
       <div className="min-w-0">
         <h1 className="text-3xl font-bold">Repository Inbox</h1>
-        <p className="text-muted-foreground mt-2">
+        {/* One line on a phone too */}
+        <p className="text-muted-foreground mt-2 @max-lg:mt-1 @max-lg:text-sm">
           Decide what to work on, keep or set aside.
         </p>
       </div>

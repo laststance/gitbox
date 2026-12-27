@@ -26,7 +26,7 @@ export default async function InboxPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
+    <div className="container mx-auto px-4 py-8">
       <h1 className="text-3xl font-bold">Repository Inbox</h1>
       {load.status === 'sign-in-needed' ? (
         <div className="mt-6 space-y-4">

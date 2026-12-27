@@ -14,10 +14,14 @@
  * takes a part of that. {@link RepositoryRowSkeletons} has the same.
  */
 export const ROW_GRID_CLASS =
-  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 compact:py-1.5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto_auto] @4xl:grid-cols-[auto_minmax(0,1fr)_6.5rem_7.5rem_5.5rem_9.5rem_9rem_auto] @4xl:gap-x-4'
+  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 compact:py-1.5 @md:grid-cols-[auto_minmax(0,1fr)_auto_auto] @4xl:grid-cols-[auto_minmax(0,1fr)_6rem_7rem_5.5rem_9rem_9rem_auto] @4xl:gap-x-4'
 
 /** Where the stage and the button of the details stand while the row has lines. */
 export const ROW_STAGE_CLASS =
-  '@max-2xl:col-span-2 @max-2xl:col-start-2 @2xl:@max-4xl:col-start-3 @2xl:@max-4xl:row-start-1'
+  '@max-md:col-span-2 @max-md:col-start-2 @md:@max-4xl:col-start-3 @md:@max-4xl:row-start-1'
 export const ROW_DETAILS_CLASS =
-  '@max-2xl:col-start-3 @2xl:@max-4xl:col-start-4 @max-4xl:row-start-1'
+  '@max-md:col-start-3 @md:@max-4xl:col-start-4 @max-4xl:row-start-1'
+
+/** The ring of a focused checkbox, set off from its dark edge as on a menu. */
+export const CHECKBOX_FOCUS_CLASS =
+  'ring-offset-card focus-visible:ring-2 focus-visible:ring-offset-2'
