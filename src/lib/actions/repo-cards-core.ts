@@ -96,53 +96,22 @@ async function renameCard(
 }
 
 /**
- * Renames the cards whose repository was asked for under its new name.
+ * Moves the cards off the names that belong to other repositories now.
  *
- * The user has a card of that repository, so nothing is added. Its card still
- * has the old name, and the MCP tools find a card by its name: without this an
- * agent hears "already on board" and then finds no card. Called by
- * {@link addRepositoriesToBoardCore}.
+ * Such a card was confirmed under its own GitHub id and still has the old name
+ * of its repository. Called by {@link addRepositoriesToBoardCore} before it
+ * uses the names GitHub just returned: the unique owner/name index would
+ * refuse them, and an agent that asks for a name would get the card, the note
+ * and the v1 plan of the wrong repository.
  *
  * @param supabase - Authenticated client.
  * @param repositories - Repositories GitHub just confirmed.
- * @param placements - Every card the user already has.
- * @example
- * await followRenamesOfPlacedCards(supabase, confirmed, placements)
- */
-async function followRenamesOfPlacedCards(
-  supabase: SupabaseClient<Database>,
-  repositories: Array<{ id?: number; name: string; owner: { login: string } }>,
-  placements: BoardPlacement[],
-): Promise<void> {
-  for (const { id, name, owner } of repositories) {
-    const renamed = placements.find(
-      (placement) =>
-        typeof id === 'number' &&
-        placement.githubRepoId === id &&
-        placement.identifier !== toRepoIdentifier(owner.login, name),
-    )
-    // A name that is taken leaves the card as it is: it stays on its board
-    if (renamed) {
-      await renameCard(supabase, renamed.cardId, { owner: owner.login, name })
-    }
-  }
-}
-
-/**
- * Moves a card off a name that now belongs to a different repository.
- *
- * The card was confirmed under its own GitHub id and still spells the old
- * name. Called by {@link addRepositoriesToBoardCore} before the insert, so the
- * unique owner/name index does not reject the repository that has the name now.
- *
- * @param supabase - Authenticated client.
- * @param repositories - Repositories GitHub just confirmed and the board does not hold.
  * @param placements - Every card the user already has.
  * @param githubToken - Bearer to send GitHub instead of the cookie token, when set.
  * @throws {@link ActionUserError} when GitHub does not say what the card's
  *   repository is called now, or another card or memory has that name.
  * @example
- * await releaseNamesHeldByAnotherRepository(supabase, newRepos, placements)
+ * await releaseNamesHeldByAnotherRepository(supabase, confirmed, placements)
  */
 async function releaseNamesHeldByAnotherRepository(
   supabase: SupabaseClient<Database>,
@@ -187,6 +156,41 @@ async function releaseNamesHeldByAnotherRepository(
 
     if (!(await renameCard(supabase, held.cardId, current.repository))) {
       throw new ActionUserError('Another repository already saved that name')
+    }
+  }
+}
+
+/**
+ * Renames the cards whose repository was asked for under its new name.
+ *
+ * The user has a card of that repository, so nothing is added. Its card still
+ * has the old name, and the MCP tools find a card by its name: without this an
+ * agent hears "already on this board" and then finds no card. Called by
+ * {@link addRepositoriesToBoardCore}, after
+ * {@link releaseNamesHeldByAnotherRepository} took other cards off the name.
+ *
+ * @param supabase - Authenticated client.
+ * @param repositories - Repositories GitHub just confirmed.
+ * @param placements - Every card the user already has.
+ * @example
+ * await followRenamesOfPlacedCards(supabase, confirmed, placements)
+ */
+async function followRenamesOfPlacedCards(
+  supabase: SupabaseClient<Database>,
+  repositories: Array<{ id?: number; name: string; owner: { login: string } }>,
+  placements: BoardPlacement[],
+): Promise<void> {
+  for (const { id, name, owner } of repositories) {
+    const renamed = placements.find(
+      (placement) =>
+        typeof id === 'number' &&
+        placement.githubRepoId === id &&
+        placement.identifier !== toRepoIdentifier(owner.login, name),
+    )
+    // The memory of a repository without a card can still have the name. The
+    // card keeps the old one then, and its repository is on the board all the same
+    if (renamed) {
+      await renameCard(supabase, renamed.cardId, { owner: owner.login, name })
     }
   }
 }
@@ -540,6 +544,13 @@ export async function addRepositoriesToBoardCore(params: {
     })
   }
 
+  // The names GitHub gives these repositories may still be on other cards
+  await releaseNamesHeldByAnotherRepository(
+    supabase,
+    confirmed,
+    placements,
+    githubToken,
+  )
   await followRenamesOfPlacedCards(supabase, confirmed, placements)
 
   const { addable: newRepos, skipped: confirmedSkipped } = splitRequestedRepos(
@@ -553,15 +564,6 @@ export async function addRepositoriesToBoardCore(params: {
   if (newRepos.length === 0) {
     return { addedCount: 0, cards: [], skipped }
   }
-
-  // A confirmed card may still spell this name. Move it to the name
-  // GitHub gives its id, then the insert can take the name.
-  await releaseNamesHeldByAnotherRepository(
-    supabase,
-    newRepos,
-    placements,
-    githubToken,
-  )
 
   // Read after confirmation, not with the board: an earlier maximum would
   // be shared by two adds that both pass GitHub before either inserts.

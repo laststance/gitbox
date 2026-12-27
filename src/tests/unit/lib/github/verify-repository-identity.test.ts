@@ -93,13 +93,8 @@ describe('backfillVerifiedRepositoryIds', () => {
     vi.useRealTimers()
   })
 
-  /** A card from before the ids, added on 2026-02-01. */
-  const card = {
-    id: 'card-1',
-    repo_owner: 'laststance',
-    repo_name: 'gitbox',
-    created_at: '2026-02-01T00:00:00.000Z',
-  }
+  /** A card from before the ids. */
+  const card = { id: 'card-1', repo_owner: 'laststance', repo_name: 'gitbox' }
 
   /**
    * A Supabase client that lists `cards` and answers the updates of a card in
@@ -147,50 +142,7 @@ describe('backfillVerifiedRepositoryIds', () => {
     return get
   }
 
-  test('confirms a card whose repository kept its name and is older than the card', async () => {
-    // Arrange
-    const { client, updates } = supabaseWith([card])
-    answerWith({
-      id: 42,
-      name: 'gitbox',
-      owner: { login: 'laststance' },
-      created_at: '2026-01-31T00:00:00Z',
-    })
-
-    // Act
-    await backfillVerifiedRepositoryIds(client, 'user-1')
-
-    // Assert
-    expect(updates).toEqual([
-      {
-        github_repo_id: 42,
-        github_identity_checked_at: '2026-10-16T00:00:00.000Z',
-        repo_owner: 'laststance',
-        repo_name: 'gitbox',
-      },
-    ])
-  })
-
-  test('does not confirm a card with a repository that is younger than the card, because it took the name later', async () => {
-    // Arrange
-    const { client, updates } = supabaseWith([card])
-    answerWith({
-      id: 42,
-      name: 'gitbox',
-      owner: { login: 'laststance' },
-      created_at: '2026-02-02T00:00:00Z',
-    })
-
-    // Act
-    await backfillVerifiedRepositoryIds(client, 'user-1')
-
-    // Assert
-    expect(updates).toEqual([
-      { github_identity_checked_at: '2026-10-16T00:00:00.000Z' },
-    ])
-  })
-
-  test('does not confirm a card when GitHub does not say how old the repository is', async () => {
+  test('does not confirm a card with the repository that has its name now, because that can be another one', async () => {
     // Arrange
     const { client, updates } = supabaseWith([card])
     answerWith({ id: 42, name: 'gitbox', owner: { login: 'laststance' } })

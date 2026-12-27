@@ -777,6 +777,48 @@ describe('addRepositoriesToBoard', () => {
     })
   })
 
+  test('adds nothing and says so when two repositories have exchanged their names on GitHub', async () => {
+    // Arrange: 1001 was other-repo and 99 was free-repo when they were added.
+    // Neither card can take its new name first
+    const { insert } = signInWithSupabaseStub({
+      repocard: {
+        data: [
+          {
+            id: '00000000-0000-4000-8000-0000000000c1',
+            repo_owner: 'laststance',
+            repo_name: 'other-repo',
+            github_repo_id: 1001,
+            board: { id: 'board-2', user_id: 'user-1', name: 'Work Projects' },
+          },
+          {
+            id: '00000000-0000-4000-8000-0000000000c2',
+            repo_owner: 'laststance',
+            repo_name: 'free-repo',
+            github_repo_id: 99,
+            board: { id: 'board-2', user_id: 'user-1', name: 'Work Projects' },
+          },
+        ],
+        error: null,
+      },
+      repocardUpdate: {
+        data: null,
+        error: { code: '23505', message: 'duplicate key value' },
+      },
+    })
+
+    // Act
+    const result = await addRepositoriesToBoard('board-1', 'status-1', [
+      makeRepository('laststance', 'free-repo'),
+    ])
+
+    // Assert: "already on this board" would name the card of the other one
+    expect(result).toEqual({
+      success: false,
+      error: 'Another repository already saved that name',
+    })
+    expect(insert).not.toHaveBeenCalled()
+  })
+
   test('still says where a renamed repository is when its new name is taken here', async () => {
     // Arrange
     const { insert } = signInWithSupabaseStub({

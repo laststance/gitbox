@@ -59,8 +59,6 @@ export interface VerifiedRepository {
   visibility?: Visibility
   /** `updated_at` GitHub returned (ISO-8601). */
   updated_at?: string
-  /** When the repository was made (ISO-8601). A rename keeps it. */
-  created_at?: string
 }
 
 interface GitHubRepositoryResponse {
@@ -73,7 +71,6 @@ interface GitHubRepositoryResponse {
   stargazers_count?: number
   visibility?: Visibility
   updated_at?: string
-  created_at?: string
 }
 
 /**
@@ -99,7 +96,6 @@ function toVerifiedRepository(
     description: data.description,
     visibility: data.visibility,
     updated_at: data.updated_at,
-    created_at: data.created_at,
   }
 }
 
@@ -268,64 +264,25 @@ export async function verifyRepositoryIdentities(
   return results
 }
 
-/** A card that has no confirmed GitHub id yet. */
-interface UnconfirmedCard {
-  repo_owner: string
-  repo_name: string
-  /** When the user added the repository. */
-  created_at: string | null
-}
-
-/**
- * Whether the repository GitHub returns for a card's name is the one the user
- * added, and not another one that took the name later.
- *
- * Called by {@link backfillVerifiedRepositoryIds}. It is the same repository
- * when GitHub redirects the stored name to a new one, and when it is older
- * than the card: it had this name on the day the card was added. Wrong only
- * for a repository that was renamed to this name after that day.
- *
- * @param card - The card as it is stored.
- * @param repository - What GitHub returned for the card's owner and name.
- * @returns `false` as well when either date is missing.
- * @example
- * isRepositoryOfCard(
- *   { repo_owner: 'laststance', repo_name: 'gitbox', created_at: '2026-01-02T00:00:00Z' },
- *   { id: 42, owner: 'laststance', name: 'gitbox', created_at: '2026-01-01T00:00:00Z' },
- * ) // => true
- */
-function isRepositoryOfCard(
-  card: UnconfirmedCard,
-  repository: VerifiedRepository,
-): boolean {
-  const isRenamed =
-    toRepoIdentifier(repository.owner, repository.name) !==
-    toRepoIdentifier(card.repo_owner, card.repo_name)
-  if (isRenamed) return true
-  // Date.parse('') is NaN, and no comparison with NaN is true
-  return (
-    Date.parse(repository.created_at ?? '') < Date.parse(card.created_at ?? '')
-  )
-}
-
 /**
  * Stores GitHub's id and current name on cards that have no id yet.
  *
- * The only code that confirms a card after it was added. The database copies
- * both onto the repository's memory in the same transaction (trigger
- * `keep_memory_with_card`), so the note, the links and the v1
- * plan stay with the repository when another one takes its old name.
+ * Cards from before 2026-10-16 only: an add stores the id at once, and the
+ * migration `memory_follows_its_card` confirmed those of production by hand. The
+ * database copies id and name onto the repository's memory in the same
+ * transaction (trigger `keep_memory_with_card`).
  *
- * A card is confirmed when {@link isRepositoryOfCard} says so. When another
- * card or memory of the user has the name, the id is stored alone. When
+ * A card is confirmed only when GitHub redirects its name to a new one. An
+ * answer that still has the stored name is the repository that has that name
+ * now, which can be another one, so the card stays unconfirmed. When another
+ * card or memory of the user has the new name, the id is stored alone. When
  * another one has the id, the card stays as it is: deleting a card is not this
- * function's decision. In both cases, and for a repository that only took the
- * name, `github_identity_checked_at` keeps the card out of the next batch for
- * an hour. Without an answer of GitHub nothing is written. A 404 or 451 counts
- * as no answer: a token without the repository's scope gets it too, so it
- * proves nothing about the card.
+ * function's decision. In all these cases `github_identity_checked_at` keeps
+ * the card out of the next batch for an hour. Without an answer of GitHub
+ * nothing is written. A 404 or 451 counts as no answer: a token without the
+ * repository's scope gets it too, so it proves nothing about the card.
  *
- * One call confirms at most 25 cards, five GitHub requests at a time.
+ * One call asks for at most 25 cards, five GitHub requests at a time.
  *
  * @param supabase - Authenticated client. Row level security applies.
  * @param userId - The signed-in user (`claims.sub`).
@@ -351,7 +308,7 @@ export async function backfillVerifiedRepositoryIds(
   const { data, error } = await supabase
     .from('repocard')
     .select(
-      `id, repo_owner, repo_name, created_at, ${BOARD_OF_CARD_RELATION}!inner(user_id)`,
+      `id, repo_owner, repo_name, ${BOARD_OF_CARD_RELATION}!inner(user_id)`,
     )
     .eq('board.user_id', userId)
     .is('github_repo_id', null)
@@ -381,8 +338,11 @@ export async function backfillVerifiedRepositoryIds(
     const { repository } = confirmation
     const checked = { github_identity_checked_at: new Date().toISOString() }
     const withId = { ...checked, github_repo_id: repository.id }
+    const isRenamed =
+      toRepoIdentifier(repository.owner, repository.name) !==
+      toRepoIdentifier(card.repo_owner, card.repo_name)
     // Each write asks for less than the one before
-    const writes = isRepositoryOfCard(card, repository)
+    const writes = isRenamed
       ? [
           {
             ...withId,

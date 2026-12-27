@@ -5,7 +5,7 @@
  * the repository, not to its name. The database keeps the id and the name of
  * that row equal to those of the card (trigger `keep_memory_with_card`), with
  * the rights of the user who changes the card. Most tests ask the database
- * directly, as any signed-in browser can; the last ones go through the picker.
+ * directly, as any signed-in browser can; the last one goes through the picker.
  *
  * Fixtures: MSW knows octocat/hello-world (id 6) and answers its old name
  * octocat/hello-old-world with it. No card or memory of the seed has either
@@ -15,7 +15,6 @@
 import { test, expect } from '../fixtures/coverage'
 import {
   BOARD_IDS,
-  CARD_IDS,
   OTHER_USER,
   STATUS_IDS,
   TEST_USER_ID,
@@ -221,6 +220,28 @@ test.describe('The memory of a repository follows its card', () => {
     }
   }
 
+  test('a repository added again gives its GitHub id to what was saved before the ids, so the next one with its name does not show it', async () => {
+    // Arrange
+    await saveMemory('hello-old-world', null, SAVED)
+    await placeCard('hello-old-world', 6)
+    const user = createTestUserSupabaseClient()
+    const removed = await user.from('repocard').delete().eq('id', PROBE_CARD_ID)
+    expect(removed.error).toBeNull()
+
+    // Act: repository 7 has the name now
+    await placeCard('hello-old-world', 7)
+
+    // Assert
+    expect((await readMemoryOfCard()).projectinfo).toBeNull()
+    expect(await readMemories()).toEqual([
+      {
+        repo_name: 'hello-old-world',
+        github_repo_id: 6,
+        note: 'where to start next time',
+      },
+    ])
+  })
+
   test('a repository added again under its new name takes its v1 plan along, and the owner can change it', async () => {
     // Arrange: its card was removed before the rename
     await saveMemory('hello-old-world', 6, SAVED)
@@ -243,20 +264,32 @@ test.describe('The memory of a repository follows its card', () => {
     ])
   })
 
-  test('a repository can be added while the memory of another one has its name', async () => {
+  test('a repository can be added while the memory of another one has its name, and the owner can change its own', async () => {
     // Arrange: hello-world was renamed and removed, and its note kept the name
     await saveMemory('hello-world', 7, { note: 'not its note' })
-    await saveMemory('hello-old-world', 6, { note: 'own note' })
+    await saveMemory('hello-old-world', 6, SAVED)
 
     // Act
     await placeCard('hello-world', 6)
+    const ticked = await createTestUserSupabaseClient()
+      .from('projectinfo')
+      .update({ v1_steps: [{ text: 'README.md exists', done: true }] })
+      .eq('github_repo_id', 6)
+      .select('id')
 
-    // Assert: the card shows its own note, and the other one stays
+    // Assert: the card shows its own memory, and the other one stays
+    expect(ticked.error).toBeNull()
+    expect(ticked.data).toHaveLength(1)
     expect((await readMemoryOfCard()).projectinfo).toMatchObject({
-      note: 'own note',
+      note: 'where to start next time',
+      v1_steps: [{ text: 'README.md exists', done: true }],
     })
     expect(await readMemories()).toEqual([
-      { repo_name: 'hello-old-world', github_repo_id: 6, note: 'own note' },
+      {
+        repo_name: 'hello-old-world',
+        github_repo_id: 6,
+        note: 'where to start next time',
+      },
       { repo_name: 'hello-world', github_repo_id: 7, note: 'not its note' },
     ])
   })
@@ -289,47 +322,27 @@ test.describe('The memory of a repository follows its card', () => {
     ])
   })
 
-  test('opening the picker confirms the older cards: one keeps its name, a renamed one takes the new name with its comment', async ({
+  test('opening the picker gives an older card of a renamed repository its new name, and it keeps its comment', async ({
     page,
   }) => {
-    // Arrange: card 1 is testuser/test-repo, which GitHub knows as id 1
+    // Arrange
     await placeCard('hello-old-world', null)
     await saveMemory('hello-old-world', null, { comment: 'from before' })
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
     await page.waitForLoadState('networkidle')
+    const card = page.locator(`[data-repo-card-id="${PROBE_CARD_ID}"]`)
+    await expect(card.getByTestId('repo-name')).toHaveText(/hello-old-world/)
 
     // Act
     await page.getByRole('button', { name: /add repositories/i }).click()
     await expect(page.getByPlaceholder(/search repositories/i)).toBeVisible()
 
-    // Assert: the ids arrive after the picker has its answer
-    const service = createServiceRoleSupabaseClient()
+    // Assert: the id and the name arrive after the picker has its answer
     await expect
-      .poll(
-        async () => {
-          const { data } = await service
-            .from('repocard')
-            .select('repo_name, github_repo_id, projectinfo(github_repo_id)')
-            .in('id', [CARD_IDS.card1, PROBE_CARD_ID])
-            .order('id')
-          return data
-        },
-        { timeout: 15000 },
-      )
-      .toEqual([
-        {
-          repo_name: 'test-repo',
-          github_repo_id: 1,
-          projectinfo: { github_repo_id: 1 },
-        },
-        {
-          repo_name: 'hello-world',
-          github_repo_id: 6,
-          projectinfo: { github_repo_id: 6 },
-        },
-      ])
+      .poll(async () => readMemories(), { timeout: 15000 })
+      .toEqual([{ repo_name: 'hello-world', github_repo_id: 6, note: null }])
     await page.reload()
-    const card = page.locator(`[data-repo-card-id="${PROBE_CARD_ID}"]`)
+    await page.waitForLoadState('networkidle')
     await expect(card.getByTestId('repo-name')).toHaveText(/hello-world/)
     await expect(card.getByTestId('comment-display')).toContainText(
       'from before',
