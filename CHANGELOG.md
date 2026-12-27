@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.37.4] - 2026-12-28
+
+### Fixed
+
+- An AI agent can save links and draft a v1 plan for a repository whose name another repository had before. What was saved for the older one moves to its new name first.
+- An AI agent is told not to repeat a call that the database refuses, and which argument has a character that cannot be stored. It used to hear "run the call again" and got the same answer each time.
+- You can save the note, links and comment of a repository again when its name still belongs to what was saved for another one.
+
 ## [0.7.37.3] - 2026-12-28
 
 ### Fixed
