@@ -1,16 +1,17 @@
 'use client'
 
-import { Plug } from 'lucide-react'
 import Link from 'next/link'
 import { memo, useCallback, useRef, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
+import { PAGE_SECTION_TITLE_CLASS } from '@/components/Layout/PageHeader'
 import { LocalDate } from '@/components/LocalDate'
 import { Button } from '@/components/ui/button'
 import { disconnectAgent } from '@/lib/actions/agent-connections'
 import { AUTH_SILENT_MESSAGE } from '@/lib/constants/agent-connections'
 import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
 import { ROUTES } from '@/lib/constants/routes'
+import { cn } from '@/lib/utils'
 
 import type { ConnectedAgent } from './load-connected-agents'
 
@@ -58,9 +59,8 @@ export const ConnectedAgents = memo(function ConnectedAgents({
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="flex items-center gap-2 text-2xl leading-none font-semibold tracking-tight outline-none"
+          className={cn(PAGE_SECTION_TITLE_CLASS, 'outline-none')}
         >
-          <Plug className="h-5 w-5" aria-hidden="true" />
           Connected Agents
         </h2>
         <p className="text-muted-foreground text-sm">
@@ -127,7 +127,7 @@ const ConnectedAgentRow = memo(function ConnectedAgentRow({
           {agent.name}
         </p>
         <p className="text-muted-foreground text-sm">
-          Connected <LocalDate isoDate={agent.connectedAt} dateStyle="medium" />
+          Connected <LocalDate isoDate={agent.connectedAt} />
         </p>
       </div>
       <Button
