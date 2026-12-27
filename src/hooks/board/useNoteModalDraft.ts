@@ -16,11 +16,10 @@ import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import {
+  addSavedTextToTyped,
   getSlateTextLength,
-  nodesAddedToTheEnd,
   notesAreTheSame,
   parseSlateValue,
-  serializeSlateValue,
 } from '@/lib/utils/slate-utils'
 import { isValidUrl } from '@/lib/validations'
 
@@ -403,7 +402,11 @@ function draftToShow(
   // A row without an address is not a link yet; Save leaves it out
   const typedLinks = draft.links.filter((link) => link.url)
   const areLinksEdited = !base || !linksAreTheSame(typedLinks, base.links)
-  const content = isNoteTyped ? draft.content : initialNote
+  // The typed text, and after it what was added to the end of the saved note
+  // since, as when an AI agent adds to it
+  const typed =
+    base && addSavedTextToTyped(base.note, draft.content, initialNote)
+  const content = isNoteTyped ? (typed ?? draft.content) : initialNote
   const links = areLinksEdited ? draft.links : initialLinks
 
   // The editor's copy of the saved note is not a draft
@@ -413,18 +416,8 @@ function draftToShow(
   ) {
     return null
   }
-  // The note was not saved elsewhere, or the user did not touch it
-  if (base && (!isNoteTyped || notesAreTheSame(base.note, initialNote))) {
-    return { content, links }
-  }
-  // The note only got longer since, as when an AI agent adds to it: the new
-  // lines come after the typed ones
-  const added = base && nodesAddedToTheEnd(base.note, initialNote)
-  // The saved note can hold the typed text already, with more after it
-  if (added && !nodesAddedToTheEnd(draft.content, initialNote)) {
-    const typed = parseSlateValue(draft.content)
-    return { content: serializeSlateValue([...typed, ...added]), links }
-  }
+  // The saved note did not change in another way, or the user did not touch it
+  if (base && (!isNoteTyped || typed !== null)) return { content, links }
   // Two versions of the note, or a draft of an older version, which does not
   // know what it started from. A time that is missing or cannot be read leaves
   // the draft, the only copy of its text

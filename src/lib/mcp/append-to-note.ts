@@ -1,7 +1,7 @@
 import {
   createSlateValueFromText,
   extractAllText,
-  isSlateValueEmpty,
+  notesAreTheSame,
   parseSlateValue,
   type SlateValue,
 } from '@/lib/utils/slate-utils'
@@ -30,10 +30,14 @@ export function appendToNote(
   // A line can end the Windows way
   const added = createSlateValueFromText(text.replace(/\r\n?/g, '\n'))
   const saved = parseSlateValue(note)
-  // The editor stores an empty note as one empty paragraph
-  if (isSlateValueEmpty(saved)) return added
+  // The editor stores an empty note as one empty paragraph. A rule or a table
+  // without text is no empty note
+  if (notesAreTheSame(note ?? '', '')) return added
 
   const end = saved.slice(-added.length)
-  if (extractAllText(end) === extractAllText(added)) return null
+  const isThereAlready =
+    end.every(({ type }) => type === 'p') &&
+    extractAllText(end) === extractAllText(added)
+  if (isThereAlready) return null
   return [...saved, ...added]
 }

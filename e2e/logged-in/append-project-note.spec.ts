@@ -9,6 +9,10 @@
  * Fixtures: laststance/nsx is card 4 on Test Board and has a note in the seed.
  */
 
+import {
+  extractAllText,
+  parseSlateValue,
+} from '../../src/lib/utils/slate-utils'
 import { test, expect } from '../fixtures/coverage'
 import { callMcpTool } from '../helpers/call-mcp-tool'
 import { connectAgent, removeAgents } from '../helpers/connect-agent'
@@ -138,6 +142,8 @@ test.describe('An agent adds to a note', REAL_AUTH, () => {
     await expect(lines.nth(0)).toContainText('Typed and not saved. ')
     await expect(lines.nth(0)).toContainText('CLI tool documentation')
     await expect(lines.nth(1)).toHaveText('v1 is live.')
+    // Where the click put the caret depends on the width of the font
+    const typedLine = (await lines.nth(0).textContent()) ?? ''
     // The dialog closes before the server has answered
     await dialog.getByRole('button', { name: 'Save' }).click()
     await expect
@@ -145,9 +151,11 @@ test.describe('An agent adds to a note', REAL_AUTH, () => {
         const stored = await querySingle<{ note: string }>('projectinfo', {
           id: PROJECT_INFO_IDS.projinfo4,
         })
-        return stored?.note
+        return parseSlateValue(stored?.note).map((block) =>
+          extractAllText([block]),
+        )
       })
-      .toMatch(/Typed and not saved\. .*v1 is live\./)
+      .toEqual([typedLine, 'v1 is live.'])
   })
 
   test('a note takes text up to 20,000 characters and not one more', async () => {

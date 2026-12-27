@@ -73,6 +73,25 @@ describe('appendToNote', () => {
     expect(appendToNote(note, 'v1 is live\nNext: the import')).toBeNull()
   })
 
+  test.each([
+    { what: 'a rule', block: { type: 'hr', children: [{ text: '' }] } },
+    {
+      what: 'a code block that ends with the same letters',
+      block: {
+        type: 'code_block',
+        children: [
+          { type: 'code_line', children: [{ text: 'v1 is ' }] },
+          { type: 'code_line', children: [{ text: 'live' }] },
+        ],
+      },
+    },
+  ])('keeps $what and adds the text after it', ({ block }) => {
+    expect(appendToNote(JSON.stringify([block]), 'v1 is live')).toEqual([
+      block,
+      { type: 'p', children: [{ text: 'v1 is live' }] },
+    ])
+  })
+
   test('adds a line again when other text follows its first one', () => {
     const note = JSON.stringify([
       { type: 'p', children: [{ text: 'Checked' }] },

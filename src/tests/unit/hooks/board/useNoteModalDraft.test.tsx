@@ -600,12 +600,58 @@ describe('useNoteModalDraft', () => {
       },
     )
 
-    test('shows the saved note once when it holds the typed text and more after it', () => {
+    test('keeps a line deleted that the user deleted, when an agent added another one since', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: 'stays\ngoes', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('stays')
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({
+        note: 'stays\ngoes\nv1 is live.',
+        savedAt: LATER,
+      })
+
+      // Assert
+      expect(JSON.parse(second.result.current.note)).toEqual([
+        { type: 'p', children: [{ text: 'stays' }] },
+        { type: 'p', children: [{ text: 'v1 is live.' }] },
+      ])
+    })
+
+    test('shows a line once that was typed here and saved in another tab, before what an agent added', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: 'one', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('one\ntwo\nthree')
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({ note: 'one\ntwo\nv1 is live.', savedAt: LATER })
+
+      // Assert
+      expect(JSON.parse(second.result.current.note)).toEqual([
+        { type: 'p', children: [{ text: 'one' }] },
+        { type: 'p', children: [{ text: 'two' }] },
+        { type: 'p', children: [{ text: 'three' }] },
+        { type: 'p', children: [{ text: 'v1 is live.' }] },
+      ])
+    })
+
+    test('keeps a link that was not saved when the saved note holds the typed text already', () => {
       // Arrange
       const { openNote } = createBrowser()
       const first = openNote({ note: '', savedAt: BEFORE })
       act(() => {
         first.result.current.handleNoteChange('typed here')
+      })
+      act(() => {
+        first.result.current.handleLinksChange([DOCS])
       })
       first.unmount()
 
@@ -616,8 +662,11 @@ describe('useNoteModalDraft', () => {
       })
 
       // Assert
-      expect(second.result.current.note).toBe('typed here\nv1 is live.')
-      expect(second.result.current.hasChanges).toBe(false)
+      expect(JSON.parse(second.result.current.note)).toEqual([
+        { type: 'p', children: [{ text: 'typed here' }] },
+        { type: 'p', children: [{ text: 'v1 is live.' }] },
+      ])
+      expect(second.result.current.links).toEqual([DOCS])
     })
 
     test('shows a link that was added and not saved with the note that was written since', () => {

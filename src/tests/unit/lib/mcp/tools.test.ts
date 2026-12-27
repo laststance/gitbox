@@ -909,13 +909,15 @@ describe('append_project_note', () => {
   })
 
   test('adds the text after the saved note and touches nothing else', async () => {
-    // Arrange
-    const { supabase, database } = createV1PlanDatabase({
-      memory: {
-        ...GITBOX_MEMORY,
-        links: [{ type: 'vercel', url: 'https://a.example.com' }],
-      },
-    })
+    // Arrange: a repository with links and a plan the owner approved
+    const memory: StoredMemory = {
+      ...GITBOX_MEMORY,
+      links: [{ type: 'vercel', url: 'https://a.example.com' }],
+      v1_definition: 'A user can sort repositories on a board.',
+      v1_steps: [{ text: 'pnpm test passes', done: true }],
+      v1_approved_at: '2026-12-26T09:00:00+00:00',
+    }
+    const { supabase, database } = createV1PlanDatabase({ memory })
 
     // Act
     const result = await appendProjectNote(ctxOf(supabase), {
@@ -931,14 +933,11 @@ describe('append_project_note', () => {
       appended: true,
       charactersLeft: 19946,
     })
-    expect(JSON.parse(database.memory?.note ?? '')).toEqual([
-      { type: 'p', children: [{ text: 'the note that must survive' }] },
-      { type: 'p', children: [{ text: 'v1 is live.' }] },
-      { type: 'p', children: [{ text: 'Next: the import.' }] },
-    ])
-    expect(database.memory?.links).toEqual([
-      { type: 'vercel', url: 'https://a.example.com' },
-    ])
+    expect(database.memory).toEqual({
+      ...memory,
+      note: '[{"type":"p","children":[{"text":"the note that must survive"}]},{"type":"p","children":[{"text":"v1 is live."}]},{"type":"p","children":[{"text":"Next: the import."}]}]',
+      updated_at: '2026-12-22T01:00:01+00:00',
+    })
   })
 
   test('starts the note of a repository nothing is saved for', async () => {
@@ -1007,6 +1006,20 @@ describe('append_project_note', () => {
     ])
   })
 
+  test('counts the characters of the lines and not the line breaks, as the editor does', async () => {
+    // Arrange
+    const { supabase } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    const result = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: `${'x'.repeat(10000)}\n${'y'.repeat(10000)}`,
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: true, charactersLeft: 0 })
+  })
+
   test('fills a note up to its limit and says how much is left for a longer text', async () => {
     // Arrange: 19,990 characters are saved
     const { supabase, database } = createV1PlanDatabase({
@@ -1037,11 +1050,6 @@ describe('append_project_note', () => {
 
   test.each([
     { what: 'an empty text', text: ' \n ', reason: 'The text is empty' },
-    {
-      what: 'a text longer than any note',
-      text: 'x'.repeat(20001),
-      reason: 'The text must be 20000 characters or less',
-    },
     {
       what: 'a character the database cannot store',
       text: 'v1\u0000',

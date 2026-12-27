@@ -539,7 +539,7 @@ type ActionErrorCode =
 - **Client**: every call sends `Accept: application/json, text/event-stream`; the response frames the JSON-RPC result as SSE `data:`.
 - **Identity**: all operations run as the user of the token on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). The token opens nothing else: tables, pages and Server Actions refuse it (§10, Row Level Security).
 - **GitHub**: repositories are verified with `GITBOX_MCP_GITHUB_TOKEN` (a PAT of the server, shared by all users), never the cookie token. An agent adds **public repositories only**. A private one is refused in the words of one that does not exist, unless the user has a card of it already. Private repositories are added in the app; the other tools work on their cards.
-- **Rate limiting**: `mcpCall` counts every tool call of a user over all agents. The write tools have the limits of the actions besides: `addReposToBoard` (add a repository), `projectInfo` (links and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
+- **Rate limiting**: `mcpCall` counts every tool call of a user over all agents. The write tools have the limits of the actions besides: `addReposToBoard` (add a repository), `projectInfo` (links, notes and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
 - **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `userId`, `clientId`, `ok`) as a Sentry log. A tool that throws also raises a Sentry issue, tagged `action: mcp.<tool>`.
 
 #### Connecting an Agent

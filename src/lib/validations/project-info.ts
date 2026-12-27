@@ -149,10 +149,6 @@ export const noteSchema = z.string().superRefine((val, ctx) => {
 export const noteAdditionSchema = z
   .string()
   .refine((text) => text.trim() !== '', { message: 'The text is empty' })
-  .max(
-    NOTE_MAX_LENGTH,
-    `The text must be ${NOTE_MAX_LENGTH} characters or less`,
-  )
   .refine(isStorableText, NOT_STORABLE)
 
 // ========================================
