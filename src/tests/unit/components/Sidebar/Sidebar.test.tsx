@@ -179,6 +179,17 @@ describe('Sidebar', () => {
       expect(toggleButton).toBeInTheDocument()
     })
 
+    // Value: protects=the toggle answers the pointer with the fill of a row, computed per theme in sidebar-label-contrast.test.ts; fails_when=it keeps the accent fill of a ghost button, which is the sidebar's own color in the system light theme; why_new=no test names the fill; seam=none; no_claim=what a browser paints
+    test('has the fill of a row under the pointer', () => {
+      renderSidebar()
+
+      const toggleButton = screen.getByRole('button', {
+        name: 'Collapse sidebar',
+      })
+      expect(toggleButton).toHaveClass('hover:bg-sidebar-foreground/5')
+      expect(toggleButton).not.toHaveClass('hover:bg-accent')
+    })
+
     test('should dispatch toggle action when clicked', () => {
       const { store } = renderSidebar()
 

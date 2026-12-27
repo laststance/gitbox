@@ -197,8 +197,10 @@ const SidebarToggleButton = memo(function SidebarToggleButton({
           size="icon"
           onClick={onToggle}
           // pointer-coarse: on a touch screen this button is the way to the
-          // labels, so it gets a finger-sized target
-          className="h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+          // labels, so it gets a finger-sized target. Under the pointer it
+          // has the fill of a row: the accent of the ghost button is the
+          // sidebar's own color in the system light theme
+          className="hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           {isCollapsed ? (
