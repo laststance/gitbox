@@ -6,6 +6,8 @@ import type * as React from 'react'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+import { exceptOnToasts, ToastFocusBranch } from './toast-in-dialog'
+
 const AlertDialog = AlertDialogPrimitive.Root
 
 const AlertDialogTrigger = AlertDialogPrimitive.Trigger
@@ -33,6 +35,8 @@ function AlertDialogOverlay({
 
 function AlertDialogContent({
   className,
+  children,
+  onEscapeKeyDown,
   ref,
   ...props
 }: React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & {
@@ -53,7 +57,12 @@ function AlertDialogContent({
           className,
         )}
         {...props}
-      />
+        // A press outside never closes this one, on a toast or beside it
+        onEscapeKeyDown={exceptOnToasts(onEscapeKeyDown)}
+      >
+        <ToastFocusBranch />
+        {children}
+      </AlertDialogPrimitive.Content>
     </AlertDialogPortal>
   )
 }

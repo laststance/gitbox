@@ -17,6 +17,8 @@ import * as React from 'react'
 import { COARSE_HIT_TARGET_AFTER_CLASS } from '@/lib/constants/touch-target'
 import { cn } from '@/lib/utils'
 
+import { exceptOnToasts, ToastFocusBranch } from './toast-in-dialog'
+
 const Dialog = DialogPrimitive.Root
 
 const DialogTrigger = DialogPrimitive.Trigger
@@ -59,6 +61,9 @@ const DialogContent = React.memo(function DialogContent({
   className,
   children,
   isCloseDisabled = false,
+  onEscapeKeyDown,
+  onPointerDownOutside,
+  onInteractOutside,
   ref,
   ...props
 }: DialogContentProps & {
@@ -79,7 +84,12 @@ const DialogContent = React.memo(function DialogContent({
           className,
         )}
         {...props}
+        // A toast above the dialog is not the page behind it
+        onEscapeKeyDown={exceptOnToasts(onEscapeKeyDown)}
+        onPointerDownOutside={exceptOnToasts(onPointerDownOutside)}
+        onInteractOutside={exceptOnToasts(onInteractOutside)}
       >
+        <ToastFocusBranch />
         {children}
         {/* A 32px target (44px for a finger) around the 16px cross, which
             stays where it was: 16px from the top and from the right */}

@@ -686,6 +686,32 @@ describe('Focus Board', () => {
       expect(readToastLabels()).toEqual(['Undo'])
     })
 
+    // Value: protects=a repository shipped from its details gets the same offer as one shipped on its card; fails_when=the panel saves the stage past the page; why_new=the panel offered nothing while no toast could be pressed over it (#356); seam=sonner is a stand-in, toast-over-dialog.spec.ts presses the button in a browser; no_claim=none
+    test('is offered as well when the stage is chosen in the details', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      renderFocusBoard([buildPolished(approvedPlan)])
+      await press(user, 'Details of laststance/nsx')
+      const panel = screen.getByRole('dialog', { name: 'laststance/nsx' })
+
+      // Act
+      await user.click(
+        within(panel).getByRole('combobox', {
+          name: 'Stage of laststance/nsx',
+        }),
+      )
+      await user.click(await screen.findByRole('option', { name: 'Done' }))
+
+      // Assert
+      await waitFor(() =>
+        expect(readToastLabels()).toEqual(['Undo', 'Mark v1 Done']),
+      )
+      await pressInToast('Mark v1 Done')
+      expect(
+        within(panel).getByRole('heading', { name: 'v1 · Done' }),
+      ).toBeVisible()
+    })
+
     test('"Undo" beside it brings the stage back and leaves the plan alone', async () => {
       // Arrange
       const user = userEvent.setup()

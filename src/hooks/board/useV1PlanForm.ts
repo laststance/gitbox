@@ -40,6 +40,14 @@ export interface V1PlanFieldErrors {
 
 const NO_ERRORS: V1PlanFieldErrors = { steps: [] }
 
+/**
+ * What became of a save of the dialog.
+ * - `stored`: the server says the plan is stored
+ * - `not stored`: refused, or the request broke off; a toast says why
+ * - `unconfirmed`: no answer in time. The plan may be stored all the same
+ */
+export type V1PlanSaveOutcome = 'stored' | 'not stored' | 'unconfirmed'
+
 /** The last save this dialog sent, and the plan it was to replace. */
 interface SentSave {
   edit: V1PlanEdit
@@ -63,6 +71,11 @@ interface UseV1PlanFormReturn {
    * open: a save without an answer in time may be stored all the same.
    */
   hasPlanChanged: boolean
+  /**
+   * The card shows the plan this dialog sent last. After a save without an
+   * answer it is the news that the plan was stored.
+   */
+  isSentSaveStored: boolean
   editDefinition: (definition: string) => void
   editStep: (inputIndex: number, text: string) => void
   editProofUrl: (proofUrl: string) => void
@@ -76,8 +89,8 @@ interface UseV1PlanFormReturn {
   /** Sends an edit through `save` and answers what `save` answered. */
   sendEdit: (
     edit: V1PlanEdit,
-    save: (edit: V1PlanEdit) => Promise<boolean>,
-  ) => Promise<boolean>
+    save: (edit: V1PlanEdit) => Promise<V1PlanSaveOutcome>,
+  ) => Promise<V1PlanSaveOutcome>
 }
 
 /**
@@ -90,7 +103,7 @@ interface UseV1PlanFormReturn {
  * @example
  * const { fields, editDefinition, readEdit, sendEdit } = useV1PlanForm(plan)
  * const edit = readEdit()
- * if (edit && (await sendEdit(edit, onSave))) onClose()
+ * if (edit && (await sendEdit(edit, onSave)) === 'stored') onClose()
  */
 export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
   const [openedPlan] = useState(plan)
@@ -131,8 +144,8 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
 
   const sendEdit = async (
     edit: V1PlanEdit,
-    save: (edit: V1PlanEdit) => Promise<boolean>,
-  ): Promise<boolean> => {
+    save: (edit: V1PlanEdit) => Promise<V1PlanSaveOutcome>,
+  ): Promise<V1PlanSaveOutcome> => {
     setSentSave({ edit, replacedPlan: plan })
     return save(edit)
   }
@@ -146,6 +159,7 @@ export function useV1PlanForm(plan: V1Plan | null): UseV1PlanFormReturn {
     errors: recheckWrongInputs(errorsAtSave, fields),
     hasUnsavedChanges: !isSameFields(fields, toV1PlanFields(openedPlan)),
     hasPlanChanged: !isOwnSave && !isSameV1Plan(openedPlan, plan),
+    isSentSaveStored: isOwnSave,
     editDefinition,
     editStep,
     editProofUrl,

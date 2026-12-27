@@ -11,6 +11,7 @@ import { memo } from 'react'
 import { Toaster, type ToasterProps } from 'sonner'
 
 import { type ThemeType, isDarkTheme } from '@/lib/constants/themes'
+import { TOASTER_ID } from '@/lib/constants/toast'
 import { selectTheme } from '@/lib/redux/slices/settingsSlice'
 import { useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
@@ -19,6 +20,10 @@ import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-pro
  * Renders every toast of the app. Exists because the toast library knows
  * light, dark and system only, and stayed light in the seven dark themes.
  * Rendered once by the root layout, inside {@link ReduxProvider}.
+ *
+ * `pointer-events-auto`: a modal dialog of Radix takes presses from the whole
+ * page, and a toast above it could be read and not pressed. Every toast
+ * inherits it; the place around the toasts belongs to nobody, dialog or not.
  *
  * @returns The toaster, bottom right, with rich colors.
  * @example
@@ -31,7 +36,13 @@ export const ThemedToaster = memo(function ThemedToaster() {
   const theme = useAppSelector(selectTheme)
 
   return (
-    <Toaster richColors position="bottom-right" theme={toToastScheme(theme)} />
+    <div id={TOASTER_ID} className="pointer-events-auto">
+      <Toaster
+        richColors
+        position="bottom-right"
+        theme={toToastScheme(theme)}
+      />
+    </div>
   )
 }, areServerRenderedPropsEqual)
 

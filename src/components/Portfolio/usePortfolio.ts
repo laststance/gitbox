@@ -31,19 +31,48 @@ import { isStalePageAction } from '@/lib/utils/is-stale-page-action'
 import { reloadPage } from '@/lib/utils/reload-page'
 import { settleWithin } from '@/lib/utils/settle-within'
 
+/** How many toasts of {@link describeSavedToast} have left the page. */
+let closedSavedToastCount = 0
+
+/** Id of the toast the next save that lands is told in. */
+const readSavedToastId = (): string =>
+  `portfolio-saved-${closedSavedToastCount}`
+
 /**
- * One toast for the saves that landed: sorting many repositories stacks none.
+ * One toast for the saves that landed: sorting many repositories stacks none,
+ * because a new one is laid over the one on the page.
  *
- * It names what it has not: Sonner lays a toast over the one with the same id,
- * and the buttons of the move before would stay on it.
+ * It names what it has not: Sonner lays the new one over the old one key by
+ * key, and the buttons of the move before would stay on it.
+ *
+ * A toast that is leaving takes no part in this. Sonner takes it off the page
+ * 200ms after its button was pressed, by its id, and a new one with that id
+ * would leave with it: "Undo" was answered faster than that, and its message
+ * was gone at once. So the next toast gets another id
+ * ({@link retireSavedToast}).
  */
-const PLAIN_SAVED_TOAST = {
-  id: 'portfolio-saved',
-  duration: undefined,
-  action: undefined,
-  cancel: undefined,
-  classNames: undefined,
-} satisfies ExternalToast
+function describeSavedToast() {
+  return {
+    id: readSavedToastId(),
+    duration: undefined,
+    action: undefined,
+    cancel: undefined,
+    classNames: undefined,
+    onAutoClose: ({ id }) => retireSavedToast(id),
+    onDismiss: ({ id }) => retireSavedToast(id),
+  } satisfies ExternalToast
+}
+
+/**
+ * Gives the next save a toast of its own. Called when the one on the page
+ * starts to leave: a press on one of its buttons, a swipe, or its time is up.
+ *
+ * @param toastId - The toast that leaves. One that was followed by another
+ *   already changes nothing.
+ */
+function retireSavedToast(toastId: number | string): void {
+  if (toastId === readSavedToastId()) closedSavedToastCount += 1
+}
 
 /**
  * A size for a finger, and a frame that tells which of the two has the focus:
@@ -185,9 +214,11 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
             return false
           }
           dispatch(portfolioSaveStored({ saveId, ...result.data }))
+          const savedToast = describeSavedToast()
           const undo = {
             label: 'Undo',
             onClick: (): void => {
+              retireSavedToast(savedToast.id)
               const byOldStage = Map.groupBy(targets, (target) => target.stage)
               for (const [stage, moved] of byOldStage) {
                 void save(moved, { stage })
@@ -195,14 +226,20 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
             },
           }
           toast.success(describeSavedChange(targets, change), {
-            ...PLAIN_SAVED_TOAST,
+            ...savedToast,
             // One press can move hundreds, and they leave the view with it
             ...(change.stage && {
               duration: TOAST_WITH_ACTION_DURATION_MS,
               ...(offer
                 ? {
                     cancel: undo,
-                    action: offer,
+                    action: {
+                      label: offer.label,
+                      onClick: (): void => {
+                        retireSavedToast(savedToast.id)
+                        offer.onClick()
+                      },
+                    },
                     classNames: TWO_BUTTON_TOAST_CLASSES,
                   }
                 : { action: undo }),

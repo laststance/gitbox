@@ -39,9 +39,13 @@ import { findRepoCardElement } from '@/lib/utils/card-focus-target'
 import { isHTMLElement } from '@/lib/utils/dom'
 import { isSameV1Plan } from '@/lib/utils/is-same-v1-plan'
 import { reportThrownBoardSave } from '@/lib/utils/notify-failed-board-save'
-import { reportUnconfirmedBoardSave } from '@/lib/utils/report-unconfirmed-board-save'
+import {
+  captureUnconfirmedBoardSave,
+  reportUnconfirmedBoardSave,
+} from '@/lib/utils/report-unconfirmed-board-save'
 
 import { useServerValuesByCard } from './useServerValuesByCard'
+import type { V1PlanSaveOutcome } from './useV1PlanForm'
 
 /** First line of the toast when a change was not saved, by what was pressed. */
 const FAILURE_TITLES: Record<V1PlanAction['type'], string> = {
@@ -62,6 +66,8 @@ interface V1PlanRequest {
   send: () => Promise<ActionResult<V1Plan | null>>
   /** Where the focus goes when the plan turns out to have changed. */
   focusTargetWhenChanged: FocusTargetAfterAnswer
+  /** Tells the user, or only Sentry, that no answer came in time. */
+  reportOverdue: (action: string) => void
 }
 
 interface UseV1PlanStateParams {
@@ -91,10 +97,13 @@ interface UseV1PlanStateReturn {
   ) => Promise<void>
   /**
    * Sends the text and the state of the v1 plan dialog, with the plan the
-   * card shows. Resolves `true` when the server answered in time that the
-   * plan is stored; `false` otherwise, after a toast that says why.
+   * card shows, and resolves what became of it. A toast says why a plan was
+   * not stored; that no answer came is for the dialog to say.
    */
-  saveV1PlanEdit: (cardId: string, edit: V1PlanEdit) => Promise<boolean>
+  saveV1PlanEdit: (
+    cardId: string,
+    edit: V1PlanEdit,
+  ) => Promise<V1PlanSaveOutcome>
 }
 
 /**
@@ -111,7 +120,8 @@ interface UseV1PlanStateReturn {
  * - A confirmation (Clear v1 Plan) sends the plan it asked about, so a plan a
  *   fetch put on the card while the question was open is refused too.
  * - An answer that does not come within the time limit of
- *   {@link trackBoardWrite} gives the controls back and says so. The board is
+ *   {@link trackBoardWrite} gives the controls back and says so: in a toast
+ *   after a press on the card, in the dialog after its save. The board is
  *   fetched then and once more after a late answer, so that answer itself is
  *   not shown.
  * - The controls are disabled while they wait, and a disabled control loses
@@ -126,7 +136,7 @@ interface UseV1PlanStateReturn {
  *   useV1PlanState({ initialV1Plans, fetchedV1Plans })
  * await handleV1PlanAction('card-1', { type: 'approve' })
  * await handleV1PlanAction('card-1', { type: 'clear' }, planTheQuestionShowed)
- * await saveV1PlanEdit('card-2', { definition: 'A user can sign in.', steps: [], proofUrl, state: 'approved' }) // => true
+ * await saveV1PlanEdit('card-2', { definition: 'A user can sign in.', steps: [], proofUrl, state: 'approved' }) // => 'stored'
  */
 export function useV1PlanState(
   params: UseV1PlanStateParams,
@@ -145,12 +155,12 @@ export function useV1PlanState(
     ReadonlySet<string>
   >(new Set())
 
-  /** Sends one change and shows what came of it: `true` once it is stored. */
+  /** Sends one change and shows what came of it. */
   const sendV1PlanRequest = useCallback(
-    async (request: V1PlanRequest): Promise<boolean> => {
+    async (request: V1PlanRequest): Promise<V1PlanSaveOutcome> => {
       const { cardId, name } = request
       // One change per card: a second one would carry a plan from before it
-      if (pendingV1PlanCardIds.has(cardId)) return false
+      if (pendingV1PlanCardIds.has(cardId)) return 'not stored'
 
       const pressedControl = document.activeElement
       let isOverdue = false
@@ -171,28 +181,28 @@ export function useV1PlanState(
 
       // The caller learns at the time limit that nothing is known. The request
       // may never settle, so this does not wait for it
-      let resolveOverdue = (_isStored: boolean): void => undefined
-      const overdue = new Promise<boolean>((resolve) => {
+      let resolveOverdue = (_outcome: V1PlanSaveOutcome): void => undefined
+      const overdue = new Promise<V1PlanSaveOutcome>((resolve) => {
         resolveOverdue = resolve
       })
 
-      const readAnswer = async (): Promise<boolean> => {
+      const readAnswer = async (): Promise<V1PlanSaveOutcome> => {
         try {
           const result = await trackBoardWrite(dispatch, request.send(), () => {
             isOverdue = true
             giveControlsBack('pressed control')
-            reportUnconfirmedBoardSave(`v1Plan.${name}`)
-            resolveOverdue(false)
+            request.reportOverdue(`v1Plan.${name}`)
+            resolveOverdue('unconfirmed')
           })
           // Too late to show: the owner may have pressed something else since,
           // and trackBoardWrite fetches the board once more
-          if (isOverdue) return false
+          if (isOverdue) return 'unconfirmed'
 
           if (result.success) {
             giveControlsBack('pressed control', () =>
               setV1Plan(cardId, () => result.data),
             )
-            return true
+            return 'stored'
           }
           if (result.errorCode === 'V1_PLAN_CHANGED') {
             giveControlsBack(request.focusTargetWhenChanged)
@@ -204,20 +214,20 @@ export function useV1PlanState(
               description:
                 'Nothing was saved. The card loads the current plan.',
             })
-            return false
+            return 'not stored'
           }
           giveControlsBack('pressed control')
           toast.error(request.failureTitle, { description: result.error })
-          return false
+          return 'not stored'
         } catch (error) {
           Sentry.captureException(error, {
             tags: { action: `v1Plan.${name}` },
           })
-          if (isOverdue) return false
+          if (isOverdue) return 'unconfirmed'
           giveControlsBack('pressed control')
           // The request broke off, so the change may be stored all the same
           reportThrownBoardSave(dispatch, request.failureTitle, 'restored')
-          return false
+          return 'not stored'
         }
       }
 
@@ -246,19 +256,22 @@ export function useV1PlanState(
         // The fetch that follows draws the block anew and may take the
         // pressed control away
         focusTargetWhenChanged: 'card',
+        reportOverdue: reportUnconfirmedBoardSave,
       })
     },
     [v1Plans, sendV1PlanRequest],
   )
 
   const saveV1PlanEdit = useCallback(
-    async (cardId: string, edit: V1PlanEdit): Promise<boolean> =>
+    async (cardId: string, edit: V1PlanEdit): Promise<V1PlanSaveOutcome> =>
       sendV1PlanRequest({
         cardId,
         name: 'write',
         failureTitle: 'Failed to save the v1 plan',
         send: async () => writeV1Plan(cardId, v1Plans[cardId] ?? null, edit),
         focusTargetWhenChanged: 'pressed control',
+        // The dialog is still open and says it, beside the text it could lose
+        reportOverdue: captureUnconfirmedBoardSave,
       }),
     [v1Plans, sendV1PlanRequest],
   )

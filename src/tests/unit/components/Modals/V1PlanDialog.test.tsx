@@ -23,8 +23,13 @@ import { memo, useState } from 'react'
 import { describe, expect, test, vi } from 'vitest'
 
 import { V1PlanDialog } from '@/components/Modals/V1PlanDialog'
+import type { V1PlanSaveOutcome } from '@/hooks/board/useV1PlanForm'
 import type { V1Draft, V1Plan } from '@/lib/models/domain'
 import { toRepoCardId } from '@/lib/types/brands'
+import { reloadPage } from '@/lib/utils/reload-page'
+
+// A reload would end the test page; the test checks that it was asked for
+vi.mock('@/lib/utils/reload-page', () => ({ reloadPage: vi.fn() }))
 
 const DRAFT: V1Plan = {
   definition: 'A user can sort repositories on a board.',
@@ -55,7 +60,7 @@ interface DialogSettings {
   plan?: V1Plan | null
   isPending?: boolean
   isCardOnBoard?: boolean
-  onSave?: (draft: V1Draft) => Promise<boolean>
+  onSave?: (draft: V1Draft) => Promise<V1PlanSaveOutcome>
 }
 
 /** The dialog of card 1, with the plan and the save the test gives it. */
@@ -63,7 +68,7 @@ function renderDialog({
   plan = null,
   isPending = false,
   isCardOnBoard = true,
-  onSave = async () => true,
+  onSave = async () => 'stored',
 }: DialogSettings = {}) {
   const save = vi.fn(onSave)
   const onClose = vi.fn()
@@ -503,7 +508,7 @@ describe('V1PlanDialog', () => {
     const user = userEvent.setup()
     const { onClose } = renderDialog({
       plan: DRAFT,
-      onSave: async () => false,
+      onSave: async () => 'not stored',
     })
     await user.type(stepInput(3), 'docs/sharing.md exists')
 
@@ -513,6 +518,56 @@ describe('V1PlanDialog', () => {
     // Assert
     expect(onClose).not.toHaveBeenCalled()
     expect(stepInput(3)).toHaveValue('docs/sharing.md exists')
+  })
+
+  // Value: protects=after a save without an answer the way to the truth is under the owner's fingers, in the dialog; fails_when=the message stays a toast behind the modal dialog, or the focus stays on Save, which would wait behind the silent request (#356); why_new=the dialog said nothing; seam=the save is a stand-in; no_claim=the 15 seconds, which useV1PlanState.test.tsx counts
+  test('a save without an answer is told in the dialog, and "Reload page" has the focus', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const { onClose } = renderDialog({
+      plan: DRAFT,
+      onSave: async () => 'unconfirmed',
+    })
+    await user.type(stepInput(3), 'docs/sharing.md exists')
+
+    // Act
+    await user.click(saveButton())
+
+    // Assert: the text is still there, and the message warns of losing it
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Could not confirm that the v1 plan was saved. Reload the page to see what was saved. Copy your text first: a reload clears it.',
+    )
+    const reload = screen.getByRole('button', { name: 'Reload page' })
+    expect(reload).toHaveFocus()
+    expect(reload).toHaveAccessibleDescription(/Could not confirm/)
+    expect(stepInput(3)).toHaveValue('docs/sharing.md exists')
+    expect(onClose).not.toHaveBeenCalled()
+
+    // Act
+    await user.keyboard('{Enter}')
+
+    // Assert
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+  })
+
+  test('the next Save takes the message about the one before away', async () => {
+    // Arrange: the second save is refused, which a toast says
+    const user = userEvent.setup()
+    const { save } = renderDialog({ plan: null })
+    save.mockResolvedValueOnce('unconfirmed').mockResolvedValue('not stored')
+    await user.type(definitionInput(), 'A user can sign in.')
+    await user.type(stepInput(1), 'README.md exists')
+    await user.click(saveButton())
+    expect(screen.getByRole('alert')).toBeVisible()
+
+    // Act
+    await user.click(saveButton())
+
+    // Assert
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Reload page' }),
+    ).not.toBeInTheDocument()
   })
 
   test('Escape closes a dialog nothing was changed in', async () => {
@@ -711,7 +766,7 @@ describe('V1PlanDialog', () => {
     const user = userEvent.setup()
     const { showPlan } = renderDialog({
       plan: APPROVED,
-      onSave: async () => false,
+      onSave: async () => 'unconfirmed',
     })
     await user.type(stepInput(3), 'docs/sharing.md exists')
     await user.click(saveButton())
@@ -729,7 +784,10 @@ describe('V1PlanDialog', () => {
     showPlan(ownSave)
 
     // Assert
-    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    expect(screen.getByRole('status').textContent).toBe(
+      'The v1 plan is saved now. You can close this dialog.',
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 
     // Another text than the one that was sent is news
     showPlan({ ...ownSave, definition: 'A user can sort projects.' })
@@ -743,7 +801,7 @@ describe('V1PlanDialog', () => {
     const user = userEvent.setup()
     const { showPlan } = renderDialog({
       plan: APPROVED,
-      onSave: async () => false,
+      onSave: async () => 'not stored',
     })
     await user.click(saveButton())
 
@@ -767,7 +825,7 @@ describe('V1PlanDialog', () => {
     const user = userEvent.setup()
     const { showPlan } = renderDialog({
       plan: READY,
-      onSave: async () => false,
+      onSave: async () => 'not stored',
     })
     await user.click(screen.getByRole('radio', { name: 'v1 done' }))
     await user.click(saveButton())
@@ -789,7 +847,7 @@ describe('V1PlanDialog', () => {
     const user = userEvent.setup()
     const { showPlan } = renderDialog({
       plan: DRAFT,
-      onSave: async () => false,
+      onSave: async () => 'unconfirmed',
     })
     await user.click(saveButton())
 
@@ -836,7 +894,7 @@ describe('V1PlanDialog', () => {
               isCardOnBoard
               plan={null}
               isPending={false}
-              onSave={async () => true}
+              onSave={async () => 'stored'}
               onClose={() => setIsOpen(false)}
             />
           )}
@@ -876,7 +934,7 @@ describe('V1PlanDialog', () => {
               isPending={false}
               onSave={async () => {
                 setIsCardOnBoard(false)
-                return false
+                return 'not stored'
               }}
               onClose={() => setIsOpen(false)}
             />
