@@ -53,11 +53,12 @@ const NO_V1_PLANS: Record<string, V1Plan | null> = {}
 
 /**
  * The element around the board. Columns make it as wide as they need, and the
- * board scrolls sideways; cards alone share the width there is.
+ * board scrolls sideways; cards alone share the width there is. On a phone
+ * they begin 16px beside the rail, as the title does.
  */
 const BOARD_FRAME_CLASS = {
-  columns: 'compact:py-4 relative w-fit min-w-full p-6',
-  cards: 'compact:py-4 relative p-6',
+  columns: 'compact:py-4 relative w-fit min-w-full px-4 py-6 sm:px-6',
+  cards: 'compact:py-4 relative px-4 py-6 sm:px-6',
 } as const
 
 /** One object for every render: dnd-kit measures again when it changes. */
@@ -234,7 +235,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     if (statuses.length === 0) {
       return (
         <LazyMotion features={domAnimation}>
-          <div className="w-full p-6">
+          <div className="w-full px-4 py-6 sm:px-6">
             {/* The store holds this board, so nothing more is coming: a
                 skeleton would stay for good (issue #169) */}
             {hydratedBoardId === _boardId ? (
