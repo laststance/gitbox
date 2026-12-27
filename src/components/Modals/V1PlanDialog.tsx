@@ -317,7 +317,8 @@ export const V1PlanDialog = memo(function V1PlanDialog({
                   <div className="flex items-center gap-2">
                     <Label
                       htmlFor={inputId}
-                      className="text-muted-foreground shrink-0 text-xs"
+                      // A width of its own: the digits differ, the inputs line up
+                      className="text-muted-foreground w-9 shrink-0 text-xs"
                     >
                       Step {stepNumber}
                     </Label>
