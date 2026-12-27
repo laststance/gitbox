@@ -15,7 +15,7 @@
 'use client'
 
 import { useFocusScopeBranch } from '@radix-ui/react-focus-scope'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 import { TOASTER_ID } from '@/lib/constants/toast'
 
@@ -95,5 +95,40 @@ export function ToastFocusBranch(): null {
     () => null,
   )
   useFocusScopeBranch(toaster)
+  useFocusBackFromToasts(toaster)
   return null
+}
+
+/**
+ * Gives the focus back to the dialog when the toast that had it is gone.
+ *
+ * Sonner does so once its last toast has left. "Undo" is answered with a toast
+ * of its own, so the list stays, and the focus fell on the page behind the
+ * dialog with the button that was pressed. Called by {@link ToastFocusBranch}.
+ *
+ * @param toaster - The element all toasts are in.
+ */
+function useFocusBackFromToasts(toaster: HTMLElement | null): void {
+  useEffect(() => {
+    if (!toaster) return undefined
+    let lastFocusedInDialog: HTMLElement | null = null
+    const rememberOrigin = ({ relatedTarget }: FocusEvent): void => {
+      if (
+        relatedTarget instanceof HTMLElement &&
+        !toaster.contains(relatedTarget)
+      ) {
+        lastFocusedInDialog = relatedTarget
+      }
+    }
+    const observer = new MutationObserver(() => {
+      // Else Sonner gave it back, or the user has gone on
+      if (document.activeElement === document.body) lastFocusedInDialog?.focus()
+    })
+    toaster.addEventListener('focusin', rememberOrigin)
+    observer.observe(toaster, { childList: true, subtree: true })
+    return (): void => {
+      toaster.removeEventListener('focusin', rememberOrigin)
+      observer.disconnect()
+    }
+  }, [toaster])
 }

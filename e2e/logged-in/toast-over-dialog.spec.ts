@@ -127,10 +127,9 @@ test.describe('A toast over an open dialog', () => {
     await expect(toast.getByRole('button', { name: 'Undo' })).toBeFocused()
     await page.keyboard.press('Enter')
 
-    // Assert: the key that comes next belongs to the dialog again
+    // Assert: the focus is back where it was, although a toast is still there
     await expectUndone(page, details)
-    await page.keyboard.press('Tab')
-    await expect(details.locator(':focus')).toHaveCount(1)
+    await expect(stageSelect).toBeFocused()
   })
 
   // Value: protects=Escape belongs to the topmost layer: on a toast it goes back to the dialog, and only the next one closes the dialog; fails_when=Radix gets the key; why_new=as above; seam=none; no_claim=none
