@@ -12,7 +12,10 @@ import { expect, mocked, userEvent, waitFor, within } from 'storybook/test'
 import { withAuthResultRateLimit } from '@/lib/actions/auth-guard'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
-import { buildRepository } from '@/tests/unit/portfolio-repository'
+import {
+  buildRepository,
+  toDefaultBranches,
+} from '@/tests/unit/portfolio-repository'
 
 import { FocusBoard } from './FocusBoard'
 
@@ -30,6 +33,11 @@ const REPOSITORIES = [
     priority: 'High',
     nextAction: 'Ship Focus Board and watch the first week of saves in Sentry',
     openWork: { status: 'known', issues: 14, pullRequests: 2 },
+    defaultBranch: {
+      status: 'known',
+      ci: 'failing',
+      lastHumanCommit: { status: 'found', hoursAgo: 240 * 24 },
+    },
     card: { ...ON_BOARD, id: 'card-1', name: 'gitbox' },
     v1Plan: {
       definition: 'Every repository has a stage.',
@@ -95,6 +103,7 @@ function toPortfolio(repositories: PortfolioRepository[]): Portfolio {
         ),
       ),
     ),
+    defaultBranchById: Promise.resolve(toDefaultBranches(repositories)),
     loadedAt: 1_798_000_000_000,
   }
 }

@@ -11,8 +11,10 @@ import { cn } from '@/lib/utils'
 import { readV1State } from '@/lib/utils/read-v1-state'
 
 import { AddButton } from './AddButton'
+import { CiFailingBadge } from './CiFailingBadge'
 import { COCKPIT_CARD_CLASS } from './CockpitLayout'
 import { CompareCheckbox } from './CompareCheckbox'
+import { OlderHumanCommit } from './DefaultBranchTexts'
 import { OpenWorkText } from './OpenWorkText'
 import { OutsideLink } from './RepositoryDetailsPanel'
 import { RepositoryHealth } from './RepositoryHealth'
@@ -135,10 +137,12 @@ export const CockpitCard = memo(function CockpitCard({
       )}
 
       <div className="text-muted-foreground mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+        <CiFailingBadge defaultBranch={repository.defaultBranch} />
         <OpenWorkText openWork={repository.openWork} />
         <span className="whitespace-nowrap">
           {describeLastPush(repository.lastPush)}
         </span>
+        <OlderHumanCommit repository={repository} />
       </div>
 
       {/* The room between the controls belongs to the button below */}

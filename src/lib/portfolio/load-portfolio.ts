@@ -14,6 +14,10 @@ import {
   BOARD_OF_CARD_RELATION,
   V1_PLAN_COLUMNS,
 } from '@/lib/constants/board-bundle'
+import {
+  readDefaultBranches,
+  type DefaultBranchFacts,
+} from '@/lib/github/default-branches'
 import { readOpenWorkCounts } from '@/lib/github/open-work-counts'
 import {
   getCachedGitHubRepository,
@@ -32,6 +36,8 @@ import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import {
   priorities,
   stages,
+  type DefaultBranch,
+  type LastHumanCommit,
   type LastPush,
   type OpenWork,
   type PortfolioCard,
@@ -53,13 +59,19 @@ const NO_ENTRY: PortfolioEntry = {
   nextAction: '',
 }
 
-/** What arrives after the list, by GitHub's repository id. */
+/** The counts that arrive after the list, by GitHub's repository id. */
 export type OpenWorkById = Record<
   number,
   {
     openWork: Extract<OpenWork, { status: 'known' }>
     lastPush: LastPush | null
   }
+>
+
+/** CI and the last human commit, which arrive after the list too, by the same id. */
+export type DefaultBranchById = Record<
+  number,
+  { defaultBranch: Extract<DefaultBranch, { status: 'known' }> }
 >
 
 /** What a page shows. It is passed on to {@link usePortfolio} as it is. */
@@ -70,6 +82,11 @@ export interface Portfolio {
    * counted.
    */
   openWorkById: Promise<OpenWorkById>
+  /**
+   * Settles on its own, before or after the counts, and never rejects. A
+   * repository it leaves out could not be read.
+   */
+  defaultBranchById: Promise<DefaultBranchById>
   /** When the server began to read, by its clock, in milliseconds. */
   loadedAt: number
 }
@@ -110,10 +127,11 @@ export type IsOnPage = (
  * The list comes from the catalog of the Add Repositories picker, so both
  * name the same repositories. A card and its memory belong to a repository by
  * GitHub's id, which stays through a rename; a card that has no id yet is
- * found by its name. Counting issues and pull requests takes seconds: it is
- * started here and not awaited, so pass the promise on as it is.
+ * found by its name. Counting issues and pull requests, and reading CI, takes
+ * seconds: both are started here and not awaited, so pass the promises on as
+ * they are.
  *
- * Called by the pages `/inbox` and `/focus`.
+ * Called by the pages `/inbox`, `/focus` and `/cockpit`.
  *
  * @param isOnPage - Leave it out for the catalog as it is. With it the list
  *   also holds the repositories of cards that the catalog lacks (an AI agent
@@ -198,20 +216,21 @@ export async function loadPortfolio(
         ...toEntry(entryById.get(repository.id)),
         ...toMemory(card?.projectinfo, repository.id),
         openWork: { status: 'loading' },
+        defaultBranch: { status: 'loading' },
         card: card ? toPortfolioCard(card) : null,
       } satisfies PortfolioRepository,
     }))
     .filter(({ repository }) => isOnPage?.(repository) ?? true)
 
+  const nodeIds = shown.flatMap(({ source }) =>
+    source.node_id ? [source.node_id] : [],
+  )
   return {
     status: 'ready',
     portfolio: {
       repositories: shown.map(({ repository }) => repository),
-      openWorkById: loadOpenWork(
-        token,
-        shown.map(({ source }) => source),
-        loadedAt,
-      ),
+      openWorkById: loadOpenWork(token, nodeIds, loadedAt),
+      defaultBranchById: loadDefaultBranches(token, nodeIds, loadedAt),
       loadedAt,
     },
     cardsWithoutRepository,
@@ -308,13 +327,10 @@ async function readCatalog(
 /** Counts the open work and turns GitHub's answer into what the page shows. */
 async function loadOpenWork(
   token: string,
-  repositories: readonly GitHubRepository[],
+  nodeIds: readonly string[],
   now: number,
 ): Promise<OpenWorkById> {
-  const countsById = await readOpenWorkCounts(
-    token,
-    repositories.flatMap(({ node_id }) => (node_id ? [node_id] : [])),
-  )
+  const countsById = await readOpenWorkCounts(token, nodeIds)
   return Object.fromEntries(
     Object.entries(countsById).map(([id, counts]) => [
       id,
@@ -326,6 +342,27 @@ async function loadOpenWork(
         },
         // The catalog is up to a day old, this is from now
         lastPush: toLastPush(counts.pushedAt, now),
+      },
+    ]),
+  )
+}
+
+/** Reads the default branches and turns GitHub's answer into what the page shows. */
+async function loadDefaultBranches(
+  token: string,
+  nodeIds: readonly string[],
+  now: number,
+): Promise<DefaultBranchById> {
+  const factsById = await readDefaultBranches(token, nodeIds)
+  return Object.fromEntries(
+    Object.entries(factsById).map(([id, facts]) => [
+      id,
+      {
+        defaultBranch: {
+          status: 'known',
+          ci: facts.ci,
+          lastHumanCommit: toLastHumanCommit(facts, now),
+        },
       },
     ]),
   )
@@ -431,10 +468,25 @@ function toLastPush(
   pushedAt: string | null | undefined,
   now: number,
 ): LastPush | null {
-  if (!pushedAt) return null
+  return pushedAt
+    ? { at: pushedAt, hoursAgo: countHoursAgo(pushedAt, now) }
+    : null
+}
+
+function toLastHumanCommit(
+  { hasCommits, lastHumanCommitAt }: DefaultBranchFacts,
+  now: number,
+): LastHumanCommit {
+  if (!hasCommits) return { status: 'no-commits' }
+  return lastHumanCommitAt === null
+    ? { status: 'not-found' }
+    : { status: 'found', hoursAgo: countHoursAgo(lastHumanCommitAt, now) }
+}
+
+/** Full hours since a moment GitHub named. */
+function countHoursAgo(moment: string, now: number): number {
   // Not below 0: the clock of GitHub can be ahead of this one
-  const age = Math.max(0, now - Date.parse(pushedAt))
-  return { at: pushedAt, hoursAgo: Math.floor(age / HOUR_MS) }
+  return Math.floor(Math.max(0, now - Date.parse(moment)) / HOUR_MS)
 }
 
 /** The row of the user, or what a repository without a row stands for. */

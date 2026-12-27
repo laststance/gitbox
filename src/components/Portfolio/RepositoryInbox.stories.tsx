@@ -9,7 +9,10 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
 
-import type { OpenWorkById } from '@/lib/portfolio/load-portfolio'
+import type {
+  DefaultBranchById,
+  OpenWorkById,
+} from '@/lib/portfolio/load-portfolio'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
 
 import { RepositoryInbox } from './RepositoryInbox'
@@ -34,6 +37,7 @@ const createRepository = (
   },
   websiteUrl: null,
   openWork: { status: 'loading' },
+  defaultBranch: { status: 'loading' },
   stage: 'Inbox',
   priority: 'Normal',
   nextAction: '',
@@ -136,6 +140,45 @@ const counts: OpenWorkById = Object.fromEntries(
   ]),
 )
 
+/** CI fails for two, one of them with bots alone for eight months. */
+const defaultBranches: DefaultBranchById = {
+  1: {
+    defaultBranch: {
+      status: 'known',
+      ci: 'failing',
+      lastHumanCommit: { status: 'found', hoursAgo: 240 * 24 },
+    },
+  },
+  2: {
+    defaultBranch: {
+      status: 'known',
+      ci: 'passing',
+      lastHumanCommit: { status: 'found', hoursAgo: 3 * 24 },
+    },
+  },
+  3: {
+    defaultBranch: {
+      status: 'known',
+      ci: 'unavailable',
+      lastHumanCommit: { status: 'not-found' },
+    },
+  },
+  4: {
+    defaultBranch: {
+      status: 'known',
+      ci: 'failing',
+      lastHumanCommit: { status: 'found', hoursAgo: 121 * 24 },
+    },
+  },
+  5: {
+    defaultBranch: {
+      status: 'known',
+      ci: 'none',
+      lastHumanCommit: { status: 'found', hoursAgo: 1300 * 24 },
+    },
+  },
+}
+
 const meta = {
   title: 'Portfolio/RepositoryInbox',
   component: RepositoryInbox,
@@ -147,6 +190,7 @@ const meta = {
     portfolio: {
       repositories,
       openWorkById: Promise.resolve(counts),
+      defaultBranchById: Promise.resolve(defaultBranches),
       loadedAt: LOADED_AT,
     },
   },
@@ -165,17 +209,22 @@ export const CountsOnTheirWay: Story = {
     portfolio: {
       repositories,
       openWorkById: new Promise<OpenWorkById>(() => undefined),
+      defaultBranchById: new Promise<DefaultBranchById>(() => undefined),
       loadedAt: LOADED_AT,
     },
   },
 }
 
-/** GitHub counted two of the five. */
+/** GitHub answered for two of the five. */
 export const SomeCountsUnavailable: Story = {
   args: {
     portfolio: {
       repositories,
       openWorkById: Promise.resolve({ 1: counts[1]!, 2: counts[2]! }),
+      defaultBranchById: Promise.resolve({
+        1: defaultBranches[1]!,
+        2: defaultBranches[2]!,
+      }),
       loadedAt: LOADED_AT,
     },
   },
@@ -190,6 +239,7 @@ export const NothingInInbox: Story = {
         stage: 'Maintenance',
       })),
       openWorkById: Promise.resolve(counts),
+      defaultBranchById: Promise.resolve(defaultBranches),
       loadedAt: LOADED_AT,
     },
   },

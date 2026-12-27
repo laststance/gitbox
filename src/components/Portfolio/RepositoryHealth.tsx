@@ -28,7 +28,7 @@ const HEALTH_MARKS: Record<Health, { Icon: LucideIcon; className: string }> = {
 /**
  * The state of a repository: a mark and a word.
  *
- * While the counts are on their way, a state that depends on them is not
+ * While the counts or CI are on their way, a state that depends on them is not
  * guessed: a placeholder stands there. Rendered by {@link RepositoryRow},
  * {@link FocusCard}, {@link CompareTable} and {@link RepositoryDetailsPanel},
  * which also lists the reasons.
@@ -42,7 +42,10 @@ export const RepositoryHealth = memo(function RepositoryHealth({
   repository: PortfolioRepository
 }) {
   const health = readHealth(repository)
-  if (health === 'Unknown' && repository.openWork.status === 'loading') {
+  const isLoading = [repository.openWork, repository.defaultBranch].some(
+    ({ status }) => status === 'loading',
+  )
+  if (health === 'Unknown' && isLoading) {
     return <Skeleton className="h-4 w-16" />
   }
 

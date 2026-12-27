@@ -30,12 +30,18 @@ import { getProjectInfo, upsertProjectInfo } from '@/lib/actions/project-info'
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
 import { getUserPresets } from '@/lib/actions/user-presets'
 import type { V1Plan } from '@/lib/models/domain'
-import type { OpenWorkById } from '@/lib/portfolio/load-portfolio'
+import type {
+  DefaultBranchById,
+  OpenWorkById,
+} from '@/lib/portfolio/load-portfolio'
 import type { PortfolioCard, PortfolioRepository } from '@/lib/portfolio/model'
 import draftReducer from '@/lib/redux/slices/draftSlice'
 import portfolioReducer from '@/lib/redux/slices/portfolioSlice'
 import { toUserLinkPresetId } from '@/lib/types/brands'
-import { buildRepository } from '@/tests/unit/portfolio-repository'
+import {
+  buildRepository,
+  toDefaultBranches,
+} from '@/tests/unit/portfolio-repository'
 
 /** What the replaced dialog saves. A test sets it before it presses Save. */
 const typed = vi.hoisted(() => ({
@@ -146,11 +152,13 @@ function renderCockpit(
   {
     address = '/cockpit',
     openWorkById = Promise.resolve(toCounts(repositories)),
+    defaultBranchById = Promise.resolve(toDefaultBranches(repositories)),
     cardsWithoutRepository = [],
     customLinkTypes = [],
   }: {
     address?: string
     openWorkById?: Promise<OpenWorkById>
+    defaultBranchById?: Promise<DefaultBranchById>
     cardsWithoutRepository?: PortfolioCard[]
     customLinkTypes?: CustomLinkType[]
   } = {},
@@ -163,7 +171,12 @@ function renderCockpit(
       })}
     >
       <ProjectCockpit
-        portfolio={{ repositories, openWorkById, loadedAt: LOADED_AT }}
+        portfolio={{
+          repositories,
+          openWorkById,
+          defaultBranchById,
+          loadedAt: LOADED_AT,
+        }}
         cardsWithoutRepository={cardsWithoutRepository}
         customLinkTypes={customLinkTypes}
         userId="user-1"
@@ -328,6 +341,35 @@ describe('Project Cockpit', () => {
 
       // Assert
       expect(cardNames()).toEqual(['laststance/gitbox'])
+    })
+
+    test('Needs attention has a repository for its failing CI alone, once GitHub has said so', async () => {
+      // Arrange
+      const branches = Promise.withResolvers<DefaultBranchById>()
+      const failing = buildOnBoard({
+        id: 4,
+        name: 'zod',
+        defaultBranch: {
+          status: 'known',
+          ci: 'failing',
+          lastHumanCommit: { status: 'found', hoursAgo: 24 },
+        },
+      })
+      renderCockpit([failing, inInbox], {
+        address: '/cockpit?view=needs-attention',
+        defaultBranchById: branches.promise,
+      })
+      await act(async () => undefined)
+      const namesWhileWaiting = cardNames()
+
+      // Act
+      await act(async () =>
+        branches.resolve(toDefaultBranches([failing, inInbox])),
+      )
+
+      // Assert
+      expect(namesWhileWaiting).toEqual([])
+      expect(cardNames()).toEqual(['laststance/zod'])
     })
 
     test('a search finds a next action, and a view that shows nothing leads to all cards', async () => {
