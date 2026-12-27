@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.34.1] - 2026-12-28
+
+### Changed
+
+- The database can write one display setting of a board and leave the others as they are (`merge_board_settings`). Nothing on a page changes yet: the next version makes Board Settings use it.
+
 ## [0.7.34.0] - 2026-12-28
 
 ### Added
