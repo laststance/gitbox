@@ -1,8 +1,8 @@
 /**
  * useRefreshWhenOutdated Hook
  *
- * Asks the server for Focus Board again when what the page was sent is known
- * to be too old.
+ * Asks the server for a page over all boards again when what the page was sent
+ * is known to be too old.
  */
 
 import { useRouter } from 'next/navigation'
@@ -20,13 +20,14 @@ const shownLoads = new Set<number>()
  * meanwhile.
  *
  * - Back or Forward brought it: Next.js shows it with the data it had before,
- *   and a card may have been added to a board or removed since.
+ *   and a card may have been added to a board or removed since, or its note
+ *   changed there.
  * - A repository it was not sent got a stage. Only those that belong on Focus
  *   Board are sent, and a visit can begin before a save on Repository Inbox
  *   has landed. A new stage of one that was sent needs no loading:
  *   {@link usePortfolio} shows it.
  *
- * Called by {@link FocusBoard}.
+ * Called by {@link FocusBoard} and {@link ProjectCockpit}.
  *
  * @param portfolio - What the server sent.
  * @example

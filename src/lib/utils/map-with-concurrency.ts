@@ -3,7 +3,8 @@
  *
  * Exists so many requests to GitHub neither wait for each other one by one
  * nor all start at once. Called by {@link backfillVerifiedRepositoryIds},
- * {@link refreshBoardMetadataCore} and {@link readOpenWorkCounts}.
+ * {@link refreshBoardMetadataCore}, {@link readOpenWorkCounts} and
+ * {@link loadPortfolio}.
  *
  * @param items - Work items, in order.
  * @param concurrency - How many tasks may run at once.

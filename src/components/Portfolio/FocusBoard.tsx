@@ -28,6 +28,7 @@ import {
   readStageAfterDrop,
   type FocusColumnName,
 } from '@/lib/portfolio/focus-board'
+import { isNamed } from '@/lib/portfolio/is-named'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
 import {
   priorities,
@@ -140,8 +141,9 @@ export const FocusBoard = memo(function FocusBoard({
       ),
     [repositories, priority, searchText, sortId],
   )
-  const openRepository = loadedRepositories.find(
-    ({ fullName }) => fullName === params.get('repo'),
+  const requestedName = params.get('repo') ?? ''
+  const openRepository = loadedRepositories.find((repository) =>
+    isNamed(repository, requestedName),
   )
   const countInColumn = (columnName: FocusColumnName): number =>
     repositories.filter(({ stage }) => readFocusColumn(stage) === columnName)

@@ -10,6 +10,7 @@ export const ROUTES = {
   FAVORITES: '/boards/favorites',
   INBOX: '/inbox',
   FOCUS: '/focus',
+  COCKPIT: '/cockpit',
   ACCOUNT: '/account',
   SETTINGS: '/settings',
   TERMS: '/terms',

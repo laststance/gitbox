@@ -27,7 +27,7 @@ interface NoteModalProps {
   /** Callback when modal is closed */
   onClose: () => void
   /** Callback to save note and links to Supabase */
-  onSave: (note: string, links: ProjectLink[]) => Promise<void>
+  onSave: (note: string, links: ProjectLink[]) => Promise<unknown>
   /** Card ID for a draft an older version stored under the card. */
   cardId: RepoCardId
   /** Lowercase `owner/name`. The draft is kept under this key. */
@@ -45,6 +45,11 @@ interface NoteModalProps {
   savedAt?: string | null
   /** Card title for display */
   cardTitle: string
+  /**
+   * Puts the keyboard focus back when the dialog has closed. Without it the
+   * focus goes to the card on the board.
+   */
+  onReturnFocus?: () => void
 }
 
 /**
@@ -80,6 +85,7 @@ export const NoteModal = memo(function NoteModal({
   initialLinks,
   savedAt = null,
   cardTitle,
+  onReturnFocus,
 }: NoteModalProps) {
   const {
     note,
@@ -113,7 +119,14 @@ export const NoteModal = memo(function NoteModal({
       <DialogContent
         className="max-h-[90vh] max-w-7xl overflow-y-auto"
         data-testid="note-modal"
-        onCloseAutoFocus={handleCloseAutoFocus}
+        onCloseAutoFocus={(event) => {
+          if (!onReturnFocus) {
+            handleCloseAutoFocus(event)
+            return
+          }
+          event.preventDefault()
+          onReturnFocus()
+        }}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">

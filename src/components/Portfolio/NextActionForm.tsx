@@ -22,7 +22,7 @@ import {
 import { cn } from '@/lib/utils'
 
 /** Ids of the fields; their labels and messages point to them. */
-const NEXT_ACTION_ID = 'portfolio-next-action'
+export const NEXT_ACTION_ID = 'portfolio-next-action'
 const COUNTER_ID = `${NEXT_ACTION_ID}-counter`
 const ERROR_ID = `${NEXT_ACTION_ID}-error`
 const PRIORITY_ID = 'portfolio-priority'

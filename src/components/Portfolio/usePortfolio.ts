@@ -66,7 +66,8 @@ interface UsePortfolioReturn {
 
 /**
  * Holds the repositories of a page and saves what the user decides about
- * them. Called once by {@link RepositoryInbox} and {@link FocusBoard}.
+ * them. Called once by {@link RepositoryInbox}, {@link FocusBoard} and
+ * {@link ProjectCockpit}.
  *
  * What the server sent and the changes since are kept apart
  * ({@link collectChanges}); the page shows the second over the first. So a
@@ -279,14 +280,43 @@ function reportBrokenSave(error: unknown): void {
   })
 }
 
+/**
+ * Warns when a save of another kind gets no answer in 15 seconds, with the
+ * message the stages use, and takes it back when the answer comes after all.
+ *
+ * It runs beside the save and settles nothing: who waits for the save goes on
+ * waiting. Called by {@link useRepositoryNote}.
+ *
+ * @param saveId - The save in the slice `portfolio`.
+ * @param answer - Its answer. It may reject: the caller says why it failed.
+ * @param action - Name of the Server Action, for Sentry.
+ * @example
+ * void warnWhenOverdue(saveId, upsertProjectInfo(cardId, { note, links }), 'upsertProjectInfo')
+ */
+export async function warnWhenOverdue(
+  saveId: string,
+  answer: Promise<unknown>,
+  action: string,
+): Promise<void> {
+  const answered = answer.catch(() => undefined)
+  const outcome = await settleWithin(answered, SERVER_ANSWER_TIME_LIMIT_MS)
+  if (outcome.status === 'answered') return
+  reportUnconfirmedSave(saveId, action)
+  await answered
+  endWarning(saveId)
+}
+
 /** The saves the user was told about because nobody knows how they ended. */
 const unconfirmedSaveIds = new Set<string>()
 
-function reportUnconfirmedSave(saveId: string): void {
+function reportUnconfirmedSave(
+  saveId: string,
+  action = 'saveRepositoryPortfolio',
+): void {
   unconfirmedSaveIds.add(saveId)
   Sentry.captureMessage('A portfolio save got no answer in time', {
     level: 'warning',
-    tags: { action: 'saveRepositoryPortfolio' },
+    tags: { action },
   })
   toast.warning('Could not confirm that the change was saved', {
     id: UNCONFIRMED_TOAST_ID,

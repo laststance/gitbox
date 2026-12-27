@@ -10,6 +10,7 @@ import {
 import {
   Search,
   Home,
+  Gauge,
   Inbox,
   Crosshair,
   Settings,
@@ -126,6 +127,13 @@ export const CommandPalette = memo(function CommandPalette() {
         label: 'Go to Focus Board',
         icon: <Crosshair className="h-4 w-4" />,
         action: (): void => router.push(ROUTES.FOCUS),
+        category: 'navigation',
+      },
+      {
+        id: 'cockpit',
+        label: 'Go to Project Cockpit',
+        icon: <Gauge className="h-4 w-4" />,
+        action: (): void => router.push(ROUTES.COCKPIT),
         category: 'navigation',
       },
       {

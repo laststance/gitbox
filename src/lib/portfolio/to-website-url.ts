@@ -3,7 +3,7 @@
  *
  * GitHub stores the website of a repository as the owner typed it, so it can
  * be `javascript:…` or hold a password. Called by {@link loadPortfolio} for
- * the website and for each link of a repository.
+ * the website and by {@link toShownMemory} for each link of a repository.
  *
  * @param address - What was typed, if anything.
  * @returns The address, or `null` unless it is `http` or `https` and holds no

@@ -23,9 +23,15 @@ import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 
+/** What the dialog has to know about a card. */
+type NoteCard = Pick<
+  RepoCardForRedux,
+  'id' | 'title' | 'repoOwner' | 'repoName'
+>
+
 interface UseNoteModalParams {
-  /** Repository cards from Redux store (for looking up card titles) */
-  repoCards: RepoCardForRedux[]
+  /** The cards whose note can be opened: those of a board, or of all boards */
+  repoCards: readonly NoteCard[]
 }
 
 interface UseNoteModalReturn {
@@ -47,12 +53,16 @@ interface UseNoteModalReturn {
   open: (cardId: RepoCardId) => Promise<void>
   /** Close modal and reset state */
   close: () => void
-  /** Save note and links to database */
-  save: (note: string, links: ProjectLink[]) => Promise<void>
+  /**
+   * Save note and links to database. Resolves with the time of the save by the
+   * clock of the server, `null` when no card is open.
+   */
+  save: (note: string, links: ProjectLink[]) => Promise<number | null>
 }
 
 /**
- * Hook for managing NoteModal state.
+ * Hook for managing NoteModal state. Called by {@link BoardPageClient}, and by
+ * {@link useRepositoryNote} for the cards of all boards.
  *
  * @param params - Hook parameters including repoCards for title lookup
  * @returns State and action handlers for note modal
@@ -86,9 +96,10 @@ export function useNoteModal({
   const [initialNote, setInitialNote] = useState('')
   const [initialLinks, setInitialLinks] = useState<ProjectLink[]>([])
   const [savedAt, setSavedAt] = useState<string | null>(null)
-  // The card open() was last asked for. An answer for an earlier card is
-  // dropped, so a slow read cannot open that card over the one asked for later.
-  const requestedCardId = useRef<RepoCardId | null>(null)
+  // Counts what open() was asked for. An answer to an earlier request is
+  // dropped, so a slow read cannot open its card over the one asked for later,
+  // nor an older note of the same card.
+  const openRequestRef = useRef(0)
 
   /**
    * Open NoteModal for a card
@@ -100,14 +111,15 @@ export function useNoteModal({
     async (targetCardId: RepoCardId) => {
       const card = repoCards.find((c) => c.id === targetCardId)
       if (!card) return
-      requestedCardId.current = targetCardId
+      openRequestRef.current += 1
+      const request = openRequestRef.current
 
       let result: Awaited<ReturnType<typeof getProjectInfo>>
       try {
         result = await getProjectInfo(targetCardId)
       } catch (error) {
         // A newer open owns the dialog. This answer is for the card before it.
-        if (requestedCardId.current !== targetCardId) return
+        if (openRequestRef.current !== request) return
         // The request never got an answer (offline, a deploy in between):
         // the menu that called open() has nobody to tell, so tell the user
         Sentry.captureException(error, {
@@ -118,7 +130,7 @@ export function useNoteModal({
         })
         return
       }
-      if (requestedCardId.current !== targetCardId) return
+      if (openRequestRef.current !== request) return
       // An empty editor over a note that could not be read would let a save
       // overwrite the note with nothing: say so and stay closed
       if (!result.success) {
@@ -140,9 +152,11 @@ export function useNoteModal({
   )
 
   /**
-   * Close NoteModal and reset state
+   * Close NoteModal and reset state. A note that is still being read is not
+   * opened any more.
    */
   const close = useCallback(() => {
+    openRequestRef.current += 1
     setIsOpen(false)
     setCardId(null)
     setRepoKey(null)
@@ -159,7 +173,7 @@ export function useNoteModal({
    */
   const save = useCallback(
     async (note: string, links: ProjectLink[]) => {
-      if (!cardId) return
+      if (!cardId) return null
 
       const result = await upsertProjectInfo(cardId, {
         note,
@@ -170,6 +184,7 @@ export function useNoteModal({
       if (!result.success) {
         throw new ActionUserError(result.error, result.errorCode)
       }
+      return result.data.savedAt
     },
     [cardId],
   )

@@ -49,7 +49,7 @@ interface UseNoteModalDraftParams {
   /** Whether the modal is currently open */
   isOpen: boolean
   /** Callback to save note and links to Supabase */
-  onSave: (note: string, links: ProjectLink[]) => Promise<void>
+  onSave: (note: string, links: ProjectLink[]) => Promise<unknown>
   /** Callback when modal is closed */
   onClose: () => void
   /** Card title for toast display */

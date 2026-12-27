@@ -20,7 +20,8 @@ export type RepositorySortId = (typeof REPOSITORY_SORTS)[number]['id']
  * Finds the repositories that hold every word of a search, in any letter case.
  *
  * Looks at owner, name, description, language, topics, stage, next action and
- * the name of the board. Called by {@link RepositoryInbox} and {@link FocusBoard}.
+ * the name of the board. Called by {@link RepositoryInbox}, {@link FocusBoard}
+ * and {@link ProjectCockpit}.
  *
  * @param repositories - What to search.
  * @param searchText - The words, separated by spaces.
@@ -32,9 +33,8 @@ export function searchRepositories(
   repositories: readonly PortfolioRepository[],
   searchText: string,
 ): PortfolioRepository[] {
-  const words = searchText.toLowerCase().split(/\s+/).filter(Boolean)
-  return repositories.filter((repository) => {
-    const searchedText = [
+  return repositories.filter((repository) =>
+    matchesSearch(searchText, [
       repository.fullName,
       repository.description,
       repository.language,
@@ -42,11 +42,30 @@ export function searchRepositories(
       repository.stage,
       repository.nextAction,
       repository.card?.boardName,
-    ]
-      .join('\n')
-      .toLowerCase()
-    return words.every((word) => searchedText.includes(word))
-  })
+    ]),
+  )
+}
+
+/**
+ * Whether texts hold every word of a search, in any letter case. Called by
+ * {@link searchRepositories}, and by {@link ProjectCockpit} for the cards
+ * without a repository.
+ *
+ * @param searchText - The words, separated by spaces.
+ * @param texts - Where to look. A word may stand in any of them.
+ * @returns `true` when no word is missing, and for an empty search.
+ * @example
+ * matchesSearch('react last', ['laststance/nsx', 'React']) // => true
+ */
+export function matchesSearch(
+  searchText: string,
+  texts: readonly (string | null | undefined)[],
+): boolean {
+  const searchedText = texts.join('\n').toLowerCase()
+  return searchText
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => searchedText.includes(word))
 }
 
 /**
@@ -54,7 +73,8 @@ export function searchRepositories(
  * the order is the same each time. One that nobody has pushed to stands last
  * in both orders of the last push.
  *
- * Called by {@link RepositoryInbox} and {@link FocusBoard}.
+ * Called by {@link RepositoryInbox}, {@link FocusBoard} and
+ * {@link ProjectCockpit}.
  *
  * @param repositories - What to sort. Left as it is.
  * @param sortId - One of {@link REPOSITORY_SORTS}.

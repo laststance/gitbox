@@ -64,7 +64,8 @@ export async function getProjectInfo(
  * @param repoCardId - RepoCard ID
  * @param data - ProjectInfoData to save
  * @returns
- * - On success: `{ success: true, data: undefined }`
+ * - On success: `{ success: true, data: { savedAt: number } }`, taken after the
+ *   write by the clock of the server: a page that was read later holds the note
  * - On error: `{ success: false, error: string }`
  *
  * @example
@@ -77,9 +78,10 @@ export async function getProjectInfo(
 export async function upsertProjectInfo(
   repoCardId: string,
   data: ProjectInfoData,
-): Promise<ActionResult<void>> {
+): Promise<ActionResult<{ savedAt: number }>> {
   return withAuthResultRateLimit('projectInfo', async () => {
     await upsertProjectInfoCore(repoCardId, data)
+    return { savedAt: Date.now() }
   })
 }
 

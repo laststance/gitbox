@@ -141,6 +141,19 @@ export const githubApiHandlers: HttpHandler[] = [
     return HttpResponse.json(foundRepo)
   }),
 
+  // A repository of a card that is not in the catalog
+  http.get(`${GITHUB_API_URL}/repositories/:id`, ({ params, request }) => {
+    const unauthorized = requireBearerAuth(request)
+    if (unauthorized) return unauthorized
+
+    const foundRepo = [...mockGitHubRepos, mockPublicRepoOfAnotherUser].find(
+      ({ id }) => id === Number(params.id),
+    )
+    return foundRepo
+      ? HttpResponse.json(foundRepo)
+      : HttpResponse.json({ message: 'Not Found' }, { status: 404 })
+  }),
+
   // The one GraphQL query of the app: readOpenWorkCounts
   http.post(`${GITHUB_API_URL}/graphql`, async ({ request }) => {
     const unauthorized = requireBearerAuth(request)
@@ -153,7 +166,11 @@ export const githubApiHandlers: HttpHandler[] = [
     const { variables } = (await request.json()) as {
       variables: { ids: string[] }
     }
-    const repos = [...mockGitHubRepos, ...mockManyGitHubRepos]
+    const repos = [
+      ...mockGitHubRepos,
+      ...mockManyGitHubRepos,
+      mockPublicRepoOfAnotherUser,
+    ]
     return HttpResponse.json({
       data: {
         nodes: variables.ids.map((id) => {

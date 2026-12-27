@@ -4,6 +4,7 @@ import {
   MoreHorizontal,
   ExternalLink,
   BarChart2,
+  Gauge,
   Database,
   ArrowRightLeft,
   ListX,
@@ -13,6 +14,7 @@ import {
   RefreshCw,
   Trash2,
 } from 'lucide-react'
+import Link from 'next/link'
 import type React from 'react'
 import { memo, useRef, useState } from 'react'
 
@@ -35,8 +37,10 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useCardDialogFocusReturn } from '@/hooks/board/useCardDialogFocusReturn'
+import { ROUTES } from '@/lib/constants/routes'
 import { ICON_TRIGGER_CLASS } from '@/lib/constants/touch-target'
 import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
+import { toRepositoryHref } from '@/lib/portfolio/to-repository-href'
 import type { RepoCardId } from '@/lib/types/brands'
 
 interface OverflowMenuProps {
@@ -78,6 +82,7 @@ interface OverflowMenuProps {
  *
  * A dropdown menu component for the actions of a repository card on a board.
  * - Open on GitHub
+ * - Open in Project Cockpit - The details of this repository there
  * - Open Production URL
  * - Open Tracking dashboard
  * - Open Supabase dashboard
@@ -224,6 +229,20 @@ export const OverflowMenu = memo(function OverflowMenu({
                 <GithubIcon className="h-4 w-4" />
                 Open on GitHub
               </a>
+            </DropdownMenuItem>
+          )}
+
+          {repoOwner && repoName && (
+            <DropdownMenuItem asChild data-testid={`open-cockpit-${cardId}`}>
+              <Link
+                href={toRepositoryHref(
+                  ROUTES.COCKPIT,
+                  `${repoOwner}/${repoName}`,
+                )}
+              >
+                <Gauge className="h-4 w-4" />
+                Open in Project Cockpit
+              </Link>
             </DropdownMenuItem>
           )}
 

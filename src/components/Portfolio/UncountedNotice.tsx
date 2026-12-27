@@ -10,7 +10,8 @@ import { reloadPage } from '@/lib/utils/reload-page'
  * Says for how many repositories GitHub did not give the open issues and pull
  * requests, and offers another try. Nothing while each one has its counts.
  *
- * Rendered by {@link RepositoryInbox} and {@link FocusBoard}.
+ * Rendered by {@link RepositoryInbox}, {@link FocusBoard} and
+ * {@link ProjectCockpit}.
  *
  * @example
  * <UncountedNotice repositories={repositories} />

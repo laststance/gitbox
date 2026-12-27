@@ -53,8 +53,13 @@ export function parseSlateValue(data: string | null | undefined): SlateValue {
   if (trimmed.startsWith('[')) {
     const parsed = destr<SlateValue>(trimmed)
 
-    // Validate it's an array with at least one element
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    // A document is a list of nodes. `["todo"]` is a list too, and somebody's
+    // plain text: every reader of a node would throw on it
+    if (
+      Array.isArray(parsed) &&
+      parsed.length > 0 &&
+      parsed.every((node) => typeof node === 'object' && node !== null)
+    ) {
       return parsed
     }
   }

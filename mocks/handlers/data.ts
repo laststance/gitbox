@@ -525,8 +525,8 @@ export const mockRepositoryWithLongName = {
 }
 
 /**
- * A public repository of somebody else: GitHub knows it by name, and the
- * picker does not list it, because it is in no account or organization of the
+ * A public repository of somebody else: GitHub knows it by name and by id, and
+ * the picker does not list it, because it is in no account or organization of the
  * mock user. It sits on no board of the seed. An AI agent may add it.
  */
 export const mockPublicRepoOfAnotherUser = {
@@ -548,6 +548,9 @@ export const mockPublicRepoOfAnotherUser = {
   visibility: 'public' as const,
   updated_at: '2024-01-12T00:00:00.000Z',
   created_at: '2022-01-26T00:00:00.000Z',
+  pushed_at: hoursAgo(30 * 24),
+  fork: false,
+  archived: false,
 }
 
 /**

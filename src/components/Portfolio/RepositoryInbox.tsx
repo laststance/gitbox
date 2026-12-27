@@ -8,19 +8,12 @@
 
 'use client'
 
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type Ref,
-} from 'react'
+import { memo, useCallback, useMemo, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { isNamed } from '@/lib/portfolio/is-named'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
 import {
   MAX_REPOSITORIES_PER_SAVE,
@@ -52,6 +45,7 @@ import { RepositoryRow } from './RepositoryRow'
 import { RepositoryRowSkeletons } from './RepositoryRowSkeletons'
 import { RepositorySearchField } from './RepositorySearchField'
 import { RepositorySortSelect } from './RepositorySortSelect'
+import { RepositoryViews } from './RepositoryViews'
 import { findRowIndex, focusRowControl } from './row-focus'
 import { StageSelect } from './StageSelect'
 import { UncountedNotice } from './UncountedNotice'
@@ -135,18 +129,10 @@ export const RepositoryInbox = memo(function RepositoryInbox({
     [repositories, isWaitingForOpenWork, viewId, filterId, searchText, sortId],
   )
   const selected = matching.filter(({ id }) => selectedIds.has(id))
-  const openRepository = repositories.find(
-    ({ fullName }) => fullName === params.get('repo'),
+  const requestedName = params.get('repo') ?? ''
+  const openRepository = repositories.find((repository) =>
+    isNamed(repository, requestedName),
   )
-
-  // On a phone the strip of the views is wider than the screen, and the chosen
-  // one can lie outside, also when the address chose it
-  useEffect(() => {
-    activeViewRef.current?.scrollIntoView({
-      block: 'nearest',
-      inline: 'nearest',
-    })
-  }, [viewId])
 
   /** Where the focus goes when what had it is gone, and no row takes it. */
   const focusBar = useCallback((): void => {
@@ -260,42 +246,26 @@ export const RepositoryInbox = memo(function RepositoryInbox({
         inboxCount={inboxCount}
       />
 
-      {/* A strip that scrolls sideways where the seven do not fit. The ring
-          of a focused view is drawn inside it: the strip cuts off the rest */}
-      <nav
-        aria-label="Views"
-        className="mt-6 flex gap-1 overflow-x-auto border-b"
-      >
-        {INBOX_VIEWS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            ref={id === viewId ? activeViewRef : undefined}
-            aria-pressed={id === viewId}
-            onClick={() =>
-              changeParams({
-                view: id === 'inbox' ? '' : id,
-                filter: '',
-                q: '',
-              })
-            }
-            className="text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground focus-visible:ring-ring rounded-t-sm border-b-2 border-transparent px-2.5 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset pointer-coarse:py-3"
-          >
-            {label}{' '}
-            <span className="ml-0.5 text-xs font-normal tabular-nums">
-              {isLoadingOpenWork && needsOpenWork(id) ? (
-                <>
-                  <span aria-hidden>…</span>
-                  <span className="sr-only">Loading counts…</span>
-                </>
-              ) : (
-                repositories.filter((repository) => isInView(repository, id))
-                  .length
-              )}
-            </span>
-          </button>
-        ))}
-      </nav>
+      <RepositoryViews
+        pressedRef={activeViewRef}
+        viewId={viewId}
+        views={INBOX_VIEWS.map(({ id, label }) => ({
+          id,
+          label,
+          count:
+            isLoadingOpenWork && needsOpenWork(id)
+              ? null
+              : repositories.filter((repository) => isInView(repository, id))
+                  .length,
+        }))}
+        onViewChange={(view) =>
+          changeParams({
+            view: view === 'inbox' ? '' : view,
+            filter: '',
+            q: '',
+          })
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2 py-4">
         <RepositorySearchField
