@@ -227,7 +227,8 @@ export const ColumnCards = memo<ColumnCardsProps & { layout: CardLayout }>(
           </div>
         </SortableContext>
 
-        {/* Add Repo button at column bottom (Trello-style) */}
+        {/* Add Repo button at column bottom (Trello-style), under the message
+            when the whole board is empty */}
         {onAddCard && (
           <Button
             variant="ghost"
@@ -235,7 +236,7 @@ export const ColumnCards = memo<ColumnCardsProps & { layout: CardLayout }>(
             onClick={(event): void => {
               onAddCard(status.id, event.currentTarget)
             }}
-            className={`text-muted-foreground hover:text-foreground hover:bg-foreground/10 mt-3 justify-start ${layout === 'column' ? 'w-full' : ''}`}
+            className={`text-muted-foreground hover:text-foreground hover:bg-foreground/10 mt-3 ${layout === 'column' ? 'w-full justify-start' : ''} ${layout === 'board' && cards.length === 0 ? 'mx-auto flex' : ''}`}
             data-testid="add-repo-button"
             // Read by card-focus-target.ts: takes the focus when the column empties
             data-column-add-repo

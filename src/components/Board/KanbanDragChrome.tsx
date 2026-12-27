@@ -116,7 +116,11 @@ function KanbanDragViewComponent({
           </div>
         )}
         {subject?.kind === 'card' && activeCard && (
-          <Card className="w-70 max-w-full rotate-3 cursor-grabbing opacity-90 shadow-2xl">
+          // Without columns a card can be much wider than 280px, and a copy of
+          // that width would lie beside a pointer that holds its right end
+          <Card
+            className={`max-w-full rotate-3 cursor-grabbing opacity-90 shadow-2xl ${isCardGrid ? 'w-full' : 'w-70'}`}
+          >
             <CardContent className="compact:p-3 p-4">
               <RepoCardTitle
                 title={activeCard.title}
