@@ -408,9 +408,10 @@ describe('project-info-core', () => {
     },
   )
 
-  // Value: protects=a renamed repository keeps the note that was saved under its old name; fails_when=the save inserts a second row keyed by the new name and the unique GitHub id rejects it; why_new=the id became the memory's identity; seam=none; no_claim=the policy that also requires a card with that id
-  test("updates the memory that already has the card's GitHub id when the repository was renamed", async () => {
-    // Arrange: the card now spells the new name; the memory row is the old one
+  // The name of the card can be on another repository's memory. Writing it here
+  // would make every save fail
+  test("saves into the memory that has the card's GitHub id and leaves its name alone", async () => {
+    // Arrange: the card has the new name, its memory still the old one
     const { upsert, update, filterUpdatedRows } = signInWithStub(
       {
         data: {
@@ -434,9 +435,6 @@ describe('project-info-core', () => {
     // Assert
     expect(upsert).not.toHaveBeenCalled()
     expect(update).toHaveBeenCalledWith({
-      repo_owner: 'laststance',
-      repo_name: 'gitbox-renamed',
-      github_repo_id: 42,
       note: 'still the same repository',
       links: [],
     })
@@ -503,7 +501,8 @@ describe('project-info-core', () => {
 
   // Value: protects=a note saved under a name that now belongs to another repository is not overwritten with the new repository's text; fails_when=the name upsert sets the new GitHub id on the old memory; why_new=the name is no longer the identity once both rows have ids; seam=none; no_claim=the dialog copy
   test('saves nothing when the name already belongs to a memory with a different GitHub id', async () => {
-    // Arrange: a card still holds repository 99, so its memory stays on this name
+    // Arrange: the card of repository 99 has this name too, so GitHub is not
+    // asked for another one
     const { upsert, update } = signInWithStub(
       {
         data: {
@@ -517,7 +516,7 @@ describe('project-info-core', () => {
       null,
       { data: null, error: null },
       { data: { github_repo_id: 99 }, error: null },
-      { data: { id: 'card-99' }, error: null },
+      { data: { repo_owner: 'laststance', repo_name: 'gitbox' }, error: null },
     )
 
     // Act

@@ -499,7 +499,7 @@ const BOARD_CREATION_FAILURES = {
  * creation leaves nothing behind and can be tried again.
  *
  * Called by {@link CreateBoardForm} on `/boards/new` with one of
- * {@link SELECTABLE_PRESET_IDS}, and by {@link MoveToAnotherBoardDialog} with
+ * {@link PRESET_IDS}, and by {@link MoveToAnotherBoardDialog} with
  * `single-column` for a destination board made inside the dialog.
  *
  * @param name - Board name as typed; validated and trimmed here (1 to 50 characters).

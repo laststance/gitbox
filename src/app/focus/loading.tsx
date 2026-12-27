@@ -1,5 +1,6 @@
 import { memo } from 'react'
 
+import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
 import { FocusBoardHeader } from '@/components/Portfolio/FocusBoardHeader'
 import { FocusCardSkeletons } from '@/components/Portfolio/FocusCardSkeletons'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -11,12 +12,12 @@ import { FOCUS_COLUMNS } from '@/lib/portfolio/focus-board'
  */
 const Loading = memo(function Loading() {
   return (
-    <div className="@container mx-auto max-w-screen-2xl px-4 py-8">
+    <div className={`@container ${PAGE_FRAME_CLASS}`}>
       <p role="status" className="sr-only">
         Loading your repositories…
       </p>
       <FocusBoardHeader />
-      <div className="flex flex-wrap gap-2 py-4">
+      <div className="flex flex-wrap gap-2 pb-4">
         <Skeleton className="h-9 flex-1 basis-56 @max-lg:basis-full" />
         <Skeleton className="h-9 w-36 @max-lg:w-auto @max-lg:flex-1" />
         <Skeleton className="h-9 w-32 @max-lg:w-auto @max-lg:flex-1" />

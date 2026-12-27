@@ -403,7 +403,7 @@ const V1PlanSection = memo(function V1PlanSection({ plan }: { plan: V1Plan }) {
       <V1PlanSteps steps={plan.steps} />
       {plan.doneAt && (
         <p className="text-muted-foreground text-sm">
-          Done on <LocalDate isoDate={plan.doneAt} dateStyle="medium" />
+          Done on <LocalDate isoDate={plan.doneAt} />
         </p>
       )}
     </PanelSection>

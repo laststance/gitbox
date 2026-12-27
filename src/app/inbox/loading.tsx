@@ -1,5 +1,6 @@
 import { memo } from 'react'
 
+import { PAGE_FRAME_CLASS, PageHeader } from '@/components/Layout/PageHeader'
 import { RepositoryRowSkeletons } from '@/components/Portfolio/RepositoryRowSkeletons'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -9,23 +10,21 @@ import { Skeleton } from '@/components/ui/skeleton'
  */
 const Loading = memo(function Loading() {
   return (
-    <div className="@container container mx-auto px-4 py-8">
+    <div className={`@container ${PAGE_FRAME_CLASS}`}>
       <p role="status" className="sr-only">
         Loading your repositories…
       </p>
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-bold">Repository Inbox</h1>
-          <p className="text-muted-foreground mt-2 @max-lg:mt-1 @max-lg:text-sm">
-            Decide what to work on, keep or set aside.
-          </p>
-        </div>
-        <div className="w-56 space-y-2 @max-lg:w-full">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-1.5 w-full" />
-        </div>
-      </div>
-      <div className="mt-6 flex gap-6 overflow-hidden border-b py-3">
+      <PageHeader
+        title="Repository Inbox"
+        description="Decide what to work on, keep or set aside."
+        action={
+          <div className="w-56 shrink-0 space-y-2 max-sm:w-full">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-1.5 w-full" />
+          </div>
+        }
+      />
+      <div className="flex gap-6 overflow-hidden border-b py-3">
         {[16, 32, 32, 32, 24, 28, 24].map((width, index) => (
           <Skeleton
             key={index}

@@ -11,6 +11,7 @@
 import { memo, useCallback, useMemo, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 
+import { PAGE_FRAME_CLASS, PageHeader } from '@/components/Layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { isNamed } from '@/lib/portfolio/is-named'
@@ -240,7 +241,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   ).length
 
   return (
-    <div ref={pageRef} className="@container container mx-auto px-4 py-8">
+    <div ref={pageRef} className={`@container ${PAGE_FRAME_CLASS}`}>
       <InboxHeader
         repositoryCount={repositories.length}
         inboxCount={inboxCount}
@@ -415,36 +416,33 @@ const InboxHeader = memo(function InboxHeader({
   const progressText = `${decidedCount.toLocaleString('en-US')} of ${repositoryCount.toLocaleString('en-US')} out of Inbox`
 
   return (
-    <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-      <div className="min-w-0">
-        <h1 className="text-3xl font-bold">Repository Inbox</h1>
-        {/* One line on a phone too */}
-        <p className="text-muted-foreground mt-2 @max-lg:mt-1 @max-lg:text-sm">
-          Decide what to work on, keep or set aside.
-        </p>
-      </div>
-      <div className="w-56 space-y-2 text-sm @max-lg:w-full">
-        <p className="tabular-nums">{progressText}</p>
-        <div
-          role="progressbar"
-          aria-label="Repositories out of Inbox"
-          aria-valuemin={0}
-          aria-valuemax={repositoryCount}
-          aria-valuenow={decidedCount}
-          aria-valuetext={progressText}
-          className="bg-muted h-1.5 overflow-hidden rounded-full"
-        >
-          {/* The link color: the primary color is below 3:1 on this track in
-              five themes */}
+    <PageHeader
+      title="Repository Inbox"
+      description="Decide what to work on, keep or set aside."
+      action={
+        <div className="w-56 shrink-0 space-y-2 text-sm max-sm:w-full">
+          <p className="tabular-nums">{progressText}</p>
           <div
-            className="bg-link h-full rounded-full transition-[width]"
-            style={{
-              width: `${(decidedCount / Math.max(1, repositoryCount)) * 100}%`,
-            }}
-          />
+            role="progressbar"
+            aria-label="Repositories out of Inbox"
+            aria-valuemin={0}
+            aria-valuemax={repositoryCount}
+            aria-valuenow={decidedCount}
+            aria-valuetext={progressText}
+            className="bg-muted h-1.5 overflow-hidden rounded-full"
+          >
+            {/* The link color: the primary color is below 3:1 on this track in
+              five themes */}
+            <div
+              className="bg-link h-full rounded-full transition-[width]"
+              style={{
+                width: `${(decidedCount / Math.max(1, repositoryCount)) * 100}%`,
+              }}
+            />
+          </div>
         </div>
-      </div>
-    </header>
+      }
+    />
   )
 })
 

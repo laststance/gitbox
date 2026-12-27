@@ -37,6 +37,11 @@ interface DraftNote {
   links: ProjectLink[]
   /** `Date.now()` timestamp (ms since epoch) of the last edit. */
   lastModified: number
+  /**
+   * The note and the links the server had when the draft was typed. Missing
+   * in a draft of an older version.
+   */
+  base?: { note: string; links: ProjectLink[] }
 }
 
 /** Shape of the `state.draft` Redux slice. */
@@ -82,7 +87,8 @@ export const draftSlice = createSlice({
      * copy from then on.
      *
      * @param state - Current state
-     * @param action - The repository key, the note, and the links
+     * @param action - The repository key, the note, the links, and what the
+     *   server had
      */
     updateDraftNote: (
       state,
@@ -90,10 +96,11 @@ export const draftSlice = createSlice({
         repoKey: RepoIdentifier
         content: string
         links?: ProjectLink[]
+        base?: DraftNote['base']
         legacyCardId?: RepoCardId
       }>,
     ) => {
-      const { repoKey, content, links, legacyCardId } = action.payload
+      const { repoKey, content, links, base, legacyCardId } = action.payload
       const previous =
         state.notes[repoKey] ??
         (legacyCardId ? state.notes[legacyCardId] : undefined)
@@ -104,6 +111,7 @@ export const draftSlice = createSlice({
         // A later edit in the same millisecond still has to differ, or a save
         // that started on the previous version would delete it.
         lastModified: Math.max(Date.now(), (previous?.lastModified ?? 0) + 1),
+        base,
       }
       // The card-id copy would hide a later edit if the selector preferred it
       if (legacyCardId && legacyCardId !== repoKey) {

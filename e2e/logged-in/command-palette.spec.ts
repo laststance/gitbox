@@ -89,6 +89,63 @@ test.describe('Command Palette (Authenticated)', () => {
     expect(page.url()).toContain('/settings')
   })
 
+  // Value: protects=the last command, Sign Out, is in view when the palette opens, on a laptop and on a phone; fails_when=the list is lower than its commands, as with 320px for 340px of them; why_new=the tests above find a command by name, also one that is cut off; seam=none; no_claim=a search that lists repositories too, which may scroll
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`shows every command without scrolling at ${viewport.width}x${viewport.height}, with room beside it`, async ({
+      page,
+    }) => {
+      // Arrange
+      await page.setViewportSize(viewport)
+
+      // Act
+      await page.keyboard.press(`${MOD}+k`)
+      const palette = page.locator('[data-overlay]')
+      const signOut = palette.getByRole('button', { name: 'Sign Out' })
+      await expect(signOut).toBeInViewport({ ratio: 1 })
+
+      // Assert: the list hides nothing, and the palette ends before the edges
+      const hiddenHeightPx = await signOut.evaluate((button) => {
+        const list = button.closest('.overflow-y-auto')!
+        return list.scrollHeight - list.clientHeight
+      })
+      expect(hiddenHeightPx).toBe(0)
+      await expect
+        .poll(async () => {
+          const box = (await palette.boundingBox())!
+          return Math.round(Math.min(box.x, viewport.width - box.x - box.width))
+        })
+        .toBeGreaterThanOrEqual(16)
+    })
+  }
+
+  // Value: protects=in a low window the palette ends on the screen and its list scrolls to the last command; fails_when=the list is as high as its commands whatever the window is; why_new=the height of the list depends on the window now; seam=none; no_claim=none beyond protects
+  test('scrolls inside a low window, and the arrow keys bring the last command into view', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.setViewportSize({ width: 1280, height: 400 })
+    await page.keyboard.press(`${MOD}+k`)
+    const palette = page.locator('[data-overlay]')
+    await expect(page.getByPlaceholder('Search commands...')).toBeFocused()
+
+    // Act: up from the first command leads to the last one
+    await page.keyboard.press('ArrowUp')
+
+    // Assert
+    await expect(
+      palette.getByRole('button', { name: 'Sign Out' }),
+    ).toBeInViewport({ ratio: 1 })
+    await expect
+      .poll(async () => {
+        const box = (await palette.boundingBox())!
+        return box.y + box.height
+      })
+      .toBeLessThanOrEqual(400)
+  })
+
   test('should show no results for nonsense query', async ({ page }) => {
     // Open command palette
     await page.keyboard.press(`${MOD}+k`)

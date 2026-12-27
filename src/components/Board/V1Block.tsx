@@ -80,10 +80,7 @@ export const V1Block = memo(function V1Block({
         <p className="flex items-center gap-0.5 font-medium">
           <Check className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>
-            v1 done ·{' '}
-            {plan.doneAt && (
-              <LocalDate isoDate={plan.doneAt} dateStyle="medium" />
-            )}
+            v1 done · {plan.doneAt && <LocalDate isoDate={plan.doneAt} />}
           </span>
         </p>
         {plan.releaseUrl && <PlanLink href={plan.releaseUrl}>Release</PlanLink>}

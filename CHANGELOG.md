@@ -5,6 +5,72 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.39.0] - 2026-12-28
+
+### Added
+
+- **A board without columns**: a board with one column shows its cards side by side over the whole board, without the column. Drag, undo and **Add Repo** work as before, and **Add Column** brings the columns back. Make one with the preset **No Columns** on **Create New Board**, or delete columns until one is left.
+
+### Changed
+
+- A board keeps its last column. The confirmation of **Delete Column** says when one column will be left.
+- **Move to Another Board** and **Move Here** ask for no column when the board has only one, and the list of boards does not name it.
+
+### Fixed
+
+- A board whose last column was deleted no longer shows its loading skeleton for good.
+
+## [0.7.38.0] - 2026-12-28
+
+### Changed
+
+- Every page begins alike: its title at the same place and in the same size as the title of a board, one line under it. Titles stood at five places across and three down.
+- **Create New Board** and **Favorites** show a skeleton of their own while they load, and the one of your boards has the shape of the page, so nothing jumps.
+- The command palette is as high as its commands: **Sign Out** is in view without scrolling.
+- Dates are written one way, Dec 28, 2026, and the headings of Account have no icons.
+
+### Removed
+
+- **Save Settings**. It saved nothing: a change on the settings page is stored the moment you make it, in this browser, and the page says so now.
+
+### Fixed
+
+- The switch for Compact Mode keeps its size on a phone. It was squeezed to 25 pixels, with its knob outside.
+
+## [0.7.37.6] - 2026-12-28
+
+### Fixed
+
+- A note you typed and closed without **Save** is still there when you open it again, also after the comment or the v1 plan of the repository was saved, or an AI agent added a link. A link that was added meanwhile stands beside your text, so **Save** keeps both. Only when the note itself was saved elsewhere does the later one win, as before.
+
+## [0.7.37.5] - 2026-12-28
+
+### Fixed
+
+- Nothing changes in the app. A shard of `pnpm e2e:parallel` no longer fails because another one clears the same folder, and the screenshots and videos of a red test stay: each shard has a folder of its own in `test-results`.
+- A run of the end-to-end tests that waits for another one no longer keeps a processor core busy on macOS.
+- A unit test holds that `package.json` has the version of the release.
+
+## [0.7.37.4] - 2026-12-28
+
+### Fixed
+
+- An AI agent can save links and draft a v1 plan for a repository whose name another repository had before. What was saved for the older one moves to its new name first.
+- An AI agent is told not to repeat a call that the database refuses, and which argument has a character that cannot be stored. It used to hear "run the call again" and got the same answer each time.
+- You can save the note, links and comment of a repository again when its name still belongs to what was saved for another one.
+
+## [0.7.37.3] - 2026-12-28
+
+### Fixed
+
+- **Try again** on an error page asks the server for the page again. On the boards, a board, the account page and Settings it drew the same error once more until you reloaded the page.
+
+## [0.7.37.2] - 2026-12-28
+
+### Fixed
+
+- A link you open without being signed in leads to its page after the sign-in: a board, a card, a repository on Project Cockpit, Settings. It ended on the list of boards.
+
 ## [0.7.37.1] - 2026-12-28
 
 ### Fixed
