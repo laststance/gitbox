@@ -1,16 +1,17 @@
 /**
- * Take a board's name, subtitle, card display settings, comments and v1
- * plans from a refetch, without putting back a copy that was read before a
- * save on this tab landed.
+ * Take a board's name, subtitle and card display settings from a refetch,
+ * without putting back a copy that was read before a save on this tab landed.
  *
  * A refetch does not rebuild the page, so the values on screen stay in hook
- * state. {@link useBoardSettings} and {@link useServerValuesByCard} call
- * these when {@link useBoardServerSync} has applied a fetch. Each field is compared to
- * the last copy taken from the server. A field that still matches that copy
- * is the one this tab already showed, including a read that started before a
- * rename or a comment edit was saved, and the screen keeps what the save put
- * there. A field that differs was saved after that copy, in this tab or
- * another, and the screen shows it.
+ * state. {@link useBoardSettings} calls these when {@link useBoardServerSync}
+ * has applied a fetch. Each field is compared to the last copy taken from the
+ * server. A field that still matches that copy is the one this tab already
+ * showed, including a read that started before a rename was saved, and the
+ * screen keeps what the save put there. A field that differs was saved after
+ * that copy, in this tab or another, and the screen shows it.
+ *
+ * The comments and the v1 plans need no such comparison: their saves go
+ * through {@link trackBoardWrite} ({@link useServerValuesByCard}).
  */
 
 import type { CommentData } from '@/lib/actions/project-info-core'
@@ -163,79 +164,6 @@ export function adoptFetchedBoardDetails(
       : { name, subtitle, cardDisplay, showSubtitle },
     baseline: baselineUnchanged ? baseline : nextBaseline,
   }
-}
-
-/**
- * Take the values of a fetch, one per card, that differ from the last copy
- * this tab took from the server.
- *
- * Called by {@link useServerValuesByCard} during render, for the comments and
- * the v1 plans of a board. A value equal to the baseline stays as the screen
- * has it, so a change saved on this tab is not replaced by a read that
- * started before that save. A value that differs, and a card the screen has
- * not seen, is shown. A value this tab wrote on a card the last server copy
- * does not have stays, even when the fetch does not have that card. A value
- * the server copy had, and this tab has not changed, drops off with the card.
- *
- * @param screen - Values the board shows now.
- * @param baseline - The last values taken from the server.
- * @param fetched - Values of the fetch just applied.
- * @param isSame - Whether two values show the same.
- * @param mergeFetched - What is shown for a fetched value that differs from
- *   the baseline; the fetched value when left out.
- * @returns The same objects when nothing moved, so the hook skips the update.
- * @example
- * adoptFetchedCardValues({ a: edited }, { a: old }, { a: old }, isSameComment)
- * // => { screen: { a: edited }, baseline: { a: old } }
- */
-export function adoptFetchedCardValues<Value>(
-  screen: Record<string, Value>,
-  baseline: Record<string, Value>,
-  fetched: Record<string, Value>,
-  isSame: (left: Value, right: Value) => boolean,
-  mergeFetched?: (onScreen: Value, lastCopy: Value, fetched: Value) => Value,
-): {
-  screen: Record<string, Value>
-  baseline: Record<string, Value>
-} {
-  let nextScreen = screen
-  let nextBaseline = baseline
-
-  for (const [cardId, fetchedValue] of Object.entries(fetched)) {
-    const base = nextBaseline[cardId]
-    // The read still has the value this tab last took from the server
-    if (base !== undefined && isSame(base, fetchedValue)) continue
-
-    const current = nextScreen[cardId]
-    const shown =
-      mergeFetched && current !== undefined && base !== undefined
-        ? mergeFetched(current, base, fetchedValue)
-        : fetchedValue
-    if (current === undefined || !isSame(current, shown)) {
-      if (nextScreen === screen) nextScreen = { ...screen }
-      nextScreen[cardId] = shown
-    }
-    if (nextBaseline === baseline) nextBaseline = { ...baseline }
-    nextBaseline[cardId] = fetchedValue
-  }
-
-  for (const cardId of Object.keys(screen)) {
-    // Still on the board
-    if (Object.hasOwn(fetched, cardId)) continue
-    const base = nextBaseline[cardId]
-    const current = nextScreen[cardId]
-    if (current === undefined) continue
-    // Created or changed here since the last server copy: keep it. A value
-    // with no baseline was written on this tab, so a fetch that started
-    // before that save must not take it off the card.
-    if (base === undefined || !isSame(base, current)) continue
-    if (nextScreen === screen) nextScreen = { ...screen }
-    delete nextScreen[cardId]
-    if (nextBaseline === baseline) nextBaseline = { ...baseline }
-    delete nextBaseline[cardId]
-  }
-
-  return { screen: nextScreen, baseline: nextBaseline }
 }
 
 /**

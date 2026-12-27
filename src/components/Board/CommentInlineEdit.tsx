@@ -44,8 +44,11 @@ export interface CommentSaveOptions {
 interface CommentInlineEditProps {
   /** Initial comment value */
   initialValue: string
-  /** Callback when comment is saved */
-  onSave: (value: string, options: CommentSaveOptions) => Promise<void>
+  /**
+   * Sends the comment. Resolves `true` once the server has stored it, `false`
+   * when it was refused or got no answer: the caller says why.
+   */
+  onSave: (value: string, options: CommentSaveOptions) => Promise<boolean>
   /** Callback when editing is cancelled */
   onCancel: () => void
   /** Maximum character limit */
@@ -62,10 +65,12 @@ interface CommentInlineEditProps {
  * CommentInlineEdit Component
  *
  * Renders an inline editor for comments with save/cancel functionality.
- * Saves automatically on blur (when focus is lost).
+ * Saves automatically on blur (when focus is lost). The field stays open for
+ * typing while a save is on its way, and typed text stays when that save is
+ * refused or gets no answer.
  *
  * @param initialValue - The starting comment value
- * @param onSave - Async callback to save the comment
+ * @param onSave - Sends the comment and resolves whether it was stored
  * @param onCancel - Callback when user cancels editing
  * @param maxLength - Character limit (default: 300)
  * @param style - Styling configuration
@@ -75,7 +80,7 @@ interface CommentInlineEditProps {
  * @example
  * <CommentInlineEdit
  *   initialValue="Current comment"
- *   onSave={async (value) => await updateComment(cardId, value)}
+ *   onSave={async (value) => (await updateComment(cardId, value)).success}
  *   onCancel={() => setIsEditing(false)}
  * />
  */
@@ -90,22 +95,22 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     autoFocus = true,
   }) => {
     const [editValue, setEditValue] = useState(initialValue)
-    const [isSaving, setIsSaving] = useState(false)
-    // The comment as this editor last saw it, and as it was before its last
-    // save, which comes back when that save is refused
+    // The comment as this editor last saw it, and the comments its own saves
+    // replaced. One of those comes back when a save is refused, or when the
+    // board is fetched after a save without an answer
     const [knownValue, setKnownValue] = useState(initialValue)
-    const [replacedValue, setReplacedValue] = useState<string | null>(null)
+    const [replacedValues, setReplacedValues] = useState<string[]>([])
     if (initialValue !== knownValue) {
       setKnownValue(initialValue)
       // The editor stays on the page while it is closed or hidden. Without
       // unsaved text it follows the comment: leaving it would otherwise save
-      // the old text over one that another tab wrote. After a refused save
-      // the typed text stays.
-      if (editValue === knownValue && initialValue !== replacedValue) {
+      // the old text over one that another tab wrote. After a save that was
+      // not stored the typed text stays.
+      if (editValue === knownValue && !replacedValues.includes(initialValue)) {
         setEditValue(initialValue)
       }
-      // Any text but its own save ends the wait for a refusal
-      if (initialValue !== editValue) setReplacedValue(null)
+      // Any text but its own save ends the wait for its answer
+      if (initialValue !== editValue) setReplacedValues([])
     }
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     // Ties the counter to the field, so a screen reader reads it with the field
@@ -131,7 +136,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
      */
     const handleSave = useCallback(
       async (closeOnSave: boolean) => {
-        if (isSaving || isOverLimit) return
+        if (isOverLimit) return
 
         // Don't save if value hasn't changed
         if (editValue === initialValue) {
@@ -141,21 +146,17 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
           return
         }
 
-        setIsSaving(true)
-        setReplacedValue(initialValue)
-        try {
-          await onSave(editValue, { closeOnSave })
-          // Show toast only on explicit save (Enter/button), not on blur auto-save
-          if (closeOnSave) {
-            toast.success('Comment saved')
-          }
-        } catch {
-          toast.error('Failed to save comment')
-        } finally {
-          setIsSaving(false)
-        }
+        setReplacedValues((values) => [...values, initialValue])
+        const isStored = await onSave(editValue, { closeOnSave })
+        if (!isStored) return
+        // From here on that text can only come from somewhere else
+        setReplacedValues((values) =>
+          values.filter((value) => value !== initialValue),
+        )
+        // Show toast only on explicit save (Enter/button), not on blur auto-save
+        if (closeOnSave) toast.success('Comment saved')
       },
-      [editValue, initialValue, isSaving, isOverLimit, onSave, onCancel],
+      [editValue, initialValue, isOverLimit, onSave, onCancel],
     )
 
     /**
@@ -163,10 +164,9 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
      * Sets isCancellingRef to prevent blur from auto-saving
      */
     const handleCancel = useCallback(() => {
-      if (isSaving) return
       isCancellingRef.current = true
       onCancel()
-    }, [isSaving, onCancel])
+    }, [onCancel])
 
     /**
      * Handle keyboard shortcuts
@@ -263,7 +263,6 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
           onBlur={handleBlur}
           placeholder="Add a comment..."
           maxLength={maxLength + 50} // Allow slight overflow for better UX
-          disabled={isSaving}
           aria-invalid={isOverLimit}
           aria-describedby={counterId}
           data-testid="comment-textarea"
@@ -309,7 +308,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
             size="sm"
             variant="ghost"
             onClick={async () => handleSave(true)}
-            disabled={isSaving || isOverLimit}
+            disabled={isOverLimit}
             data-testid="comment-save-btn"
             className="text-foreground hover:text-foreground h-7 px-2"
             aria-label="Save comment"

@@ -26,6 +26,7 @@ import boardReducer, {
   setStatusLists,
 } from '@/lib/redux/slices/boardSlice'
 import boardSyncReducer, {
+  boardRefreshRequested,
   boardRefreshSent,
   removeMovedRepoCard,
   selectIsBoardRefreshDue,
@@ -123,7 +124,7 @@ describe('trackBoardWrite()', () => {
     vi.useRealTimers()
   })
 
-  test('holds back board data fetched while a save is on its way, and lets it in once the server answered', async () => {
+  test('holds back board data while a save is on its way, and lets in only a fetch sent after the server answered', async () => {
     // Arrange
     const store = createStoreHoldingBoard('board-1', [])
     let answerSave: () => void = () => {}
@@ -139,14 +140,38 @@ describe('trackBoardWrite()', () => {
     )
     answerSave()
     await trackedSave
+    const mayApplyPageDataAfterSave = selectMayApplyServerSnapshot(
+      store.getState(),
+      toBoardId('board-1'),
+    )
+    const isRefreshWantedAfterSave = store.getState().boardSync.isRefreshWanted
+    store.dispatch(boardRefreshSent())
 
     // Assert
     expect(mayApplyBoardDataWhileSaving).toBe(false)
+    // Page data may have been read before the save
+    expect(mayApplyPageDataAfterSave).toBe(false)
     expect(
       selectMayApplyServerSnapshot(store.getState(), toBoardId('board-1')),
     ).toBe(true)
     // An answer in time is no reason to fetch the board
-    expect(store.getState().boardSync.isRefreshWanted).toBe(false)
+    expect(isRefreshWantedAfterSave).toBe(false)
+  })
+
+  // A comment or a v1 plan changes nothing in the store, so the save itself
+  // has to tell the fetches from before it from those after it (issue #353)
+  test('drops a fetch that was sent before a save, although the save was answered first', async () => {
+    // Arrange: the board is being fetched
+    const store = createStoreHoldingBoard('board-1', [])
+    store.dispatch(boardRefreshSent())
+
+    // Act: a step of a v1 plan is ticked and stored meanwhile
+    await trackBoardWrite(store.dispatch, Promise.resolve())
+
+    // Assert
+    expect(
+      selectMayApplyServerSnapshot(store.getState(), toBoardId('board-1')),
+    ).toBe(false)
   })
 
   test('stops holding back board data after 15 seconds without an answer, so a save that never settles cannot freeze the board', async () => {
@@ -162,13 +187,16 @@ describe('trackBoardWrite()', () => {
       toBoardId('board-1'),
     )
     await vi.advanceTimersByTimeAsync(1)
+    const pendingWriteCountAtTheLimit =
+      store.getState().boardSync.pendingWriteCount
+    store.dispatch(boardRefreshSent())
 
-    // Assert
+    // Assert: the fetch sent at the limit is shown
     expect(mayApplyBoardDataJustBeforeTheLimit).toBe(false)
+    expect(pendingWriteCountAtTheLimit).toBe(0)
     expect(
       selectMayApplyServerSnapshot(store.getState(), toBoardId('board-1')),
     ).toBe(true)
-    expect(store.getState().boardSync.pendingWriteCount).toBe(0)
   })
 
   test('has the board fetched again when 15 seconds pass without an answer, because the board may show a change that was not saved', async () => {
@@ -333,6 +361,53 @@ describe('trackBoardWrite()', () => {
     // Assert
     await refusal
     expect(store.getState().boardSync.pendingWriteCount).toBe(0)
+  })
+})
+
+describe('a late save of a board that was left', () => {
+  test('does not take the fetch from the board on screen', async () => {
+    // Arrange: a comment of board-1 gets no answer, and Back leads to board-2,
+    // whose page is old and waits for that save before it is read
+    vi.useFakeTimers()
+    const store = createStoreHoldingBoard('board-1', [])
+    void trackBoardWrite(store.dispatch, new Promise<void>(() => {}))
+    store.dispatch(serverSnapshotApplied(toBoardId('board-2')))
+    store.dispatch(boardRefreshRequested({ boardId: toBoardId('board-2') }))
+
+    // Act
+    await vi.advanceTimersByTimeAsync(15_000)
+
+    // Assert
+    expect(store.getState().boardSync).toMatchObject({
+      isRefreshWanted: true,
+      refreshForBoardId: 'board-2',
+    })
+    vi.useRealTimers()
+  })
+
+  test('does not drop the fetch on its way for the board on screen', async () => {
+    // Arrange: the save of board-1 passes its limit, then board-2 is fetched
+    vi.useFakeTimers()
+    const store = createStoreHoldingBoard('board-1', [])
+    let answerSave = (): void => undefined
+    const trackedSave = trackBoardWrite(
+      store.dispatch,
+      new Promise<void>((resolve) => {
+        answerSave = resolve
+      }),
+    )
+    await vi.advanceTimersByTimeAsync(15_000)
+    store.dispatch(serverSnapshotApplied(toBoardId('board-2')))
+    store.dispatch(boardRefreshRequested({ boardId: toBoardId('board-2') }))
+    store.dispatch(boardRefreshSent())
+
+    // Act
+    answerSave()
+    await trackedSave
+
+    // Assert: the answer of that fetch is still awaited
+    expect(store.getState().boardSync.sentRefreshRequestId).toBe(1)
+    vi.useRealTimers()
   })
 })
 

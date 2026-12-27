@@ -12,10 +12,13 @@
 
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { CommentInlineEdit } from '@/components/Board/CommentInlineEdit'
 import { mayStartDrag } from '@/lib/utils/may-start-drag'
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 // Mock CommentDisplay for constants
 vi.mock('@/components/Board/CommentDisplay', () => ({
@@ -42,7 +45,7 @@ describe('CommentInlineEdit', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers({ shouldAdvanceTime: true })
-    mockOnSave.mockResolvedValue(undefined)
+    mockOnSave.mockResolvedValue(true)
   })
 
   afterEach(async () => {
@@ -258,25 +261,51 @@ describe('CommentInlineEdit', () => {
       expect(saveBtn).toBeDisabled()
     })
 
-    test('should disable save button while saving', async () => {
-      // Make onSave hang
-      mockOnSave.mockImplementation(
-        async () => new Promise((resolve) => setTimeout(resolve, 1000)),
-      )
+    test.each([
+      { answer: 'says that the comment is saved', isStored: true, toasts: 1 },
+      { answer: 'does not say so', isStored: false, toasts: 0 },
+    ])(
+      '$answer once the server answered that it is stored: $isStored',
+      async ({ isStored, toasts }) => {
+        // Arrange
+        let answer = (_isStored: boolean): void => undefined
+        mockOnSave.mockReturnValue(
+          new Promise<boolean>((resolve) => {
+            answer = resolve
+          }),
+        )
+        render(<CommentInlineEdit {...defaultProps} initialValue="Original" />)
+        fireEvent.change(screen.getByTestId('comment-textarea'), {
+          target: { value: 'Changed' },
+        })
 
-      const user = userEvent.setup()
+        // Act
+        fireEvent.click(screen.getByTestId('comment-save-btn'))
+        const toastsBeforeTheAnswer = vi.mocked(toast.success).mock.calls.length
+        await act(async () => answer(isStored))
+
+        // Assert
+        expect(toastsBeforeTheAnswer).toBe(0)
+        expect(toast.success).toHaveBeenCalledTimes(toasts)
+      },
+    )
+
+    test('takes a second text while the first is still being saved', () => {
+      // Arrange: the first save gets no answer
+      mockOnSave.mockReturnValue(new Promise(() => undefined))
       render(<CommentInlineEdit {...defaultProps} initialValue="Original" />)
-
       const textarea = screen.getByTestId('comment-textarea')
-      await user.clear(textarea)
-      await user.type(textarea, 'Changed')
+      fireEvent.change(textarea, { target: { value: 'first text' } })
+      fireEvent.blur(textarea)
 
-      const saveBtn = screen.getByTestId('comment-save-btn')
-      await user.click(saveBtn)
+      // Act
+      fireEvent.change(textarea, { target: { value: 'second text' } })
+      fireEvent.blur(textarea)
 
-      // Button should be disabled while saving
-      await waitFor(() => {
-        expect(saveBtn).toBeDisabled()
+      // Assert
+      expect(textarea).toBeEnabled()
+      expect(mockOnSave).toHaveBeenLastCalledWith('second text', {
+        closeOnSave: false,
       })
     })
   })
@@ -410,30 +439,6 @@ describe('CommentInlineEdit', () => {
     })
   })
 
-  describe('Cancel Functionality', () => {
-    test('should not cancel while saving', async () => {
-      mockOnSave.mockImplementation(
-        async () => new Promise((resolve) => setTimeout(resolve, 500)),
-      )
-
-      const user = userEvent.setup()
-      render(<CommentInlineEdit {...defaultProps} initialValue="Original" />)
-
-      const textarea = screen.getByTestId('comment-textarea')
-      await user.clear(textarea)
-      await user.type(textarea, 'Changed')
-
-      // Start saving
-      await user.click(screen.getByTestId('comment-save-btn'))
-
-      // Try to cancel immediately
-      fireEvent.keyDown(textarea, { key: 'Escape' })
-
-      // Cancel should not be called during save
-      expect(mockOnCancel).not.toHaveBeenCalled()
-    })
-  })
-
   describe('Style Configuration', () => {
     test('should apply custom border color style', () => {
       render(
@@ -464,25 +469,6 @@ describe('CommentInlineEdit', () => {
 
       const textarea = screen.getByTestId('comment-textarea')
       expect(textarea).toHaveAttribute('placeholder', 'Add a comment...')
-    })
-
-    test('should disable textarea while saving', async () => {
-      mockOnSave.mockImplementation(
-        async () => new Promise((resolve) => setTimeout(resolve, 500)),
-      )
-
-      const user = userEvent.setup()
-      render(<CommentInlineEdit {...defaultProps} initialValue="Original" />)
-
-      const textarea = screen.getByTestId('comment-textarea')
-      await user.clear(textarea)
-      await user.type(textarea, 'Changed')
-
-      await user.click(screen.getByTestId('comment-save-btn'))
-
-      await waitFor(() => {
-        expect(textarea).toBeDisabled()
-      })
     })
   })
 
@@ -576,8 +562,55 @@ describe('CommentInlineEdit', () => {
       expect(screen.getByTestId('comment-textarea')).toHaveValue('old text')
     })
 
+    test('an editor follows another tab back to the first text once its own save is stored', async () => {
+      // Arrange: leaving the editor would save the old text over that one
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      fireEvent.change(screen.getByTestId('comment-textarea'), {
+        target: { value: 'typed here' },
+      })
+      fireEvent.blur(screen.getByTestId('comment-textarea'))
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+      )
+      await act(async () => undefined)
+
+      // Act
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
+
+      // Assert
+      expect(screen.getByTestId('comment-textarea')).toHaveValue('old text')
+    })
+
+    test('typed text stays in the editor when two saves got no answer and the board shows the first text again', () => {
+      // Arrange
+      mockOnSave.mockReturnValue(new Promise(() => undefined))
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      const textarea = screen.getByTestId('comment-textarea')
+      fireEvent.change(textarea, { target: { value: 'first text' } })
+      fireEvent.blur(textarea)
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="first text" />,
+      )
+      fireEvent.change(textarea, { target: { value: 'second text' } })
+      fireEvent.blur(textarea)
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="second text" />,
+      )
+
+      // Act: the fetch after the time limit brings what is stored
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
+
+      // Assert
+      expect(textarea).toHaveValue('second text')
+    })
+
     test('typed text stays in the editor when its save is refused', async () => {
       // Arrange: the card shows the text at once, as it is saved
+      mockOnSave.mockResolvedValue(false)
       const { rerender } = render(
         <CommentInlineEdit {...defaultProps} initialValue="old text" />,
       )
@@ -592,10 +625,9 @@ describe('CommentInlineEdit', () => {
       // Act: the server refuses, and the card takes its text back
       rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
 
+      await act(async () => undefined)
+
       // Assert
-      await waitFor(() =>
-        expect(screen.getByTestId('comment-textarea')).toBeEnabled(),
-      )
       expect(screen.getByTestId('comment-textarea')).toHaveValue('typed here')
     })
   })
