@@ -642,7 +642,7 @@ A drag helper measures its target after the lift, not before it: a lifted column
 
 A spec that opens the test board to use its columns, or that drags on it, takes `e2e/helpers/board-at-rest.ts`: `openTestBoard` waits until the columns have their drag listeners, and `dropOnBoard` until the server has answered the save and what was dragged lies in its place. A fixed time and `networkidle` say neither.
 
-Each shard of CI gets about the same number of tests, whatever a test takes, and whole files in the order of their paths. The column drags are the longest tests, so they are in three files far apart: `board-column-swap-two-rows.spec.ts`, `column-drop-zones.spec.ts` and `kanban-dnd/column-dnd.spec.ts`. In one file they made one shard take 473 s and the others 222 to 329 s (#429).
+Each shard of CI gets about the same number of tests, whatever a test takes, and whole files in the order of their paths. The column drags are the longest tests, so they are in three files far apart: `board-column-swap-two-rows.spec.ts`, `column-drop-zones.spec.ts` and `kanban-dnd/column-dnd.spec.ts`. In one file they made one shard take 473 s and the others 222 to 329 s (#429). The files of a shard share one database, and which file follows which changes with every test that is added. So a file that moves the columns or the cards of the test board resets them in `afterAll` too, not only in `beforeEach`: `move-to-another-board.spec.ts` failed after `column-dnd.spec.ts` had left the columns swapped.
 
 The reports name the test: download the artifact `playwright-report` of the run (30 days).
 

@@ -53,6 +53,11 @@ test.describe('10.3 Column Drag & Drop', () => {
     await resetStatusListPositions()
   })
 
+  // The files that run after this one in the shard expect the columns of the seed
+  test.afterAll(async () => {
+    await resetStatusListPositions()
+  })
+
   /**
    * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    * 10.3.2 NewRowDropZone（新Row作成）

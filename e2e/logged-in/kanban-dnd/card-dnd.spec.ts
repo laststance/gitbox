@@ -36,6 +36,11 @@ test.describe('10.2 Card Drag & Drop', () => {
     await resetCardPositions()
   })
 
+  // The files that run after this one in the shard expect the cards of the seed
+  test.afterAll(async () => {
+    await resetCardPositions()
+  })
+
   /**
    * ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    * 10.2.1 同一カラム内カード並び替え (Intra-column Card Reorder)
