@@ -295,7 +295,10 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     if (!isMounted) {
       return (
         <LazyMotion features={domAnimation}>
-          <div className={BOARD_FRAME_CLASS[isCardGrid ? 'cards' : 'columns']}>
+          <div
+            className={BOARD_FRAME_CLASS[isCardGrid ? 'cards' : 'columns']}
+            data-testid="board-frame"
+          >
             {isCardGrid ? (
               columns
             ) : (
@@ -318,7 +321,10 @@ export const KanbanBoard = memo<KanbanBoardProps>(
 
     return (
       <LazyMotion features={domAnimation}>
-        <div className={BOARD_FRAME_CLASS[isCardGrid ? 'cards' : 'columns']}>
+        <div
+          className={BOARD_FRAME_CLASS[isCardGrid ? 'cards' : 'columns']}
+          data-testid="board-frame"
+        >
           <DndContext
             id="kanban-board"
             sensors={sensors}

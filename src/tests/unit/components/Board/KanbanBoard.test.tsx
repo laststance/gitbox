@@ -97,7 +97,7 @@ describe('KanbanBoard Horizontal Scroll Tests', () => {
       await waitFor(() => {
         // Check the outer container has w-fit min-w-full classes (auto-height: no h-full)
         const outerContainer = container.querySelector(
-          '.w-fit.min-w-full.py-6.relative',
+          '[data-testid="board-frame"].w-fit.min-w-full',
         )
         expect(outerContainer).toBeInTheDocument()
       })
@@ -367,7 +367,7 @@ describe('KanbanBoard Column Auto-Height Tests', () => {
       await waitFor(() => {
         // Check the outer container exists (without h-full min-h-0)
         const outerContainer = container.querySelector(
-          '.w-fit.min-w-full.py-6.relative',
+          '[data-testid="board-frame"].w-fit.min-w-full',
         )
         expect(outerContainer).toBeInTheDocument()
       })
