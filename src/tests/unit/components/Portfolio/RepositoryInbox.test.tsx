@@ -663,7 +663,13 @@ describe('Repository Inbox', () => {
       nextAction: 'Publish the guide',
       websiteUrl: 'https://nsx.dev/',
       openWork: { status: 'known', issues: 2, pullRequests: 0 },
-      card: { id: 'card-1', boardId: 'board-1', boardName: 'Work' },
+      card: {
+        id: 'card-1',
+        boardId: 'board-1',
+        boardName: 'Work',
+        owner: 'laststance',
+        name: 'nsx',
+      },
       note: 'Ask about the license',
       links: [{ type: 'vercel', url: 'https://nsx.vercel.app/' }],
       v1Plan: {

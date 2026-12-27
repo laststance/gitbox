@@ -15,7 +15,13 @@ const nsx = buildRepository({
   topics: ['cli', 'monorepo'],
   stage: 'Active',
   nextAction: 'Publish the guide',
-  card: { id: 'card-1', boardId: 'board-1', boardName: 'Side projects' },
+  card: {
+    id: 'card-1',
+    boardId: 'board-1',
+    boardName: 'Side projects',
+    owner: 'laststance',
+    name: 'nsx',
+  },
 })
 const dotfiles = buildRepository({
   id: 2,

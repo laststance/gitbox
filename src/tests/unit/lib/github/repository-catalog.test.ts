@@ -52,6 +52,7 @@ vi.mock('@/lib/logger', () => ({
 
 import { GITHUB_CATALOG_REPOSITORY_PAGE_LIMIT } from '@/lib/constants/github'
 import {
+  getCachedGitHubRepository,
   getCachedGitHubRepositoryCatalog,
   getGitHubCatalogErrorStatus,
   shouldFetchAnotherRepositoryPage,
@@ -891,5 +892,86 @@ describe('shouldFetchAnotherRepositoryPage', () => {
 
     // Assert
     expect(anotherPage).toBe(false)
+  })
+})
+
+describe('one GitHub repository the catalog does not list', () => {
+  beforeEach(() => {
+    cacheHarness.cachedResults.clear()
+    githubAxiosHarness.createGitHubAxios.mockReset()
+  })
+
+  test('is read by its id, and once while the catalog is cached', async () => {
+    // Arrange
+    const apiGet = vi.fn().mockResolvedValue({ data: createRepository(99) })
+    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+
+    // Act
+    const first = await getCachedGitHubRepository('fake-token', { id: 99 })
+    const second = await getCachedGitHubRepository('fake-token', { id: 99 })
+
+    // Assert
+    expect(apiGet).toHaveBeenCalledExactlyOnceWith('/repositories/99')
+    expect(first).toMatchObject({
+      id: 99,
+      full_name: 'octocat/repo-99',
+      node_id: 'REPO_99',
+    })
+    expect(second).toEqual(first)
+  })
+
+  test('is read by owner and name when the card has no id', async () => {
+    // Arrange
+    const apiGet = vi.fn().mockResolvedValue({ data: createRepository(99) })
+    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+
+    // Act
+    await getCachedGitHubRepository('fake-token', {
+      owner: 'octocat',
+      name: 'repo 99',
+    })
+
+    // Assert
+    expect(apiGet).toHaveBeenCalledExactlyOnceWith('/repos/octocat/repo%2099')
+  })
+
+  test('is null for a deleted repository, and GitHub is not asked again', async () => {
+    // Arrange
+    const apiGet = vi
+      .fn()
+      .mockRejectedValue(createCredentialBearingAxiosError(404, 'gho_secret'))
+    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+
+    // Act
+    const answers = [
+      await getCachedGitHubRepository('fake-token', { id: 99 }),
+      await getCachedGitHubRepository('fake-token', { id: 99 }),
+    ]
+
+    // Assert
+    expect(answers).toEqual([null, null])
+    expect(apiGet).toHaveBeenCalledTimes(1)
+  })
+
+  test('is asked for again after GitHub gave no answer, and the error holds no token', async () => {
+    // Arrange
+    const apiGet = vi
+      .fn()
+      .mockRejectedValueOnce(
+        createCredentialBearingAxiosError(502, 'gho_secret'),
+      )
+      .mockResolvedValue({ data: createRepository(99) })
+    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+
+    // Act
+    const error = await getCachedGitHubRepository('fake-token', {
+      id: 99,
+    }).catch((thrown: unknown) => thrown)
+    const answer = await getCachedGitHubRepository('fake-token', { id: 99 })
+
+    // Assert
+    expect(getGitHubCatalogErrorStatus(error)).toBe(502)
+    expect(JSON.stringify(error)).not.toContain('gho_')
+    expect(answer?.id).toBe(99)
   })
 })

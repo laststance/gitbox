@@ -24,6 +24,9 @@ const log = createModuleLogger('github-repository-catalog')
 /** Base used when converting each SHA-256 byte into hexadecimal cache-key text. */
 const HEX_RADIX = 16
 
+/** Statuses that say there is no such repository, for this token at least. */
+const GONE_STATUSES: ReadonlySet<number> = new Set([404, 451])
+
 /** Width of one byte after hexadecimal conversion. */
 const HEX_BYTE_WIDTH = 2
 
@@ -441,6 +444,65 @@ function getCacheWindow(): string {
   return Math.floor(Date.now() / GITHUB_REPOSITORY_CATALOG_WINDOW_MS).toString()
 }
 
+/** The client and the cache identity of one signed-in user. */
+async function createCacheContext(token: string): Promise<CatalogCacheContext> {
+  return {
+    api: createGitHubAxios({ token, clearTokenCookieOnUnauthorized: false }),
+    cacheWindow: getCacheWindow(),
+    tokenFingerprint: await createTokenFingerprint(token),
+  }
+}
+
+/**
+ * Reads one repository the catalog does not list: a public one of somebody
+ * else that an AI agent put on a board, or one made since the catalog was
+ * cached.
+ *
+ * The answer is kept as long as the catalog, also when GitHub knows no such
+ * repository, so a card of a deleted one costs one request a day. Called by
+ * {@link loadPortfolio}, after the catalog has proven that the token is good.
+ *
+ * @param token - GitHub OAuth token of the signed-in user.
+ * @param reference - GitHub's id when the card has one, else owner and name.
+ *   After a rename both lead to the repository as it is called now.
+ * @returns The repository, or `null` when GitHub does not know it or does not
+ *   show it to this user.
+ * @throws An error without the token, when GitHub does not answer.
+ * @example
+ * await getCachedGitHubRepository(token, { id: 42 }) // => { id: 42, full_name: 'octocat/hello', ... }
+ * await getCachedGitHubRepository(token, { owner: 'octocat', name: 'deleted' }) // => null
+ */
+export async function getCachedGitHubRepository(
+  token: string,
+  reference: { id: number } | { owner: string; name: string },
+): Promise<GitHubRepository | null> {
+  const cacheContext = await createCacheContext(token)
+  const path =
+    'id' in reference
+      ? `/repositories/${reference.id}`
+      : `/repos/${encodeURIComponent(reference.owner)}/${encodeURIComponent(reference.name)}`
+
+  const { items } = await getCachedCatalogPage<GitHubRepository>({
+    cacheContext,
+    cacheKeyParts: ['repository', path.toLowerCase()],
+    loadPage: async () => {
+      try {
+        const { data } =
+          await cacheContext.api.get<GitHubRepositoryResponse>(path)
+        const repository = selectRepository(data)
+        return { items: repository ? [repository] : [], upstreamItemCount: 1 }
+      } catch (error) {
+        // An answer like any other: it is cached. Everything else is not
+        if (GONE_STATUSES.has(toSafeCatalogError(error).status ?? 0)) {
+          return { items: [], upstreamItemCount: 0 }
+        }
+        throw error
+      }
+    },
+  })
+  return items[0] ?? null
+}
+
 /**
  * Validates the token live, then reuses page-cached user and organization repositories for 24 hours.
  * @param token - GitHub OAuth token captured before entering any cache scope.
@@ -451,18 +513,12 @@ function getCacheWindow(): string {
 export async function getCachedGitHubRepositoryCatalog(
   token: string,
 ): Promise<GitHubRepositoryCatalog> {
-  const tokenFingerprint = await createTokenFingerprint(token)
-  const cacheWindow = getCacheWindow()
-  const api = createGitHubAxios({
-    token,
-    clearTokenCookieOnUnauthorized: false,
-  })
-  const cacheContext = { api, cacheWindow, tokenFingerprint }
+  const cacheContext = await createCacheContext(token)
 
   // `/user` is intentionally live: revoked credentials must never unlock stale private metadata.
   const [userResponse, userRepositories, organizationCatalog] =
     await Promise.all([
-      api.get<GitHubUser>('/user'),
+      cacheContext.api.get<GitHubUser>('/user'),
       fetchAllRepositories(cacheContext),
       fetchOrganizationRepositoryCatalog(cacheContext),
     ])
