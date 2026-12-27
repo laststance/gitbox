@@ -158,8 +158,7 @@ export const FocusBoard = memo(function FocusBoard({
       void saveChange(
         [repository],
         { stage },
-        // Only here: the details panel is modal, and no toast behind it can
-        // be pressed
+        // Not from the details: no toast can be pressed while they are open
         stage === 'Done' ? offerV1Done(repository) : undefined,
       ),
     [saveChange, offerV1Done],
