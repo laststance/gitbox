@@ -30,7 +30,6 @@ import {
   notesAreTheSame,
   parseSlateValue,
 } from '@/lib/utils/slate-utils'
-import { isValidUrl } from '@/lib/validations'
 
 /** Two versions of the note, while the user has not chosen one. */
 interface NoteConflict {
@@ -93,7 +92,7 @@ interface UseNoteModalDraftReturn {
   charCountClass: string
   /** Whether there are unsaved changes */
   hasChanges: boolean
-  /** Whether all link URLs are valid and the note is not too long */
+  /** Whether the note is not too long. The dialog checks the links on Save */
   isFormValid: boolean
   /** Counts the times the editor has to start again with another text */
   editorVersion: number
@@ -469,9 +468,7 @@ export function useNoteModalDraft({
         : 'text-muted-foreground',
   )
 
-  const isFormValid =
-    charactersOver <= 0 &&
-    links.every((link) => !link.url || isValidUrl(link.url).valid)
+  const isFormValid = charactersOver <= 0
 
   const hasChanges =
     !notesAreTheSame(note, initialNote) || !linksAreTheSame(links, initialLinks)

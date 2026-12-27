@@ -22,6 +22,7 @@ import type { NoteSave } from '@/lib/actions/project-info'
 import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
+import { isValidUrl } from '@/lib/validations'
 
 interface NoteModalProps {
   /** Whether the modal is open */
@@ -138,8 +139,18 @@ export const NoteModal = memo(function NoteModal({
   const { handleCloseAutoFocus } = useCardDialogFocusReturn(cardId)
   const swapButtonRef = useRef<HTMLButtonElement>(null)
   const saveButtonRef = useRef<HTMLButtonElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
 
   const handleSavePress = async (): Promise<void> => {
+    // The row of a wrong address is open and says what is wrong
+    const wrongLinkIndex = links.findIndex(({ url }) => !isValidUrl(url).valid)
+    if (wrongLinkIndex !== -1) {
+      contentRef.current
+        ?.querySelector<HTMLElement>(`#url-input-${wrongLinkIndex}`)
+        ?.focus()
+      return
+    }
+
     const nextStep = await handleSave()
     if (nextStep === 'nothing') return
     // Save was disabled while it ran and lost the focus, to the page or to the
@@ -155,6 +166,12 @@ export const NoteModal = memo(function NoteModal({
         // 720px: about 90 letters in a line of the note
         className="max-w-180"
         data-testid="note-modal"
+        // Escape in the address of a link ends that edit, not the dialog
+        onEscapeKeyDown={(event) => {
+          if (contentRef.current?.querySelector('input[type="url"]:focus')) {
+            event.preventDefault()
+          }
+        }}
         onCloseAutoFocus={(event) => {
           if (!onReturnFocus) {
             handleCloseAutoFocus(event)
@@ -197,8 +214,9 @@ export const NoteModal = memo(function NoteModal({
           </Button>
         )}
 
-        {/* Nothing is typed into a note that is on its way */}
-        <div className="space-y-6" inert={isSaving}>
+        {/* Nothing is typed into a note that is on its way. min-w-0: a long
+            address is cut off, and does not make the dialog wider than a phone */}
+        <div ref={contentRef} className="min-w-0 space-y-6" inert={isSaving}>
           <NoteSection
             key={`note-${editorVersion}`}
             hasAutoFocus={editorVersion === 0}

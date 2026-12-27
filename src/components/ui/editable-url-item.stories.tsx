@@ -265,57 +265,71 @@ export const DeleteWithUndo: Story = {
 }
 
 // ============================================
-// Single Edit Coordination Stories
+// Several Links Stories
 // ============================================
 
 /**
- * Multiple items with single-edit coordination
+ * Several rows: a typed address is stored when the focus leaves its row
  */
-const SingleEditCoordinationStory = memo(
-  function SingleEditCoordinationStory() {
-    const [links, setLinks] = useState<ProjectLink[]>([
-      { type: 'vercel', url: 'https://vercel.com/project' },
-      { type: 'github', url: 'https://github.com/org/repo' },
-      { type: 'sentry', url: 'https://sentry.io/project' },
-    ])
-    const [editingIndex, setEditingIndex] = useState<number | null>(null)
+const SeveralLinksStory = memo(function SeveralLinksStory() {
+  const [links, setLinks] = useState<ProjectLink[]>([
+    { type: 'vercel', url: 'https://vercel.com/project' },
+    { type: 'github', url: 'https://github.com/org/repo' },
+    { type: 'sentry', url: 'https://sentry.io/project' },
+  ])
 
-    return (
-      <div className="space-y-3">
-        <p className="text-muted-foreground mb-4 text-sm">
-          Click a pen icon to edit. Only one item can be edited at a time.
-        </p>
-        {links.map((link, index) => (
-          <EditableUrlItem
-            key={`${link.type}-${index}`}
-            link={link}
-            index={index}
-            onUrlChange={(url) =>
-              setLinks((prev) =>
-                prev.map((l, i) => (i === index ? { ...l, url } : l)),
-              )
-            }
-            onTypeChange={(type) =>
-              setLinks((prev) =>
-                prev.map((l, i) => (i === index ? { ...l, type } : l)),
-              )
-            }
-            onDelete={() =>
-              setLinks((prev) => prev.filter((_, i) => i !== index))
-            }
-            userPresets={mockUserPresets}
-            onAddCustomClick={() => {}}
-            onEditStart={() => setEditingIndex(index)}
-            forceExitEdit={editingIndex !== null && editingIndex !== index}
-          />
-        ))}
-      </div>
+  return (
+    <div className="space-y-3">
+      <p className="text-muted-foreground mb-4 text-sm">
+        Press a pen icon to edit. The address is stored when you leave the row.
+      </p>
+      {links.map((link, index) => (
+        <EditableUrlItem
+          // Not the type: a row that is built anew loses its typed text
+          key={index}
+          link={link}
+          index={index}
+          onUrlChange={(url) =>
+            setLinks((prev) =>
+              prev.map((l, i) => (i === index ? { ...l, url } : l)),
+            )
+          }
+          onTypeChange={(type) =>
+            setLinks((prev) =>
+              prev.map((l, i) => (i === index ? { ...l, type } : l)),
+            )
+          }
+          onDelete={() =>
+            setLinks((prev) => prev.filter((_, i) => i !== index))
+          }
+          userPresets={mockUserPresets}
+          onAddCustomClick={() => {}}
+        />
+      ))}
+    </div>
+  )
+})
+
+export const SeveralLinks: Story = {
+  render: () => <SeveralLinksStory />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByTestId('url-edit-0'))
+    await userEvent.type(canvas.getByTestId('url-input-0'), '/settings')
+
+    // Over Save URL and Delete, to the type menu of the next row
+    await userEvent.tab()
+    await userEvent.tab()
+    await userEvent.tab()
+
+    await expect(canvas.getByTestId('url-link-0')).toHaveAttribute(
+      'href',
+      'https://vercel.com/project/settings',
     )
+    await expect(
+      canvas.getAllByTestId('link-type-combobox-trigger')[1],
+    ).toHaveFocus()
   },
-)
-
-export const SingleEditCoordination: Story = {
-  render: () => <SingleEditCoordinationStory />,
 }
 
 // ============================================

@@ -27,7 +27,7 @@ interface LinkManagerProps {
  * Link management section within NoteModal.
  *
  * Manages link CRUD operations with:
- * - Single-edit coordination (one URL edited at a time)
+ * - `links` holds each address as it is typed, also one that is not valid yet
  * - Undo delete support
  * - User custom presets + built-in presets
  * - Create custom link type dialog
@@ -42,9 +42,6 @@ export const LinkManager = memo(function LinkManager({
   links,
   onLinksChange,
 }: LinkManagerProps) {
-  // Single-edit coordination: only one URL can be edited at a time
-  const [editingUrlIndex, setEditingUrlIndex] = useState<number | null>(null)
-
   // One key per row, in the order of the links. The address that is typed into
   // a row lives in the row until it is saved, so React has to keep the row when
   // its type changes, and when a row above it goes. Not saved with the links
@@ -85,8 +82,6 @@ export const LinkManager = memo(function LinkManager({
    * Add a new empty URL entry and auto-enter edit mode
    */
   const handleAddUrl = useCallback(() => {
-    const nextIndex = links.length
-    setEditingUrlIndex(nextIndex)
     onLinksChange([...links, { url: '', type: 'vercel' }])
   }, [links, onLinksChange])
 
@@ -95,13 +90,6 @@ export const LinkManager = memo(function LinkManager({
    */
   const handlePresetCreated = useCallback((preset: UserPreset) => {
     setUserPresets((prev) => [...prev, preset])
-  }, [])
-
-  /**
-   * Handle URL edit start for single-edit coordination
-   */
-  const handleUrlEditStart = useCallback((index: number) => {
-    setEditingUrlIndex(index)
   }, [])
 
   /**
@@ -140,14 +128,9 @@ export const LinkManager = memo(function LinkManager({
       setDeletedLink({ link: linkToDelete, index })
       setRowKeys(rowKeys.filter((_, i) => i !== index))
       const newLinks = links.filter((_, i) => i !== index)
-      if (editingUrlIndex === index) {
-        setEditingUrlIndex(null)
-      } else if (editingUrlIndex !== null && index < editingUrlIndex) {
-        setEditingUrlIndex(editingUrlIndex - 1)
-      }
       onLinksChange(newLinks)
     },
-    [editingUrlIndex, links, onLinksChange, rowKeys],
+    [links, onLinksChange, rowKeys],
   )
 
   /**
@@ -164,12 +147,9 @@ export const LinkManager = memo(function LinkManager({
       nanoid(),
       ...rowKeys.slice(insertIndex),
     ])
-    if (editingUrlIndex !== null && insertIndex <= editingUrlIndex) {
-      setEditingUrlIndex(editingUrlIndex + 1)
-    }
     setDeletedLink(null)
     onLinksChange(newLinks)
-  }, [deletedLink, editingUrlIndex, links, onLinksChange, rowKeys])
+  }, [deletedLink, links, onLinksChange, rowKeys])
 
   // "Undo" of the toast is the function from before the link was deleted. It
   // has to put the link into the list as it is when it is pressed
@@ -216,10 +196,6 @@ export const LinkManager = memo(function LinkManager({
                 userPresets={userPresets}
                 onAddCustomClick={() => setShowCreateDialog(true)}
                 autoEdit={link.url === '' && index === links.length - 1}
-                onEditStart={() => handleUrlEditStart(index)}
-                forceExitEdit={
-                  editingUrlIndex !== null && editingUrlIndex !== index
-                }
               />
             </li>
           ))}

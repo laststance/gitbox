@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.47.3] - 2026-12-28
+
+### Fixed
+
+- An address you type for a link is saved however you leave its field. With the keyboard, Tab over **Save URL** to **Save** lost it without a word. It is part of the draft now, too.
+- An address that is not valid is no longer left out of the save. It stays in its field with the reason, and **Save** leads you to it.
+- Tab and Shift+Tab lead out of a link to the next control.
+- Escape in the address of a link puts the old address back and leaves the dialog open. Escape and Enter of a Japanese conversion belong to the conversion.
+- On a phone the type of a link stands above its address, and a long address no longer makes the dialog scroll sideways.
+
 ## [0.7.47.2] - 2026-12-28
 
 ### Changed

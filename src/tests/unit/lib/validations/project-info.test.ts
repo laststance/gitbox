@@ -129,6 +129,11 @@ describe('projectLinkUrlSchema', () => {
     expect(result.success).toBe(true)
   })
 
+  test('accepts the protocol in capitals, as the field of the note dialog does', () => {
+    const result = projectLinkUrlSchema.safeParse('HTTPS://example.com')
+    expect(result.success).toBe(true)
+  })
+
   test('accepts empty string (filtered out later)', () => {
     const result = projectLinkUrlSchema.safeParse('')
     expect(result.success).toBe(true)

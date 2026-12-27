@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { type ProjectLink } from '@/components/ui/editable-url-item'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
+import { startedOnOwnElement } from '@/lib/utils/started-on-own-element'
 import { isValidUrl } from '@/lib/validations'
 
 /**
@@ -15,9 +16,9 @@ import { isValidUrl } from '@/lib/validations'
 export const LINK_DELETED_TOAST_ID = 'link-deleted'
 
 interface UseEditableUrlParams {
-  /** The link data */
+  /** The link data. Its address is the typed one while the row is edited */
   link: ProjectLink
-  /** Callback when URL changes */
+  /** Called for each key: the list always holds what is typed */
   onUrlChange: (url: string) => void
   /** Callback when delete is clicked */
   onDelete: () => void
@@ -25,21 +26,15 @@ interface UseEditableUrlParams {
   onUndoDelete?: () => void
   /** Auto-enter edit mode (for newly added items) */
   autoEdit?: boolean
-  /** Callback when edit mode starts (for single-edit coordination) */
-  onEditStart?: () => void
-  /** Force exit edit mode (when another item starts editing) */
-  forceExitEdit?: boolean
 }
 
 interface UseEditableUrlReturn {
   /** Whether currently in edit mode */
   isEditing: boolean
-  /** Current edit value in the input */
-  editValue: string
-  /** Validation error message */
+  /** What is wrong with the address. Appears 300 ms after the last key */
   error: string | null
-  /** Whether save is in progress */
-  isSaving: boolean
+  /** Whether the address can be saved as it is now */
+  isAddressValid: boolean
   /** Whether to show save success animation */
   showSaveSuccess: boolean
   /** Accessibility announcement text */
@@ -50,18 +45,16 @@ interface UseEditableUrlReturn {
   penButtonRef: React.RefObject<HTMLButtonElement | null>
   /** Handle input value change */
   handleInputChange: (value: string) => void
-  /** Handle save action */
+  /** Ends the edit (Save URL) */
   handleSave: () => void
-  /** Handle cancel action */
-  handleCancel: () => void
   /** Handle edit start (pen icon click) */
   handleEditStart: () => void
   /** Handle keyboard events on input */
   handleKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
-  /** Handle input blur */
-  handleBlur: (e: React.FocusEvent<HTMLInputElement>) => void
-  /** Handle save button pointer down (blur race condition fix) */
-  handleSavePointerDown: (e: React.PointerEvent) => void
+  /** Ends the edit when the focus leaves the row */
+  handleRowBlur: (e: React.FocusEvent<HTMLElement>) => void
+  /** Keeps the focus in the field while a button of the row is pressed */
+  handleRowMouseDown: (e: React.MouseEvent<HTMLElement>) => void
   /** Handle delete action */
   handleDelete: () => void
 }
@@ -69,8 +62,13 @@ interface UseEditableUrlReturn {
 /**
  * Hook for managing editable URL item state and behavior.
  *
- * Encapsulates all editing lifecycle: state management, validation,
- * focus coordination, accessibility announcements, and race condition prevention.
+ * Encapsulates the editing lifecycle: validation, focus coordination and
+ * accessibility announcements. Called by {@link EditableUrlItem}.
+ *
+ * The row keeps no copy of the typed address. Each key goes to the list, so
+ * Save and the draft have the address however the user leaves the row. Ending
+ * the edit only changes what the row shows. An address that is not valid keeps
+ * its row open. Escape puts the address back that was there before the edit.
  *
  * @param params - Hook configuration matching EditableUrlItem's behavioral props
  * @returns State and handlers for rendering the editable URL item
@@ -84,7 +82,6 @@ interface UseEditableUrlReturn {
  * })
  *
  * // Use url.isEditing to toggle between edit/display modes
- * // Use url.handleSave, url.handleCancel for actions
  */
 export function useEditableUrl({
   link,
@@ -92,39 +89,31 @@ export function useEditableUrl({
   onDelete,
   onUndoDelete,
   autoEdit = false,
-  onEditStart,
-  forceExitEdit = false,
 }: UseEditableUrlParams): UseEditableUrlReturn {
+  const { valid: isAddressValid, error: reason = null } = isValidUrl(link.url)
+
   // ----------------------------------------
   // State
   // ----------------------------------------
-  const [isEditing, setIsEditing] = useState(autoEdit)
-  const [editValue, setEditValue] = useState(link.url)
-  const [error, setError] = useState<string | null>(null)
-  const [isSaving, setIsSaving] = useState(false)
+  // A draft can hold an address that is not valid: it is corrected in the field
+  const [isEditing, setIsEditing] = useState(autoEdit || !isAddressValid)
+  const [addressBeforeEdit, setAddressBeforeEdit] = useState(link.url)
+  const [isReasonShown, setIsReasonShown] = useState(!isAddressValid)
   const [showSaveSuccess, setShowSaveSuccess] = useState(false)
   const [announcement, setAnnouncement] = useState('')
 
-  // ----------------------------------------
-  // Refs for race condition prevention
-  // ----------------------------------------
-  const isCancellingRef = useRef(false)
+  // Not for a wrong address of a draft or of "Undo": the user is elsewhere
+  const isFocusWantedRef = useRef(autoEdit)
   const isMountedRef = useRef(true)
-  const isSavingRef = useRef(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const penButtonRef = useRef<HTMLButtonElement>(null)
   const successTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // ----------------------------------------
-  // Debounced validation
+  // The reason waits until the user stops typing
   // ----------------------------------------
-  const debouncedValidate = useMemo(
-    () =>
-      debounce((value: string) => {
-        if (!isMountedRef.current) return
-        const result = isValidUrl(value)
-        setError(result.error ?? null)
-      }, 300),
+  const showReasonSoon = useMemo(
+    () => debounce(() => setIsReasonShown(true), 300),
     [],
   )
 
@@ -135,37 +124,23 @@ export function useEditableUrl({
     isMountedRef.current = true
     return (): void => {
       isMountedRef.current = false
-      debouncedValidate.cancel()
-      isCancellingRef.current = false
-      isSavingRef.current = false
+      showReasonSoon.cancel()
       if (successTimeoutRef.current) {
         clearTimeout(successTimeoutRef.current)
       }
     }
-  }, [debouncedValidate])
+  }, [showReasonSoon])
 
   // ----------------------------------------
   // Imperative focus management
   // ----------------------------------------
   useEffect(() => {
     // eslint-disable-next-line react-you-might-not-need-an-effect/no-event-handler -- Imperative DOM focus requires effect
-    if (isEditing && inputRef.current) {
+    if (isEditing && isFocusWantedRef.current && inputRef.current) {
       inputRef.current.focus()
       inputRef.current.select()
     }
   }, [isEditing])
-
-  // ----------------------------------------
-  // Sync editValue when link.url changes externally
-  // This is a controlled component pattern - sync internal state with props
-  // ----------------------------------------
-  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-derived-state */
-  useEffect(() => {
-    if (!isEditing) {
-      setEditValue(link.url)
-    }
-  }, [link.url, isEditing])
-  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-derived-state */
 
   // ----------------------------------------
   // Announce mode changes for screen readers
@@ -190,131 +165,59 @@ export function useEditableUrl({
   }, [])
 
   // ----------------------------------------
-  // Save handler
+  // The end of an edit
   // ----------------------------------------
+  /**
+   * Shows the address as a link again. One that is not valid stays in its
+   * field, with the reason.
+   *
+   * @returns Whether the edit has ended.
+   */
+  const endEdit = useCallback((): boolean => {
+    if (!isAddressValid) {
+      showReasonSoon.flush()
+      return false
+    }
+    setIsEditing(false)
+    if (link.url === addressBeforeEdit) return true
+
+    setShowSaveSuccess(true)
+    setAnnouncement('URL saved successfully')
+    if (successTimeoutRef.current) {
+      clearTimeout(successTimeoutRef.current)
+    }
+    successTimeoutRef.current = setTimeout(() => {
+      setShowSaveSuccess(false)
+      setAnnouncement('')
+    }, 2000)
+    return true
+  }, [addressBeforeEdit, isAddressValid, link.url, showReasonSoon])
+
+  // Enter and Save URL
   const handleSave = useCallback(() => {
-    if (error || isSaving || isSavingRef.current) return
+    if (endEdit()) restoreFocus()
+  }, [endEdit, restoreFocus])
 
-    isSavingRef.current = true
-    debouncedValidate.cancel()
-
-    const trimmedValue = editValue.trim()
-
-    const result = isValidUrl(trimmedValue)
-    if (!result.valid) {
-      setError(result.error ?? 'Invalid URL')
-      isSavingRef.current = false
-      return
-    }
-
-    if (trimmedValue === link.url.trim()) {
-      setIsEditing(false)
-      restoreFocus()
-      isSavingRef.current = false
-      return
-    }
-
-    setIsSaving(true)
-    setAnnouncement('Saving…')
-
-    try {
-      onUrlChange(trimmedValue)
-      if (!isMountedRef.current) return
-
-      setShowSaveSuccess(true)
-      setAnnouncement('URL saved successfully')
-      setIsEditing(false)
-      restoreFocus()
-
-      if (successTimeoutRef.current) {
-        clearTimeout(successTimeoutRef.current)
-      }
-      successTimeoutRef.current = setTimeout(() => {
-        if (isMountedRef.current) {
-          setShowSaveSuccess(false)
-          setAnnouncement('')
-        }
-      }, 2000)
-    } finally {
-      if (isMountedRef.current) {
-        setIsSaving(false)
-        isSavingRef.current = false
-      }
-    }
-  }, [
-    error,
-    isSaving,
-    editValue,
-    link.url,
-    onUrlChange,
-    debouncedValidate,
-    restoreFocus,
-  ])
-
-  // ----------------------------------------
-  // Cancel handler
-  // ----------------------------------------
+  // Escape
   const handleCancel = useCallback(() => {
-    debouncedValidate.cancel()
-    setEditValue(link.url)
-    setError(null)
+    showReasonSoon.cancel()
+    onUrlChange(addressBeforeEdit)
+    // One from a draft was wrong before this edit: only its field can show it
+    const isWrongAgain = !isValidUrl(addressBeforeEdit).valid
+    setIsReasonShown(isWrongAgain)
+    if (isWrongAgain) return
+
     setIsEditing(false)
     setAnnouncement('Edit cancelled')
     restoreFocus()
-  }, [link.url, debouncedValidate, restoreFocus])
+  }, [addressBeforeEdit, onUrlChange, restoreFocus, showReasonSoon])
 
-  // ----------------------------------------
-  // Force exit effect (for single-edit coordination)
-  // This effect responds to prop changes for coordinating multiple editors
-  // Uses try/finally pattern consistent with handleSave for ref cleanup
-  // ----------------------------------------
-  /* eslint-disable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-adjust-state-on-prop-change, react-you-might-not-need-an-effect/no-pass-live-state-to-parent */
-  useEffect(() => {
-    if (!forceExitEdit || !isEditing) return
-
-    const trimmedEdit = editValue.trim()
-    const trimmedLink = link.url.trim()
-
-    if (trimmedEdit !== trimmedLink && !isSavingRef.current) {
-      // Validate synchronously — debounced error state may be stale
-      const validation = isValidUrl(trimmedEdit)
-      if (!validation.valid) {
-        setEditValue(link.url)
-        setError(null)
-        setIsEditing(false)
-        return
-      }
-      isSavingRef.current = true
-      debouncedValidate.cancel()
-      try {
-        onUrlChange(trimmedEdit)
-        if (!isMountedRef.current) return
-        setIsEditing(false)
-        setAnnouncement('URL saved')
-      } finally {
-        if (isMountedRef.current) {
-          isSavingRef.current = false
-        }
-      }
-    } else {
-      setEditValue(link.url)
-      setError(null)
-      setIsEditing(false)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [forceExitEdit]) // Intentionally minimal - snapshot values when forceExitEdit triggers
-  /* eslint-enable react-you-might-not-need-an-effect/no-event-handler, react-you-might-not-need-an-effect/no-adjust-state-on-prop-change, react-you-might-not-need-an-effect/no-pass-live-state-to-parent */
-
-  // ----------------------------------------
-  // Edit start handler
-  // ----------------------------------------
   const handleEditStart = useCallback(() => {
-    setEditValue(link.url)
-    setError(null)
+    setAddressBeforeEdit(link.url)
+    isFocusWantedRef.current = true
     setShowSaveSuccess(false)
     setIsEditing(true)
-    onEditStart?.()
-  }, [link.url, onEditStart])
+  }, [link.url])
 
   // ----------------------------------------
   // Keyboard handler
@@ -322,9 +225,11 @@ export function useEditableUrl({
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLInputElement>) => {
       e.stopPropagation()
+      // Enter and Escape of an IME conversion belong to the conversion. 229:
+      // Safari sends the Enter that confirms it after the conversion has ended
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return
 
       if (e.key === 'Enter') {
-        if (e.nativeEvent.isComposing) return
         e.preventDefault()
         handleSave()
       } else if (e.key === 'Escape') {
@@ -336,42 +241,48 @@ export function useEditableUrl({
   )
 
   // ----------------------------------------
-  // Blur handler
+  // The focus leaves the row
   // ----------------------------------------
-  const handleBlur = useCallback(
-    (e: React.FocusEvent<HTMLInputElement>) => {
-      if (isCancellingRef.current) {
-        isCancellingRef.current = false
+  const handleRowBlur = useCallback(
+    (e: React.FocusEvent<HTMLElement>) => {
+      // The whole window lost the focus: the user comes back to this field
+      if (e.target === document.activeElement) return
+
+      const goesTo = e.relatedTarget
+      const staysInRow =
+        e.currentTarget.contains(goesTo) ||
+        // The menu of the type is drawn elsewhere on the page
+        goesTo?.closest('[data-link-type-menu]')
+      // A wrong address stays in its field
+      if (staysInRow || !isAddressValid) return
+
+      if (!goesTo) {
+        endEdit()
         return
       }
-      const relatedTarget = e.relatedTarget as HTMLElement | null
-      if (relatedTarget?.closest('[data-role="url-save-button"]')) {
-        return
-      }
-      if (
-        relatedTarget?.closest('[role="combobox"]') ||
-        relatedTarget?.closest('[role="listbox"]') ||
-        relatedTarget?.closest('[data-radix-popper-content-wrapper]')
-      ) {
-        return
-      }
-      const itemContainer = e.currentTarget.closest(
-        '[data-testid^="url-"]',
-      )?.parentElement
-      if (relatedTarget && itemContainer?.contains(relatedTarget)) {
-        return
-      }
-      handleSave()
+      // Once the focus has arrived. The end of the edit takes the field off the
+      // page, and a dialog of Radix that sees this while nothing has the focus
+      // takes the focus itself: Tab would not reach the next control
+      document.addEventListener(
+        'focusin',
+        () => {
+          if (isMountedRef.current) endEdit()
+        },
+        { once: true },
+      )
     },
-    [handleSave],
+    [endEdit, isAddressValid],
   )
 
-  // ----------------------------------------
-  // Save button pointer down (for blur race condition)
-  // ----------------------------------------
-  const handleSavePointerDown = useCallback((e: React.PointerEvent) => {
-    e.stopPropagation()
-    isCancellingRef.current = true
+  /**
+   * A press on a button of the row leaves the focus in the field. Safari takes
+   * it away otherwise and gives it to nothing, as if the user had left the row.
+   */
+  const handleRowMouseDown = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    // React hands up a press in the menu of the type too
+    if (startedOnOwnElement(e) && e.target !== inputRef.current) {
+      e.preventDefault()
+    }
   }, [])
 
   // ----------------------------------------
@@ -399,29 +310,34 @@ export function useEditableUrl({
   // Input change handler
   // ----------------------------------------
   const handleInputChange = useCallback(
-    (value: string) => {
-      setEditValue(value)
-      debouncedValidate(value)
+    (typed: string) => {
+      // The browser takes plain spaces off, and not the one a formatted text has
+      const value = typed.trim()
+      onUrlChange(value)
+      if (isValidUrl(value).valid) {
+        showReasonSoon.cancel()
+        setIsReasonShown(false)
+      } else {
+        showReasonSoon()
+      }
     },
-    [debouncedValidate],
+    [onUrlChange, showReasonSoon],
   )
 
   return {
     isEditing,
-    editValue,
-    error,
-    isSaving,
+    error: isReasonShown ? reason : null,
+    isAddressValid,
     showSaveSuccess,
     announcement,
     inputRef,
     penButtonRef,
     handleInputChange,
     handleSave,
-    handleCancel,
     handleEditStart,
     handleKeyDown,
-    handleBlur,
-    handleSavePointerDown,
+    handleRowBlur,
+    handleRowMouseDown,
     handleDelete,
   }
 }

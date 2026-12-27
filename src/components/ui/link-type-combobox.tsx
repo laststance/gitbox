@@ -221,6 +221,8 @@ export const LinkTypeCombobox = memo(function LinkTypeCombobox({
       <PopoverContent
         className="w-[280px] p-0"
         align="start"
+        // The row of a link asks for it: the focus is still in the row here
+        data-link-type-menu
         onCloseAutoFocus={handleCloseAutoFocus}
       >
         <Command>
