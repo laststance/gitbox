@@ -177,8 +177,10 @@ export const RepositoryInbox = memo(function RepositoryInbox({
     (repositoryId: number, isSelected: boolean): void =>
       setSelectedIds((ids) => {
         const next = new Set(ids)
-        if (isSelected) next.add(repositoryId)
-        else next.delete(repositoryId)
+        // Another order can bring a row that "Select all" had to leave out
+        const isFull = next.size >= MAX_REPOSITORIES_PER_SAVE
+        if (!isSelected) next.delete(repositoryId)
+        else if (!isFull) next.add(repositoryId)
         return next
       }),
     [setSelectedIds],

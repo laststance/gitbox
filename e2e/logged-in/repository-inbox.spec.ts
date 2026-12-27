@@ -74,6 +74,13 @@ async function choose(
   await page.getByRole('option', { name: optionName, exact: true }).click()
 }
 
+/** Reads what is left of an answer. */
+async function readToTheEnd(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): Promise<void> {
+  while (!(await reader.read()).done);
+}
+
 const isSave = (request: Request): boolean =>
   request.method() === 'POST' &&
   request.headers()['next-action'] !== undefined &&
@@ -147,11 +154,16 @@ test.describe('Repository Inbox', () => {
       isDone = chunk.done
       html += decoder.decode(chunk.value, { stream: true })
     }
+    // A server that waited for the counts would send them right behind the row
+    const isOpenAfterRow = await Promise.race([
+      readToTheEnd(reader).then(() => false),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 1000)),
+    ])
     await reader.cancel()
 
     // Assert: the row is there and the answer still open, for the counts
     expect(html).toContain('Details of laststance/nsx')
-    expect(isDone).toBe(false)
+    expect(isOpenAfterRow).toBe(true)
   })
 
   test('hydrates without an error while the answer is still open', async ({
@@ -285,14 +297,14 @@ test.describe('Repository Inbox', () => {
     test('changed twice while the view changes ends as the second one', async ({
       page,
     }) => {
-      // Arrange: the first save is slow. A change of the address used to send
+      // Arrange: the first save waits. A change of the address used to send
       // the second beside it, and the first then landed last
+      const { promise: isReleased, resolve: release } =
+        Promise.withResolvers<void>()
       let saveCount = 0
       await interceptSaves(page, async (route) => {
         saveCount += 1
-        if (saveCount === 1) {
-          await new Promise((resolve) => setTimeout(resolve, 500))
-        }
+        if (saveCount === 1) await isReleased
         await route.continue()
       })
       await page.goto('/inbox?view=all')
@@ -301,11 +313,15 @@ test.describe('Repository Inbox', () => {
       await choose(page, stageOf(page, 'laststance/nsx'), 'Active')
       await choose(page, stageOf(page, 'laststance/nsx'), 'Paused')
       await choose(page, page.getByRole('combobox', { name: 'Sort' }), 'Name')
+      await expect(page).toHaveURL('/inbox?view=all&sort=name')
+      const saveCountBeforeAnswer = saveCount
+      release()
 
       // Assert
       await expect
         .poll(async () => (await readEntries()).get(NSX_ID)?.stage)
         .toBe('Paused')
+      expect(saveCountBeforeAnswer).toBe(1)
       expect(saveCount).toBe(2)
       await expect(stageOf(page, 'laststance/nsx')).toHaveText('Paused')
     })

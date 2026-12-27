@@ -547,14 +547,20 @@ describe('Repository Inbox', () => {
       expect(screen.getByText('3 selected')).toBeVisible()
     })
 
-    test('stops at 5,000 repositories and says so', async () => {
+    test('stops at 5,000 repositories and says so, also when another order brings the last one', async () => {
       // Arrange
       const { user } = renderInbox(buildRepositories(5001))
 
       // Act
       await user.click(selectAll())
+      const textAfterAll = screen.getByText(/ selected/).textContent
+      await choose(user, 'Sort', 'Oldest push')
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select laststance/repo-5001' }),
+      )
 
       // Assert
+      expect(textAfterAll).toBe('5,000 selected, the first of 5,001')
       expect(
         screen.getByText('5,000 selected, the first of 5,001'),
       ).toBeVisible()

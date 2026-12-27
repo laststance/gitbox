@@ -74,8 +74,11 @@ export const {
  * The changes a page shows over the data it was sent with.
  *
  * A change the server stored before it read that data is in it already, and
- * the data may hold a newer one of another tab: it is left out. Called by
- * {@link usePortfolio}.
+ * the data may hold a newer one of another tab: it is left out. So is every
+ * save before it, also one that nobody could confirm: saves are sent one
+ * after another, and what it wrote, if anything, was there to be read.
+ *
+ * Called by {@link usePortfolio}.
  *
  * @param saves - `state.portfolio.saves`.
  * @param loadedAt - When the server began to read the page's data.
@@ -89,9 +92,11 @@ export function collectChanges(
   saves: readonly PortfolioSave[],
   loadedAt: number,
 ): ReadonlyMap<number, PortfolioChange> {
+  const lastReadIndex = saves.findLastIndex(
+    ({ savedAt }) => savedAt !== null && savedAt < loadedAt,
+  )
   const changes = new Map<number, PortfolioChange>()
-  for (const { repositoryIds, change, savedAt } of saves) {
-    if (savedAt !== null && savedAt < loadedAt) continue
+  for (const { repositoryIds, change } of saves.slice(lastReadIndex + 1)) {
     for (const id of repositoryIds) {
       changes.set(id, { ...changes.get(id), ...change })
     }
