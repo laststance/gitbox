@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.39.2] - 2026-12-28
+
+### Fixed
+
+- When your boards cannot be read, the page says so and offers **Try again**. It said "No boards yet" and asked you to create the first one. Favorites did the same.
+- The account page shows a dash for the number of boards and cards when it cannot read them, not 0.
+
 ## [0.7.39.1] - 2026-12-28
 
 ### Fixed
