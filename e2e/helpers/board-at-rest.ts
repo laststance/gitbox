@@ -101,8 +101,10 @@ async function expectNothingMoves(page: Page): Promise<void> {
 }
 
 /**
- * Waits until the server has answered a save of the board. Every save of a
- * drag is a Server Action. Call it before the release and await it after.
+ * Waits until the server has answered a save of the board, to the end of the
+ * answer: its first bytes do not say yet whether the save was refused. Every
+ * save of a drag is a Server Action. Call it before the release and await it
+ * after.
  *
  * @param page - The board page.
  * @returns Settles with the answer. Rejects after 15 seconds: the drop changed
@@ -110,13 +112,16 @@ async function expectNothingMoves(page: Page): Promise<void> {
  * @example
  * await Promise.all([waitForBoardSave(page), release()])
  */
-export const waitForBoardSave = async (page: Page): Promise<Response> =>
-  page.waitForResponse(
+export const waitForBoardSave = async (page: Page): Promise<Response> => {
+  const answer = await page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
       response.request().headers()['next-action'] !== undefined,
     { timeout: SAVE_ANSWER_TIMEOUT_MS },
   )
+  await answer.finished()
+  return answer
+}
 
 /**
  * Runs a drag that changes the board, and waits until it is over: the server
