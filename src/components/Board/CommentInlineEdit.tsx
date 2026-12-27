@@ -104,6 +104,10 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     // Ties the counter to the field, so a screen reader reads it with the field
     const counterId = useId()
     const saveCountRef = useRef(0)
+    // Escape and Enter close the editor, which takes the focus from the field.
+    // That blur has nothing to save, and state cannot tell: React puts off
+    // the updates of a part it is hiding, so the blur still sees the draft
+    const isClosingRef = useRef(false)
 
     // Merge with default styles
     const mergedStyle = { ...DEFAULT_COMMENT_STYLE, ...style }
@@ -134,6 +138,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
           return
         }
 
+        isClosingRef.current = closeOnSave
         saveCountRef.current += 1
         const save = saveCountRef.current
         const isStored = await onSave(editValue, { closeOnSave })
@@ -151,9 +156,10 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
 
     /**
      * Handle cancel action
-     * Drops the draft, so the blur that follows has nothing to save
+     * Drops the draft
      */
     const handleCancel = useCallback(() => {
+      isClosingRef.current = true
       setDraft(null)
       onCancel()
     }, [onCancel])
@@ -196,10 +202,13 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
 
     /**
      * Handle blur event - auto-save when focus is lost
-     * Skips save if focus moves to the save button, which saves itself
+     * Skips save if:
+     * - Focus moves to the save button, which saves itself
+     * - Escape or Enter is closing the editor
      */
     const handleBlur = useCallback(
       (e: React.FocusEvent<HTMLTextAreaElement>) => {
+        if (isClosingRef.current) return
         const relatedTarget = e.relatedTarget as HTMLElement | null
         // Skip auto-save if focus is moving to the save button
         if (relatedTarget?.closest('[data-testid="comment-save-btn"]')) {
@@ -210,6 +219,11 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
       },
       [handleSave],
     )
+
+    /** The editor is open again: the next blur saves */
+    const handleFocus = useCallback(() => {
+      isClosingRef.current = false
+    }, [])
 
     // Auto-focus on mount
     /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- focusing imperatively on mount is a valid effect, not a derived event handler */
@@ -244,6 +258,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           onBlur={handleBlur}
+          onFocus={handleFocus}
           placeholder="Add a comment..."
           maxLength={maxLength + 50} // Allow slight overflow for better UX
           aria-invalid={isOverLimit}
