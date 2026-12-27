@@ -125,10 +125,7 @@ export const FocusBoard = memo(function FocusBoard({
     repositories,
   )
   /** The control that opened the details. */
-  const detailsOpenerRef = useRef<{
-    control: 'details' | 'next-action'
-    isKeyboardUser: boolean
-  }>({ control: 'details', isKeyboardUser: true })
+  const detailsOpenerRef = useRef<'details' | 'next-action'>('details')
 
   const matching = useMemo(
     () =>
@@ -159,14 +156,11 @@ export const FocusBoard = memo(function FocusBoard({
 
   const openDetails = useCallback(
     (repository: PortfolioRepository): void => {
-      const opener = document.activeElement
-      detailsOpenerRef.current = {
-        control:
-          opener?.getAttribute('data-card-control') === 'next-action'
-            ? 'next-action'
-            : 'details',
-        isKeyboardUser: opener?.matches(':focus-visible') ?? false,
-      }
+      detailsOpenerRef.current =
+        document.activeElement?.getAttribute('data-card-control') ===
+        'next-action'
+          ? 'next-action'
+          : 'details'
       changeParams({ repo: repository.fullName })
     },
     [changeParams],
@@ -197,7 +191,7 @@ export const FocusBoard = memo(function FocusBoard({
     const handle = document.activeElement
     // Unless the focus went elsewhere, which cancels a drag as well
     if (handle?.getAttribute('data-card-control') !== 'handle') return
-    focusCard(Number(active.id), 'handle', handle.matches(':focus-visible'))
+    focusCard(Number(active.id), 'handle')
   }
 
   const cardProps = {
@@ -320,10 +314,9 @@ export const FocusBoard = memo(function FocusBoard({
           repository={openRepository}
           saveChange={saveChange}
           onClose={() => changeParams({ repo: '' })}
-          onReturnFocus={() => {
-            const { control, isKeyboardUser } = detailsOpenerRef.current
-            focusCard(openRepository.id, control, isKeyboardUser)
-          }}
+          onReturnFocus={() =>
+            focusCard(openRepository.id, detailsOpenerRef.current)
+          }
         />
       )}
     </DndContext>

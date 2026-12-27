@@ -6,6 +6,7 @@
 
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useRef,
   type FocusEvent,
@@ -26,11 +27,7 @@ interface UseFocusFollowsCardReturn {
   /** `onBlur` of the page. */
   forgetFocus: () => void
   /** Puts the focus on a card, or on the search field when it is not shown. */
-  focusCard: (
-    repositoryId: number,
-    control: CardControl,
-    isKeyboardUser: boolean,
-  ) => void
+  focusCard: (repositoryId: number, control: CardControl) => void
 }
 
 /**
@@ -60,8 +57,26 @@ export function useFocusFollowsCard(
   const focusedRef = useRef<{
     repositoryId: number
     control: CardControl
-    isKeyboardUser: boolean
   } | null>(null)
+  /** What was used last. The page scrolls to a card for the keyboard only. */
+  const isKeyboardUserRef = useRef(false)
+
+  useEffect(() => {
+    const noteKey = (event: KeyboardEvent): void => {
+      // Without a key it is the one that ends a drag ({@link DraggableFocusCard})
+      if (event.key) isKeyboardUserRef.current = true
+    }
+    const notePointer = (): void => {
+      isKeyboardUserRef.current = false
+    }
+    // Before anything on the page answers, and also in a dialog over it
+    window.addEventListener('keydown', noteKey, true)
+    window.addEventListener('pointerdown', notePointer, true)
+    return (): void => {
+      window.removeEventListener('keydown', noteKey, true)
+      window.removeEventListener('pointerdown', notePointer, true)
+    }
+  }, [])
 
   const rememberFocus = useCallback((event: FocusEvent): void => {
     const card = event.target.closest<HTMLElement>('[data-repository-id]')
@@ -70,7 +85,6 @@ export function useFocusFollowsCard(
       ? {
           repositoryId: Number(card.dataset.repositoryId),
           control: (control?.dataset.cardControl ?? 'details') as CardControl,
-          isKeyboardUser: event.target.matches(':focus-visible'),
         }
       : null
   }, [])
@@ -82,11 +96,7 @@ export function useFocusFollowsCard(
   }, [])
 
   const focusCard = useCallback(
-    (
-      repositoryId: number,
-      control: CardControl,
-      isKeyboardUser: boolean,
-    ): void => {
+    (repositoryId: number, control: CardControl): void => {
       const card = pageRef.current?.querySelector(
         `[data-repository-id="${repositoryId}"]`,
       )
@@ -99,7 +109,7 @@ export function useFocusFollowsCard(
         element?.closest('details:not([open])')?.querySelector('summary') ??
         element
       if (isHTMLElement(shownElement)) {
-        focusWithoutJump(shownElement, isKeyboardUser)
+        focusWithoutJump(shownElement, isKeyboardUserRef.current)
       }
     },
     [pageRef],
@@ -108,7 +118,7 @@ export function useFocusFollowsCard(
   useLayoutEffect(() => {
     const focused = focusedRef.current
     if (focused && document.activeElement === document.body) {
-      focusCard(focused.repositoryId, focused.control, focused.isKeyboardUser)
+      focusCard(focused.repositoryId, focused.control)
     }
   }, [repositories, focusCard])
 

@@ -6,7 +6,8 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, mocked, userEvent } from 'storybook/test'
+import { Toaster } from 'sonner'
+import { expect, mocked, userEvent, within } from 'storybook/test'
 
 import { withAuthResultRateLimit } from '@/lib/actions/auth-guard'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
@@ -122,8 +123,68 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** Three in `Now`, one that waits, and the rest. */
-export const Default: Story = {}
+/** Three in `Now`, one that waits, and the rest. A press moves a card on. */
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    const shipped = within(canvas.getByRole('region', { name: 'Shipped' }))
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Ship laststance/nsx' }),
+    )
+    await expect(
+      shipped.getByRole('heading', { name: 'laststance/nsx' }),
+    ).toBeVisible()
+  },
+}
+
+/** The counts are on their way, and the order by attention needs them. */
+export const WaitingForCounts: Story = {
+  args: {
+    portfolio: {
+      ...toPortfolio(
+        REPOSITORIES.map((repository) => ({
+          ...repository,
+          openWork: { status: 'loading' as const },
+        })),
+      ),
+      openWorkById: new Promise(() => undefined),
+    },
+  },
+  parameters: {
+    nextjs: { navigation: { query: { sort: 'needs-attention' } } },
+  },
+  play: async ({ canvas }) => {
+    const now = within(canvas.getByRole('region', { name: 'Now' }))
+    await expect(now.getByText('Loading counts…')).toBeVisible()
+  },
+}
+
+/** The server refuses the save: the card is back, and the message says why. */
+export const RefusedMove: Story = {
+  beforeEach: () => {
+    mocked(withAuthResultRateLimit).mockResolvedValue({
+      success: false,
+      error: 'Too many requests. Try again in a minute.',
+    })
+  },
+  render: (args) => (
+    <>
+      <FocusBoard {...args} />
+      <Toaster position="bottom-right" />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    const waiting = within(canvas.getByRole('region', { name: 'Waiting' }))
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Start laststance/use-app-state' }),
+    )
+    await expect(
+      await canvas.findByText('Too many requests. Try again in a minute.'),
+    ).toBeInTheDocument()
+    await expect(
+      waiting.getByRole('heading', { name: 'laststance/use-app-state' }),
+    ).toBeVisible()
+  },
+}
 
 /** Six in `Now`: the page says by how many it is over the limit. */
 export const OverTheLimit: Story = {
@@ -131,7 +192,9 @@ export const OverTheLimit: Story = {
     portfolio: toPortfolio(
       ['nsx', 'gitbox', 'skills', 'zen', 'corelive', 'lain'].map(
         (name, index) =>
-          buildRepository({ id: index + 1, name, stage: 'Active' }),
+          // Other ids than above: the stories share one store, and with it
+          // the stages saved in it
+          buildRepository({ id: index + 101, name, stage: 'Active' }),
       ),
     ),
   },

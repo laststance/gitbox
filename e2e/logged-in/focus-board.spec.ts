@@ -462,6 +462,8 @@ test.describe('Focus Board', () => {
     })
     await start.scrollIntoViewIfNeeded()
     await expect.poll(readScrollTop).toBeGreaterThan(500)
+    // The mouse decides, also when the keyboard was used before it
+    await page.keyboard.press('Tab')
     await start.click()
 
     // Assert: the focus is in the search, which is out of sight
