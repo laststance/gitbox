@@ -154,17 +154,17 @@ describe('dates the server renders and the browser hydrates', () => {
       await renderInUtcAndHydrateInLosAngeles(accountPage)
 
     // Assert
-    expect(serverHtml).toContain('January 1, 2024')
+    expect(serverHtml).toContain(
+      'Linked since <time dateTime="2024-01-01T00:00:00.000Z">Jan 1, 2024</time>',
+    )
     expect(hydrationErrors).toEqual([])
-    expect(container.textContent).toContain('Linked since December 31, 2023')
+    expect(container.textContent).toContain('Linked since Dec 31, 2023')
     expect(container.textContent).toContain('Connected Dec 31, 2023')
   })
 
   test('the day a repository was marked v1 done hydrates without a mismatch and always shows the year', async () => {
     // Arrange
-    const doneDate = (
-      <LocalDate isoDate="2027-01-01T00:00:00+00:00" dateStyle="medium" />
-    )
+    const doneDate = <LocalDate isoDate="2027-01-01T00:00:00+00:00" />
 
     // Act
     const { serverHtml, container, hydrationErrors } =
@@ -178,9 +178,7 @@ describe('dates the server renders and the browser hydrates', () => {
 
   test('a date carries its moment in the dateTime attribute, as the database returned it', async () => {
     // Arrange
-    const date = (
-      <LocalDate isoDate="2026-10-04T22:59:26.75583+00:00" dateStyle="medium" />
-    )
+    const date = <LocalDate isoDate="2026-10-04T22:59:26.75583+00:00" />
 
     // Act
     const { container, hydrationErrors } =

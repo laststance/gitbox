@@ -5,22 +5,18 @@ import { memo } from 'react'
 import { useMounted } from '@/hooks/use-mounted'
 
 /**
- * How {@link LocalDate} spells a date: `medium` is Jan 31, 2024, `long` is
- * January 31, 2024. Each has the year: leaving out the current one would need
- * the server and the browser to agree on which that is.
+ * The one way a date is written: Jan 31, 2024. With the year: leaving out the
+ * current one would need the server and the browser to agree on which that is.
  */
-type LocalDateStyle = 'medium' | 'long'
-
-const DATE_STYLE_OPTIONS = {
-  medium: { year: 'numeric', month: 'short', day: 'numeric' },
-  long: { year: 'numeric', month: 'long', day: 'numeric' },
-} as const satisfies Record<LocalDateStyle, Intl.DateTimeFormatOptions>
+const DATE_FORMAT = {
+  year: 'numeric',
+  month: 'short',
+  day: 'numeric',
+} as const satisfies Intl.DateTimeFormatOptions
 
 interface LocalDateProps {
   /** The moment to show, as the database returns it (ISO 8601 with an offset) */
   isoDate: string
-  /** How the date is spelled */
-  dateStyle: LocalDateStyle
 }
 
 /**
@@ -36,20 +32,16 @@ interface LocalDateProps {
  * {@link V1Block} for the day a repository was marked v1 done.
  *
  * @param isoDate - The moment to show.
- * @param dateStyle - `medium` or `long`.
  * @returns A `time` element whose text is the date in the browser's time zone
  *   once the page has hydrated, and in UTC before.
  *
  * @example
  * ```tsx
  * // In Los Angeles, after hydration: Dec 31, 2023 (the server sent Jan 1, 2024)
- * <LocalDate isoDate="2024-01-01T00:00:00+00:00" dateStyle="medium" />
+ * <LocalDate isoDate="2024-01-01T00:00:00+00:00" />
  * ```
  */
-export const LocalDate = memo(function LocalDate({
-  isoDate,
-  dateStyle,
-}: LocalDateProps) {
+export const LocalDate = memo(function LocalDate({ isoDate }: LocalDateProps) {
   const isMounted = useMounted()
   // The server and the hydrating browser agree on UTC, whatever their zones
   const timeZone = isMounted ? undefined : 'UTC'
@@ -57,7 +49,7 @@ export const LocalDate = memo(function LocalDate({
   return (
     <time dateTime={isoDate}>
       {new Date(isoDate).toLocaleDateString('en-US', {
-        ...DATE_STYLE_OPTIONS[dateStyle],
+        ...DATE_FORMAT,
         timeZone,
       })}
     </time>

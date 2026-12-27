@@ -12,6 +12,7 @@ import Link from 'next/link'
 import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
 import { ROUTES } from '@/lib/constants/routes'
@@ -238,7 +239,7 @@ export const ProjectCockpit = memo(function ProjectCockpit({
   }
 
   return (
-    <div className="@container container mx-auto px-4 py-8">
+    <div className={`@container ${PAGE_FRAME_CLASS}`}>
       <CockpitHeader />
 
       {requestedName !== '' && !openRepository && (
