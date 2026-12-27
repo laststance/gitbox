@@ -1,7 +1,8 @@
 'use client'
 
+import { nanoid } from '@reduxjs/toolkit'
 import { Plus } from 'lucide-react'
-import { memo, useCallback, useEffect, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 
 import { CreateLinkTypeDialog } from '@/components/Modals/CreateLinkTypeDialog'
 import { Button } from '@/components/ui/button'
@@ -41,6 +42,15 @@ export const LinkManager = memo(function LinkManager({
 }: LinkManagerProps) {
   // Single-edit coordination: only one URL can be edited at a time
   const [editingUrlIndex, setEditingUrlIndex] = useState<number | null>(null)
+
+  // One key per row, in the order of the links. The address that is typed into
+  // a row lives in the row until it is saved, so React has to keep the row when
+  // its type changes, and when a row above it goes. Not saved with the links
+  const [rowKeys, setRowKeys] = useState<string[]>([])
+  if (rowKeys.length !== links.length) {
+    // The dialog has opened, or a link was added at the end
+    setRowKeys(links.map((_, index) => rowKeys[index] ?? nanoid()))
+  }
 
   // Undo delete support
   const [deletedLink, setDeletedLink] = useState<{
@@ -126,6 +136,7 @@ export const LinkManager = memo(function LinkManager({
       const linkToDelete = links[index]
       if (!linkToDelete) return
       setDeletedLink({ link: linkToDelete, index })
+      setRowKeys(rowKeys.filter((_, i) => i !== index))
       const newLinks = links.filter((_, i) => i !== index)
       if (editingUrlIndex === index) {
         setEditingUrlIndex(null)
@@ -134,7 +145,7 @@ export const LinkManager = memo(function LinkManager({
       }
       onLinksChange(newLinks)
     },
-    [editingUrlIndex, links, onLinksChange],
+    [editingUrlIndex, links, onLinksChange, rowKeys],
   )
 
   /**
@@ -146,12 +157,24 @@ export const LinkManager = memo(function LinkManager({
     const insertIndex = Math.min(index, links.length)
     const newLinks = [...links]
     newLinks.splice(insertIndex, 0, link)
+    setRowKeys([
+      ...rowKeys.slice(0, insertIndex),
+      nanoid(),
+      ...rowKeys.slice(insertIndex),
+    ])
     if (editingUrlIndex !== null && insertIndex <= editingUrlIndex) {
       setEditingUrlIndex(editingUrlIndex + 1)
     }
     setDeletedLink(null)
     onLinksChange(newLinks)
-  }, [deletedLink, editingUrlIndex, links, onLinksChange])
+  }, [deletedLink, editingUrlIndex, links, onLinksChange, rowKeys])
+
+  // "Undo" of the toast is the function from before the link was deleted. It
+  // has to put the link into the list as it is when it is pressed
+  const undoDeleteRef = useRef(handleUndoDelete)
+  useEffect(() => {
+    undoDeleteRef.current = handleUndoDelete
+  }, [handleUndoDelete])
 
   return (
     <div className="space-y-4">
@@ -172,14 +195,14 @@ export const LinkManager = memo(function LinkManager({
       {links.length > 0 && (
         <ul className="space-y-3" data-testid="url-list">
           {links.map((link, index) => (
-            <li key={`${link.type}-${index}`}>
+            <li key={rowKeys[index]}>
               <EditableUrlItem
                 link={link}
                 index={index}
                 onUrlChange={(url) => handleUrlChange(index, url)}
                 onTypeChange={(type) => handleUrlTypeChange(index, type)}
                 onDelete={() => handleRemoveUrl(index)}
-                onUndoDelete={handleUndoDelete}
+                onUndoDelete={() => undoDeleteRef.current()}
                 userPresets={userPresets}
                 onAddCustomClick={() => setShowCreateDialog(true)}
                 autoEdit={link.url === '' && index === links.length - 1}
