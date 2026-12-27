@@ -1,6 +1,9 @@
 import * as Sentry from '@sentry/nextjs'
 
-import { removeNames, removeNamesDeep } from '@/lib/telemetry/remove-names'
+import { removeNamesDeep } from '@/lib/telemetry/remove-names'
+
+/** Type of the rrweb event that holds the address of the page. */
+const RRWEB_META_EVENT = 4
 
 /**
  * Sentry Session Replay without the names of repositories.
@@ -28,31 +31,39 @@ export function replayWithoutNames(): ReturnType<
   // They never reach beforeAddRecordingEvent, and `href` cannot be masked, but
   // rrweb takes plugins. Sentry has no option for them.
   replay['_recordingOptions'].plugins = [
-    { name: 'remove-names', eventProcessor: removeNamesFromLinks },
+    {
+      name: 'remove-names',
+      eventProcessor: (event: { type: number }) =>
+        event.type === RRWEB_META_EVENT
+          ? removeNamesDeep(event)
+          : hideLinks(event),
+    },
   ]
   return replay
 }
 
 /**
- * Cuts every `href` inside an rrweb event, in place: the address of the page
- * and the links of its copy of the document. The other strings stay, because
- * style sheets are among them and a `#` begins a color there.
+ * Empties every `href` inside an rrweb event, in place. A link can go to any
+ * site (`https://<project>.vercel.app`), so no part of it is safe to keep. The
+ * other strings stay, because style sheets are among them.
  *
- * Called by rrweb for each event it records.
+ * Called for each event that copies the document or a change of it.
  *
  * @param event - An event of rrweb, or a part of one.
  * @returns The same object.
  * @example
- * removeNamesFromLinks({ type: 4, data: { href: '/inbox?q=secret' } })
- * // => { type: 4, data: { href: '/inbox' } }
+ * hideLinks({ tagName: 'a', attributes: { href: 'https://example.com' } })
+ * // => { tagName: 'a', attributes: { href: '' } }
  */
-function removeNamesFromLinks<T extends object>(event: T): T {
+function hideLinks<T extends object>(event: T): T {
   const fields = event as Record<string, unknown>
+  // The address of a style sheet: without it the replay has no layout
+  if (fields.tagName === 'link') return event
   for (const [key, value] of Object.entries(fields)) {
-    if (key === 'href' && typeof value === 'string') {
-      fields[key] = removeNames(value)
+    if (key === 'href') {
+      fields[key] = ''
     } else if (typeof value === 'object' && value !== null) {
-      removeNamesFromLinks(value)
+      hideLinks(value)
     }
   }
   return event

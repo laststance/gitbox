@@ -15,7 +15,7 @@ const ADDRESS_CHARACTERS = /[^\s"<>]+/g
 const GITHUB_REPOSITORY = /(\/repos|\/\/(?:www\.)?github\.com)\/[^/]+\/[^/]+/
 
 /** How Sentry writes down a pressed element: `button[aria-label="Details of …"]`. */
-const ELEMENT_LABEL = /\[(aria-label|title|alt|name)="[^\]]*\]?/g
+const ELEMENT_LABEL = /\[(aria-label|title|alt|name)="(?:[\s\S]*?"\]|[\s\S]*$)/g
 
 /**
  * Cuts the query and the hash of every address in a text, the names of a
@@ -52,7 +52,9 @@ export function removeNames(text: string): string {
  * Runs {@link removeNames} over every string inside a value, in place.
  *
  * In place, because Sentry hands over the object it is about to send and
- * takes no other one back.
+ * takes no other one back. So the value has to be a copy without cycles, as
+ * Sentry makes one: a breadcrumb of `console.log` holds the objects of the app
+ * until then.
  *
  * Called by {@link removeNamesIntegration}, {@link replayWithoutNames} and
  * the route of the CSP reports.
@@ -65,7 +67,7 @@ export function removeNames(text: string): string {
  */
 export function removeNamesDeep<T>(value: T): T {
   if (typeof value === 'string') return removeNames(value) as T
-  // Bytes: a compressed replay, whose events were cleaned one by one
+  // A compressed replay, whose events were cleaned one by one
   if (ArrayBuffer.isView(value)) return value
   if (typeof value === 'object' && value !== null) {
     const fields = value as Record<string, unknown>

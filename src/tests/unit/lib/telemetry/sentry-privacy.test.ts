@@ -9,7 +9,7 @@
  */
 
 import * as Sentry from '@sentry/nextjs'
-import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
 import {
   removeNamesIntegration,
@@ -100,21 +100,43 @@ describe('reports to Sentry', () => {
     expect(sent).not.toContain('secret')
   })
 
+  test('an object that was logged to the console stays as it is', async () => {
+    // Arrange: Sentry keeps the object itself until it sends the next error.
+    // The app still uses it, and it can point back at itself
+    sentEnvelopes.length = 0
+    const filters: Record<string, unknown> = { page: '/inbox?q=secret' }
+    filters.self = filters
+
+    // Act
+    Sentry.withScope((scope) => {
+      scope.addBreadcrumb({
+        category: 'console',
+        data: { arguments: [filters] },
+      })
+      Sentry.captureException(new Error('After a log'))
+    })
+    const sent = await readSentText()
+
+    // Assert
+    expect(sent).toContain('After a log')
+    expect(sent).not.toContain('secret')
+    expect(filters.page).toBe('/inbox?q=secret')
+  })
+
   test('a replay is cleaned too, although it is sent without the envelope hook', () => {
-    // Arrange: Sentry Replay runs the event processors and then calls the
-    // transport itself
+    // Arrange: Sentry Replay prepares its event, tells the client, and calls
+    // the transport itself
     const replayEvent = {
       type: 'replay_event' as const,
       urls: ['https://gitbox.example/inbox#secret?q=secret'],
       request: { url: 'https://gitbox.example/inbox?q=secret' },
     }
-    const processEvent = removeNamesIntegration().processEvent
 
     // Act
-    const sent = processEvent?.(replayEvent, {}, vi.fn() as never)
+    Sentry.getClient()?.emit('postprocessEvent', replayEvent)
 
     // Assert
-    expect(sent).toEqual({
+    expect(replayEvent).toEqual({
       type: 'replay_event',
       urls: ['https://gitbox.example/inbox'],
       request: { url: 'https://gitbox.example/inbox' },

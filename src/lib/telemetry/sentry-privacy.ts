@@ -36,8 +36,9 @@ export const SENTRY_DATA_COLLECTION: BrowserOptions['dataCollection'] = {
  * names the repository.
  *
  * `beforeEnvelope` runs right before an envelope is sent, for errors, spans
- * and logs alike. A replay is sent without it, so its event is cleaned as an
- * event. Sentry 11 never calls `beforeSendTransaction`: it sends spans.
+ * and logs alike. A replay is sent without it, so its two addresses are cut
+ * one step earlier. Sentry 11 never calls `beforeSendTransaction`: it sends
+ * spans.
  *
  * @returns The integration for `Sentry.init`.
  * @example
@@ -45,8 +46,12 @@ export const SENTRY_DATA_COLLECTION: BrowserOptions['dataCollection'] = {
  */
 export const removeNamesIntegration = (): Integration => ({
   name: 'RemoveNames',
-  processEvent: (event) => removeNamesDeep(event),
   setup: (client): void => {
+    client.on('postprocessEvent', (event) => {
+      if (event.type !== 'replay_event') return
+      const { request, urls } = event as typeof event & { urls?: string[] }
+      removeNamesDeep([request, urls])
+    })
     client.on('beforeEnvelope', (envelope) => {
       removeNamesDeep(envelope)
     })

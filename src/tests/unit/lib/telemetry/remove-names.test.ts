@@ -59,6 +59,16 @@ describe('names in a text', () => {
       'div > button.peer[aria-label="Details of org/secret"][type="button"]',
       'div > button.peer[aria-label][type="button"]',
     ],
+    [
+      'a label with a bracket in the name of a board',
+      'a[aria-label="On [Work], which holds org/secret"][type="button"]',
+      'a[aria-label][type="button"]',
+    ],
+    [
+      'a label Sentry cut off in the middle',
+      'button[aria-label="Details of org/secr',
+      'button[aria-label]',
+    ],
   ])('takes out %s', (_what, text, expected) => {
     // Act
     const reported = removeNames(text)

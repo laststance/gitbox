@@ -50,7 +50,7 @@ describe('recording of a page', () => {
     })
   })
 
-  test('holds links without the repository, and style sheets as they are', () => {
+  test('holds no address of a link, and style sheets as they are', () => {
     // Arrange: the shape rrweb gives a copy of the document
     const { eventProcessor } = readRecorderPlugin()
     const css = '.a{grid-area:1/1;color:#fff;background:url(/a.svg#b)}'
@@ -63,8 +63,12 @@ describe('recording of a page', () => {
           childNodes: [
             { tagName: 'style', attributes: { _cssText: css } },
             {
+              tagName: 'link',
+              attributes: { rel: 'stylesheet', href: '/_next/static/a.css' },
+            },
+            {
               tagName: 'a',
-              attributes: { href: 'https://github.com/org/secret' },
+              attributes: { href: 'https://secret.vercel.app' },
             },
             {
               tagName: 'a',
@@ -83,10 +87,11 @@ describe('recording of a page', () => {
           childNodes: [
             { tagName: 'style', attributes: { _cssText: css } },
             {
-              tagName: 'a',
-              attributes: { href: 'https://github.com/[owner]/[repo]' },
+              tagName: 'link',
+              attributes: { rel: 'stylesheet', href: '/_next/static/a.css' },
             },
-            { tagName: 'a', attributes: { href: '/cockpit' } },
+            { tagName: 'a', attributes: { href: '' } },
+            { tagName: 'a', attributes: { href: '' } },
           ],
         },
       },
