@@ -139,7 +139,7 @@
 - **Column = Status** (e.g., Suspend / Spec designing / Active / Completed)
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
-- **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too
+- **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too. The mouse and a finger drag the column by the whole header, the keyboard by a handle beside the color, which shows on hover and on focus and always on a touch screen
 - **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repositories and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
 - **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
@@ -1387,7 +1387,7 @@ The board's sensors listen for mouse, touch and key events, not for pointer even
 
 #### What Starts a Drag
 
-A card and a column header are picked up by a press or a key on themselves: a mouse that moves more than 8px while it is down, a finger that rests 200ms, or Space or Enter. On the card itself Enter opens the note: of a card's two stops of the Tab key, Enter picks it up from the outer one only. Two things take presses and keys of their own and never pick them up:
+A card and a column header are picked up by a press or a key on themselves: a mouse that moves more than 8px while it is down, a finger that rests 200ms, or Space or Enter. The keys of a column belong to the handle in its header, a button of its own. On the card itself Enter opens the note: of a card's two stops of the Tab key, Enter picks it up from the outer one only. Two things take presses and keys of their own and never pick them up:
 
 - A menu or a dialog of the card or the column. It is drawn elsewhere on the page, and React hands its events up to the element that rendered it all the same.
 - A button, a link or a field inside the card or the header, such as "Open note" and "Column options". With @dnd-kit's own sensors a mouse that slipped more than 8px on "Open note", a finger that rested 200ms on it and Enter on it picked the card up, and the note did not open. The open comment editor counts as a whole (`data-no-drag`): its counter and the space around its field are neither a field nor a button.
@@ -1656,6 +1656,7 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
 | Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
 | Kanban     | `board-card-grid.spec.ts`                  | Cards of a board without columns             |
+| Kanban     | `cards-menus-column-header.spec.ts`        | Handle, focus ring, 44px menu items          |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |

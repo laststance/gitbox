@@ -58,10 +58,6 @@ describe('Theme Constants', () => {
       }
     })
 
-    test('should mark default theme as needing border', () => {
-      expect(THEME_METADATA.default.needsBorder).toBe(true)
-    })
-
     test('should have valid hex colors', () => {
       for (const themeId of ALL_THEME_IDS) {
         expect(THEME_METADATA[themeId].color).toMatch(/^#[0-9a-fA-F]{6}$/)

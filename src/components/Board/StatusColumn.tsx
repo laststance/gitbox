@@ -1,6 +1,6 @@
 'use client'
 
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { GripVertical, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import type React from 'react'
 import { memo } from 'react'
 
@@ -21,10 +21,13 @@ import { ColumnCards, type ColumnCardsProps } from './ColumnCards'
 interface StatusColumnProps extends ColumnCardsProps {
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
-  /** Drag attributes from SortableColumn for column reordering */
-  dragAttributes?: React.HTMLAttributes<HTMLDivElement>
-  /** Drag listeners from SortableColumn for column reordering */
-  dragListeners?: React.DOMAttributes<HTMLDivElement>
+  /** Drag attributes from SortableColumn, for the handle */
+  dragAttributes?: React.HTMLAttributes<HTMLElement>
+  /**
+   * Drag listeners from SortableColumn. The handle takes them all, the rest
+   * of the header the mouse and the finger. Without them there is no handle
+   */
+  dragListeners?: React.DOMAttributes<HTMLElement>
 }
 
 /**
@@ -48,6 +51,9 @@ export const StatusColumn = memo<StatusColumnProps>(
     dragListeners,
     ...columnCards
   }) => {
+    // The keys belong to the handle, which is what they focus
+    const { onKeyDown: _onKeyDown, ...pressListeners } = dragListeners ?? {}
+
     return (
       <div
         // flex-1: as high as the lane, so that the name of a short or an
@@ -57,17 +63,32 @@ export const StatusColumn = memo<StatusColumnProps>(
         // Read by card-focus-target.ts: the cards of one column are neighbors
         data-status-column-id={status.id}
       >
-        {/* Draggable Column Header */}
+        {/* Column header. The whole of it is held to drag the column with a
+            mouse or a finger. It has no role: a button must not hold a
+            heading and another button */}
         <div
-          {...dragAttributes}
-          {...dragListeners}
+          {...pressListeners}
+          data-testid="column-header"
           // sticky: a column of sixty cards is many screens high, and its
           // name has to stay in sight. The negative margins reach over the
           // padding of the column (SortableColumn), so that no card shows
           // around the name while it scrolls by.
-          className="bg-column compact:-mx-3 compact:-mt-3 compact:px-3 compact:pt-2 compact:pb-1 sticky top-0 z-10 -mx-4 -mt-4 flex cursor-grab touch-manipulation items-center justify-between rounded-t-xl px-4 pt-3 pb-2 active:cursor-grabbing"
-          aria-label={`Drag to reorder ${status.title} column, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}. Use arrow keys to move in any direction.`}
+          className="group/column-header bg-column compact:-mx-3 compact:-mt-3 compact:px-3 compact:pt-2 compact:pb-1 sticky top-0 z-10 -mx-4 -mt-4 flex cursor-grab touch-manipulation items-center justify-between rounded-t-xl px-4 pt-3 pb-2 active:cursor-grabbing"
         >
+          {dragListeners && (
+            // It stands in the padding beside the color and takes no room
+            // from the name. A mouse sees it over the header, the keyboard on
+            // it, a finger always
+            <button
+              type="button"
+              {...dragAttributes}
+              {...dragListeners}
+              className="text-muted-foreground focus-visible:ring-ring compact:w-3 absolute left-0 flex h-6 w-4 cursor-grab items-center justify-center rounded-sm transition-opacity group-hover/column-header:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-hidden active:cursor-grabbing pointer-fine:opacity-0"
+              aria-label={`Drag to reorder ${status.title} column, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}. Use arrow keys to move in any direction.`}
+            >
+              <GripVertical className="h-3.5 w-3.5 shrink-0" />
+            </button>
+          )}
           <div className="flex min-w-0 items-center gap-2">
             {status.color && (
               <div

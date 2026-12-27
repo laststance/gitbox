@@ -181,7 +181,7 @@ test.describe('Board surfaces', () => {
         if (!control?.closest('[data-testid="column-cards"]') || !column) {
           return null
         }
-        const name = column.querySelector('[aria-label^="Drag to reorder"]')!
+        const name = column.querySelector('[data-testid="column-header"]')!
         return {
           label: control.getAttribute('aria-label') ?? control.textContent,
           isCovered:
