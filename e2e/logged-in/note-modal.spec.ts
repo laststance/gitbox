@@ -683,7 +683,6 @@ test.describe('NoteModal Editor Visibility & Resize (Authenticated)', () => {
       ),
     )
     await page.reload()
-    await page.waitForLoadState('networkidle')
     const card = page.locator(`[data-testid="repo-card-${CARD_IDS.card3}"]`)
     await card.getByRole('button', { name: 'Open note' }).click()
     const dialog = page.getByRole('dialog')
