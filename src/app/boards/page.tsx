@@ -41,9 +41,11 @@ export default async function BoardsPage() {
     loadBoardSummaries(supabase, claims.sub),
   ])
 
+  // An empty list would say that the user has no boards. The error page says
+  // that they could not be read; Next.js reports the error to Sentry
   if (boardsResult.error) {
-    Sentry.captureException(boardsResult.error, {
-      extra: { context: 'Fetch boards list', userId: claims.sub },
+    throw new Error('The boards could not be read', {
+      cause: boardsResult.error,
     })
   }
 
@@ -77,10 +79,7 @@ export default async function BoardsPage() {
       </div>
 
       {/* Boards Grid with rename/delete support */}
-      <BoardGrid
-        initialBoards={boardsResult.data ?? []}
-        summaries={summaries}
-      />
+      <BoardGrid initialBoards={boardsResult.data} summaries={summaries} />
     </div>
   )
 }

@@ -5,7 +5,6 @@
  * Server component that fetches favorite boards from Supabase.
  */
 
-import * as Sentry from '@sentry/nextjs'
 import { Star } from 'lucide-react'
 import type { Metadata } from 'next'
 import Link from 'next/link'
@@ -36,10 +35,10 @@ export default async function FavoritesPage() {
     loadBoardSummaries(supabase, claims.sub),
   ])
 
+  // "No favorite boards yet" would be wrong: the error page of this folder says
+  // that they could not be read. Next.js reports the error to Sentry
   if (error) {
-    Sentry.captureException(error, {
-      extra: { context: 'Fetch favorite boards', userId: claims.sub },
-    })
+    throw new Error('The favorite boards could not be read', { cause: error })
   }
 
   return (
@@ -60,11 +59,11 @@ export default async function FavoritesPage() {
       </div>
 
       {/* Empty State */}
-      {(boards?.length ?? 0) === 0 ? (
+      {boards.length === 0 ? (
         <FavoritesEmptyState />
       ) : (
         <BoardGrid
-          initialBoards={boards ?? []}
+          initialBoards={boards}
           summaries={summaries}
           enableDnD={false}
         />
