@@ -131,6 +131,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             onValueChange={onTypeChange}
             userPresets={userPresets}
             onAddCustomClick={onAddCustomClick}
+            focusAfterPickRef={inputRef}
             disabled={disabled || isSaving}
           />
 

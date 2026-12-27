@@ -562,6 +562,113 @@ describe('useNoteModalDraft', () => {
       expect(second.result.current.links).toEqual([DOCS, SENTRY])
     })
 
+    test.each([
+      {
+        start: 'a note',
+        before: 'the saved note',
+        typed: 'the saved note, and more',
+        after:
+          '[{"type":"p","children":[{"text":"the saved note"}]},{"type":"p","children":[{"text":"v1 is live."}]}]',
+      },
+      {
+        start: 'an empty note',
+        before: '',
+        typed: 'the saved note, and more',
+        after: '[{"type":"p","children":[{"text":"v1 is live."}]}]',
+      },
+    ])(
+      'shows the typed text and after it the line an agent added to $start since, so Save keeps both',
+      ({ before, typed, after }) => {
+        // Arrange
+        const { openNote } = createBrowser()
+        const first = openNote({ note: before, savedAt: BEFORE })
+        act(() => {
+          first.result.current.handleNoteChange(typed)
+        })
+        first.unmount()
+
+        // Act: the dialog is opened twice, and closed without Save between
+        openNote({ note: after, savedAt: LATER }).unmount()
+        const third = openNote({ note: after, savedAt: LATER })
+
+        // Assert
+        expect(JSON.parse(third.result.current.note)).toEqual([
+          { type: 'p', children: [{ text: 'the saved note, and more' }] },
+          { type: 'p', children: [{ text: 'v1 is live.' }] },
+        ])
+        expect(third.result.current.hasChanges).toBe(true)
+      },
+    )
+
+    test('keeps a line deleted that the user deleted, when an agent added another one since', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: 'stays\ngoes', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('stays')
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({
+        note: 'stays\ngoes\nv1 is live.',
+        savedAt: LATER,
+      })
+
+      // Assert
+      expect(JSON.parse(second.result.current.note)).toEqual([
+        { type: 'p', children: [{ text: 'stays' }] },
+        { type: 'p', children: [{ text: 'v1 is live.' }] },
+      ])
+    })
+
+    test('shows a line once that was typed here and saved in another tab, before what an agent added', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: 'one', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('one\ntwo\nthree')
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({ note: 'one\ntwo\nv1 is live.', savedAt: LATER })
+
+      // Assert
+      expect(JSON.parse(second.result.current.note)).toEqual([
+        { type: 'p', children: [{ text: 'one' }] },
+        { type: 'p', children: [{ text: 'two' }] },
+        { type: 'p', children: [{ text: 'three' }] },
+        { type: 'p', children: [{ text: 'v1 is live.' }] },
+      ])
+    })
+
+    test('keeps a link that was not saved when the saved note holds the typed text already', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: '', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('typed here')
+      })
+      act(() => {
+        first.result.current.handleLinksChange([DOCS])
+      })
+      first.unmount()
+
+      // Act: another tab saved the same text, and an agent added a line
+      const second = openNote({
+        note: 'typed here\nv1 is live.',
+        savedAt: LATER,
+      })
+
+      // Assert
+      expect(JSON.parse(second.result.current.note)).toEqual([
+        { type: 'p', children: [{ text: 'typed here' }] },
+        { type: 'p', children: [{ text: 'v1 is live.' }] },
+      ])
+      expect(second.result.current.links).toEqual([DOCS])
+    })
+
     test('shows a link that was added and not saved with the note that was written since', () => {
       // Arrange
       const { openNote } = createBrowser()
