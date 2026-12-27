@@ -233,9 +233,10 @@ test.describe('A toast over an open dialog', () => {
       await page.goto(`/board/${BOARD_IDS.testBoard}`)
       await openBoardSettings(page)
       const dialog = page.getByRole('dialog', { name: 'Board Settings' })
-      // The name is selected when the dialog opens, and Sonner takes no swipe
-      // while text is selected: a tap puts the cursor in its place
-      await dialog.getByPlaceholder('Board name').tap()
+      // First the name: it is selected when the dialog opens, and Sonner takes
+      // no swipe while text is selected
+      const name = dialog.getByPlaceholder('Board name')
+      await name.fill('Swiped')
       await dialog.getByTestId('toggle-show-subtitle').click()
       const toast = toastWith(page, 'Subtitle is now hidden')
       await expect(toast).toBeVisible()
@@ -273,8 +274,7 @@ test.describe('A toast over an open dialog', () => {
         touchPoints: [],
       })
       await expect(toast).toHaveCount(0)
-      await dialog.getByPlaceholder('Board name').fill('Swiped')
-      await page.keyboard.press('Enter')
+      await name.press('Enter')
 
       // Assert
       await expect(toastWith(page, 'Board renamed')).toBeVisible()
