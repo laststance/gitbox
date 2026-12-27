@@ -8,7 +8,7 @@
 
 'use client'
 
-import { memo, useCallback, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useMemo, useRef, useState, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
@@ -93,6 +93,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
 
   const listRef = useRef<HTMLUListElement>(null)
   const selectAllRef = useRef<HTMLButtonElement>(null)
+  const showAllRef = useRef<HTMLButtonElement>(null)
   /** Where the row stood whose details are open. */
   const openedRowIndexRef = useRef(0)
 
@@ -124,6 +125,15 @@ export const RepositoryInbox = memo(function RepositoryInbox({
     ({ openWork }) => openWork.status === 'unavailable',
   ).length
 
+  /** Where the focus goes when what had it is gone, and no row takes it. */
+  const focusBar = useCallback((): void => {
+    // A list without rows has nothing to select: its button leads to one
+    const target = selectAllRef.current?.disabled
+      ? showAllRef.current
+      : selectAllRef.current
+    target?.focus()
+  }, [])
+
   const setSelectedIds = useCallback(
     (update: (ids: ReadonlySet<number>) => ReadonlySet<number>): void =>
       setSelection((previous) => ({
@@ -150,11 +160,9 @@ export const RepositoryInbox = memo(function RepositoryInbox({
       // flushSync: whether the row is still there is known after the change
       flushSync(() => void saveChange([repository], { stage }))
       if (findRowIndex(listRef.current, repository.id) !== -1) return
-      if (!focusRowControl(listRef.current, rowIndex, 'stage')) {
-        selectAllRef.current?.focus()
-      }
+      if (!focusRowControl(listRef.current, rowIndex, 'stage')) focusBar()
     },
-    [saveChange],
+    [saveChange, focusBar],
   )
 
   const openDetails = useCallback(
@@ -179,7 +187,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
 
   /** The controls of a selection go with it, and the focus went with them. */
   const keepFocusInBar = (): void => {
-    if (document.activeElement === document.body) selectAllRef.current?.focus()
+    if (document.activeElement === document.body) focusBar()
   }
 
   const clearSelection = (): void => {
@@ -197,7 +205,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
 
   const showAllRepositories = (): void => {
     flushSync(() => changeParams({ view: 'all', q: '', filter: '' }))
-    selectAllRef.current?.focus()
+    focusBar()
   }
 
   const inboxCount = repositories.filter(
@@ -346,6 +354,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
                   : 'No repository matches.'
             }
             onShowAll={repositories.length > 0 ? showAllRepositories : null}
+            showAllRef={showAllRef}
           />
         )}
       </div>
@@ -372,7 +381,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
               rowIndex === -1 ? openedRowIndexRef.current : rowIndex,
               'details',
             )
-            if (!isOnRow) selectAllRef.current?.focus()
+            if (!isOnRow) focusBar()
           }}
         />
       )}
@@ -428,16 +437,18 @@ const InboxHeader = memo(function InboxHeader({
 const EmptyList = memo(function EmptyList({
   message,
   onShowAll,
+  showAllRef,
 }: {
   message: string
   /** `null` when there is no repository at all. */
   onShowAll: (() => void) | null
+  showAllRef: Ref<HTMLButtonElement>
 }) {
   return (
     <div className="space-y-4 px-4 py-14 text-center">
       <p>{message}</p>
       {onShowAll && (
-        <Button variant="outline" onClick={onShowAll}>
+        <Button ref={showAllRef} variant="outline" onClick={onShowAll}>
           Show all repositories
         </Button>
       )}

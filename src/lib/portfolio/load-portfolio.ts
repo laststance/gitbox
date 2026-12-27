@@ -7,6 +7,7 @@ import { isAxiosError } from 'axios'
 import { z } from 'zod'
 
 import { toV1Plan } from '@/lib/actions/mappers'
+import type { ProjectLink } from '@/lib/actions/project-info'
 import { requireClaims } from '@/lib/auth/require-claims'
 import { getGitHubToken } from '@/lib/axios-github'
 import {
@@ -314,13 +315,28 @@ function toMemory(
   if (!memory || isOfAnotherRepository) {
     return { note: '', links: [], v1Plan: null }
   }
-  const links = linksInputSchema.safeParse(memory.links)
   return {
     note: extractAllText(parseSlateValue(memory.note)).trim(),
-    links: (links.success ? links.data : []).flatMap(({ type, url }) => {
-      const openableUrl = toWebsiteUrl(url)
-      return openableUrl ? [{ type, url: openableUrl }] : []
-    }),
+    links: toOpenableLinks(memory.links),
     v1Plan: toV1Plan(memory),
   }
+}
+
+/**
+ * The saved links that can be opened. Each is checked by itself, so one bad
+ * address does not hide the others.
+ */
+function toOpenableLinks(savedLinks: unknown): ProjectLink[] {
+  const entries = Array.isArray(savedLinks)
+    ? savedLinks.map((link: unknown) => [link])
+    : // The format from before the link types: one object of lists
+      [savedLinks]
+  return entries.flatMap((entry) => {
+    const links = linksInputSchema.safeParse(entry)
+    if (!links.success) return []
+    return links.data.flatMap(({ type, url }) => {
+      const openableUrl = toWebsiteUrl(url)
+      return openableUrl ? [{ type, url: openableUrl }] : []
+    })
+  })
 }

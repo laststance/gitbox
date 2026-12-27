@@ -50,14 +50,23 @@ function isE2ETestMode(): boolean {
 
 /**
  * Reads the GitHub token before cached loaders run so request APIs never execute inside a cache scope.
+ *
+ * In E2E mode it is the mock token. A spec that needs another answer from the
+ * mock GitHub sets the token cookie to the mock token with a suffix
+ * (`e2e/helpers/github-scenario.ts`); any other cookie is left alone there.
+ *
  * @returns The real cookie token, the E2E mock token, or null when unauthenticated.
  * @example
  * const token = await getGitHubToken() // => 'gho_…' | null
  */
 export async function getGitHubToken(): Promise<string | null> {
-  if (isE2ETestMode()) return GITHUB_E2E_MOCK_TOKEN
-
   const stored = await readGitHubTokenCookie()
+  if (isE2ETestMode()) {
+    return stored?.value.startsWith(GITHUB_E2E_MOCK_TOKEN)
+      ? stored.value
+      : GITHUB_E2E_MOCK_TOKEN
+  }
+
   return stored?.value ?? null
 }
 

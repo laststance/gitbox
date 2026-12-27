@@ -66,7 +66,7 @@ export const RepositoryRow = memo(function RepositoryRow({
       className={cn(
         ROW_GRID_CLASS,
         'relative text-sm',
-        isSelected ? 'bg-primary/5' : 'hover:bg-muted/40',
+        isSelected ? 'bg-muted/40' : 'hover:bg-muted/25',
       )}
     >
       <Checkbox

@@ -60,6 +60,20 @@ describe('proxy() for a signed-out visitor', () => {
     )
   })
 
+  test('sends a visitor of Repository Inbox to login', async () => {
+    // Arrange
+    const inboxRequest = new NextRequest('https://gitbox.example/inbox')
+
+    // Act
+    const response = await proxy(inboxRequest)
+
+    // Assert
+    expect(response.status).toBe(307)
+    expect(response.headers.get('location')).toBe(
+      'https://gitbox.example/login',
+    )
+  })
+
   // Value: protects=the MCP Server guide is readable without an account;
   //   fails_when=/docs/mcp leaves publicPaths in the proxy; why_new=E2E test
   //   mode bypasses the sign-in check, so the E2E spec of the page passes even

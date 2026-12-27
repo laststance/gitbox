@@ -1,0 +1,807 @@
+/**
+ * Component Tests: Repository Inbox
+ *
+ * The list, its views, the selection and the details panel, with the Server
+ * Action replaced. What only a browser can show (layout, the stream of the
+ * counts, a reload) is in e2e/logged-in/repository-inbox.spec.ts.
+ *
+ * @see src/components/Portfolio/RepositoryInbox.tsx
+ */
+
+import { configureStore } from '@reduxjs/toolkit'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { Provider } from 'react-redux'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { RepositoryInbox } from '@/components/Portfolio/RepositoryInbox'
+import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
+import type { OpenWorkById } from '@/lib/portfolio/load-portfolio'
+import type { PortfolioRepository } from '@/lib/portfolio/model'
+import portfolioReducer from '@/lib/redux/slices/portfolioSlice'
+import { buildRepository } from '@/tests/unit/portfolio-repository'
+
+vi.mock('@/lib/actions/repository-portfolio', () => ({
+  saveRepositoryPortfolio: vi.fn(),
+}))
+vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+  unstable_isUnrecognizedActionError: () => false,
+}))
+vi.mock('@sentry/nextjs', () => ({
+  captureException: vi.fn(),
+  captureMessage: vi.fn(),
+}))
+
+const LOADED_AT = 1_798_380_000_000
+
+/** Renders the page at an address. */
+function renderInbox(
+  repositories: PortfolioRepository[],
+  {
+    address = '/inbox',
+    openWorkById = Promise.resolve(toCounts(repositories)),
+  }: { address?: string; openWorkById?: Promise<OpenWorkById> } = {},
+): { user: UserEvent } {
+  window.history.replaceState(null, '', address)
+  render(
+    <Provider
+      store={configureStore({ reducer: { portfolio: portfolioReducer } })}
+    >
+      <RepositoryInbox
+        portfolio={{ repositories, openWorkById, loadedAt: LOADED_AT }}
+      />
+    </Provider>,
+  )
+  return { user: userEvent.setup() }
+}
+
+/** The counts the repositories of a test hold, as the server streams them. */
+function toCounts(repositories: PortfolioRepository[]): OpenWorkById {
+  return Object.fromEntries(
+    repositories.flatMap(({ id, openWork, lastPush }) =>
+      openWork.status === 'known' ? [[id, { openWork, lastPush }]] : [],
+    ),
+  )
+}
+
+function buildRepositories(count: number): PortfolioRepository[] {
+  return Array.from({ length: count }, (_, index) =>
+    buildRepository({
+      id: index + 1,
+      name: `repo-${String(index + 1).padStart(4, '0')}`,
+      lastPush: {
+        at: new Date(LOADED_AT - (index + 1) * 60_000).toISOString(),
+        hoursAgo: 0,
+      },
+    }),
+  )
+}
+
+const rows = (): HTMLElement[] =>
+  within(screen.getByRole('list', { name: 'Repositories' })).queryAllByRole(
+    'listitem',
+  )
+const rowNames = (): (string | null)[] =>
+  screen
+    .getAllByRole('heading', { level: 2 })
+    .map((heading) => heading.textContent)
+
+/** Opens a menu of the page and picks an option. */
+async function choose(
+  user: UserEvent,
+  menuName: string,
+  optionName: string,
+): Promise<void> {
+  await user.click(screen.getByRole('combobox', { name: menuName }))
+  await user.click(await screen.findByRole('option', { name: optionName }))
+}
+
+describe('Repository Inbox', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(saveRepositoryPortfolio).mockImplementation(
+      async (_ids, change) => ({
+        success: true,
+        data: { change, savedAt: LOADED_AT + 1 },
+      }),
+    )
+  })
+
+  describe('the list', () => {
+    test('starts with the repositories without a stage, and says how many have one', async () => {
+      // Act
+      renderInbox([
+        buildRepository({ id: 1, name: 'nsx' }),
+        buildRepository({ id: 2, name: 'gitbox', stage: 'Active' }),
+        buildRepository({ id: 3, name: 'corelive', stage: 'Done' }),
+      ])
+
+      // Assert
+      expect(rowNames()).toEqual(['laststance/nsx'])
+      expect(screen.getByText('2 of 3 out of Inbox')).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: 'All repositories 3' }),
+      ).toBeVisible()
+    })
+
+    test('a row whose count is missing says so and shows no number', async () => {
+      // Act
+      renderInbox(
+        [
+          buildRepository({ id: 1, name: 'nsx' }),
+          buildRepository({ id: 2, name: 'gitbox' }),
+        ],
+        {
+          openWorkById: Promise.resolve({
+            1: {
+              openWork: { status: 'known', issues: 1, pullRequests: 0 },
+              lastPush: null,
+            },
+          }),
+        },
+      )
+
+      // Assert
+      expect(await screen.findByText('Counts unavailable')).toBeVisible()
+      expect(screen.getByText('1 issue · 0 PRs')).toBeVisible()
+      expect(
+        screen.getByText(/Counts unavailable for 1 repository/),
+      ).toBeVisible()
+    })
+
+    test('while the counts are on their way, the list is there and Needs attention waits', async () => {
+      // Arrange
+      const { promise, resolve } = Promise.withResolvers<OpenWorkById>()
+      const { user } = renderInbox(
+        [
+          buildRepository({ id: 1, name: 'nsx' }),
+          buildRepository({ id: 2, name: 'gitbox' }),
+        ],
+        { openWorkById: promise },
+      )
+      const namesBeforeCounts = rowNames()
+
+      // Act
+      await user.click(
+        screen.getByRole('button', {
+          name: /Needs attention.*Loading counts…/,
+        }),
+      )
+      const textWhileWaiting = screen.getByRole('status').textContent
+      await act(async () =>
+        resolve({
+          2: {
+            openWork: { status: 'known', issues: 4, pullRequests: 0 },
+            lastPush: { at: '2026-12-27T09:00:00Z', hoursAgo: 3 },
+          },
+        }),
+      )
+
+      // Assert
+      expect(namesBeforeCounts).toEqual(['laststance/gitbox', 'laststance/nsx'])
+      expect(textWhileWaiting).toBe('Loading counts…')
+      expect(rowNames()).toEqual(['laststance/gitbox'])
+    })
+
+    test('a selection made before the counts arrive is kept', async () => {
+      // Arrange
+      const { promise, resolve } = Promise.withResolvers<OpenWorkById>()
+      const { user } = renderInbox([buildRepository({ id: 1, name: 'nsx' })], {
+        openWorkById: promise,
+      })
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select laststance/nsx' }),
+      )
+
+      // Act
+      await act(async () => resolve({}))
+
+      // Assert
+      expect(screen.getByText('1 selected')).toBeVisible()
+    })
+
+    test('shows 50 rows, and "Show 10 more" goes on at the first new one', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(60))
+      const rowCountBefore = rows().length
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Show 10 more' }))
+
+      // Assert
+      expect(rowCountBefore).toBe(50)
+      expect(rows()).toHaveLength(60)
+      expect(
+        screen.getByRole('button', { name: 'Details of laststance/repo-0051' }),
+      ).toHaveFocus()
+      expect(
+        screen.queryByRole('button', { name: /^Show \d+ more$/ }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('an empty list', () => {
+    test('says that nothing is in Inbox and leads to all repositories', async () => {
+      // Arrange
+      const { user } = renderInbox([
+        buildRepository({ id: 1, name: 'nsx', stage: 'Active' }),
+      ])
+      const message = screen.getByText(
+        'Nothing is in Inbox. Every repository has a stage.',
+      )
+      const wasMessageShown = message.isConnected
+
+      // Act
+      await user.click(
+        screen.getByRole('button', { name: 'Show all repositories' }),
+      )
+
+      // Assert
+      expect(wasMessageShown).toBe(true)
+      expect(rowNames()).toEqual(['laststance/nsx'])
+    })
+
+    test('says that nothing matches a search, and "Show all repositories" clears it', async () => {
+      // Arrange
+      const { user } = renderInbox([buildRepository({ id: 1, name: 'nsx' })], {
+        address: '/inbox?q=zebra&filter=forks',
+      })
+      const wasMessageShown = screen.getByText(
+        'No repository matches.',
+      ).isConnected
+
+      // Act
+      await user.click(
+        screen.getByRole('button', { name: 'Show all repositories' }),
+      )
+
+      // Assert
+      expect(wasMessageShown).toBe(true)
+      expect(rowNames()).toEqual(['laststance/nsx'])
+      expect(
+        screen.getByRole('searchbox', { name: 'Search repositories' }),
+      ).toHaveValue('')
+    })
+
+    test('an account without a repository is told so and gets no button', () => {
+      // Act
+      renderInbox([])
+
+      // Assert
+      expect(
+        screen.getByText('GitHub lists no repository for your account.'),
+      ).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Show all repositories' }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  describe('a new stage in a row', () => {
+    test('takes the repository out of Inbox at once, and the focus goes to the next row', async () => {
+      // Arrange
+      const answer =
+        Promise.withResolvers<
+          Awaited<ReturnType<typeof saveRepositoryPortfolio>>
+        >()
+      vi.mocked(saveRepositoryPortfolio).mockReturnValue(answer.promise)
+      const { user } = renderInbox(buildRepositories(3))
+
+      // Act
+      await choose(user, 'Stage of laststance/repo-0002', 'Active')
+
+      // Assert
+      expect(rowNames()).toEqual([
+        'laststance/repo-0001',
+        'laststance/repo-0003',
+      ])
+      expect(
+        screen.getByRole('combobox', { name: 'Stage of laststance/repo-0003' }),
+      ).toHaveFocus()
+      expect(saveRepositoryPortfolio).toHaveBeenCalledExactlyOnceWith([2], {
+        stage: 'Active',
+      })
+
+      // Saves are sent one after another: without an answer to this one, those
+      // of the other tests would wait for ever
+      answer.resolve({ success: false, error: 'Refused' })
+      await waitFor(() => expect(rows()).toHaveLength(3))
+    })
+
+    test('of the last row in Inbox puts the focus on the way to the others', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(1))
+
+      // Act
+      await choose(user, 'Stage of laststance/repo-0001', 'Done')
+
+      // Assert
+      expect(
+        screen.getByText('Nothing is in Inbox. Every repository has a stage.'),
+      ).toBeVisible()
+      expect(
+        screen.getByRole('button', { name: 'Show all repositories' }),
+      ).toHaveFocus()
+    })
+  })
+
+  describe('the selection', () => {
+    const selectAll = (): HTMLElement =>
+      screen.getByRole('checkbox', { name: 'Select all matching repositories' })
+
+    test('takes every match, also those behind "Show more", and moves them with one request', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(51))
+
+      // Act
+      await user.click(selectAll())
+      const textOfBar = screen.getByText('51 selected').textContent
+      await choose(user, 'Move selected to', 'Someday')
+
+      // Assert
+      expect(textOfBar).toBe('51 selected')
+      expect(saveRepositoryPortfolio).toHaveBeenCalledTimes(1)
+      expect(
+        vi.mocked(saveRepositoryPortfolio).mock.calls[0]?.[0],
+      ).toHaveLength(51)
+      expect(
+        screen.getByText('Nothing is in Inbox. Every repository has a stage.'),
+      ).toBeVisible()
+    })
+
+    test('is still there after a refused move, so it can be tried again', async () => {
+      // Arrange
+      vi.mocked(saveRepositoryPortfolio).mockResolvedValue({
+        success: false,
+        error: 'Refused',
+      })
+      const { user } = renderInbox(buildRepositories(3))
+      await user.click(selectAll())
+
+      // Act
+      await choose(user, 'Move selected to', 'Done')
+
+      // Assert
+      expect(await screen.findByText('3 selected')).toBeVisible()
+      expect(rows()).toHaveLength(3)
+    })
+
+    test('ends after a move in a view the repositories stay in, with the focus in the bar', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(3), {
+        address: '/inbox?view=all',
+      })
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select laststance/repo-0002' }),
+      )
+
+      // Act
+      await choose(user, 'Move selected to', 'Done')
+
+      // Assert
+      await waitFor(() =>
+        expect(screen.getByText('3 repositories')).toBeVisible(),
+      )
+      expect(
+        screen.queryByRole('combobox', { name: 'Move selected to' }),
+      ).not.toBeInTheDocument()
+      await waitFor(() => expect(selectAll()).toHaveFocus())
+    })
+
+    test('shows neither all nor none while some rows are selected, and Clear empties it', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(3))
+      await user.click(
+        screen.getByRole('checkbox', { name: 'Select laststance/repo-0001' }),
+      )
+      const stateWithOne = selectAll().getAttribute('aria-checked')
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Clear' }))
+
+      // Assert
+      expect(stateWithOne).toBe('mixed')
+      expect(selectAll()).not.toBeChecked()
+      expect(selectAll()).toHaveFocus()
+      expect(screen.getByText('3 repositories')).toBeVisible()
+    })
+
+    test.each<[string, (user: UserEvent) => Promise<void>]>([
+      [
+        'view',
+        async (user): Promise<void> =>
+          user.click(
+            screen.getByRole('button', { name: 'All repositories 3' }),
+          ),
+      ],
+      [
+        'search',
+        async (user): Promise<void> =>
+          user.type(
+            screen.getByRole('searchbox', { name: 'Search repositories' }),
+            'repo',
+          ),
+      ],
+      ['filter', async (user): Promise<void> => choose(user, 'Filter', 'Public')],
+    ])('is cleared by another %s', async (_name, change) => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(3))
+      await user.click(selectAll())
+
+      // Act
+      await change(user)
+
+      // Assert
+      expect(rows()).toHaveLength(3)
+      expect(screen.getByText('3 repositories')).toBeVisible()
+      expect(selectAll()).not.toBeChecked()
+    })
+
+    test('stays when only the order changes', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(3))
+      await user.click(selectAll())
+
+      // Act
+      await choose(user, 'Sort', 'Name')
+
+      // Assert
+      expect(screen.getByText('3 selected')).toBeVisible()
+    })
+
+    test('stops at 5,000 repositories and says so', async () => {
+      // Arrange
+      const { user } = renderInbox(buildRepositories(5001))
+
+      // Act
+      await user.click(selectAll())
+
+      // Assert
+      expect(
+        screen.getByText('5,000 selected, the first of 5,001'),
+      ).toBeVisible()
+      expect(selectAll()).toBeChecked()
+    })
+  })
+
+  describe('search, filter and sort', () => {
+    const nsx = buildRepository({
+      id: 1,
+      name: 'nsx',
+      lastPush: { at: '2026-12-27T09:00:00Z', hoursAgo: 3 },
+    })
+    const gitbox = buildRepository({
+      id: 2,
+      name: 'gitbox',
+      stage: 'Active',
+      nextAction: 'Write the release notes',
+      lastPush: { at: '2026-12-26T09:00:00Z', hoursAgo: 27 },
+    })
+
+    test('the address says what the page shows', () => {
+      // Act
+      renderInbox([nsx, gitbox], {
+        address: '/inbox?view=all&q=release&sort=name&filter=stage-active',
+      })
+
+      // Assert
+      expect(rowNames()).toEqual(['laststance/gitbox'])
+      expect(
+        screen.getByRole('button', { name: 'All repositories 2' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      expect(
+        screen.getByRole('searchbox', { name: 'Search repositories' }),
+      ).toHaveValue('release')
+      expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveTextContent(
+        'Name',
+      )
+      expect(
+        screen.getByRole('combobox', { name: 'Filter' }),
+      ).toHaveTextContent('Active')
+    })
+
+    test('an address with values nobody knows shows the usual page', () => {
+      // Act
+      renderInbox([nsx, gitbox], {
+        address: '/inbox?view=lifecycle&sort=stars&filter=stage-nope',
+      })
+
+      // Assert
+      expect(rowNames()).toEqual(['laststance/nsx'])
+    })
+
+    test('a change of view, search and sort is written to the address', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx, gitbox])
+
+      // Act
+      await user.click(
+        screen.getByRole('button', { name: 'All repositories 2' }),
+      )
+      await user.type(
+        screen.getByRole('searchbox', { name: 'Search repositories' }),
+        'last',
+      )
+      await choose(user, 'Sort', 'Name')
+
+      // Assert
+      expect(rowNames()).toEqual(['laststance/gitbox', 'laststance/nsx'])
+      await waitFor(() =>
+        expect(window.location.search).toBe('?view=all&q=last&sort=name'),
+      )
+    })
+
+    test('the filter of a stage looks in all repositories, not in Inbox', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx, gitbox])
+
+      // Act
+      await choose(user, 'Filter', 'Active')
+
+      // Assert
+      expect(rowNames()).toEqual(['laststance/gitbox'])
+    })
+
+    test('the key / leads to the search field, but not out of a field or a menu', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      const search = screen.getByRole('searchbox', {
+        name: 'Search repositories',
+      })
+
+      // Act
+      await user.keyboard('/')
+      const hadFocus = document.activeElement === search
+      await user.type(search, 'a/b')
+      const typedText = search.getAttribute('value')
+      await user.click(screen.getByRole('combobox', { name: 'Sort' }))
+      await user.keyboard('/')
+
+      // Assert
+      expect(hadFocus).toBe(true)
+      expect(typedText).toBe('a/b')
+      expect(search).not.toHaveFocus()
+    })
+  })
+
+  describe('the details', () => {
+    const nsx = buildRepository({
+      id: 1,
+      name: 'nsx',
+      nextAction: 'Publish the guide',
+      websiteUrl: 'https://nsx.dev/',
+      openWork: { status: 'known', issues: 2, pullRequests: 0 },
+      card: { id: 'card-1', boardId: 'board-1', boardName: 'Work' },
+      note: 'Ask about the license',
+      links: [{ type: 'vercel', url: 'https://nsx.vercel.app/' }],
+      v1Plan: {
+        definition: 'A user can sign in.',
+        steps: [
+          { text: 'README.md exists', done: true },
+          { text: 'CI passes', done: false },
+        ],
+        proofUrl: null,
+        releaseUrl: null,
+        approvedAt: '2026-12-26T09:00:00+00:00',
+        doneAt: null,
+      },
+    })
+    const openDetails = async (user: UserEvent): Promise<HTMLElement> => {
+      await user.click(
+        screen.getByRole('button', { name: 'Details of laststance/nsx' }),
+      )
+      return screen.findByRole('dialog', { name: 'laststance/nsx' })
+    }
+
+    test('show the links, the board, the reasons, the note and the v1 plan', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+
+      // Act
+      const panel = within(await openDetails(user))
+
+      // Assert
+      const hrefOf = (name: string): string | null =>
+        panel.getByRole('link', { name }).getAttribute('href')
+      expect(hrefOf('GitHub')).toBe('https://github.com/laststance/nsx')
+      expect(hrefOf('README')).toBe('https://github.com/laststance/nsx#readme')
+      expect(hrefOf('Issues')).toBe('https://github.com/laststance/nsx/issues')
+      expect(hrefOf('Pull requests')).toBe(
+        'https://github.com/laststance/nsx/pulls',
+      )
+      expect(hrefOf('Website')).toBe('https://nsx.dev/')
+      expect(hrefOf('Work')).toBe('/board/board-1?card=card-1')
+      expect(hrefOf('Vercel')).toBe('https://nsx.vercel.app/')
+      expect(panel.getByText('2 open issues')).toBeVisible()
+      expect(panel.getByText('Ask about the license')).toBeVisible()
+      expect(panel.getByText('v1 · 1 left')).toBeVisible()
+      expect(panel.getByText('CI passes')).toBeVisible()
+    })
+
+    test('of a repository on no board say so, and show no note, links or plan', async () => {
+      // Arrange
+      const { user } = renderInbox([buildRepository({ id: 1, name: 'nsx' })])
+
+      // Act
+      const panel = within(await openDetails(user))
+
+      // Assert
+      expect(panel.getByText('On no board')).toBeVisible()
+      expect(panel.queryByText('Note')).not.toBeInTheDocument()
+      expect(panel.queryByText('Links')).not.toBeInTheDocument()
+      expect(panel.queryByText(/^v1/)).not.toBeInTheDocument()
+    })
+
+    test('Escape closes them, and the focus goes back to the button that opened them', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+
+      // Act
+      await user.keyboard('{Escape}')
+
+      // Assert
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Details of laststance/nsx' }),
+        ).toHaveFocus(),
+      )
+    })
+
+    test('stay open while the new stage takes the row out of Inbox, and close onto the next row', async () => {
+      // Arrange
+      const other = buildRepository({
+        id: 2,
+        name: 'gitbox',
+        lastPush: { at: '2026-01-01T00:00:00Z', hoursAgo: 9000 },
+      })
+      const { user } = renderInbox([nsx, other])
+      await openDetails(user)
+
+      // Act
+      await choose(user, 'Stage of laststance/nsx', 'Polish')
+      const isStillOpen = screen.queryByRole('dialog') !== null
+      await user.keyboard('{Escape}')
+
+      // Assert
+      expect(isStillOpen).toBe(true)
+      expect(rowNames()).toEqual(['laststance/gitbox'])
+      await waitFor(() =>
+        expect(
+          screen.getByRole('button', { name: 'Details of laststance/gitbox' }),
+        ).toHaveFocus(),
+      )
+    })
+
+    test('Save sends only what was changed', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+      const field = screen.getByRole('textbox', { name: 'Next action' })
+
+      // Act
+      await user.clear(field)
+      await user.type(field, 'Ship it ')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      expect(saveRepositoryPortfolio).toHaveBeenCalledExactlyOnceWith([1], {
+        nextAction: 'Ship it',
+      })
+    })
+
+    test('Save without a change sends nothing', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+
+      // Act
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      expect(saveRepositoryPortfolio).not.toHaveBeenCalled()
+    })
+
+    test('a next action that is too long is not sent, and the message stands at the field', async () => {
+      // Arrange
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+      const field = screen.getByRole('textbox', { name: 'Next action' })
+
+      // Act
+      await user.clear(field)
+      await user.click(field)
+      await user.paste('x'.repeat(281))
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      expect(saveRepositoryPortfolio).not.toHaveBeenCalled()
+      expect(field).toBeInvalid()
+      expect(field).toHaveAccessibleDescription(
+        '281/280 The next action must be 280 characters or less.',
+      )
+    })
+
+    test('a refused next action leaves the typed text in the field, still to be saved', async () => {
+      // Arrange
+      vi.mocked(saveRepositoryPortfolio).mockResolvedValue({
+        success: false,
+        error: 'Refused',
+      })
+      const { user } = renderInbox([nsx])
+      await openDetails(user)
+      const field = screen.getByRole('textbox', { name: 'Next action' })
+
+      // Act
+      await user.clear(field)
+      await user.type(field, 'Ship it')
+      await user.click(screen.getByRole('button', { name: 'Save' }))
+
+      // Assert
+      expect(await screen.findByText('Not saved yet')).toBeVisible()
+      expect(field).toHaveValue('Ship it')
+    })
+
+    describe('with an unsaved next action', () => {
+      const openAndType = async (): Promise<{ user: UserEvent }> => {
+        const { user } = renderInbox([nsx])
+        await openDetails(user)
+        await user.type(
+          screen.getByRole('textbox', { name: 'Next action' }),
+          ' today',
+        )
+        return { user }
+      }
+
+      test.each<[string, (user: UserEvent) => Promise<void>]>([
+        ['Escape', async (user): Promise<void> => user.keyboard('{Escape}')],
+        [
+          'Close',
+          async (user): Promise<void> =>
+            user.click(screen.getByRole('button', { name: 'Close' })),
+        ],
+      ])('%s asks first, and Keep Editing keeps the text', async (_, close) => {
+        // Arrange
+        const { user } = await openAndType()
+
+        // Act
+        await close(user)
+        const question = await screen.findByRole('alertdialog', {
+          name: 'Discard your changes?',
+        })
+        await user.click(
+          within(question).getByRole('button', { name: 'Keep Editing' }),
+        )
+
+        // Assert
+        expect(
+          screen.getByRole('textbox', { name: 'Next action' }),
+        ).toHaveValue('Publish the guide today')
+      })
+
+      test('Discard Changes closes the details and nothing is sent', async () => {
+        // Arrange
+        const { user } = await openAndType()
+        await user.keyboard('{Escape}')
+
+        // Act
+        await user.click(
+          await screen.findByRole('button', { name: 'Discard Changes' }),
+        )
+
+        // Assert
+        await waitFor(() =>
+          expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+        )
+        expect(saveRepositoryPortfolio).not.toHaveBeenCalled()
+        await waitFor(() =>
+          expect(
+            screen.getByRole('button', { name: 'Details of laststance/nsx' }),
+          ).toHaveFocus(),
+        )
+      })
+    })
+  })
+})
