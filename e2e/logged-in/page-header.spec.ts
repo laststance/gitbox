@@ -105,7 +105,7 @@ test.describe('Page header', () => {
     // Arrange: the pages are asked for ahead of a click. Only the answer to
     // the click itself is held, which brings the boards
     await page.goto('/settings')
-    await page.waitForLoadState('networkidle')
+    await expect(page.getByRole('switch')).toBeVisible()
     let releaseBoards = (): void => {}
     const boardsReleased = new Promise<void>((resolve) => {
       releaseBoards = resolve
