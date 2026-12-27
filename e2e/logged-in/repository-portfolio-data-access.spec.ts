@@ -119,7 +119,10 @@ test.describe('Repository portfolio data access', () => {
     const testUser = createTestUserSupabaseClient()
 
     // Act: row level security hides the row, so each statement matches none
-    const read = await testUser.from('repository_portfolio').select('*')
+    const read = await testUser
+      .from('repository_portfolio')
+      .select('*')
+      .eq('user_id', OTHER_USER.id)
     const changed = await testUser
       .from('repository_portfolio')
       .update({ stage: 'Archived' })
