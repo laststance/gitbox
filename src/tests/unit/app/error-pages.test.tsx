@@ -16,6 +16,7 @@ import { expect, test, vi } from 'vitest'
 import AccountError from '@/app/account/error'
 import BoardError from '@/app/board/[id]/error'
 import BoardsError from '@/app/boards/error'
+import FavoritesError from '@/app/boards/favorites/error'
 import CockpitError from '@/app/cockpit/error'
 import RootError from '@/app/error'
 import FocusError from '@/app/focus/error'
@@ -27,6 +28,7 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 test.each([
   ['any other page', RootError, 'Something went wrong'],
   ['the boards', BoardsError, 'Failed to load boards'],
+  ['the favorites', FavoritesError, 'Failed to load favorite boards'],
   ['a board', BoardError, 'Failed to load board'],
   ['the account page', AccountError, 'Failed to load account'],
   ['Settings', SettingsError, 'Failed to load settings'],

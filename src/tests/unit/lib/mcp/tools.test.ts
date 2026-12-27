@@ -25,6 +25,7 @@ import {
   addProjectLinks,
   addRepositoryToBoard,
   addRepositoryToBoardInputSchema,
+  appendProjectNote,
   getProjectInfo,
   moveCard,
   resolveBoard,
@@ -898,6 +899,201 @@ describe('add_project_links', () => {
     // Assert
     expect(result).toMatchObject({ ok: false, code: 'INVALID_LINK_URL' })
     expect(insert).not.toHaveBeenCalled()
+  })
+})
+
+describe('append_project_note', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(lookupRepoPlacements).mockResolvedValue([GITBOX_PLACEMENT])
+  })
+
+  test('adds the text after the saved note and touches nothing else', async () => {
+    // Arrange: a repository with links and a plan the owner approved
+    const memory: StoredMemory = {
+      ...GITBOX_MEMORY,
+      links: [{ type: 'vercel', url: 'https://a.example.com' }],
+      v1_definition: 'A user can sort repositories on a board.',
+      v1_steps: [{ text: 'pnpm test passes', done: true }],
+      v1_approved_at: '2026-12-26T09:00:00+00:00',
+    }
+    const { supabase, database } = createV1PlanDatabase({ memory })
+
+    // Act
+    const result = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: 'v1 is live.\r\nNext: the import.',
+    })
+
+    // Assert: "the note that must survive" has 26 characters, the text 28
+    expect(result).toEqual({
+      ok: true,
+      repo: 'laststance/gitbox',
+      cardId: 'card-1',
+      appended: true,
+      charactersLeft: 19946,
+    })
+    expect(database.memory).toEqual({
+      ...memory,
+      note: '[{"type":"p","children":[{"text":"the note that must survive"}]},{"type":"p","children":[{"text":"v1 is live."}]},{"type":"p","children":[{"text":"Next: the import."}]}]',
+      updated_at: '2026-12-22T01:00:01+00:00',
+    })
+  })
+
+  test('starts the note of a repository nothing is saved for', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    const result = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: 'v1 is live.',
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: true, appended: true })
+    expect(database.memory?.note).toBe(
+      '[{"type":"p","children":[{"text":"v1 is live."}]}]',
+    )
+  })
+
+  test('adds nothing the second time when a call is repeated', async () => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
+    const args = { repo: 'laststance/gitbox', text: 'v1 is live.' }
+    await appendProjectNote(ctxOf(supabase), args)
+
+    // Act
+    const repeated = await appendProjectNote(ctxOf(supabase), args)
+
+    // Assert
+    expect(repeated).toEqual({
+      ok: true,
+      repo: 'laststance/gitbox',
+      cardId: 'card-1',
+      appended: false,
+      charactersLeft: 19989,
+    })
+    expect(database.writes).toBe(1)
+  })
+
+  test('adds the text after what the user saved between the read and the write', async () => {
+    // Arrange
+    let isFirstWrite = true
+    const { supabase, database } = createV1PlanDatabase({
+      memory: GITBOX_MEMORY,
+      beforeWrite: (current) => {
+        if (!isFirstWrite) return
+        isFirstWrite = false
+        current.memory = {
+          ...GITBOX_MEMORY,
+          note: 'the note the user just saved',
+          updated_at: '2026-12-22T00:30:00+00:00',
+        }
+      },
+    })
+
+    // Act
+    await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: 'v1 is live.',
+    })
+
+    // Assert
+    expect(JSON.parse(database.memory?.note ?? '')).toEqual([
+      { type: 'p', children: [{ text: 'the note the user just saved' }] },
+      { type: 'p', children: [{ text: 'v1 is live.' }] },
+    ])
+  })
+
+  test('counts the characters of the lines and not the line breaks, as the editor does', async () => {
+    // Arrange
+    const { supabase } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    const result = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: `${'x'.repeat(10000)}\n${'y'.repeat(10000)}`,
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: true, charactersLeft: 0 })
+  })
+
+  test('fills a note up to its limit and says how much is left for a longer text', async () => {
+    // Arrange: 19,990 characters are saved
+    const { supabase, database } = createV1PlanDatabase({
+      memory: { ...GITBOX_MEMORY, note: 'x'.repeat(19990) },
+    })
+
+    // Act
+    const tooLong = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: 'y'.repeat(11),
+    })
+    const writesAfterRefusal = database.writes
+    const fits = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: 'y'.repeat(10),
+    })
+
+    // Assert
+    expect(tooLong).toEqual({
+      ok: false,
+      code: 'NOTE_TOO_LONG',
+      error: 'The note would be longer than 20000 characters',
+      hints: { charactersLeft: 10 },
+    })
+    expect(writesAfterRefusal).toBe(0)
+    expect(fits).toMatchObject({ ok: true, appended: true, charactersLeft: 0 })
+  })
+
+  test.each([
+    { what: 'an empty text', text: ' \n ', reason: 'The text is empty' },
+    {
+      what: 'a character the database cannot store',
+      text: 'v1\u0000',
+      reason:
+        'It has a character that cannot be stored: U+0000, or half of a surrogate pair',
+    },
+  ])('refuses $what and writes nothing', async ({ text, reason }) => {
+    // Arrange
+    const { supabase, database } = createV1PlanDatabase({
+      memory: GITBOX_MEMORY,
+    })
+
+    // Act
+    const result = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text,
+    })
+
+    // Assert
+    expect(result).toEqual({
+      ok: false,
+      code: 'INVALID_NOTE_TEXT',
+      error: `text: ${reason}`,
+    })
+    expect(database.writes).toBe(0)
+  })
+
+  test('writes nothing past the rate limit', async () => {
+    // Arrange
+    vi.mocked(checkRateLimit).mockReturnValueOnce({
+      allowed: false,
+      error: 'Too many project info requests. Please try again later.',
+    })
+    const { supabase, database } = createV1PlanDatabase({ memory: null })
+
+    // Act
+    const result = await appendProjectNote(ctxOf(supabase), {
+      repo: 'laststance/gitbox',
+      text: 'v1 is live.',
+    })
+
+    // Assert
+    expect(result).toMatchObject({ ok: false, code: 'RATE_LIMITED' })
+    expect(database.writes).toBe(0)
   })
 })
 

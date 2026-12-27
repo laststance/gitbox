@@ -378,13 +378,14 @@ async function updateMemoryIfUnchanged(
 
 /** The columns {@link changeRepositoryMemory} reads and returns. */
 const CHANGED_MEMORY_COLUMNS =
-  `id, updated_at, links, ${V1_PLAN_COLUMNS}` as const
+  `id, updated_at, note, links, ${V1_PLAN_COLUMNS}` as const
 
 /** What {@link changeRepositoryMemory} shows of a memory row. */
 export type ChangedMemory = Pick<
   Tables<'projectinfo'>,
   | 'id'
   | 'updated_at'
+  | 'note'
   | 'links'
   | 'v1_definition'
   | 'v1_steps'
@@ -398,7 +399,7 @@ export type ChangedMemory = Pick<
  * Changes the memory of a card's repository, starting from what is stored.
  *
  * For a write that depends on what it finds: links merged into the saved ones,
- * a step ticked in the saved plan. It reads the memory the card shows, asks
+ * a paragraph after the saved note, a step ticked in the saved plan. It reads the memory the card shows, asks
  * `change` what to store, and writes only while the row still is the one it
  * read. When another write came first, it reads and asks again, so nothing is
  * written over. A repository without a memory gets a row by a plain insert,
@@ -406,7 +407,8 @@ export type ChangedMemory = Pick<
  * made meanwhile. When the database refuses the insert, the name is taken back
  * from a repository that had it before ({@link freeNameOfRepository}).
  *
- * Called by {@link changeV1Plan} and by the MCP tool `add_project_links`.
+ * Called by {@link changeV1Plan} and by the MCP tools `add_project_links` and
+ * `append_project_note`.
  *
  * @param params.supabase - Client scoped to the caller (session or service role).
  * @param params.ownerId - The user the card must belong to.

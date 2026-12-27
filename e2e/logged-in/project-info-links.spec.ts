@@ -304,6 +304,37 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
     await expect(urlInput2).toBeVisible() // Third is still in edit mode
   })
 
+  test('keeps the address that is being typed when the type of the link is changed', async ({
+    page,
+  }) => {
+    // Arrange
+    const dialog = await openNoteModal(page)
+    await dialog.getByTestId('add-url-button').click()
+    const address = dialog.getByTestId('url-input-0')
+    await address.pressSequentially(
+      'https://sentry.io/organizations/laststance',
+    )
+
+    // Act
+    await dialog.getByTestId('link-type-combobox-trigger').click()
+    await page.getByTestId('link-type-option-sentry').click()
+
+    // Assert: the user can type on, and Enter keeps both
+    await expect(address).toHaveValue(
+      'https://sentry.io/organizations/laststance',
+    )
+    await expect(address).toBeFocused()
+    await page.keyboard.type('/issues')
+    await page.keyboard.press('Enter')
+    await expect(dialog.getByTestId('url-link-0')).toHaveAttribute(
+      'href',
+      'https://sentry.io/organizations/laststance/issues',
+    )
+    await expect(
+      dialog.getByTestId('link-type-combobox-trigger'),
+    ).toContainText('Sentry')
+  })
+
   test('should remove a URL', async ({ page }) => {
     const dialog = await openNoteModal(page)
 
