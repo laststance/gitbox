@@ -1,0 +1,437 @@
+/**
+ * Unit Tests: usePortfolio
+ *
+ * A change shows at once, goes back when the server refuses it, and stays
+ * while nobody knows. Two changes of one repository land in the order they
+ * were made, whatever happens to the first.
+ *
+ * @see src/components/Portfolio/usePortfolio.ts
+ */
+
+import { configureStore } from '@reduxjs/toolkit'
+import { act, renderHook } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { Provider } from 'react-redux'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+
+import type * as UsePortfolioModule from '@/components/Portfolio/usePortfolio'
+import type { SaveChange } from '@/components/Portfolio/usePortfolio'
+import type { ActionResult } from '@/lib/actions/types'
+import type { OpenWorkById, Portfolio } from '@/lib/portfolio/load-portfolio'
+import type { PortfolioChange } from '@/lib/portfolio/model'
+import portfolioReducer from '@/lib/redux/slices/portfolioSlice'
+import { buildRepository } from '@/tests/unit/portfolio-repository'
+
+type UsePortfolio = (typeof UsePortfolioModule)['usePortfolio']
+type SaveResult = ActionResult<{ change: PortfolioChange; savedAt: number }>
+
+const { saveRepositoryPortfolio } = vi.hoisted(() => ({
+  saveRepositoryPortfolio:
+    vi.fn<(ids: number[], change: PortfolioChange) => Promise<SaveResult>>(),
+}))
+vi.mock('@/lib/actions/repository-portfolio', () => ({
+  saveRepositoryPortfolio,
+}))
+vi.mock('sonner', () => ({
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}))
+vi.mock('@sentry/nextjs', () => ({
+  captureException: vi.fn(),
+  captureMessage: vi.fn(),
+}))
+
+/** When the server read the page's data, and a moment after it. */
+const LOADED_AT = 1_798_380_000_000
+const AFTER_LOAD = LOADED_AT + 5_000
+
+const nsx = buildRepository({ id: 1, name: 'nsx' })
+const gitbox = buildRepository({ id: 2, name: 'gitbox' })
+
+function buildPortfolio(overrides: Partial<Portfolio> = {}): Portfolio {
+  return {
+    repositories: [nsx, gitbox],
+    openWorkById: new Promise<OpenWorkById>(() => undefined),
+    loadedAt: LOADED_AT,
+    ...overrides,
+  }
+}
+
+/** A save whose answer the test gives. */
+function holdNextSave(): {
+  store: (change: PortfolioChange, savedAt?: number) => Promise<void>
+  refuse: (error: string) => Promise<void>
+  breakOff: () => Promise<void>
+} {
+  const { promise, resolve, reject } = Promise.withResolvers<SaveResult>()
+  saveRepositoryPortfolio.mockReturnValueOnce(promise)
+  const settle = async (end: () => void): Promise<void> =>
+    act(async () => {
+      end()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+  return {
+    store: async (change, savedAt = AFTER_LOAD): Promise<void> =>
+      settle(() => resolve({ success: true, data: { change, savedAt } })),
+    refuse: async (error): Promise<void> =>
+      settle(() => resolve({ success: false, error })),
+    breakOff: async (): Promise<void> =>
+      settle(() => reject(new TypeError('Failed to fetch'))),
+  }
+}
+
+describe('usePortfolio', () => {
+  // A module of its own for each test: the queue of the saves lives in it,
+  // and a save without an answer would hold back those of the next test
+  let usePortfolio: UsePortfolio
+  let store: ReturnType<typeof buildStore>
+
+  const buildStore = () =>
+    configureStore({ reducer: { portfolio: portfolioReducer } })
+
+  const renderPortfolio = (portfolio = buildPortfolio()) => {
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <Provider store={store}>{children}</Provider>
+    )
+    return renderHook((shown: Portfolio) => usePortfolio(shown), {
+      initialProps: portfolio,
+      wrapper,
+    })
+  }
+  /** Makes a change and lets it be sent. */
+  const save = async (
+    saveChange: SaveChange,
+    change: PortfolioChange,
+    targets = [nsx],
+  ): Promise<boolean | 'waiting'> => {
+    let outcome: boolean | 'waiting' = 'waiting'
+    await act(async () => {
+      void saveChange(targets, change).then((isStored) => {
+        outcome = isStored
+      })
+      await vi.advanceTimersByTimeAsync(0)
+    })
+    return outcome
+  }
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.resetModules()
+    ;({ usePortfolio } = await import('@/components/Portfolio/usePortfolio'))
+    store = buildStore()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.clearAllMocks()
+    saveRepositoryPortfolio.mockReset()
+  })
+
+  test('a stage shows before the server has answered and stays once it is stored', async () => {
+    // Arrange
+    const answer = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' })
+    const stageBeforeAnswer = result.current.repositories[0]?.stage
+    await answer.store({ stage: 'Active' })
+
+    // Assert
+    expect(stageBeforeAnswer).toBe('Active')
+    expect(result.current.repositories[0]?.stage).toBe('Active')
+    expect(result.current.repositories[1]?.stage).toBe('Inbox')
+    expect(toast.success).toHaveBeenCalledWith(
+      'laststance/nsx moved to Active',
+      { id: 'portfolio-saved' },
+    )
+  })
+
+  test('a refused stage goes back to the one before it and the message of the server is shown', async () => {
+    // Arrange
+    const answer = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Done' })
+    await answer.refuse('Too many repository decision requests.')
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Inbox')
+    expect(toast.error).toHaveBeenCalledWith('Failed to save the change', {
+      description: 'Too many repository decision requests.',
+    })
+  })
+
+  test('two repositories change at the same time, and one refusal leaves the other alone', async () => {
+    // Arrange
+    const first = holdNextSave()
+    const second = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' }, [nsx])
+    await save(result.current.saveChange, { stage: 'Paused' }, [gitbox])
+    const stagesOnTheWay = result.current.repositories.map(({ stage }) => stage)
+    await first.refuse('Refused')
+    await second.store({ stage: 'Paused' })
+
+    // Assert
+    expect(stagesOnTheWay).toEqual(['Active', 'Paused'])
+    expect(result.current.repositories.map(({ stage }) => stage)).toEqual([
+      'Inbox',
+      'Paused',
+    ])
+  })
+
+  test('the second stage of one repository is sent only after the first was answered', async () => {
+    // Arrange
+    const first = holdNextSave()
+    const second = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' })
+    await save(result.current.saveChange, { stage: 'Paused' })
+    const callsBeforeAnswer = saveRepositoryPortfolio.mock.calls.length
+    await first.store({ stage: 'Active' }, AFTER_LOAD)
+    const callsAfterAnswer = saveRepositoryPortfolio.mock.calls.length
+    await second.store({ stage: 'Paused' }, AFTER_LOAD + 1)
+
+    // Assert
+    expect(callsBeforeAnswer).toBe(1)
+    expect(callsAfterAnswer).toBe(2)
+    expect(result.current.repositories[0]?.stage).toBe('Paused')
+  })
+
+  test('a refused first stage leaves the second one of the same repository on screen', async () => {
+    // Arrange
+    const first = holdNextSave()
+    holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' })
+    await save(result.current.saveChange, { stage: 'Paused' })
+    await first.refuse('Refused')
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Paused')
+  })
+
+  test('a refused second stage brings back the first one, which was stored', async () => {
+    // Arrange
+    const first = holdNextSave()
+    const second = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' })
+    await save(result.current.saveChange, { stage: 'Paused' })
+    await first.store({ stage: 'Active' })
+    await second.refuse('Refused')
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Active')
+  })
+
+  test('without an answer in 15 seconds the new stage stays, and "Reload page" is offered', async () => {
+    // Arrange
+    holdNextSave()
+    const { result } = renderPortfolio()
+    let isStored: boolean | null = null
+
+    // Act
+    await act(async () => {
+      void result.current
+        .saveChange([nsx], { stage: 'Active' })
+        .then((outcome) => {
+          isStored = outcome
+        })
+      await vi.advanceTimersByTimeAsync(15_000)
+    })
+
+    // Assert
+    expect(isStored).toBe(false)
+    expect(result.current.repositories[0]?.stage).toBe('Active')
+    expect(toast.warning).toHaveBeenCalledWith(
+      'Could not confirm that the change was saved',
+      expect.objectContaining({
+        action: expect.objectContaining({ label: 'Reload page' }),
+      }),
+    )
+  })
+
+  test('a refusal that comes after the 15 seconds puts the old stage back', async () => {
+    // Arrange
+    const answer = holdNextSave()
+    const { result } = renderPortfolio()
+    await save(result.current.saveChange, { stage: 'Active' })
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
+
+    // Act
+    await answer.refuse('Refused')
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Inbox')
+    expect(toast.dismiss).toHaveBeenCalledWith('portfolio-save-unconfirmed')
+    expect(toast.error).toHaveBeenCalledWith('Failed to save the change', {
+      description: 'Refused',
+    })
+  })
+
+  test('a save whose connection breaks off goes back, and the next one is still sent', async () => {
+    // Arrange
+    const first = holdNextSave()
+    const second = holdNextSave()
+    const { result } = renderPortfolio()
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' }, [nsx])
+    await save(result.current.saveChange, { stage: 'Done' }, [gitbox])
+    await first.breakOff()
+    await second.store({ stage: 'Done' })
+
+    // Assert
+    expect(result.current.repositories.map(({ stage }) => stage)).toEqual([
+      'Inbox',
+      'Done',
+    ])
+    expect(toast.error).toHaveBeenCalledWith(
+      'Failed to save the change',
+      expect.objectContaining({
+        description:
+          'The connection broke off. Reload the page to see what was saved.',
+      }),
+    )
+  })
+
+  test('a stage keeps the next action and the priority of the repository', async () => {
+    // Arrange
+    const planned = buildRepository({
+      id: 1,
+      nextAction: 'Publish the guide',
+      priority: 'High',
+    })
+    const answer = holdNextSave()
+    const { result } = renderPortfolio(
+      buildPortfolio({ repositories: [planned] }),
+    )
+
+    // Act
+    await save(result.current.saveChange, { stage: 'Active' })
+    await answer.store({ stage: 'Active' })
+
+    // Assert
+    expect(saveRepositoryPortfolio).toHaveBeenCalledWith([1], {
+      stage: 'Active',
+    })
+    expect(result.current.repositories[0]).toEqual({
+      ...planned,
+      stage: 'Active',
+    })
+  })
+
+  test('Back shows the saved stage, although the page has the data from before it', async () => {
+    // Arrange
+    const portfolio = buildPortfolio()
+    const answer = holdNextSave()
+    const firstVisit = renderPortfolio(portfolio)
+    await save(firstVisit.result.current.saveChange, { stage: 'Active' })
+    await answer.store({ stage: 'Active' }, AFTER_LOAD)
+    firstVisit.unmount()
+
+    // Act
+    const { result } = renderPortfolio(portfolio)
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Active')
+  })
+
+  test('data read after the save wins: a stage changed in another tab is shown', async () => {
+    // Arrange
+    const answer = holdNextSave()
+    const { result, rerender } = renderPortfolio()
+    await save(result.current.saveChange, { stage: 'Active' })
+    await answer.store({ stage: 'Active' }, AFTER_LOAD)
+
+    // Act
+    rerender(
+      buildPortfolio({
+        repositories: [{ ...nsx, stage: 'Done' }, gitbox],
+        loadedAt: AFTER_LOAD + 1,
+      }),
+    )
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Done')
+  })
+
+  test('new page data does not undo a stage that is still on its way', async () => {
+    // Arrange
+    holdNextSave()
+    const { result, rerender } = renderPortfolio()
+    await save(result.current.saveChange, { stage: 'Active' })
+
+    // Act
+    rerender(buildPortfolio({ loadedAt: AFTER_LOAD }))
+
+    // Assert
+    expect(result.current.repositories[0]?.stage).toBe('Active')
+  })
+
+  test('the counts show once they have arrived, and a repository without one says so', async () => {
+    // Arrange
+    const loading = [nsx, gitbox].map((repository) => ({
+      ...repository,
+      openWork: { status: 'loading' as const },
+    }))
+    const { promise, resolve } = Promise.withResolvers<OpenWorkById>()
+    const { result } = renderPortfolio(
+      buildPortfolio({ repositories: loading, openWorkById: promise }),
+    )
+    const isLoadingBefore = result.current.isLoadingOpenWork
+
+    // Act
+    await act(async () =>
+      resolve({
+        1: {
+          openWork: { status: 'known', issues: 3, pullRequests: 1 },
+          lastPush: { at: '2026-12-27T11:00:00Z', hoursAgo: 1 },
+        },
+      }),
+    )
+
+    // Assert
+    expect(isLoadingBefore).toBe(true)
+    expect(result.current.isLoadingOpenWork).toBe(false)
+    expect(result.current.repositories[0]).toMatchObject({
+      openWork: { status: 'known', issues: 3, pullRequests: 1 },
+      lastPush: { hoursAgo: 1 },
+    })
+    expect(result.current.repositories[1]?.openWork).toEqual({
+      status: 'unavailable',
+    })
+  })
+
+  test('a stream that breaks off leaves every count unavailable', async () => {
+    // Arrange
+    const { promise, reject } = Promise.withResolvers<OpenWorkById>()
+    const { result } = renderPortfolio(
+      buildPortfolio({ openWorkById: promise }),
+    )
+
+    // Act
+    await act(async () => reject(new Error('Connection closed.')))
+
+    // Assert
+    expect(result.current.isLoadingOpenWork).toBe(false)
+    expect(
+      result.current.repositories.map(({ openWork }) => openWork.status),
+    ).toEqual(['unavailable', 'unavailable'])
+  })
+})
