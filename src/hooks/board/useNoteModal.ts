@@ -47,7 +47,7 @@ interface UseNoteModalReturn {
   initialNote: string
   /** Initial links from database */
   initialLinks: ProjectLink[]
-  /** When the saved note was written. Null when nothing is saved. */
+  /** When the row of the repository was written. Null when nothing is saved. */
   savedAt: string | null
   /** Open modal for a specific card */
   open: (cardId: RepoCardId) => Promise<void>

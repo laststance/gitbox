@@ -10,13 +10,10 @@ interface ErrorProps {
 }
 
 /** Shown when GitHub or the database did not answer with the repositories. */
-const InboxError = memo(function InboxError({ error, retry }: ErrorProps) {
+const InboxError = memo(function InboxError(props: ErrorProps) {
   return (
     <RouteErrorFallback
-      error={error}
-      // Next.js also passes `reset`, which draws the same answer again. Only
-      // `retry` asks the server
-      reset={retry}
+      {...props}
       title="Failed to load your repositories"
       description="GitHub or GitBox did not answer. Please try again."
     />

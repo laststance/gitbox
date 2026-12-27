@@ -58,6 +58,19 @@ const OFFLINE_REFRESH_TOAST_ID = 'board-refresh-offline'
 /** Sonner id of the failed-fetch notice, so a second failure replaces it. */
 const FAILED_REFRESH_TOAST_ID = 'board-refresh-failed'
 
+/**
+ * Pages that were left, each known by the array of its columns.
+ *
+ * The router keeps a page it rendered and hands Back and Forward the same
+ * objects again, however often. Such a page was read before everything that
+ * happened since: here, on another page of the app, in another tab or by an
+ * agent.
+ */
+const columnsOfLeftPages = new WeakSet<StatusListDomain[]>()
+
+/** Columns of the board page that is mounted, `null` without one. */
+let columnsOfMountedPage: StatusListDomain[] | null = null
+
 /** The cards and columns of one board as the server sent them. */
 interface BoardServerSnapshot {
   /** Board the data belongs to. */
@@ -89,9 +102,12 @@ interface BoardServerSnapshot {
  *   sent when the count is zero and the refresh is for this board. A refresh
  *   left aimed at another board is not sent from here. Data for a different
  *   board is still applied.
- * - Page data is dropped when the cards or columns have changed since the
- *   last snapshot, which is a drag the Back button would otherwise undo on
- *   screen, and the board is fetched once more.
+ * - Page data is dropped when something was changed or saved here since the
+ *   last snapshot, and the board is fetched once more.
+ * - Page data that Back or Forward brings again is old: the store keeps this
+ *   board, or shows the page data when it holds another one, and the board is
+ *   fetched again. The comments and the v1 plans start from the page data, so
+ *   they show their old values until that fetch answers.
  * - The answer to a fetch sent from here goes in only when the board did not
  *   change while the fetch was on its way; otherwise it is dropped and the
  *   board is fetched once more.
@@ -106,9 +122,8 @@ interface BoardServerSnapshot {
  *   Leaving the board clears the mark without a notice.
  * - A fetch that is applied also reports the board name, the subtitle, the
  *   card display settings, the comments and the v1 plans through
- *   `onAppliedDetails`. A
- *   fetch that is dropped does not, so a read from before a save is not
- *   handed to the page.
+ *   `onAppliedDetails`. A fetch that is dropped does not, so a read from
+ *   before a save is not handed to the page.
  *
  * The store outlives this component: a board that is left and opened again
  * is mounted anew while the store still holds its cards. So nothing here may
@@ -143,6 +158,21 @@ export function useBoardServerSync(serverSnapshot: BoardServerSnapshot): void {
   // that was opened again. A new instance has its own ref.
   const isMountedRef = useRef(true)
 
+  // Remember the pages that were left. A page that is taken down and built
+  // again in one go (React StrictMode, the E2E build's MSWProvider) is mounted
+  // again before the microtask runs, and was not left.
+  useLayoutEffect(() => {
+    columnsOfMountedPage = statusLists
+    return (): void => {
+      columnsOfMountedPage = null
+      queueMicrotask(() => {
+        if (columnsOfMountedPage !== statusLists) {
+          columnsOfLeftPages.add(statusLists)
+        }
+      })
+    }
+  }, [statusLists])
+
   // Server data → store. useLayoutEffect so the first paint has the board.
   useLayoutEffect(() => {
     // The data this instance already handled (React StrictMode runs effects
@@ -157,17 +187,32 @@ export function useBoardServerSync(serverSnapshot: BoardServerSnapshot): void {
     }
     handledSnapshotRef.current = { boardId, statusLists, repoCards }
 
+    const isRestoredPage = columnsOfLeftPages.has(statusLists)
+
+    // Back to the board the store still holds: the store is at least as new
+    // as that page. An answer still on its way belongs to the page that was
+    // left, whose hook drops it.
+    if (
+      isRestoredPage &&
+      store.getState().boardSync.hydratedBoardId === boardId
+    ) {
+      dispatch(boardRefreshRequested({ boardId, invalidateInFlight: true }))
+      return
+    }
+
     // Read before a save landed or before the board changed: keep what is on
     // screen and fetch again. The decision reads the store, never this
     // component's own state, because the store outlives the component.
     if (!selectMayApplyServerSnapshot(store.getState(), boardId)) {
-      dispatch(serverSnapshotSkipped())
+      dispatch(boardRefreshRequested({ boardId, invalidateInFlight: true }))
       return
     }
 
     dispatch(setStatusLists(statusLists))
     dispatch(setRepoCards(repoCards))
     dispatch(serverSnapshotApplied(boardId))
+    // Shown because the store has nothing of this board, and old all the same
+    if (isRestoredPage) dispatch(boardRefreshRequested({ boardId }))
   }, [store, dispatch, boardId, statusLists, repoCards])
 
   useEffect(() => {
@@ -181,21 +226,25 @@ export function useBoardServerSync(serverSnapshot: BoardServerSnapshot): void {
   // connection: there is nothing to read.
   useEffect(() => {
     if (!isOnline) return
+    // From the store, not from this render: a page that has just been opened
+    // was rendered while the store still held the board before it
     const state = store.getState()
     if (!selectIsBoardRefreshDue(state)) return
-    if (hydratedBoardId === null) return
+    const {
+      hydratedBoardId: storedBoardId,
+      refreshForBoardId: wantedBoardId,
+      refreshBypassesActionQueue: bypassesActionQueue,
+    } = state.boardSync
+    if (storedBoardId === null) return
     // The fetch was asked for by a save of another board
-    if (refreshForBoardId !== null && refreshForBoardId !== hydratedBoardId) {
-      return
-    }
+    if (wantedBoardId !== null && wantedBoardId !== storedBoardId) return
 
-    const bypassesActionQueue = state.boardSync.refreshBypassesActionQueue
     dispatch(boardRefreshSent())
     const requestId = store.getState().boardSync.sentRefreshRequestId
     if (requestId === null) return
 
     void applyFetchedBoard({
-      boardId: hydratedBoardId,
+      boardId: storedBoardId,
       requestId,
       bypassesActionQueue,
       isStillMounted: () => isMountedRef.current,
@@ -325,15 +374,14 @@ async function applyFetchedBoard(request: {
   }
   // The board changed while this was on its way: keep the screen and fetch once more
   if (!selectMayApplyServerSnapshot(getState(), boardId)) {
-    dispatch(serverSnapshotSkipped())
+    dispatch(boardRefreshRequested({ boardId, invalidateInFlight: true }))
     return
   }
   dispatch(setStatusLists(bundle.statusLists))
   dispatch(setRepoCards(bundle.repoCards))
   dispatch(serverSnapshotApplied(boardId))
   // The columns and cards are in the store. The name, the settings, the
-  // comments and the v1 plans stay in the hooks, which compare them to the
-  // last server copy.
+  // comments and the v1 plans stay in the hooks.
   onAppliedDetails?.({
     boardId,
     name: bundle.board.name,

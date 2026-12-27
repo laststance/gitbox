@@ -58,6 +58,26 @@ export const VALID_COMMENT_COLORS = [
 export const DEFAULT_COMMENT_COLOR = 'primary' as const
 
 // ========================================
+// Text the database can store
+// ========================================
+
+/**
+ * Refuses text that PostgreSQL cannot store: the character U+0000, and half of
+ * a surrogate pair. An agent can send both in JSON, and so can a browser. The
+ * database would refuse the whole write with an error that names no argument.
+ *
+ * @example
+ * v1DefinitionSchema.safeParse('A user can\u0000 sign in.') // => { success: false }
+ */
+const isStorableText = (text: string): boolean =>
+  !text.includes('\u0000') && text.isWellFormed()
+
+const NOT_STORABLE = {
+  message:
+    'It has a character that cannot be stored: U+0000, or half of a surrogate pair',
+}
+
+// ========================================
 // Comment Color Schema
 // ========================================
 
@@ -135,6 +155,7 @@ export const commentSchema = z
     COMMENT_MAX_LENGTH,
     `Comment must be ${COMMENT_MAX_LENGTH} characters or less`,
   )
+  .refine(isStorableText, NOT_STORABLE)
 
 // ========================================
 // URL Schema (for project links)
@@ -173,6 +194,11 @@ export const projectLinkUrlSchema = z.string().superRefine((val, ctx) => {
       code: z.ZodIssueCode.custom,
       message: 'Invalid URL format',
     })
+    return
+  }
+  // The parser above drops or encodes such a character, the database gets it
+  if (!isStorableText(val)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, ...NOT_STORABLE })
   }
 })
 
@@ -188,7 +214,10 @@ export const projectLinkUrlSchema = z.string().superRefine((val, ctx) => {
  * // => { success: true }
  */
 export const projectLinkSchema = z.object({
-  type: z.string().min(1, 'Link type is required'),
+  type: z
+    .string()
+    .min(1, 'Link type is required')
+    .refine(isStorableText, NOT_STORABLE),
   url: projectLinkUrlSchema,
 })
 
@@ -218,6 +247,7 @@ export const v1DefinitionSchema = z
     V1_DEFINITION_MAX_LENGTH,
     `The v1 definition must be ${V1_DEFINITION_MAX_LENGTH} characters or less`,
   )
+  .refine(isStorableText, NOT_STORABLE)
 
 /**
  * Schema for the texts of the steps that are written, stored trimmed. More
@@ -237,7 +267,8 @@ export const v1StepTextsSchema = z
       .max(
         V1_STEP_MAX_LENGTH,
         `A step must be ${V1_STEP_MAX_LENGTH} characters or less`,
-      ),
+      )
+      .refine(isStorableText, NOT_STORABLE),
   )
   .max(
     V1_STEPS_MAX,
@@ -290,6 +321,7 @@ export const v1LinkSchema = z
     V1_LINK_MAX_LENGTH,
     `The link must be ${V1_LINK_MAX_LENGTH} characters or less`,
   )
+  .refine(isStorableText, NOT_STORABLE)
   .refine((link) => /^https:\/\/./.test(link) && URL.canParse(link), {
     message: 'The link must be an https:// address',
   })

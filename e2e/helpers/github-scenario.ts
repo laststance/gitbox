@@ -16,6 +16,7 @@ import type { Page } from '@playwright/test'
  * - `ci-unanswered`: it answers them with an error
  * - `ci-refused`: the token may not read the checks of
  *   `testuser/private-project`
+ * - `list-failing`: it answers the list of repositories with an error
  */
 type GitHubScenario =
   | 'token-rejected'
@@ -27,6 +28,7 @@ type GitHubScenario =
   | 'ci-held'
   | 'ci-unanswered'
   | 'ci-refused'
+  | 'list-failing'
 
 /**
  * Picks what the mock GitHub answers to the pages this test opens.

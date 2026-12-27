@@ -52,6 +52,7 @@ function requireBearerAuth(request: Request) {
  * - `ci-held`: CI and the last human commits do not arrive
  * - `ci-unanswered`: GitHub answers them with an error
  * - `ci-refused`: the token may not read the checks of one repository
+ * - `list-failing`: GitHub answers the list of repositories with an error
  *
  * @see e2e/helpers/github-scenario.ts
  */
@@ -78,6 +79,9 @@ export const githubApiHandlers: HttpHandler[] = [
   http.get(`${GITHUB_API_URL}/user/repos`, ({ request }) => {
     const unauthorized = requireBearerAuth(request)
     if (unauthorized) return unauthorized
+    if (hasScenario(request, 'list-failing')) {
+      return HttpResponse.json({ message: 'Server Error' }, { status: 500 })
+    }
 
     const params = getSearchParams(request)
     const sort = params.get('sort') || 'updated'

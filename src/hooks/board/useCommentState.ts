@@ -3,7 +3,8 @@
  *
  * Manages comment CRUD operations for repo cards on the Kanban board, and
  * whether each card shows its comment.
- * All mutations use optimistic updates with database persistence.
+ * All mutations use optimistic updates with database persistence, sent
+ * inside {@link trackBoardWrite} as the other saves of the board.
  * Error handling includes Sentry reporting and toast feedback.
  *
  * @example
@@ -23,7 +24,11 @@ import {
   deleteComment,
   type CommentData,
 } from '@/lib/actions/project-info'
+import { trackBoardWrite } from '@/lib/redux/slices/boardSyncSlice'
+import { useAppDispatch } from '@/lib/redux/store'
 import type { CommentColor } from '@/lib/supabase/types'
+import { reportThrownBoardSave } from '@/lib/utils/notify-failed-board-save'
+import { reportUnconfirmedBoardSave } from '@/lib/utils/report-unconfirmed-board-save'
 
 import { useServerValuesByCard } from './useServerValuesByCard'
 
@@ -31,6 +36,20 @@ const DEFAULT_COMMENT: CommentData = {
   comment: '',
   color: 'primary',
   showComment: null,
+}
+
+/** One change of a card's comment, ready to be sent. */
+interface CommentSave {
+  /** What the failure reports call it: `comment.<name>`. */
+  name: 'text' | 'color' | 'delete' | 'visibility'
+  /** The fields the card shows at once. */
+  change: Partial<CommentData>
+  /** Calls the Server Action. */
+  send: () => Promise<{ success: boolean }>
+  /** The toast when it was not saved. */
+  errorMessage: string
+  /** The toast when it was saved. Left out, a save says nothing. */
+  successMessage?: string
 }
 
 /** The saves of one card that wait for their answer. */
@@ -58,8 +77,12 @@ interface UseCommentStateParams {
 interface UseCommentStateReturn {
   /** Current comments map: cardId → comment data (text + color) */
   comments: Record<string, CommentData>
-  /** Update comment text with optimistic update + DB persist */
-  handleCommentChange: (cardId: string, newComment: string) => Promise<void>
+  /**
+   * Update comment text with optimistic update + DB persist. Resolves whether
+   * the server stored it: `false` after a notice that says why not, at the
+   * time limit of {@link trackBoardWrite} at the latest.
+   */
+  handleCommentChange: (cardId: string, newComment: string) => Promise<boolean>
   /** Update comment color with optimistic update + DB persist + Sentry error tracking */
   handleCommentColorChange: (
     cardId: string,
@@ -78,7 +101,15 @@ interface UseCommentStateReturn {
 }
 
 /**
- * Hook for comment state management with optimistic updates.
+ * Hook for comment state management with optimistic updates. Called once by
+ * {@link KanbanBoard}.
+ *
+ * - The server refused a save: the card shows the comment from before it.
+ * - A save that broke off may be stored all the same: the card shows the
+ *   comment from before it, and the board is fetched again.
+ * - A save without an answer for the time limit of {@link trackBoardWrite}:
+ *   a notice says so and the board is fetched, then and once more after a
+ *   late answer. That answer itself changes nothing on the card.
  *
  * @param params - Initial comments from server
  * @returns Comment state and CRUD handlers
@@ -94,22 +125,17 @@ export function useCommentState(
 ): UseCommentStateReturn {
   const { initialComments, fetchedComments = null } = params
 
+  const dispatch = useAppDispatch()
   const { values: comments, setValue: setComment } = useServerValuesByCard({
     initialValues: initialComments,
     fetchedValues: fetchedComments,
-    isSame: isSameComment,
-    mergeFetched: mergeFetchedComment,
   })
   const pendingSavesRef = useRef(new Map<string, PendingSaves>())
 
-  const applyOptimisticUpdate = useCallback(
-    async (
-      cardId: string,
-      change: Partial<CommentData>,
-      persist: () => Promise<{ success: boolean }>,
-      errorMessage: string,
-      successMessage?: string,
-    ) => {
+  /** Shows one change at once and saves it: `true` once it is stored. */
+  const saveComment = useCallback(
+    async (cardId: string, save: CommentSave): Promise<boolean> => {
+      const { change } = save
       const shown = comments[cardId] ?? DEFAULT_COMMENT
       const pending = pendingSavesRef.current.get(cardId) ?? {
         confirmed: shown,
@@ -129,8 +155,7 @@ export function useCommentState(
         ...change,
       }))
 
-      // Rollback helper — used both on `{success:false}` and thrown errors so
-      // a network rejection doesn't leave the UI showing un-persisted state.
+      /** Puts back what this save changed and nothing has changed since. */
       const rollback = (): void => {
         const { confirmed } = pending
         // A field with a later save on its way shows that one, and a field
@@ -149,73 +174,105 @@ export function useCommentState(
               current[field] === change[field],
           ),
         )
-        toast.error(errorMessage)
       }
 
-      try {
-        const result = await persist()
-        countSaves(pending, change, -1)
-        if (!result.success) {
+      let isOverdue = false
+      // The caller learns at the time limit that nothing is known: the
+      // request may never settle
+      let resolveOverdue = (_isStored: boolean): void => undefined
+      const overdue = new Promise<boolean>((resolve) => {
+        resolveOverdue = resolve
+      })
+
+      const readAnswer = async (): Promise<boolean> => {
+        try {
+          const result = await trackBoardWrite(dispatch, save.send(), () => {
+            isOverdue = true
+            // A later save has to be able to go back to what the fetch brings
+            countSaves(pending, change, -1)
+            reportUnconfirmedBoardSave(`comment.${save.name}`)
+            resolveOverdue(false)
+          })
+          // Too late to act on: trackBoardWrite fetches the board once more
+          if (isOverdue) return false
+          countSaves(pending, change, -1)
+          if (!result.success) {
+            rollback()
+            toast.error(save.errorMessage)
+            return false
+          }
+          pending.confirmed = { ...pending.confirmed, ...change }
+          if (save.successMessage) toast.success(save.successMessage)
+          return true
+        } catch (error) {
+          Sentry.captureException(error, {
+            tags: { action: `comment.${save.name}` },
+            extra: { cardId },
+          })
+          if (isOverdue) return false
+          countSaves(pending, change, -1)
           rollback()
-          return
+          // The request broke off, so the change may be stored all the same
+          reportThrownBoardSave(dispatch, save.errorMessage, 'restored')
+          return false
         }
-        pending.confirmed = { ...pending.confirmed, ...change }
-        if (successMessage) toast.success(successMessage)
-      } catch (error) {
-        countSaves(pending, change, -1)
-        Sentry.captureException(error, {
-          extra: { context: 'useCommentState.applyOptimisticUpdate', cardId },
-        })
-        rollback()
       }
+
+      return Promise.race([readAnswer(), overdue])
     },
-    [comments, setComment],
+    [comments, setComment, dispatch],
   )
 
   const handleCommentChange = useCallback(
     async (cardId: string, newComment: string) =>
-      applyOptimisticUpdate(
-        cardId,
-        { comment: newComment },
-        async () => updateComment(cardId, newComment),
-        'Failed to save comment',
-      ),
-    [applyOptimisticUpdate],
+      saveComment(cardId, {
+        name: 'text',
+        change: { comment: newComment },
+        send: async () => updateComment(cardId, newComment),
+        errorMessage: 'Failed to save comment',
+      }),
+    [saveComment],
   )
 
   const handleCommentColorChange = useCallback(
-    async (cardId: string, color: CommentColor) =>
-      applyOptimisticUpdate(
-        cardId,
-        { color },
-        async () => updateCommentColor(cardId, color),
-        'Failed to update comment color',
-      ),
-    [applyOptimisticUpdate],
+    async (cardId: string, color: CommentColor) => {
+      await saveComment(cardId, {
+        name: 'color',
+        change: { color },
+        send: async () => updateCommentColor(cardId, color),
+        errorMessage: 'Failed to update comment color',
+      })
+    },
+    [saveComment],
   )
 
   const handleCommentDelete = useCallback(
-    async (cardId: string) =>
-      applyOptimisticUpdate(
-        cardId,
+    async (cardId: string) => {
+      await saveComment(cardId, {
+        name: 'delete',
         // Whether the card shows its comment is not part of the comment
-        { comment: DEFAULT_COMMENT.comment, color: DEFAULT_COMMENT.color },
-        async () => deleteComment(cardId),
-        'Failed to delete comment',
-        'Comment deleted',
-      ),
-    [applyOptimisticUpdate],
+        change: {
+          comment: DEFAULT_COMMENT.comment,
+          color: DEFAULT_COMMENT.color,
+        },
+        send: async () => deleteComment(cardId),
+        errorMessage: 'Failed to delete comment',
+        successMessage: 'Comment deleted',
+      })
+    },
+    [saveComment],
   )
 
   const handleCommentVisibilityChange = useCallback(
-    async (cardId: string, showComment: boolean | null) =>
-      applyOptimisticUpdate(
-        cardId,
-        { showComment },
-        async () => updateCommentVisibility(cardId, showComment),
-        'Failed to update comment visibility',
-      ),
-    [applyOptimisticUpdate],
+    async (cardId: string, showComment: boolean | null) => {
+      await saveComment(cardId, {
+        name: 'visibility',
+        change: { showComment },
+        send: async () => updateCommentVisibility(cardId, showComment),
+        errorMessage: 'Failed to update comment visibility',
+      })
+    },
+    [saveComment],
   )
 
   return {
@@ -264,38 +321,4 @@ function takeFields(
       ? source.showComment
       : comment.showComment,
   }
-}
-
-/**
- * Takes the fields of a fetched comment that differ from the last copy of the
- * server. One that does not may have been read before this tab changed it.
- */
-function mergeFetchedComment(
-  onScreen: CommentData,
-  lastCopy: CommentData,
-  fetched: CommentData,
-): CommentData {
-  return takeFields(
-    onScreen,
-    fetched,
-    (field) => fetched[field] !== lastCopy[field],
-  )
-}
-
-/**
- * Whether two comments show the same: the text, the color and whether the
- * card shows it.
- *
- * @param left - One comment.
- * @param right - Another comment.
- * @returns `true` when all three match.
- * @example
- * isSameComment({ comment: 'a', color: 'blue', showComment: null }, { comment: 'a', color: 'blue', showComment: false }) // => false
- */
-function isSameComment(left: CommentData, right: CommentData): boolean {
-  return (
-    left.comment === right.comment &&
-    left.color === right.color &&
-    left.showComment === right.showComment
-  )
 }
