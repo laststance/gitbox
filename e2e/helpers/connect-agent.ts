@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 
 import { mintUserToken } from './agent-token'
 import { createServiceRoleSupabaseClient } from './db-query'
+import { E2E_SUPABASE_URL } from './supabase-url'
 
 /**
  * An AI agent that signs in for the MCP server, played by the test.
@@ -13,7 +14,7 @@ import { createServiceRoleSupabaseClient } from './db-query'
  * Auth service, so a spec that uses it passes `REAL_AUTH`.
  */
 
-const AUTH_URL = `${process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'}/auth/v1`
+const AUTH_URL = `${E2E_SUPABASE_URL}/auth/v1`
 
 /** The address of an agent that never sees a browser. Nothing listens there. */
 const UNOPENED_CALLBACK_URL = 'http://127.0.0.1:9/callback'

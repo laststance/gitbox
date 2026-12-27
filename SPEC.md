@@ -1122,6 +1122,7 @@ export const metadata: Metadata = {
 | Environment | Supabase Project                           | Purpose                            |
 | ----------- | ------------------------------------------ | ---------------------------------- |
 | Local       | `http://127.0.0.1:54321` (Docker)          | Local dev (`localhost:3008`)       |
+| E2E tests   | `http://127.0.0.1:24321` (Docker)          | Local E2E runs (`localhost:3108`)  |
 | Production  | `https://zfcwvzazzzsefbkztsyp.supabase.co` | Production and preview deployments |
 
 #### GitHub OAuth Configuration
@@ -1434,11 +1435,11 @@ export async function cdpBoardDragAndDrop(
 ### 12.2 E2E Tests (Hybrid Architecture)
 
 - **Runner**: Playwright 1.66 on Bun 1.5.0. The app under test runs on Node
-- **Database**: Real local Supabase (not mocked)
+- **Database**: Real local Supabase (not mocked), on a stack of its own (`gitbox-e2e`, `scripts/e2e-stack.sh`). The development stack and its data are not touched
 - **GitHub API**: MSW mocking (stability for external API)
 - **Auth**: Pre-authenticated via `e2e/auth.setup.ts`
 - **D&D**: CDP-based helpers (`e2e/helpers/cdp-drag.ts`)
-- **DB Reset**: `pnpm db:reset` via `e2e/global-setup.ts` before tests
+- **DB Reset**: before each run, by `scripts/e2e.sh` and `scripts/e2e-parallel.sh`. Runs of several checkouts wait for each other
 - **Workers**: 1 (for database state consistency)
 - **Timeout**: 30 seconds (test + expect)
 - **Flaky Tests**: `failOnFlakyTests: true` (strict enforcement, 2 retries)

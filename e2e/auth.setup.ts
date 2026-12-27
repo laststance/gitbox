@@ -1,4 +1,5 @@
 import { test as setup } from './fixtures/coverage'
+import { E2E_SUPABASE_URL } from './helpers/supabase-url'
 
 /**
  * Path to store authenticated browser state for reuse across tests.
@@ -12,14 +13,12 @@ export const AUTH_FILE = 'e2e/.auth/user.json'
  * @supabase/supabase-js derives the storage key (= cookie name) as:
  *   `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
  *
- * For local dev (http://127.0.0.1:54321), this becomes `sb-127-auth-token`.
+ * For a local stack (http://127.0.0.1:24321), this becomes `sb-127-auth-token`.
  * For production (https://xxx.supabase.co), it becomes `sb-xxx-auth-token`.
  *
  * @see node_modules/@supabase/supabase-js/dist/index.cjs line ~202
  */
-const SUPABASE_URL =
-  process.env.NEXT_PUBLIC_SUPABASE_URL || 'http://127.0.0.1:54321'
-const SUPABASE_AUTH_COOKIE_NAME = `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token`
+const SUPABASE_AUTH_COOKIE_NAME = `sb-${new URL(E2E_SUPABASE_URL).hostname.split('.')[0]}-auth-token`
 
 /**
  * Test user data matching seed.sql.
@@ -91,12 +90,8 @@ function createMockSupabaseSession(): string {
  * NOTE: For local Supabase, the project ref is "gitbox" (from config.toml project_id).
  */
 setup('inject auth cookies', async ({ page }) => {
-  // Use configured baseURL, with fallback for direct execution
-  const baseURL =
-    process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3008'
-
   // Navigate to the app first to establish the domain context
-  await page.goto(baseURL)
+  await page.goto('/')
 
   // Inject Supabase auth cookie
   // Cookie name must match the storageKey that @supabase/supabase-js computes

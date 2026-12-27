@@ -29,6 +29,7 @@ import {
   TEST_USER_ID,
 } from '../helpers/db-query'
 import { serverFetch } from '../helpers/server-fetch'
+import { E2E_SUPABASE_URL } from '../helpers/supabase-url'
 
 const AGENT_NAME = 'Claude Code (agent-connection.spec)'
 
@@ -75,7 +76,7 @@ test.describe('Agent connection', REAL_AUTH, () => {
     const { origin } = new URL(metadataAddress!)
     expect(await metadata.json()).toEqual({
       resource: `${origin}/api/mcp`,
-      authorization_servers: ['http://127.0.0.1:54321/auth/v1'],
+      authorization_servers: [`${E2E_SUPABASE_URL}/auth/v1`],
     })
   })
 

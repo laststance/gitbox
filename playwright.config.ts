@@ -1,52 +1,56 @@
 import { defineConfig, devices } from '@playwright/test'
 
+import { refusedRunReason } from './e2e/helpers/refused-run-reason'
 import { removeBunNodeFromPath } from './e2e/helpers/remove-bun-node-from-path'
+import { E2E_SUPABASE_URL } from './e2e/helpers/supabase-url'
 
 /**
  * Playwright E2E Test Configuration for GitBox
  *
  * Features:
- * - Real local Supabase database for data persistence tests
+ * - Real local Supabase database for data persistence tests, on a stack of its
+ *   own (`scripts/e2e-stack.sh`). The scripts reset it before they start
+ *   Playwright; in CI the workflow has just built it
  * - MSW for GitHub API mocking (external API stability)
  * - Auth setup with cookie injection for Supabase + GitHub OAuth
  * - Separate projects for authenticated vs unauthenticated tests
  * - V8 code coverage collection with monocart-reporter
- * - Global setup/teardown for database reset
  */
+
+const refusal = refusedRunReason({
+  args: process.argv.slice(2),
+  isBun: Boolean(process.versions.bun),
+  env: process.env,
+})
+if (refusal) throw new Error(refusal)
 
 // The test runner runs on Bun (`pnpm e2e`), everything it starts runs on Node.
 if (process.versions.bun) {
-  // `bunx --bun` puts a `node` that is Bun first on PATH, and `webServer` and
-  // `globalSetup` inherit it: `next build`, `next start` and `db:reset` would
-  // run on Bun, while production runs on Node.
+  // `bunx --bun` puts a `node` that is Bun first on PATH, and `webServer`
+  // inherits it: `next build` and `next start` would run on Bun, while
+  // production runs on Node.
   process.env.PATH = removeBunNodeFromPath(
     process.env.PATH ?? '',
     process.execPath,
-  )
-} else if (process.argv[2] === 'test' && !process.argv.includes('--list')) {
-  // A run on Node passes too, so nobody would notice it. Stop it here, before
-  // the build and the database reset. `--list` runs no test, and the editor's
-  // `test-server` and `merge-reports` are other commands: they stay on Node.
-  throw new Error(
-    'The E2E tests run on Bun. Use `pnpm e2e` or `pnpm e2e:parallel`.',
   )
 }
 
 /** Path to store authenticated state for reuse across tests */
 const AUTH_FILE = 'e2e/.auth/user.json'
 
-/**
- * Local Supabase configuration
- * Using local instance for real database testing
- */
-const LOCAL_SUPABASE_URL = 'http://127.0.0.1:54321'
+/** Local Supabase configuration. Every local stack has these keys. */
 const LOCAL_SUPABASE_ANON_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0'
 /** Local demo service-role key. Account deletion is the one server path that uses it. */
 const LOCAL_SUPABASE_SERVICE_ROLE_KEY =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImV4cCI6MTk4MzgxMjk5Nn0.EGIM96RAZx35lJzdJsyH-qQwv8Hdp7fsn3W0YpN81IU'
+/**
+ * The port of the app under test. Never 3008, where a developer uses the app
+ * while the tests run. Each shard of scripts/e2e-parallel.sh has its own.
+ */
+const appPort = process.env.E2E_SHARD_PORT || '3108'
 /** This app. A shell variable wins over the production URL in `.env.production`. */
-const LOCAL_SITE_URL = 'http://localhost:3008'
+const LOCAL_SITE_URL = `http://localhost:${appPort}`
 
 /**
  * What the MCP endpoint (`/api/mcp`) confirms repositories with, at the mock
@@ -58,22 +62,13 @@ const E2E_MCP_GITHUB_TOKEN = 'mock-github-provider-token-for-testing'
 /**
  * Parallel mode configuration.
  * When E2E_PARALLEL_MODE is set, the orchestrator script (scripts/e2e-parallel.sh)
- * manages server lifecycle and DB reset externally. Each shard gets its own
- * Next.js server on a unique port via E2E_SHARD_PORT.
+ * manages the servers. Each shard gets its own Next.js server on a unique port
+ * via E2E_SHARD_PORT.
  */
 const isParallelMode = !!process.env.E2E_PARALLEL_MODE
-const shardPort = process.env.E2E_SHARD_PORT || '3008'
 
 export default defineConfig({
   testDir: './e2e',
-
-  /**
-   * Global setup: Reset database before all tests.
-   * Global teardown: Clean up database after all tests.
-   * Disabled in parallel mode — the orchestrator handles DB reset once.
-   */
-  globalSetup: isParallelMode ? undefined : './e2e/global-setup.ts',
-  globalTeardown: isParallelMode ? undefined : './e2e/global-teardown.ts',
 
   /**
    * Disable full parallel execution for database state consistency.
@@ -238,7 +233,7 @@ export default defineConfig({
   timeout: 30000,
 
   use: {
-    baseURL: `http://localhost:${shardPort}`,
+    baseURL: LOCAL_SITE_URL,
     /**
      * After a load React keeps the streamed copy of the page in a hidden
      * element (`<div hidden id="S:1">`) for up to 300 ms, beside the page it
@@ -296,7 +291,7 @@ export default defineConfig({
    * webServer: Build and start a local Next.js server.
    *
    * Configuration:
-   * - Uses local Supabase (127.0.0.1:54321) for real database testing
+   * - Uses a local Supabase stack for real database testing
    * - MSW enabled for GitHub API mocking only (external API stability)
    * - APP_ENV=test enables test mode auth bypass
    *
@@ -304,7 +299,7 @@ export default defineConfig({
    * inlines them during the build process. `pnpm build` reads
    * `.env.production` ahead of `.env`, so this env also sets an empty
    * Sentry token (no source-map upload), the local site URL, and the local
-   * service-role key. The same env is what `pnpm start` reads.
+   * service-role key. The same env is what `next start` reads.
    *
    * NOTE: reuseExistingServer is set to false to ALWAYS use a fresh server
    * with correct test environment variables.
@@ -315,17 +310,17 @@ export default defineConfig({
     ? undefined
     : {
         // The CI workflow has built the app in a step of its own
-        command: process.env.CI ? 'pnpm start' : 'pnpm build && pnpm start',
-        url: 'http://localhost:3008',
+        command: `${process.env.CI ? '' : 'pnpm build && '}pnpm exec next start -p ${appPort}`,
+        url: LOCAL_SITE_URL,
         reuseExistingServer: false,
         timeout: 120000,
         env: {
           NEXT_PUBLIC_ENABLE_MSW_MOCK: 'true',
           APP_ENV: 'test',
-          NEXT_PUBLIC_SUPABASE_URL: LOCAL_SUPABASE_URL,
+          NEXT_PUBLIC_SUPABASE_URL: E2E_SUPABASE_URL,
           // Server clients prefer this over the public URL, which is inlined
           // at build time. The parallel servers set it per shard.
-          SUPABASE_URL: LOCAL_SUPABASE_URL,
+          SUPABASE_URL: E2E_SUPABASE_URL,
           NEXT_PUBLIC_SUPABASE_ANON_KEY: LOCAL_SUPABASE_ANON_KEY,
           SUPABASE_SERVICE_ROLE_KEY: LOCAL_SUPABASE_SERVICE_ROLE_KEY,
           NEXT_PUBLIC_SITE_URL: LOCAL_SITE_URL,

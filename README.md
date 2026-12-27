@@ -58,9 +58,10 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 ### Prerequisites
 
 - Node.js >=24.12.0
-- pnpm 11.1.2 (the `packageManager` field of `package.json`)
-- Bun 1.5.0, for the E2E tests only: the Playwright test runner runs on it
-- Docker Desktop, running (it hosts the local Supabase)
+- pnpm, at the version in the `packageManager` field of `package.json`
+- Docker Desktop or OrbStack, running (it hosts the local Supabase)
+- [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). The workflows pin 2.120.0 (`version:` in `.github/workflows/supabase-production.yml`), and 3.8.0 works too
+- For the E2E tests only: Bun 1.5.0, which the Playwright test runner runs on, and the browser of Playwright (`pnpm exec playwright install chromium`)
 - A GitHub account, to register the OAuth App that signs you in
 
 ### Setup
@@ -106,6 +107,18 @@ Follow the steps in this order. `pnpm db:start` reads `supabase/.env`, so the OA
    ```bash
    pnpm dev
    ```
+
+### Git worktrees
+
+A new worktree has no ignored files. Copy two of them from the main checkout, then install the packages:
+
+```bash
+cp ../gitbox/.env .env
+cp ../gitbox/supabase/.env supabase/.env
+pnpm install
+```
+
+Claude Code, the Codex app and Cursor copy them by themselves (`.worktreeinclude`, `.cursor/worktrees.json`). Never copy `.env.production`: a local `pnpm build` would then talk to production. The E2E tests need neither file.
 
 ### Local production credentials with 1Password
 
@@ -183,6 +196,10 @@ supabase status
 - `pnpm test` - Unit tests (Vitest)
 - `pnpm e2e` - E2E tests (Playwright on Bun, sequential)
 - `pnpm e2e:parallel` - E2E tests (parallel shards, recommended)
+- `pnpm e2e:stop` - Remove the Supabase stack of the E2E tests
+
+The E2E tests start a Supabase stack of their own (API on 24321) and run the app on 3108 and up, so your local data and the app on 3008 stay as they are. One exception: a run builds into `.next`, which breaks a `pnpm start` of the same checkout.
+
 - `pnpm storybook` - Storybook dev server (port 6006)
 - `pnpm db:start` - Start local Supabase (Docker)
 - `pnpm db:stop` - Stop local Supabase

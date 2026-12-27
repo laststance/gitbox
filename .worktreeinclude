@@ -1,0 +1,4 @@
+# Ignored files a new worktree needs. Claude Code and the Codex app copy them.
+# Never add .env.production: a local `pnpm build` would talk to production.
+/.env
+/supabase/.env

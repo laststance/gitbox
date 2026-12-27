@@ -48,17 +48,14 @@ describe('local E2E builds', () => {
     const startEnv = commandEnv(script, 'pnpm exec next start')
 
     // Assert
-    expect(script).toContain('LOCAL_SITE_URL="http://localhost:3008"')
-    expect(buildEnv).toContain('NEXT_PUBLIC_SITE_URL="${LOCAL_SITE_URL}"')
+    expect(buildEnv).toContain('NEXT_PUBLIC_SITE_URL="${E2E_SITE_URL}"')
     expect(buildEnv).toContain('SENTRY_AUTH_TOKEN=""')
     // The build's own URL. The server block must not satisfy this.
-    expect(buildEnv).toContain(
-      'NEXT_PUBLIC_SUPABASE_URL="${LOCAL_SUPABASE_URL}"',
-    )
-    expect(startEnv).toContain('NEXT_PUBLIC_SITE_URL="${LOCAL_SITE_URL}"')
+    expect(buildEnv).toContain('NEXT_PUBLIC_SUPABASE_URL="${E2E_SUPABASE_URL}"')
+    expect(startEnv).toContain('NEXT_PUBLIC_SITE_URL="${E2E_SITE_URL}"')
     expect(startEnv).toContain('SENTRY_AUTH_TOKEN=""')
     expect(startEnv).not.toContain(
-      'NEXT_PUBLIC_SUPABASE_URL="${LOCAL_SUPABASE_URL}"',
+      'NEXT_PUBLIC_SUPABASE_URL="${E2E_SUPABASE_URL}"',
     )
   })
 
@@ -72,9 +69,11 @@ describe('local E2E builds', () => {
 
     // Assert
     expect(config).toContain(LOCAL_SERVICE_ROLE_KEY)
-    expect(config).toContain("const LOCAL_SITE_URL = 'http://localhost:3008'")
+    expect(config).toContain(
+      'const LOCAL_SITE_URL = `http://localhost:${appPort}`',
+    )
     expect(env).toMatch(
-      /(?:^|\r?\n)[ \t]*SUPABASE_URL[ \t]*:[ \t]*LOCAL_SUPABASE_URL[ \t]*(?:,|\r?\n|$)/,
+      /(?:^|\r?\n)[ \t]*SUPABASE_URL[ \t]*:[ \t]*E2E_SUPABASE_URL[ \t]*(?:,|\r?\n|$)/,
     )
     expect(env).toContain(
       'SUPABASE_SERVICE_ROLE_KEY: LOCAL_SUPABASE_SERVICE_ROLE_KEY',
@@ -82,4 +81,22 @@ describe('local E2E builds', () => {
     expect(env).toContain('NEXT_PUBLIC_SITE_URL: LOCAL_SITE_URL')
     expect(env).toContain("SENTRY_AUTH_TOKEN: ''")
   })
+})
+
+test('a new worktree gets the local env files and never the production one', () => {
+  // Arrange
+  const patterns = readFileSync(join(REPO_ROOT, '.worktreeinclude'), 'utf8')
+  const cursorSetup = readFileSync(
+    join(REPO_ROOT, '.cursor/worktrees.json'),
+    'utf8',
+  )
+
+  // Act: comments are no patterns
+  const copied = patterns
+    .split('\n')
+    .filter((line) => line !== '' && !line.startsWith('#'))
+
+  // Assert
+  expect(copied).toEqual(['/.env', '/supabase/.env'])
+  expect(cursorSetup).not.toContain('.env.production')
 })
