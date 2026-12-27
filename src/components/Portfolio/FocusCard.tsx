@@ -88,7 +88,7 @@ export const FocusCard = memo(function FocusCard({
           type="button"
           data-card-control="next-action"
           aria-label={`Set next action of ${fullName}`}
-          className={cn(CARD_ACTION_CLASS, CARD_CONTROL_CLASS, RING_CLASS)}
+          className={cn(CARD_ACTION_CLASS, CARD_CONTROL_CLASS)}
           onClick={() => onOpenDetails(repository)}
         >
           <Plus className={CARD_ACTION_ICON_CLASS} aria-hidden />
@@ -138,7 +138,7 @@ export const FocusCard = memo(function FocusCard({
           data-card-control="details"
           aria-label={`Details of ${fullName}`}
           // Not `relative`: the card is what it covers
-          className="hover:text-foreground text-muted-foreground after:ring-link min-h-8 scroll-mt-16 scroll-mb-24 text-xs font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 pointer-coarse:min-h-11"
+          className="hover:text-foreground text-muted-foreground after:ring-ring min-h-8 scroll-mt-16 scroll-mb-24 text-xs font-medium after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 pointer-coarse:min-h-11"
           onClick={() => onOpenDetails(repository)}
         >
           Details
@@ -148,11 +148,7 @@ export const FocusCard = memo(function FocusCard({
           variant="secondary"
           data-card-control="next-step"
           aria-label={`${nextStep.label} ${fullName}`}
-          className={cn(
-            CARD_CONTROL_CLASS,
-            RING_CLASS,
-            'ml-auto pointer-coarse:h-11',
-          )}
+          className={cn(CARD_CONTROL_CLASS, 'ml-auto pointer-coarse:h-11')}
           // The card leaves with the first click. The second click of a
           // double-click meets the next card, and Enter that is held down the
           // next step of this one
@@ -176,9 +172,6 @@ export const FocusCard = memo(function FocusCard({
  * in sight.
  */
 const CARD_CONTROL_CLASS = 'relative z-10 scroll-mt-16 scroll-mb-24'
-
-/** `--ring` is too close to a card in three themes (#384). */
-const RING_CLASS = 'focus-visible:ring-link'
 
 /** Whether the column says the stage already: `Active` in Now, not `Polish`. */
 function isStageOfItsColumn(stage: Stage): boolean {
