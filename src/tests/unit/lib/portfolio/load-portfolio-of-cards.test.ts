@@ -166,6 +166,33 @@ describe('loadPortfolio for the repositories on a board', () => {
     })
   })
 
+  test('asks once for a card whose repository has a stage: without an answer it is not on no board', async () => {
+    // Arrange: only the first request fails
+    harness.rows.repocard = [buildCard('card-1', 'octocat/hello-world', 42)]
+    harness.rows.repository_portfolio = [
+      {
+        github_repo_id: 42,
+        stage: 'Active',
+        priority: 'Normal',
+        next_action: '',
+      },
+    ]
+    harness.getRepository
+      .mockRejectedValueOnce(new Error('502'))
+      .mockResolvedValue(buildGitHubRepository(42, 'octocat/hello-world'))
+
+    // Act
+    const load = await loadPortfolio(
+      ({ card, stage }) => card !== null || stage !== 'Inbox',
+    )
+
+    // Assert
+    expect(load).toMatchObject({
+      portfolio: { repositories: [] },
+      cardsWithoutRepository: [{ id: 'card-1' }],
+    })
+  })
+
   test('a repository of somebody else keeps its place after its card was removed', async () => {
     // Arrange: it is in no catalog, and Inbox is no reason to ask for one
     const entry = { priority: 'Normal', next_action: '' }

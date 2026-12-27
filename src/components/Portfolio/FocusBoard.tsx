@@ -12,6 +12,7 @@ import {
   DndContext,
   useSensor,
   useSensors,
+  type DragCancelEvent,
   type DragEndEvent,
 } from '@dnd-kit/core'
 import Link from 'next/link'
@@ -124,7 +125,10 @@ export const FocusBoard = memo(function FocusBoard({
     repositories,
   )
   /** The control that opened the details. */
-  const detailsOpenerRef = useRef<'details' | 'next-action'>('details')
+  const detailsOpenerRef = useRef<{
+    control: 'details' | 'next-action'
+    isKeyboardUser: boolean
+  }>({ control: 'details', isKeyboardUser: true })
 
   const matching = useMemo(
     () =>
@@ -155,11 +159,14 @@ export const FocusBoard = memo(function FocusBoard({
 
   const openDetails = useCallback(
     (repository: PortfolioRepository): void => {
-      detailsOpenerRef.current =
-        document.activeElement?.getAttribute('data-card-control') ===
-        'next-action'
-          ? 'next-action'
-          : 'details'
+      const opener = document.activeElement
+      detailsOpenerRef.current = {
+        control:
+          opener?.getAttribute('data-card-control') === 'next-action'
+            ? 'next-action'
+            : 'details',
+        isKeyboardUser: opener?.matches(':focus-visible') ?? false,
+      }
       changeParams({ repo: repository.fullName })
     },
     [changeParams],
@@ -185,6 +192,14 @@ export const FocusBoard = memo(function FocusBoard({
     if (stage) moveToStage(repository, stage)
   }
 
+  /** Escape puts the card back: a page that scrolled to a column goes back too. */
+  const showCardAgain = ({ active }: DragCancelEvent): void => {
+    const handle = document.activeElement
+    // Unless the focus went elsewhere, which cancels a drag as well
+    if (handle?.getAttribute('data-card-control') !== 'handle') return
+    focusCard(Number(active.id), 'handle', handle.matches(':focus-visible'))
+  }
+
   const cardProps = {
     isCompareFull: isFull,
     onPickedChange: setPicked,
@@ -204,6 +219,7 @@ export const FocusBoard = memo(function FocusBoard({
         screenReaderInstructions: { draggable: FOCUS_DRAG_INSTRUCTIONS },
       }}
       onDragEnd={dropCard}
+      onDragCancel={showCardAgain}
     >
       <div
         ref={pageRef}
@@ -301,9 +317,10 @@ export const FocusBoard = memo(function FocusBoard({
           repository={openRepository}
           saveChange={saveChange}
           onClose={() => changeParams({ repo: '' })}
-          onReturnFocus={() =>
-            focusCard(openRepository.id, detailsOpenerRef.current)
-          }
+          onReturnFocus={() => {
+            const { control, isKeyboardUser } = detailsOpenerRef.current
+            focusCard(openRepository.id, control, isKeyboardUser)
+          }}
         />
       )}
     </DndContext>

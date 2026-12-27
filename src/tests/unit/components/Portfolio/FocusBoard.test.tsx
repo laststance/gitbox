@@ -429,6 +429,38 @@ describe('Focus Board', () => {
       expect(cardsIn('Now')).toEqual(['laststance/nsx'])
     })
 
+    test('newer data in open details is not undone by a save of the other field', async () => {
+      // Arrange: the details were opened with the old priority
+      const user = userEvent.setup()
+      const openWorkById = Promise.resolve({})
+      const renderPortfolio = (
+        repository: PortfolioRepository,
+        loadedAt = 0,
+      ) => (
+        <Provider store={store}>
+          <FocusBoard
+            portfolio={{ repositories: [repository], openWorkById, loadedAt }}
+            leftOutCount={0}
+          />
+        </Provider>
+      )
+      window.history.replaceState(null, '', '/focus?repo=laststance/nsx')
+      const { rerender } = render(renderPortfolio(nsx))
+
+      // Act: another tab made it High, and the page was sent again
+      rerender(renderPortfolio({ ...nsx, priority: 'High' }, LOADED_AT))
+      await user.type(
+        screen.getByRole('textbox', { name: 'Next action' }),
+        'Ship it',
+      )
+      await press(user, 'Save')
+
+      // Assert
+      expect(saveRepositoryPortfolio.mock.calls).toEqual([
+        [[1], { nextAction: 'Ship it' }],
+      ])
+    })
+
     test('asks the server again when Back shows an answer a second time', () => {
       // Arrange
       const { unmount } = renderFocusBoard([nsx])

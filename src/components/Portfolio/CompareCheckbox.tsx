@@ -6,6 +6,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
 import { cn } from '@/lib/utils'
 
+import { CHECKBOX_FOCUS_CLASS } from './repository-row-layout'
+
 interface CompareCheckboxProps {
   repository: Pick<PortfolioRepository, 'id' | 'fullName'>
   isPicked: boolean
@@ -52,7 +54,10 @@ export const CompareCheckbox = memo(function CompareCheckbox({
         checked={isPicked}
         disabled={isDisabled}
         // The label dims both
-        className="disabled:opacity-100"
+        className={cn(
+          CHECKBOX_FOCUS_CLASS,
+          'focus-visible:ring-link disabled:opacity-100',
+        )}
         onCheckedChange={(checked) =>
           onPickedChange(repository.id, checked === true)
         }

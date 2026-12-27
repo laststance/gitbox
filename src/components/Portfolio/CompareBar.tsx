@@ -45,8 +45,10 @@ export const CompareBar = memo(function CompareBar({
 
   const clear = (): void => {
     const lastPickedId = picked.at(-1)?.id
+    const isKeyboardUser =
+      document.activeElement?.matches(':focus-visible') ?? false
     flushSync(onClear)
-    focusCompareCheckbox(lastPickedId)
+    focusCompareCheckbox(lastPickedId, isKeyboardUser)
   }
 
   return (
@@ -100,10 +102,13 @@ export const CompareBar = memo(function CompareBar({
  * Puts the focus on the box of a repository, or on what comes first in its
  * place: the bar went, and took the button that had the focus with it.
  */
-function focusCompareCheckbox(repositoryId: number | undefined): void {
+function focusCompareCheckbox(
+  repositoryId: number | undefined,
+  isKeyboardUser: boolean,
+): void {
   const checkbox =
     document.querySelector(`[data-compare-id="${repositoryId}"]`) ??
     // A search hides that card
     document.querySelector('[data-compare-id], input[type="search"]')
-  if (isHTMLElement(checkbox)) focusWithoutJump(checkbox)
+  if (isHTMLElement(checkbox)) focusWithoutJump(checkbox, isKeyboardUser)
 }

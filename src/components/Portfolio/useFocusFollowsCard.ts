@@ -26,7 +26,11 @@ interface UseFocusFollowsCardReturn {
   /** `onBlur` of the page. */
   forgetFocus: () => void
   /** Puts the focus on a card, or on the search field when it is not shown. */
-  focusCard: (repositoryId: number, control: CardControl) => void
+  focusCard: (
+    repositoryId: number,
+    control: CardControl,
+    isKeyboardUser: boolean,
+  ) => void
 }
 
 /**
@@ -56,6 +60,7 @@ export function useFocusFollowsCard(
   const focusedRef = useRef<{
     repositoryId: number
     control: CardControl
+    isKeyboardUser: boolean
   } | null>(null)
 
   const rememberFocus = useCallback((event: FocusEvent): void => {
@@ -65,6 +70,7 @@ export function useFocusFollowsCard(
       ? {
           repositoryId: Number(card.dataset.repositoryId),
           control: (control?.dataset.cardControl ?? 'details') as CardControl,
+          isKeyboardUser: event.target.matches(':focus-visible'),
         }
       : null
   }, [])
@@ -76,7 +82,11 @@ export function useFocusFollowsCard(
   }, [])
 
   const focusCard = useCallback(
-    (repositoryId: number, control: CardControl): void => {
+    (
+      repositoryId: number,
+      control: CardControl,
+      isKeyboardUser: boolean,
+    ): void => {
       const card = pageRef.current?.querySelector(
         `[data-repository-id="${repositoryId}"]`,
       )
@@ -88,7 +98,9 @@ export function useFocusFollowsCard(
       const shownElement =
         element?.closest('details:not([open])')?.querySelector('summary') ??
         element
-      if (isHTMLElement(shownElement)) focusWithoutJump(shownElement)
+      if (isHTMLElement(shownElement)) {
+        focusWithoutJump(shownElement, isKeyboardUser)
+      }
     },
     [pageRef],
   )
@@ -96,7 +108,7 @@ export function useFocusFollowsCard(
   useLayoutEffect(() => {
     const focused = focusedRef.current
     if (focused && document.activeElement === document.body) {
-      focusCard(focused.repositoryId, focused.control)
+      focusCard(focused.repositoryId, focused.control, focused.isKeyboardUser)
     }
   }, [repositories, focusCard])
 

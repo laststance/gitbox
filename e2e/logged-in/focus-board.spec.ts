@@ -354,6 +354,21 @@ test.describe('Focus Board', () => {
     await expect(heard).toHaveText('laststance/nsx is back in Now.')
     await expect(cardsIn(page, 'Now')).toHaveText(['laststance/nsx'])
     await expect(handleOf(page, 'laststance/nsx')).toBeFocused()
+
+    // Act: / leads to the search in the middle of a drag. The space of the
+    // search must not drop the card
+    await pickUp(page, 'laststance/nsx')
+    await page.keyboard.press('ArrowRight')
+    await expect(heard).toHaveText('laststance/nsx is over Waiting.')
+    await page.keyboard.press('/')
+    await expect(heard).toHaveText('laststance/nsx is back in Now.')
+    await page.keyboard.type('laststance nsx')
+
+    // Assert
+    await expect(
+      page.getByRole('searchbox', { name: 'Search repositories' }),
+    ).toHaveValue('laststance nsx')
+    await expect(cardsIn(page, 'Now')).toHaveText(['laststance/nsx'])
     expect(readSaveCount()).toBe(0)
   })
 
@@ -377,11 +392,18 @@ test.describe('Focus Board', () => {
     await expect(later).not.toBeInViewport()
     const heard = page.locator('[id^="DndLiveRegion"]')
 
-    // Act
+    // Act + Assert: Escape brings the page back too
     await pickUp(page, 'testuser/sample-01')
     await page.keyboard.press('ArrowDown')
     await expect(heard).toHaveText('testuser/sample-01 is over Later.')
     await expect(later).toBeInViewport()
+    await page.keyboard.press('Escape')
+    await expect(handleOf(page, 'testuser/sample-01')).toBeInViewport()
+
+    // Act
+    await pickUp(page, 'testuser/sample-01')
+    await page.keyboard.press('ArrowDown')
+    await expect(heard).toHaveText('testuser/sample-01 is over Later.')
     await page.keyboard.press('Space')
 
     // Assert
@@ -431,6 +453,23 @@ test.describe('Focus Board', () => {
     await expect(
       page.getByRole('heading', { level: 2, name: 'Now' }),
     ).toBeInViewport()
+
+    // Act: this card leaves the page, because the search asks for its stage
+    await page.goto('/focus?sort=name&q=someday')
+    await expect(cardsIn(page, 'Later')).toHaveCount(19)
+    const start = page.getByRole('button', {
+      name: 'Start testuser/sample-10',
+    })
+    await start.scrollIntoViewIfNeeded()
+    await expect.poll(readScrollTop).toBeGreaterThan(500)
+    await start.click()
+
+    // Assert: the focus is in the search, which is out of sight
+    await expect(cardsIn(page, 'Later')).toHaveCount(18)
+    await expect(
+      page.getByRole('searchbox', { name: 'Search repositories' }),
+    ).toBeFocused()
+    expect(await readScrollTop()).toBeGreaterThan(500)
   })
 
   test('an archived repository stands in a closed list and comes back from its details', async ({

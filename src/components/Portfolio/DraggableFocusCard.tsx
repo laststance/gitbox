@@ -50,6 +50,9 @@ export const DraggableFocusCard = memo(function DraggableFocusCard({
         {...listeners}
         data-card-control="handle"
         aria-label={`Move ${fullName}`}
+        // A drag by keyboard listens on the whole page: a space that is typed
+        // into the search would drop the card
+        onBlur={isDragging ? cancelKeyboardDrag : undefined}
         // touch-none: a finger on the handle drags and does not scroll
         className={cn(
           COARSE_HIT_TARGET_AFTER_CLASS,
@@ -62,3 +65,11 @@ export const DraggableFocusCard = memo(function DraggableFocusCard({
     </li>
   )
 })
+
+/**
+ * Ends a drag as Escape does. dnd-kit has no function for it and reads the
+ * `code` alone; without a `key` no layer takes it for an Escape of its own.
+ */
+function cancelKeyboardDrag(): void {
+  document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
+}

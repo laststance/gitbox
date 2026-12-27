@@ -90,10 +90,14 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   onClose,
   onReturnFocus,
 }: RepositoryDetailsPanelProps) {
-  const [draft, setDraft] = useState<NextActionDraft>({
+  // Only the fields the user touched. The page can get newer data while the
+  // panel is open, and a field that still showed the old value would be saved
+  const [touched, setTouched] = useState<Partial<NextActionDraft>>({})
+  const draft: NextActionDraft = {
     nextAction: repository.nextAction,
     priority: repository.priority,
-  })
+    ...touched,
+  }
   // Counted: Save can be pressed again before the first answer
   const [pendingSaveCount, setPendingSaveCount] = useState(0)
   const isSaving = pendingSaveCount > 0
@@ -235,7 +239,13 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
             saveStatus={
               isSaving ? 'Saving…' : hasUnsavedEdit ? 'Not saved yet' : ''
             }
-            onDraftChange={setDraft}
+            onDraftChange={({ nextAction, priority }) =>
+              setTouched({
+                ...touched,
+                ...(nextAction !== draft.nextAction && { nextAction }),
+                ...(priority !== draft.priority && { priority }),
+              })
+            }
             onSave={() => void saveEdit()}
           />
         </div>

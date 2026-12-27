@@ -176,13 +176,17 @@ export async function loadPortfolio(
 
   const entryById = new Map(entries.map((row) => [row.github_repo_id, row]))
   if (isOnPage) {
-    const foundIds = new Set(found.map(({ repository }) => repository.id))
+    // Not again for a card: it is among those without a repository
+    const askedIds = new Set([
+      ...found.map(({ repository }) => repository.id),
+      ...cards.map(({ github_repo_id }) => github_repo_id),
+    ])
     found.push(
       ...(await findRepositoriesOfEntries(
         token,
         entries.filter(
           (row) =>
-            !foundIds.has(row.github_repo_id) &&
+            !askedIds.has(row.github_repo_id) &&
             isOnPage({ stage: toEntry(row).stage, card: null }),
         ),
       )),
