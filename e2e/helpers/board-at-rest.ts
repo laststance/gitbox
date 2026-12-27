@@ -138,8 +138,11 @@ export async function dropOnBoard(
   drag: () => Promise<void>,
 ): Promise<void> {
   await Promise.all([waitForBoardSave(page), drag()])
+  const dragged = page.getByTestId(testId)
+  // A card that changes its column is there twice until the old one has faded
+  await expect(dragged).toHaveCount(1)
   // Half of it while it is dragged, and none while its copy flies to its place
-  await expect(page.getByTestId(testId)).toHaveCSS('opacity', '1')
+  await expect(dragged).toHaveCSS('opacity', '1')
   await expectNothingMoves(page)
 }
 
