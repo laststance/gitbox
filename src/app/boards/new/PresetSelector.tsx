@@ -5,14 +5,17 @@ import { memo } from 'react'
 
 import {
   BOARD_PRESETS,
-  SELECTABLE_PRESET_IDS,
-  type SelectablePresetId,
+  PRESET_IDS,
+  type PresetId,
 } from '@/lib/constants/board-presets'
 import { cn } from '@/lib/utils'
 
+/** The cards drawn on the preset without columns, in two rows of three. */
+const CARD_GRID_PREVIEW = [1, 2, 3, 4, 5, 6]
+
 interface PresetSelectorProps {
-  value: SelectablePresetId
-  onChange: (value: SelectablePresetId) => void
+  value: PresetId
+  onChange: (value: PresetId) => void
   disabled?: boolean
   /** Id of the text that names the group, read before its cards. */
   'aria-labelledby'?: string
@@ -22,9 +25,9 @@ interface PresetSelectorProps {
 
 /**
  * Radio card grid for selecting a board preset.
- * Shows one card per entry of {@link SELECTABLE_PRESET_IDS} (7 today) with
- * color-coded column previews. Presets that only the server accepts
- * ({@link PRESET_IDS} holds them too) get no card here.
+ * Shows one card per entry of {@link PRESET_IDS} (8 today) with color-coded
+ * column previews. A preset with one column makes a board that shows none, so
+ * its card shows cards side by side in place of a column name.
  *
  * @param value - Currently selected preset ID
  * @param onChange - Callback when preset selection changes
@@ -50,7 +53,7 @@ export const PresetSelector = memo(function PresetSelector({
       value={value}
       onValueChange={(selectedValue) => {
         // Radix hands back a plain string; take the matching id from the list
-        const selectedPresetId = SELECTABLE_PRESET_IDS.find(
+        const selectedPresetId = PRESET_IDS.find(
           (presetId) => presetId === selectedValue,
         )
         if (selectedPresetId) onChange(selectedPresetId)
@@ -58,7 +61,7 @@ export const PresetSelector = memo(function PresetSelector({
       disabled={disabled}
       className="grid grid-cols-2 gap-3 sm:grid-cols-3"
     >
-      {SELECTABLE_PRESET_IDS.map((presetId) => {
+      {PRESET_IDS.map((presetId) => {
         const preset = BOARD_PRESETS[presetId]
         const isSelected = value === presetId
         return (
@@ -78,19 +81,30 @@ export const PresetSelector = memo(function PresetSelector({
             <div className="text-muted-foreground mt-0.5 text-xs">
               {preset.description}
             </div>
-            <div className="mt-2 space-y-1">
-              {preset.columns.map((col) => (
-                <div key={col.name} className="flex items-center gap-1.5">
+            {preset.columns.length === 1 ? (
+              <div className="mt-2 grid grid-cols-3 gap-1.5" aria-hidden>
+                {CARD_GRID_PREVIEW.map((card) => (
                   <span
-                    className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: col.color }}
+                    key={card}
+                    className="bg-foreground/10 h-6 rounded-sm"
                   />
-                  <span className="text-muted-foreground text-xs">
-                    {col.name}
-                  </span>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            ) : (
+              <div className="mt-2 space-y-1">
+                {preset.columns.map((col) => (
+                  <div key={col.name} className="flex items-center gap-1.5">
+                    <span
+                      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: col.color }}
+                    />
+                    <span className="text-muted-foreground text-xs">
+                      {col.name}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
           </RadioGroupPrimitive.Item>
         )
       })}

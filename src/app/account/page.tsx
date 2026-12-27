@@ -8,6 +8,7 @@
  * - Danger zone (account deletion)
  */
 
+import * as Sentry from '@sentry/nextjs'
 import type { Metadata } from 'next'
 
 import { requireUser } from '@/lib/auth/require-user'
@@ -24,8 +25,9 @@ export const metadata: Metadata = {
 }
 
 export interface AccountData {
-  boardsCount: number
-  cardsCount: number
+  /** `null` when the number could not be read. */
+  boardsCount: number | null
+  cardsCount: number | null
 }
 
 export interface UserProfile {
@@ -54,9 +56,19 @@ export default async function AccountPage() {
     loadConnectedAgents(supabase),
   ])
 
+  // The page stays: its other parts sign out, disconnect an agent and delete
+  // the account
+  for (const { error } of [boardsResult, cardsResult]) {
+    if (error) {
+      Sentry.captureException(error, {
+        extra: { context: 'Count boards and cards', userId: user.id },
+      })
+    }
+  }
+
   const accountData: AccountData = {
-    boardsCount: boardsResult.count ?? 0,
-    cardsCount: cardsResult.count ?? 0,
+    boardsCount: boardsResult.count,
+    cardsCount: cardsResult.count,
   }
 
   const userProfile: UserProfile = {

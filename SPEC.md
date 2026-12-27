@@ -122,7 +122,7 @@
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
 - **Return to the requested page**: a visitor without a session who opens a link (a board, a card, a repository on Project Cockpit, Settings) goes to `/login?next=…` and lands on that page after GitHub. Without such a link a sign-in ends on `/boards`.
 - **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
-- **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, and Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance
+- **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance, and No Columns, whose cards stand side by side
 
 #### Acceptance Criteria
 
@@ -140,6 +140,8 @@
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too
+- **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repositories and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
+- **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
 - **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **v1 Plan** beside its Note button, which opens the dialog Add v1 Plan
   - **Draft**: `v1` with the badge `Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was saved as a draft, is struck through
@@ -168,7 +170,7 @@
   - **Danger Zone**: Delete board with confirmation. The cards go with the board; the notes, links, comments and v1 plans of their repositories are kept (see Repository memory in 3.1)
 - **Copy Link** (in Board options): Copies the board's own address (`/board/<id>`, without a query), with a note that only the account that owns the board can open it
 - **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links, comment and v1 plan
-  - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there has one column, "Repositories"
+  - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there is one without columns
   - The dialog opens on the board the last move from this board went to, when that board is still offered (remembered in this browser). Without one it opens on the newest board
   - The columns of the destination are listed in the order its board shows them, and the first one (the left-most of the first row) is selected until another is picked
   - While the move or a board creation waits for the server the dialog stays open and its controls are disabled. After 15 seconds without an answer it says that the outcome could not be confirmed and can be closed again. After every move that was not confirmed the board is fetched again, and the same move can be sent a second time without harm. That fetch waits until the request has settled, so the dialog offers **Reload page** next to the message of a move with an unknown outcome. A move the server itself could not confirm (the database gave it no answer) is shown the same way
@@ -176,7 +178,7 @@
   - The keyboard focus is on the Board select once the boards are loaded, and after a request that did not go through on the control needed next (Move, the name field, Reload boards, Reload page)
 - **Remove from Board**: Deletes the card after a confirmation. Its note, links, comment and v1 plan are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
 - **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links, comments and v1 plans of their repositories are kept
-- **Board list**: a board on `/boards` and `/boards/favorites` says how many repositories it holds, the day a card or a column last changed, and how many stand in each column (six columns at most, the rest as a number; empty ones are left out). When the counts cannot be read it says the day it was made
+- **Board list**: a board on `/boards` and `/boards/favorites` says how many repositories it holds, the day a card or a column last changed, and how many stand in each column (six columns at most, the rest as a number; empty ones are left out, and a board without columns names none). When the counts cannot be read it says the day it was made
 - **Board D&D Reorder**: Drag & drop board cards on `/boards` page to reorder (position persisted to DB)
   - GripVertical drag handle, in the left padding of the card (visible on hover and on focus, always on a touch screen)
   - Optimistic UI with `useOptimistic` + `useState` dual pattern
@@ -403,7 +405,8 @@ interface BoardSettings {
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
 - **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`. A skeleton has the shape of its page, so nothing moves when the page is there
-  - Routes: `/boards`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
+  - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
+- **A read that failed is not an empty list**: when the boards, the favorites or the repositories cannot be read, the page shows its error page, not "No boards yet". `/account` stays and shows `–` for a number it could not read, because signing out, disconnecting an agent and deleting the account have to work without it
 
 ### 3.10 Rate Limiting
 
@@ -625,8 +628,10 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 - **Stage**: `Inbox`, `Active`, `Polish`, `Waiting`, `Someday`, `Paused`, `Maintenance`, `Done`, `Archived`. A repository without a row in `repository_portfolio` is in `Inbox`. A stage is kept in GitBox: nothing on this page writes to GitHub, and the menu says so. What GitHub calls archived is written "Archived on GitHub"
 - **Priority**: `High`, `Normal`, `Low`. **Next action**: one sentence, 280 characters
-- **Signals**: archived on GitHub, no push in 90 days, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
-- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts of a repository without a signal are missing
+- **CI**: what all checks and statuses of the last commit on the default branch say together (`statusCheckRollup` of GitHub): `CI failing`, `CI pending`, `CI passing`, `No CI`, or `CI unavailable` when GitHub does not say
+- **Last human commit**: the newest commit on the default branch whose author is no bot, among the last 10. A bot has GitHub's mark `[bot]` in its name, its login or its address, or commits as `github-actions@github.com`. A person who merges the pull request of a bot with a merge commit has committed, one who squashes it has not: the bot stays the author
+- **Signals**: archived on GitHub, no push in 90 days, CI failing, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
+- **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts or CI of a repository without a signal are missing
 - **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website given on GitHub
 
 #### The Page
@@ -637,17 +642,20 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 - **Filter**: open PRs, open issues, forks, archived on GitHub, no description, private, public, or a stage (in All repositories). **Sort**: recently pushed, oldest push, needs attention, priority, name
 - **Address**: `view`, `q`, `filter`, `sort` and `repo` (the open repository, `owner/name`). A reload and a shared link show the same
 - **Rows**: 50, then "Show 50 more", which puts the focus on the first new row. The whole row opens the details
+- **CI and last human commit in a row**: a badge "CI failing" behind the name, and nothing for the other states. Under "Pushed 2d ago" stands "Human commit 8mo ago" when it is a day or more older than the push and the two ages read differently, or "No human commit in the last 10": a push of a bot, or to another branch, makes a repository look fresher than it is. `Sleeping` and Active this month still go by the last push
 - **Selection**: a checkbox for each row, and one for every match, also those that are not shown, 5,000 at most. "Move selected to" moves them with one request. Another view, search or filter clears the selection, another order does not
 - **After a new stage** a row can leave the view. The focus then goes to the stage of the row that took its place, so a list can be sorted with the keyboard alone
 
 #### Details Panel
 
-Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, last push, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
+Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, CI in every state, last push, last human commit, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
 
 #### Loading
 
 - The list waits for the catalog and the database only. The counts of open issues and pull requests come from GitHub's GraphQL API, 25 repositories in a request and 10 requests at once, and stream in behind the list in the same response. They also bring the last push, which is newer than the catalog of the day
-- Until then Needs attention, Open PRs, Open issues and the order "Needs attention" show "Loading counts…". A count that could not be read says "Counts unavailable" and is never a 0
+- CI and the last human commit are a query of their own beside the counts, 15 repositories in a request and 17 requests at once. The counts do not wait for it
+- Until the counts are there, Open PRs and Open issues show "Loading counts…". Needs attention, the view and the order, waits for CI too. A count that could not be read says "Counts unavailable" and is never a 0
+- Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub did not name the author of a commit newer than any human one
 - Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/inbox`
 
 #### Saving
@@ -681,7 +689,7 @@ A repository is on Focus Board when it has a card on a board, or when its stage 
 
 #### A Card
 
-Owner and name, the next action or "Set next action", health, last push, priority, the stage where the column does not say it (`Polish`, `Inbox`, `Paused`, `Maintenance`), `Compare`, "Details", and one button for the next step: `Start` (to Active), `Polish` (Active to Polish), `Ship` (Polish to Done), `Reopen` (Done to Active). The whole card opens the details.
+Owner and name, the next action or "Set next action", health, the badge "CI failing", last push, the last human commit where a row of Repository Inbox has it, priority, the stage where the column does not say it (`Polish`, `Inbox`, `Paused`, `Maintenance`), `Compare`, "Details", and one button for the next step: `Start` (to Active), `Polish` (Active to Polish), `Ship` (Polish to Done), `Reopen` (Done to Active). The whole card opens the details.
 
 #### Moving a Card
 
@@ -706,7 +714,7 @@ A repository can ship without a v1 plan, and one that reached v1 can stay active
 #### Search, Filter, Sort and Compare
 
 - Search and sort as on Repository Inbox, sorted by priority at first, and a filter for one priority. `q`, `priority`, `sort` and `repo` stand in the address
-- `Compare` takes two or three repositories. A bar at the bottom of the window says how many are picked, opens the comparison and clears it. Side by side: stage, priority, next action, health, last push, open issues and PRs, steps of the v1 plan. What is picked survives a search, a filter and a move, and ends when the user leaves the page
+- `Compare` takes two or three repositories. A bar at the bottom of the window says how many are picked, opens the comparison and clears it. Side by side: stage, priority, next action, health, last push, last human commit, CI, open issues and PRs, steps of the v1 plan. What is picked survives a search, a filter and a move, and ends when the user leaves the page
 
 #### Data That Is Too Old
 
@@ -720,7 +728,7 @@ Back shows the page with the data it had before, and a visit can begin before a 
 
 - **Views** with counts: Active (`Active`, `Polish`, `Waiting`, `Maintenance`), Needs attention, All cards. The page opens on Active, or on All cards when nothing is active. That is decided once: a repository that is done leaves the view, and the view stays
 - **Search** and **Sort** as in Repository Inbox, `Compare` as on Focus Board. `view`, `q`, `sort` and `repo` stand in the address
-- **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), open issues and PRs, last push, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
+- **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), the badge "CI failing", open issues and PRs, last push, the last human commit where a row of Repository Inbox has it, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
 - **A card whose repository GitHub does not return** (deleted, out of the user's reach, or no answer) stands in All cards too: its name, the board it is on, and **Edit Note & Links**. So All cards has the number of the cards on the boards. Nothing else is known, so it has no stage
 - **`?repo=<owner>/<name>`** opens the details, by the name GitHub uses now or the one the card has, in any letter case. A repository on no board gets a message with a link to Repository Inbox, and one GitHub does not return a message with a link to its card
 
@@ -1647,6 +1655,7 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                           |
 | Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
 | Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
+| Kanban     | `board-card-grid.spec.ts`                  | Cards of a board without columns             |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |

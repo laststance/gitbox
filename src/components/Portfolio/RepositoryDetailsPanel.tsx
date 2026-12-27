@@ -40,6 +40,7 @@ import type {
 } from '@/lib/portfolio/model'
 import { linkedCardHref } from '@/lib/utils/linked-card'
 
+import { CiText, LastHumanCommitText } from './DefaultBranchTexts'
 import { NextActionForm, type NextActionDraft } from './NextActionForm'
 import { OpenWorkText } from './OpenWorkText'
 import { RepositoryHealth } from './RepositoryHealth'
@@ -140,9 +141,11 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   }
 
   const signals = listSignals(repository)
-  const { openWork } = repository
+  const { openWork, defaultBranch } = repository
   const isWorkOpen =
     openWork.status === 'known' && openWork.issues + openWork.pullRequests > 0
+  const isCiFailing =
+    defaultBranch.status === 'known' && defaultBranch.ci === 'failing'
   const gitHubUrl = `https://github.com/${repository.fullName}`
 
   return (
@@ -227,14 +230,22 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
         <PanelSection title="Health">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <RepositoryHealth repository={repository} />
-            {/* What is open is listed below */}
+            {/* What asks for something is listed below */}
             {!isWorkOpen && (
               <span className="text-muted-foreground">
                 <OpenWorkText openWork={openWork} />
               </span>
             )}
+            {!isCiFailing && (
+              <span className="text-muted-foreground">
+                <CiText defaultBranch={defaultBranch} />
+              </span>
+            )}
             <span className="text-muted-foreground">
               {describeLastPush(repository.lastPush)}
+            </span>
+            <span className="text-muted-foreground">
+              <LastHumanCommitText defaultBranch={defaultBranch} />
             </span>
           </div>
           {signals.length > 0 && (

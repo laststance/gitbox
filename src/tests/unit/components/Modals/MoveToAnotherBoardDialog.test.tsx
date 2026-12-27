@@ -110,7 +110,10 @@ const OTHER_BOARDS: BoardOption[] = [
   {
     id: 'board-3',
     name: 'Side Projects',
-    statusLists: [{ id: 'status-31', name: 'Ideas', color: '#10b981' }],
+    statusLists: [
+      { id: 'status-31', name: 'Ideas', color: '#10b981' },
+      { id: 'status-32', name: 'Running', color: '#3b82f6' },
+    ],
   },
 ]
 
@@ -713,13 +716,12 @@ describe('MoveToAnotherBoardDialog', () => {
       await user.type(screen.getByLabelText('Board Name'), 'Archive')
       await user.click(screen.getByRole('button', { name: 'Create Board' }))
 
-      // Assert: the new board and its column are the destination ...
+      // Assert: the new board is the destination. It shows no columns, so
+      // the dialog asks for none ...
       expect(
         await screen.findByRole('combobox', { name: 'Board' }),
       ).toHaveTextContent('Archive')
-      expect(
-        screen.getByRole('combobox', { name: 'Column' }),
-      ).toHaveTextContent('Repositories')
+      expect(screen.queryByRole('combobox', { name: 'Column' })).toBeNull()
       expect(createBoard).toHaveBeenCalledWith('Archive', 'single-column')
       expect(getUserBoardsWithStatusLists).toHaveBeenCalledTimes(1)
 

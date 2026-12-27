@@ -484,6 +484,69 @@ export const mockOpenWork: Record<
   R_kgDOGq0qNB: { issues: 0, pullRequests: 2 },
 }
 
+/** Author of a commit as GraphQL names it: the owner, or an app. */
+const mockHuman = {
+  name: 'Test User',
+  email: 'test@gitbox.dev',
+  user: { login: 'testuser' },
+}
+const mockBot = {
+  name: 'dependabot[bot]',
+  email: '49699333+dependabot[bot]@users.noreply.github.com',
+  user: { login: 'dependabot[bot]' },
+}
+
+/** The default branch of a repository: its checks, and who committed when. */
+interface MockDefaultBranch {
+  statusCheckRollup: { state: string } | null
+  commits: { committedDate: string; author: typeof mockHuman }[]
+}
+
+/**
+ * The default branch of a repository without CI, whose last push was a commit
+ * of its owner: every repository, unless a scenario says otherwise.
+ *
+ * @param pushedAt - The last push.
+ * @returns One commit, and no checks.
+ */
+export const toQuietDefaultBranch = (pushedAt: string): MockDefaultBranch => ({
+  statusCheckRollup: null,
+  commits: [{ committedDate: pushedAt, author: mockHuman }],
+})
+
+/**
+ * Default branches by `node_id` in the scenario `ci-failing`. The names are in
+ * `e2e/helpers/github-scenario.ts`.
+ */
+export const mockFailingDefaultBranches: Record<string, MockDefaultBranch> = {
+  // testuser/private-project: three updates of a bot since the owner left
+  R_kgDOGq0qMz: {
+    statusCheckRollup: { state: 'FAILURE' },
+    commits: [
+      { committedDate: hoursAgo(10 * 24), author: mockBot },
+      { committedDate: hoursAgo(40 * 24), author: mockBot },
+      { committedDate: hoursAgo(70 * 24), author: mockBot },
+      { committedDate: hoursAgo(240 * 24), author: mockHuman },
+    ],
+  },
+  // laststance/nsx: bots alone, and CI passes
+  R_kgDOGq0qNB: {
+    statusCheckRollup: { state: 'SUCCESS' },
+    commits: Array.from({ length: 10 }, (_, index) => ({
+      committedDate: hoursAgo(5 + index * 24),
+      author: mockBot,
+    })),
+  },
+  // octocat/hello-world: bots alone, and CI fails
+  R_kgDOGq0qNC: {
+    statusCheckRollup: { state: 'ERROR' },
+    commits: Array.from({ length: 10 }, (_, index) => ({
+      committedDate: hoursAgo((30 + index) * 24),
+      author: mockBot,
+    })),
+  },
+}
+
 /**
  * Repositories an account with more than one page of rows has besides
  * {@link mockGitHubRepos}: `testuser/sample-01` to `testuser/sample-55`.

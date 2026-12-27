@@ -63,6 +63,9 @@ vi.mock('@/lib/github/repository-catalog', () => ({
 vi.mock('@/lib/github/open-work-counts', () => ({
   readOpenWorkCounts: harness.readOpenWorkCounts,
 }))
+vi.mock('@/lib/github/default-branches', () => ({
+  readDefaultBranches: async () => ({}),
+}))
 vi.mock('@/lib/rate-limit/check', () => ({
   checkRateLimit: () => ({ allowed: true }),
 }))

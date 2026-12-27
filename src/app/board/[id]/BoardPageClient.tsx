@@ -161,6 +161,7 @@ export const BoardPageClient = memo(function BoardPageClient({
               (card) =>
                 card.statusId === statusListDialog.pendingDeleteStatusId,
             ).length,
+            statusLists.length - 1,
           ),
         }
       : null
@@ -521,6 +522,7 @@ export const BoardPageClient = memo(function BoardPageClient({
             onEditStatus={statusListDialog.openEdit}
             onDeleteStatus={statusListDialog.requestDelete}
             onAddCard={addRepoCombobox.openForStatus}
+            onAddColumn={statusListDialog.openCreate}
           />
         </div>
       </div>

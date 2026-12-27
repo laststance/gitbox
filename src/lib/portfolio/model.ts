@@ -71,6 +71,40 @@ export type OpenWork =
   | { status: 'unavailable' }
   | { status: 'known'; issues: number; pullRequests: number }
 
+/**
+ * What the checks say about the last commit of the default branch, taken
+ * together as GitHub does: Actions, and any service that reports a status.
+ * `none` when nothing checks it, `unavailable` when GitHub did not say.
+ */
+export type Ci = 'failing' | 'pending' | 'passing' | 'none' | 'unavailable'
+
+/**
+ * How many commits of the default branch are looked at for one by a person.
+ * More take GitHub longer: of 243 repositories 10 found one in 237, 20 in 238
+ * (2026-12-28).
+ */
+export const HUMAN_COMMIT_SEARCH_DEPTH = 10
+
+/** The last commit of the default branch that a person wrote, and no bot. */
+export type LastHumanCommit =
+  /** `at` as GitHub returns it (ISO 8601), the hours as in {@link LastPush}. */
+  | { status: 'found'; at: string; hoursAgo: number }
+  /** None of the last {@link HUMAN_COMMIT_SEARCH_DEPTH} commits is by a person. */
+  | { status: 'not-found' }
+  /** Nobody has committed anything yet. */
+  | { status: 'no-commits' }
+  /** GitHub did not say who wrote a commit that is newer than any human one. */
+  | { status: 'unavailable' }
+
+/**
+ * CI and the last human commit of a repository. Like {@link OpenWork} they
+ * arrive after the list, in an answer of their own.
+ */
+export type DefaultBranch =
+  | { status: 'loading' }
+  | { status: 'unavailable' }
+  | { status: 'known'; ci: Ci; lastHumanCommit: LastHumanCommit }
+
 /** The card of a repository on a board. */
 export interface PortfolioCard {
   id: string
@@ -105,6 +139,7 @@ export interface PortfolioRepository extends PortfolioEntry {
   /** The website given on GitHub, when it can be opened. */
   websiteUrl: string | null
   openWork: OpenWork
+  defaultBranch: DefaultBranch
   /** The card that holds the repository, `null` when it is on no board. */
   card: PortfolioCard | null
   /** Text of the note. `''` without one, and without a card. */
