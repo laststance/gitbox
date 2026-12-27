@@ -14,14 +14,9 @@ import {
 import { destr } from 'destr'
 
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
-import {
-  linksAreTheSame,
-  type NoteAndLinks,
-} from '@/lib/utils/merge-note-edits'
-import { notesAreTheSame } from '@/lib/utils/slate-utils'
 
 import { PERSISTED_STATE_KEY } from './persisted-slices'
-import type { DraftNotes } from './slices/draftSlice'
+import type { DraftNote, DraftNotes } from './slices/draftSlice'
 
 /**
  * sessionStorage key of the drafts typed in this tab. It lives as long as the
@@ -63,7 +58,10 @@ export function createDraftNoteStorage(): {
   setItem: (key: string, value: string) => void
   removeItem: (key: string) => void
   knowState: (persistedState: StoredState['state']) => void
-  readDrafts: (repoKey: RepoIdentifier, saved: NoteAndLinks) => DraftNotes
+  readDrafts: (
+    repoKey: RepoIdentifier,
+    isSaved: (draft: DraftNote) => boolean,
+  ) => DraftNotes
   forgetDrafts: () => void
 } {
   const shared = createSafeLocalStorage()
@@ -147,19 +145,14 @@ export function createDraftNoteStorage(): {
       knownRest = readRest(persistedState)
     },
 
-    readDrafts: (repoKey, saved) => {
+    readDrafts: (repoKey, isSaved) => {
       const typed = readTypedDrafts()
-      for (const [draftKey, { content, links }] of Object.entries(typed)) {
+      for (const [draftKey, draft] of Object.entries(typed)) {
         // Another tab opened this text and saved it. It would hide what was
         // typed there afterwards
-        const isSaved =
-          draftKey.endsWith(`/${repoKey}`) &&
-          notesAreTheSame(content, saved.note) &&
-          linksAreTheSame(
-            links.filter(({ url }) => url),
-            saved.links,
-          )
-        if (isSaved) Reflect.deleteProperty(typed, draftKey)
+        if (draftKey.endsWith(`/${repoKey}`) && isSaved(draft)) {
+          Reflect.deleteProperty(typed, draftKey)
+        }
       }
       ofThisTab.setItem(TYPED_DRAFTS_KEY, JSON.stringify(typed))
       return takeDrafts(parseStoredState(shared.getItem(PERSISTED_STATE_KEY)))

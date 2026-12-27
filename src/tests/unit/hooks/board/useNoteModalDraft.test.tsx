@@ -271,6 +271,27 @@ describe('useNoteModalDraft', () => {
       })
     })
 
+    test('a text that is not saved because of a change elsewhere stays as old as it was', async () => {
+      // Arrange
+      const dialog = renderNoteDialog(async () => ({
+        outcome: 'changed',
+        note: 'written in another tab',
+        links: [],
+      }))
+      act(() => dialog.result.current.handleNoteChange('typed here'))
+      const typedAt = dialog.readDraft()?.lastModified
+
+      // Act
+      await act(async () => {
+        await dialog.result.current.handleSave()
+      })
+
+      // Assert: as a newer one it would replace the draft of another tab
+      expect(dialog.result.current.shownVersion).toBe('typed')
+      expect(typedAt).toBeTypeOf('number')
+      expect(dialog.readDraft()?.lastModified).toBe(typedAt)
+    })
+
     test('replaces the other version only when Save is pressed again', async () => {
       // Arrange
       let isFirst = true
@@ -885,7 +906,8 @@ describe('useNoteModalDraft', () => {
         savedAt: LATER,
       })
 
-      // Act: the editor reports the text it was given, ids included
+      // Act: the editor reports the text it was given, ids included. Escape in
+      // an address reports it as it was, and "Add URL" makes an empty row
       act(() =>
         result.current.handleNoteChange(
           JSON.stringify([
@@ -893,9 +915,16 @@ describe('useNoteModalDraft', () => {
           ]),
         ),
       )
+      act(() => result.current.handleLinksChange([{ ...SENTRY }]))
+      act(() =>
+        result.current.handleLinksChange([
+          { ...SENTRY },
+          { type: 'docs', url: '' },
+        ]),
+      )
 
       // Assert: as a newer one it would replace the draft of another tab
-      expect(result.current.links).toEqual([SENTRY])
+      expect(result.current.links).toEqual([SENTRY, { type: 'docs', url: '' }])
       expect(store.getState().draft.notes['user-1/laststance/gitbox']).toBe(
         before,
       )

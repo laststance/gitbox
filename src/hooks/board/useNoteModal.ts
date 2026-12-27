@@ -26,6 +26,8 @@ import type { RepoCardId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 
+import { draftToShow } from './useNoteModalDraft'
+
 /** What the dialog has to know about a card. */
 type NoteCard = Pick<
   RepoCardForRedux,
@@ -161,13 +163,17 @@ export function useNoteModal({
       const cardRepoKey = toRepoIdentifier(card.repoOwner, card.repoName)
       const note = result.data?.note || ''
       const links = result.data?.links || []
-      readDraftsOfOtherTabs(cardRepoKey, { note, links })
+      const updatedAt = result.data?.updatedAt ?? null
+      readDraftsOfOtherTabs(
+        cardRepoKey,
+        (draft) => draftToShow(draft, note, links, updatedAt) === null,
+      )
       setCardId(targetCardId)
       setRepoKey(cardRepoKey)
       setCardTitle(card.title)
       setInitialNote(note)
       setInitialLinks(links)
-      setSavedAt(result.data?.updatedAt ?? null)
+      setSavedAt(updatedAt)
       setIsOpen(true)
       return result.data
     },

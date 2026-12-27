@@ -37,6 +37,9 @@ import { warnWhenOverdue } from './usePortfolio'
  */
 const lastSaves = new Map<string, Promise<unknown>>()
 
+/** The saves without an answer, also after 15 seconds. Not in the page either. */
+const waitingSaves = new Set<{ cardId: string }>()
+
 /** A link type the user made: its value stands in a link, its label is shown. */
 export interface CustomLinkType {
   value: string
@@ -110,8 +113,6 @@ export function useRepositoryNote({
     },
     [],
   )
-  /** Saves without an answer. A read in between does not see what they write. */
-  const waitingSavesRef = useRef(0)
 
   const repoCards = useMemo(
     () =>
@@ -158,11 +159,14 @@ export function useRepositoryNote({
         // of the address (the details close) sends the waiting one at once
         await lastSaves.get(cardId)
         if (openRequestRef.current !== request) return
+        // Asked before the read, which does not see what such a save writes
+        const isSaveWaiting = [...waitingSaves].some(
+          (waiting) => waiting.cardId === cardId,
+        )
         const read = await open(toRepoCardId(cardId))
         const repository = repositories.find(({ card }) => card?.id === cardId)
         const savedAt = read?.updatedAt ? Date.parse(read.updatedAt) : 0
         // The page has it already, or shows what is on its way
-        const isSaveWaiting = waitingSavesRef.current > 0
         if (!read || !repository || isSaveWaiting || savedAt <= loadedAt) return
         // Written elsewhere since: the page shows it, also when the dialog is
         // closed without Save
@@ -200,7 +204,8 @@ export function useRepositoryNote({
     lastSaves.set(cardId, settleWithin(answer, SERVER_ANSWER_TIME_LIMIT_MS))
     void warnWhenOverdue(saveId, answer, 'upsertProjectInfo')
     let result: Awaited<ReturnType<typeof save>>
-    waitingSavesRef.current += 1
+    const waiting = { cardId }
+    waitingSaves.add(waiting)
     try {
       result = await answer
       dispatch(
@@ -219,7 +224,7 @@ export function useRepositoryNote({
       // The dialog tells the user, and keeps the text as a draft
       throw error
     } finally {
-      waitingSavesRef.current -= 1
+      waitingSaves.delete(waiting)
     }
 
     const isTypeKnown = ({ type }: ProjectLink): boolean =>

@@ -10,12 +10,15 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { renderHook, act } from '@testing-library/react'
+import { destr } from 'destr'
 import { toast } from 'sonner'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { useNoteModal } from '@/hooks/board/useNoteModal'
 import { getProjectInfo, upsertProjectInfo } from '@/lib/actions/project-info'
 import type { RepoCardForRedux } from '@/lib/models/domain'
+import { updateDraftNote } from '@/lib/redux/slices/draftSlice'
+import { storageApi, store, writeWaitingState } from '@/lib/redux/store'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
 vi.mock('sonner', () => ({
@@ -186,6 +189,48 @@ describe('useNoteModal', () => {
     })
 
     // Value: protects=opening a second card drops the note of the first when that read answers later; fails_when=the slower read opens its card over the one the user asked for last; why_new=open() applied every answer, whichever card it was for; seam=none; no_claim=how long a read takes
+    test('brings the draft another tab typed after it had saved the one of this tab', async () => {
+      // Arrange: typed here; opened, saved with a link and typed again there
+      await vi.waitFor(() => expect(storageApi.hasHydrated()).toBe(true))
+      const repoKey = 'user-1/test/repo-1'
+      const base = { note: 'the old note', links: [] }
+      store.dispatch(
+        updateDraftNote({ repoKey, content: 'typed here', links: [], base }),
+      )
+      writeWaitingState()
+      const stored = destr<{
+        state: { draft: { notes: Record<string, object> } }
+      }>(localStorage.getItem('gitbox-state'))
+      stored.state.draft.notes[repoKey] = {
+        repoKey,
+        content: 'typed there after the save',
+        links: [],
+        lastModified: Date.now() + 1000,
+      }
+      localStorage.setItem('gitbox-state', JSON.stringify(stored))
+      mockGetProjectInfo.mockResolvedValue({
+        success: true,
+        data: {
+          note: 'typed here',
+          links: [{ type: 'docs', url: 'https://docs.example' }],
+          updatedAt: new Date().toISOString(),
+        },
+      })
+      const { result } = renderHook(() =>
+        useNoteModal({ repoCards: mockRepoCards }),
+      )
+
+      // Act
+      await act(async () => {
+        await result.current.open(toRepoCardId('card-1'))
+      })
+
+      // Assert
+      expect(store.getState().draft.notes[repoKey]?.content).toBe(
+        'typed there after the save',
+      )
+    })
+
     test('a read that breaks off after the user has left the page tells nothing', async () => {
       // Arrange
       const answer = Promise.withResolvers<never>()

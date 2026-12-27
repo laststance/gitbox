@@ -17,9 +17,9 @@ import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 const GITBOX = 'user-1/laststance/gitbox'
 const NSX = 'user-1/laststance/nsx'
 
-/** The repository of {@link GITBOX}, and what the server has for it. */
+/** The repository of {@link GITBOX}, as a note dialog names it. */
 const GITBOX_REPOSITORY = toRepoIdentifier('laststance', 'gitbox')
-const NOTHING_SAVED = { note: '', links: [] }
+const isNeverSaved = (): boolean => false
 
 /** A draft typed at a time. */
 const draft = (repoKey: string, content: string, lastModified: number) => ({
@@ -155,7 +155,7 @@ describe('drafts of notes in two tabs', () => {
 
     // Assert
     expect(readSharedTexts()).toEqual({})
-    expect(second.readDrafts(GITBOX_REPOSITORY, NOTHING_SAVED)).toEqual({})
+    expect(second.readDrafts(GITBOX_REPOSITORY, isNeverSaved)).toEqual({})
   })
 
   test('Save in one tab leaves what another tab typed since for the same repository', () => {
@@ -241,7 +241,7 @@ describe('drafts of notes in two tabs', () => {
     first.knowState({ settings: { theme: 'system' } })
 
     // Act: the first tab opens a note, and its theme is still the old one
-    const drafts = first.readDrafts(GITBOX_REPOSITORY, NOTHING_SAVED)
+    const drafts = first.readDrafts(GITBOX_REPOSITORY, isNeverSaved)
     first.setItem('gitbox-state', stateWith(drafts, 'system'))
 
     // Assert
@@ -266,10 +266,10 @@ describe('drafts of notes in two tabs', () => {
     )
 
     // Act
-    const drafts = first.readDrafts(GITBOX_REPOSITORY, {
-      note: 'typed first, then saved',
-      links: [],
-    })
+    const drafts = first.readDrafts(
+      GITBOX_REPOSITORY,
+      ({ content }) => content === 'typed first, then saved',
+    )
 
     // Assert
     expect(drafts[GITBOX]?.content).toBe('typed after the save')

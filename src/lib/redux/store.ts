@@ -17,7 +17,6 @@ import type { TypedUseSelectorHook } from 'react-redux'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
-import type { NoteAndLinks } from '@/lib/utils/merge-note-edits'
 
 import { draftNoteStorage } from './draft-note-storage'
 import {
@@ -28,7 +27,10 @@ import {
 } from './persisted-slices'
 import boardReducer from './slices/boardSlice'
 import boardSyncReducer from './slices/boardSyncSlice'
-import draftReducer, { draftNotesRead } from './slices/draftSlice'
+import draftReducer, {
+  draftNotesRead,
+  type DraftNote,
+} from './slices/draftSlice'
 import portfolioReducer from './slices/portfolioSlice'
 import settingsReducer from './slices/settingsSlice'
 
@@ -123,15 +125,15 @@ export function writeWaitingState(): void {
  * there would write over it. Called by {@link useNoteModal} before it opens.
  *
  * @param repoKey - Lowercase `owner/name` of the repository.
- * @param saved - Its note and links as the server has them now.
+ * @param isSaved - Whether a draft of it holds nothing the server has not got.
  */
 export function readDraftsOfOtherTabs(
   repoKey: RepoIdentifier,
-  saved: NoteAndLinks,
+  isSaved: (draft: DraftNote) => boolean,
 ): void {
   // First: what is typed here must be known as typed here
   writeWaitingState()
-  store.dispatch(draftNotesRead(draftNoteStorage.readDrafts(repoKey, saved)))
+  store.dispatch(draftNotesRead(draftNoteStorage.readDrafts(repoKey, isSaved)))
 }
 
 // TypeScript type definitions
