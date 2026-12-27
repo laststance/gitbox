@@ -20,14 +20,11 @@ import { z } from 'zod'
 
 import { toV1Plan } from '@/lib/actions/mappers'
 import {
-  MEMORY_WRITE_MAX_ATTEMPTS,
+  changeRepositoryMemory,
   normalizeLinks,
-  updateMemoryIfUnchanged,
-  type MemoryVersion,
   type ProjectLink,
 } from '@/lib/actions/project-info-core'
 import {
-  isUniqueViolation,
   lookupRepoPlacements,
   type BoardPlacement,
 } from '@/lib/actions/repo-card-duplicates'
@@ -48,11 +45,15 @@ import type { V1Plan } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 import { logSecurityEvent } from '@/lib/security-events'
 import type { Database } from '@/lib/supabase/types'
+import { didDatabaseRefuse } from '@/lib/utils/did-database-refuse'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
-import { projectLinkUrlSchema } from '@/lib/validations/project-info'
+import {
+  projectLinkSchema,
+  projectLinkUrlSchema,
+} from '@/lib/validations/project-info'
 
 import { describeV1Plan } from './describe-v1-plan'
-import { mcpError, type McpErrorEnvelope } from './errors'
+import { mcpError, nameTakenError, type McpErrorEnvelope } from './errors'
 
 /**
  * What a tool call needs beyond the MCP request itself.
@@ -278,13 +279,6 @@ async function readCardProjectInfo(
   cardId: string,
 ): Promise<
   | {
-      repository: {
-        repo_owner: string
-        repo_name: string
-        github_repo_id?: number | null
-      }
-      /** The memory row's id — `null` while nothing is saved. */
-      memoryId: string | null
       note: string
       comment: string
       links: ProjectLink[]
@@ -303,7 +297,7 @@ async function readCardProjectInfo(
   const { data: card, error } = await ctx.supabase
     .from('repocard')
     .select(
-      `repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}(id, name), ${COLUMN_OF_CARD_RELATION}(id, name), projectinfo(id, note, comment, links, updated_at, ${V1_PLAN_COLUMNS})`,
+      `${BOARD_OF_CARD_RELATION}(id, name), ${COLUMN_OF_CARD_RELATION}(id, name), projectinfo(note, comment, links, updated_at, ${V1_PLAN_COLUMNS})`,
     )
     .eq('id', cardId)
     .single()
@@ -315,12 +309,6 @@ async function readCardProjectInfo(
   const projectInfo = card.projectinfo
 
   return {
-    repository: {
-      repo_owner: card.repo_owner,
-      repo_name: card.repo_name,
-      github_repo_id: card.github_repo_id,
-    },
-    memoryId: projectInfo?.id ?? null,
     note: projectInfo?.note || '',
     comment: projectInfo?.comment || '',
     links: normalizeLinks(projectInfo?.links),
@@ -682,64 +670,13 @@ export async function addRepositoryToBoard(
   }
 }
 
-/** The version a `links` merge of `add_project_links` writes against. */
-interface MemoryLinkSnapshot extends MemoryVersion {
-  links: ProjectLink[]
-}
-
-/**
- * Re-read a memory row for another merge round of `add_project_links`.
- *
- * Called when the version-checked update matched nothing — a write landed
- * between the snapshot and the update — so the merge needs fresh links and
- * a fresh version.
- *
- * @param ctx - Per-request MCP context.
- * @param memoryId - The `projectinfo.id` of the row.
- * @returns The row's id, links and `updated_at`, or the refusal envelope.
- */
-async function readMemoryLinkSnapshot(
-  ctx: McpToolContext,
-  memoryId: string,
-): Promise<MemoryLinkSnapshot | McpErrorEnvelope> {
-  const { data, error } = await ctx.supabase
-    .from('projectinfo')
-    .select('id, links, updated_at')
-    .eq('id', memoryId)
-    .eq('user_id', ctx.ownerId)
-    .maybeSingle()
-
-  if (error) return mcpError('INTERNAL', 'Failed to read project info')
-  // The row vanished mid-merge — same answer the retry limit gives
-  if (!data) {
-    return mcpError(
-      'CONFLICT',
-      'The project info changed while the links were merged — run the call again',
-    )
-  }
-  return {
-    id: data.id,
-    links: normalizeLinks(data.links),
-    updatedAt: data.updated_at,
-  }
-}
-
 /**
  * `add_project_links` — merge links into a repository's memory.
  *
- * Server-side read-modify-write, version-checked: an existing row is
- * updated through `links` only — the note is never sent, so a note saved
- * between the read and the write survives (a restored copy could not).
- * The update carries the `updated_at` it read as the version guard (a
- * trigger bumps it on every write): a concurrent write leaves the update
- * unmatched, and the merge re-reads and retries, `CONFLICT` after three
- * lost rounds. A repository with no row gets one through a plain insert —
- * `note: ''` plus the links; a row created concurrently makes the insert
- * fail (23505) rather than overwrite, and the merge falls back to the
- * version-checked update. A conflicting row that carries another
- * repository's confirmed GitHub id — an orphan memory the card's embed
- * cannot see — is refused outright: every retry would hit it the same.
- * Links dedupe by `url` (first occurrence wins).
+ * Only the links are written, through {@link changeRepositoryMemory}: a note
+ * saved meanwhile stays, and a link added meanwhile is merged too. Links
+ * dedupe by `url` (first occurrence wins); when every one of them is saved
+ * already, nothing is written.
  * `type` accepts any non-empty string — custom user presets are
  * legitimate.
  *
@@ -775,6 +712,13 @@ export async function addProjectLinks(
         { hint: 'call list_link_presets to see valid types' },
       )
     }
+    const typeResult = projectLinkSchema.shape.type.safeParse(link.type)
+    if (!typeResult.success) {
+      return mcpError(
+        'INVALID_LINK_TYPE',
+        `links[${index}].type: ${typeResult.error.issues[0]?.message ?? 'invalid type'}`,
+      )
+    }
     // projectLinkUrlSchema accepts '' (its other callers filter empties
     // out), but this tool only adds links — an empty url is a mistake.
     if (link.url === '') {
@@ -795,137 +739,38 @@ export async function addProjectLinks(
   const found = await requirePlacement(ctx, parsed.owner, parsed.name)
   if (found.error) return found.error
 
-  const info = await readCardProjectInfo(ctx, found.placement.cardId)
-  if ('ok' in info) return info
+  const { cardId } = found.placement
 
-  let snapshot: MemoryLinkSnapshot
-
-  if (info.memoryId === null) {
-    // No memory row yet: create it with a plain insert — not the upsert of
-    // writeRepositoryMemory, whose ON CONFLICT update would send `note: ''`
-    // over a note a concurrent write just saved. An insert that loses the
-    // race only fails; it never overwrites.
-    const merged = mergeLinksByUrl(info.links, args.links)
-    const { error: insertError } = await ctx.supabase
-      .from('projectinfo')
-      .insert({
-        repo_owner: info.repository.repo_owner,
-        repo_name: info.repository.repo_name,
-        // A null or missing id must not overwrite a confirmed one on the
-        // conflicting row — leave the column out so the row keeps it.
-        ...(typeof info.repository.github_repo_id === 'number'
-          ? { github_repo_id: info.repository.github_repo_id }
-          : {}),
-        user_id: ctx.ownerId,
-        note: '',
-        // Plain literals so `links` satisfies the `Json` column type
-        links: merged.map((link) => ({ type: link.type, url: link.url })),
-      })
-
-    if (!insertError) {
-      return {
-        ok: true,
-        repo: args.repo,
-        cardId: found.placement.cardId,
-        links: merged,
-      }
-    }
-    if (!isUniqueViolation(insertError)) {
-      // Fixed message: a raw PostgREST error would leak schema detail.
-      return mcpError('OPERATION_FAILED', 'Failed to write project links')
-    }
-
-    // 23505: a row already holds this (user_id, repo_key). Read it directly
-    // — the card's computed relationship cannot see it when it carries a
-    // different confirmed GitHub id, so the embed re-read would mistake an
-    // orphan memory for a vanished one.
-    const { data: conflicting, error: conflictingError } = await ctx.supabase
-      .from('projectinfo')
-      .select('id, github_repo_id, links, updated_at')
-      .eq('user_id', ctx.ownerId)
-      .eq(
-        'repo_key',
-        toRepoIdentifier(info.repository.repo_owner, info.repository.repo_name),
-      )
-      .maybeSingle()
-    if (conflictingError) {
-      return mcpError('INTERNAL', 'Failed to read project info')
-    }
-    if (!conflicting) {
-      // The row that made the insert fail is already gone — a retry can
-      // succeed, so this stays the retryable conflict answer.
+  let links: ProjectLink[] = []
+  try {
+    const { outcome } = await changeRepositoryMemory({
+      supabase: ctx.supabase,
+      ownerId: ctx.ownerId,
+      cardId,
+      ...(ctx.githubToken ? { githubToken: ctx.githubToken } : {}),
+      change: (memory) => {
+        const saved = normalizeLinks(memory?.links)
+        links = mergeLinksByUrl(saved, args.links)
+        return links.length === saved.length
+          ? null
+          : // Plain literals so `links` satisfies the `Json` column type
+            { links: links.map(({ type, url }) => ({ type, url })) }
+      },
+    })
+    if (outcome === 'conflict') {
       return mcpError(
         'CONFLICT',
         'The project info changed while the links were merged — run the call again',
       )
     }
-
-    // The row is another repository's memory when both ids are confirmed
-    // and differ: invisible to the card, it would make every retry hit the
-    // same conflict. `writeRepositoryMemory` answers this same state with
-    // this sentence.
-    const cardGitHubRepoId = info.repository.github_repo_id
-    const memoryGitHubRepoId = conflicting.github_repo_id
-    if (
-      typeof cardGitHubRepoId === 'number' &&
-      typeof memoryGitHubRepoId === 'number' &&
-      memoryGitHubRepoId !== cardGitHubRepoId
-    ) {
-      return mcpError(
-        'OPERATION_FAILED',
-        'Memory belongs to another repository',
-      )
-    }
-
-    // A concurrent write created this repository's own row between the
-    // read and the insert. Merge into it through the version-checked
-    // update path — the retry never sends `note`, so what the other write
-    // saved survives.
-    snapshot = {
-      id: conflicting.id,
-      links: normalizeLinks(conflicting.links),
-      updatedAt: conflicting.updated_at,
-    }
-  } else {
-    snapshot = {
-      id: info.memoryId,
-      links: info.links,
-      updatedAt: info.updatedAt,
-    }
+  } catch (error) {
+    // Anything else is answered and reported by runTool
+    if (!(error instanceof ActionUserError)) throw error
+    return error.errorCode === 'MEMORY_NAME_TAKEN'
+      ? nameTakenError(error.message)
+      : mcpError('CARD_NOT_FOUND', error.message)
   }
-
-  for (let attempt = 0; attempt < MEMORY_WRITE_MAX_ATTEMPTS; attempt++) {
-    const merged = mergeLinksByUrl(snapshot.links, args.links)
-    const { written, error } = await updateMemoryIfUnchanged(
-      ctx.supabase,
-      ctx.ownerId,
-      snapshot,
-      // Plain literals so `links` satisfies the `Json` column type
-      { links: merged.map((link) => ({ type: link.type, url: link.url })) },
-    )
-
-    if (error) {
-      return mcpError('OPERATION_FAILED', 'Failed to write project links')
-    }
-    if (written) {
-      return {
-        ok: true,
-        repo: args.repo,
-        cardId: found.placement.cardId,
-        links: merged,
-      }
-    }
-
-    // A write landed between the read and this update: re-read and merge again
-    const reread = await readMemoryLinkSnapshot(ctx, snapshot.id)
-    if ('ok' in reread) return reread
-    snapshot = reread
-  }
-
-  return mcpError(
-    'CONFLICT',
-    'The project info changed while the links were merged — run the call again',
-  )
+  return { ok: true, repo: args.repo, cardId, links }
 }
 
 // ========================================
@@ -950,6 +795,27 @@ export const addRepositoryToBoardInputSchema = z.object({
   board: z.string().describe('Board name (any case) or id — see list_boards'),
   statusId: z.string().min(1).optional(),
 })
+
+/**
+ * Whether a tool threw because the database said no, and not because an answer
+ * got lost. Called by {@link runTool}: only the second is worth the same call
+ * again.
+ *
+ * @param thrown - What the tool threw. The cores put the error of the database
+ *   into `cause`.
+ * @example
+ * isRefusedByDatabase(new Error('Failed to save', { cause: { code: '22P05' } })) // => true
+ * isRefusedByDatabase(new Error('fetch failed')) // => false
+ */
+function isRefusedByDatabase(thrown: unknown): boolean {
+  const cause = thrown instanceof Error ? thrown.cause : thrown
+  return (
+    typeof cause === 'object' &&
+    cause !== null &&
+    'code' in cause &&
+    didDatabaseRefuse(cause)
+  )
+}
 
 /**
  * Run a tool for an agent: limit, audit, and the shape MCP expects.
@@ -981,7 +847,11 @@ export async function runTool(
     // Sentry hears of it, so it raises an issue there.
     Sentry.captureException(error, { tags: { action: `mcp.${tool}` } })
     thrownMessage = error instanceof Error ? error.message : String(error)
-    result = mcpError('INTERNAL', 'The tool failed — run the call again')
+    result = isRefusedByDatabase(error)
+      ? mcpError('OPERATION_FAILED', 'The database refused the request', {
+          hint: 'the same call can be refused again: look at the arguments first, and tell the user when they are right',
+        })
+      : mcpError('INTERNAL', 'The tool failed — run the call again')
   }
   logSecurityEvent('mcp_tool_call', {
     tool,

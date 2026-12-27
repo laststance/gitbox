@@ -427,3 +427,40 @@ describe('v1DraftSchema', () => {
     ])
   })
 })
+
+describe('text PostgreSQL cannot store', () => {
+  test.each([
+    {
+      field: 'the v1 definition',
+      isAccepted: (text: string) => v1DefinitionSchema.safeParse(text).success,
+    },
+    {
+      field: 'a v1 step',
+      isAccepted: (text: string) => v1StepTextsSchema.safeParse([text]).success,
+    },
+    {
+      field: 'a link of a v1 plan',
+      isAccepted: (text: string) =>
+        v1LinkSchema.safeParse(`https://example.com/${text}`).success,
+    },
+    {
+      field: 'the address of a project link',
+      isAccepted: (text: string) =>
+        projectLinkUrlSchema.safeParse(`https://example.com/${text}`).success,
+    },
+    {
+      field: 'the type of a project link',
+      isAccepted: (text: string) =>
+        projectLinkSchema.safeParse({ type: text, url: 'https://example.com' })
+          .success,
+    },
+    {
+      field: 'a comment',
+      isAccepted: (text: string) => commentSchema.safeParse(text).success,
+    },
+  ])('is refused in $field, and an emoji is not', ({ isAccepted }) => {
+    expect(isAccepted('a\u0000b')).toBe(false)
+    expect(isAccepted('half \ud83d')).toBe(false)
+    expect(isAccepted('whole\u{1F600}')).toBe(true)
+  })
+})

@@ -408,9 +408,10 @@ describe('project-info-core', () => {
     },
   )
 
-  // Value: protects=a renamed repository keeps the note that was saved under its old name; fails_when=the save inserts a second row keyed by the new name and the unique GitHub id rejects it; why_new=the id became the memory's identity; seam=none; no_claim=the policy that also requires a card with that id
-  test("updates the memory that already has the card's GitHub id when the repository was renamed", async () => {
-    // Arrange: the card now spells the new name; the memory row is the old one
+  // The name of the card can be on another repository's memory. Writing it here
+  // would make every save fail
+  test("saves into the memory that has the card's GitHub id and leaves its name alone", async () => {
+    // Arrange: the card has the new name, its memory still the old one
     const { upsert, update, filterUpdatedRows } = signInWithStub(
       {
         data: {
@@ -434,9 +435,6 @@ describe('project-info-core', () => {
     // Assert
     expect(upsert).not.toHaveBeenCalled()
     expect(update).toHaveBeenCalledWith({
-      repo_owner: 'laststance',
-      repo_name: 'gitbox-renamed',
-      github_repo_id: 42,
       note: 'still the same repository',
       links: [],
     })
