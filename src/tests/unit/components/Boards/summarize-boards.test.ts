@@ -41,6 +41,19 @@ function makeCard(overrides: Partial<SummarizedCard>): SummarizedCard {
 }
 
 describe('summarizeBoards()', () => {
+  test('names no column for a board with one column, which shows its cards without it', () => {
+    // Arrange
+    const columns = [makeColumn({ name: 'Repositories' })]
+    const cards = [makeCard({}), makeCard({})]
+
+    // Act
+    const { work } = summarizeBoards(columns, cards)
+
+    // Assert
+    expect(work?.cardCount).toBe(2)
+    expect(work?.columns).toEqual([])
+  })
+
   test('counts the cards of each column, in the order of the board, and leaves empty columns out', () => {
     // Arrange: the second row of a board comes after the whole first row
     const columns = [

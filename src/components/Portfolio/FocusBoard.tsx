@@ -41,7 +41,6 @@ import {
   searchRepositories,
   sortRepositories,
 } from '@/lib/portfolio/search'
-import { needsOpenWork } from '@/lib/portfolio/views'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import {
   OwnElementKeyboardSensor,
@@ -101,7 +100,7 @@ export const FocusBoard = memo(function FocusBoard({
 }: FocusBoardProps) {
   const {
     repositories: loadedRepositories,
-    isLoadingOpenWork,
+    isWaitingFor,
     saveChange,
   } = usePortfolio(portfolio)
   useRefreshWhenOutdated(portfolio)
@@ -290,7 +289,7 @@ export const FocusBoard = memo(function FocusBoard({
                   ({ stage }) => readFocusColumn(stage) === name,
                 )}
                 totalCount={countInColumn(name)}
-                isWaiting={isLoadingOpenWork && needsOpenWork(sortId)}
+                isWaiting={isWaitingFor(sortId)}
                 pickedIds={pickedIds}
                 {...cardProps}
               />

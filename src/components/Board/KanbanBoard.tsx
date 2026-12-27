@@ -3,12 +3,16 @@
 import { DndContext } from '@dnd-kit/core'
 import { restrictToWindowEdges } from '@dnd-kit/modifiers'
 import { LazyMotion, domAnimation } from 'framer-motion'
+import { Plus } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
 
+import { CardGrid } from '@/components/Board/CardGrid'
 import { KanbanSkeleton } from '@/components/Board/KanbanSkeleton'
 import { V1PlanDialog } from '@/components/Modals/V1PlanDialog'
+import { Button } from '@/components/ui/button'
 import { useCommentState } from '@/hooks/board/useCommentState'
 import {
+  cardGridCollisionDetection,
   forgivingCollisionDetection,
   useKanbanDnD,
 } from '@/hooks/board/useKanbanDnD'
@@ -46,6 +50,15 @@ const NO_COMMENTS: Record<string, CommentData> = {}
 
 /** The v1 plans of a board rendered without any, one object as above. */
 const NO_V1_PLANS: Record<string, V1Plan | null> = {}
+
+/**
+ * The element around the board. Columns make it as wide as they need, and the
+ * board scrolls sideways; cards alone share the width there is.
+ */
+const BOARD_FRAME_CLASS = {
+  columns: 'compact:py-4 relative w-fit min-w-full p-6',
+  cards: 'compact:py-4 relative p-6',
+} as const
 
 /** One object for every render: dnd-kit measures again when it changes. */
 const DRAG_MEASURING = { draggable: { measure: measureDraggable } }
@@ -93,8 +106,18 @@ interface KanbanBoardProps {
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void
+  /** Opens the dialog that makes a column, for a board without any */
+  onAddColumn?: () => void
 }
 
+/**
+ * The board of the page: its columns side by side, or its cards alone when it
+ * has one column ({@link CardGrid}, issue #214).
+ *
+ * Rendered by {@link BoardPageClient}. The number of columns decides, so a
+ * second column brings the columns back, and a drag, an undo and a save are
+ * the same for both.
+ */
 export const KanbanBoard = memo<KanbanBoardProps>(
   ({
     boardId: _boardId = 'default-board',
@@ -112,6 +135,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     onEditStatus,
     onDeleteStatus,
     onAddCard,
+    onAddColumn,
   }) => {
     // Note: _boardId is no longer used for data fetching (Phase 4 refactoring)
     // Data is now fetched by Server Component and passed via props/Redux
@@ -207,19 +231,25 @@ export const KanbanBoard = memo<KanbanBoardProps>(
       pushColumnHistory,
     })
 
-    // No columns from the page and none in the store for this board yet
     if (statuses.length === 0) {
       return (
         <LazyMotion features={domAnimation}>
           <div className="w-full p-6">
-            <KanbanSkeleton />
+            {/* The store holds this board, so nothing more is coming: a
+                skeleton would stay for good (issue #169) */}
+            {hydratedBoardId === _boardId ? (
+              <NoColumnsMessage onAddColumn={onAddColumn} />
+            ) : (
+              <KanbanSkeleton />
+            )}
           </div>
         </LazyMotion>
       )
     }
 
+    const isCardGrid = sortedStatuses.length === 1
     const columns = sortedStatuses.map((status) => {
-      const columnProps = {
+      const cardsProps = {
         status,
         cards: cardsByStatus[status.id] ?? EMPTY_CARDS,
         comments,
@@ -236,9 +266,15 @@ export const KanbanBoard = memo<KanbanBoardProps>(
         pendingV1PlanCardIds,
         onV1PlanAction: handleV1PlanAction,
         onEditV1Plan: openV1PlanDialog,
+        onAddCard,
+      }
+      if (isCardGrid) {
+        return <CardGrid key={status.id} {...cardsProps} resting={!isMounted} />
+      }
+      const columnProps = {
+        ...cardsProps,
         onEditStatus,
         onDeleteStatus,
-        onAddCard,
         gridStyle: {
           gridRow: status.gridRow + 1, // CSS grid is 1-indexed
           gridColumn: status.gridCol + 1,
@@ -258,18 +294,22 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     if (!isMounted) {
       return (
         <LazyMotion features={domAnimation}>
-          <div className="compact:py-4 relative w-fit min-w-full p-6">
-            <div
-              className="compact:gap-3 grid w-fit min-w-full gap-4 pb-4"
-              suppressHydrationWarning
-              style={{
-                gridTemplateColumns:
-                  'repeat(1, minmax(280px, var(--column-width)))',
-                gridTemplateRows: 'repeat(1, auto)',
-              }}
-            >
-              {columns}
-            </div>
+          <div className={BOARD_FRAME_CLASS[isCardGrid ? 'cards' : 'columns']}>
+            {isCardGrid ? (
+              columns
+            ) : (
+              <div
+                className="compact:gap-3 grid w-fit min-w-full gap-4 pb-4"
+                suppressHydrationWarning
+                style={{
+                  gridTemplateColumns:
+                    'repeat(1, minmax(280px, var(--column-width)))',
+                  gridTemplateRows: 'repeat(1, auto)',
+                }}
+              >
+                {columns}
+              </div>
+            )}
           </div>
         </LazyMotion>
       )
@@ -277,11 +317,15 @@ export const KanbanBoard = memo<KanbanBoardProps>(
 
     return (
       <LazyMotion features={domAnimation}>
-        <div className="compact:py-4 relative w-fit min-w-full p-6">
+        <div className={BOARD_FRAME_CLASS[isCardGrid ? 'cards' : 'columns']}>
           <DndContext
             id="kanban-board"
             sensors={sensors}
-            collisionDetection={forgivingCollisionDetection}
+            collisionDetection={
+              isCardGrid
+                ? cardGridCollisionDetection
+                : forgivingCollisionDetection
+            }
             measuring={DRAG_MEASURING}
             onDragEnd={handleDragEnd}
             modifiers={[restrictToWindowEdges]}
@@ -293,6 +337,7 @@ export const KanbanBoard = memo<KanbanBoardProps>(
               cardsByStatus={cardsByStatus}
               emptyCards={EMPTY_CARDS}
               cards={cards}
+              isCardGrid={isCardGrid}
             >
               {columns}
             </KanbanDragChrome>
@@ -317,3 +362,27 @@ export const KanbanBoard = memo<KanbanBoardProps>(
   },
 )
 KanbanBoard.displayName = 'KanbanBoard'
+
+/**
+ * What a board without any column says. {@link KanbanBoard} renders it when
+ * the store holds the board. The server gives such a board new columns when
+ * it is opened and keeps the last one from being deleted, so this is for a
+ * board whose columns went away under an open page.
+ */
+const NoColumnsMessage = memo(function NoColumnsMessage({
+  onAddColumn,
+}: Pick<KanbanBoardProps, 'onAddColumn'>) {
+  return (
+    <div className="flex flex-col items-center gap-3 py-16 text-center">
+      <p className="text-muted-foreground text-sm">
+        This board has no columns. Its cards need one to stand in.
+      </p>
+      {onAddColumn && (
+        <Button variant="outline" size="sm" onClick={onAddColumn}>
+          <Plus className="h-4 w-4" />
+          Add Column
+        </Button>
+      )}
+    </div>
+  )
+})

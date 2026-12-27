@@ -9,6 +9,13 @@ import type { Page } from '@playwright/test'
  * - `long-name`: one repository more, with a name of 100 letters
  * - `counts-held`: the counts of issues and pull requests do not arrive
  * - `counts-failing`: it answers the counts with an error
+ * - `ci-failing`: CI fails for `testuser/private-project`, where nothing else
+ *   is open, and for `octocat/hello-world`. Bots pushed to both, and to
+ *   `laststance/nsx`. Without this scenario no repository has CI
+ * - `ci-held`: CI and the last human commits do not arrive
+ * - `ci-unanswered`: it answers them with an error
+ * - `ci-refused`: the token may not read the checks of
+ *   `testuser/private-project`
  * - `list-failing`: it answers the list of repositories with an error
  */
 type GitHubScenario =
@@ -17,6 +24,10 @@ type GitHubScenario =
   | 'long-name'
   | 'counts-held'
   | 'counts-failing'
+  | 'ci-failing'
+  | 'ci-held'
+  | 'ci-unanswered'
+  | 'ci-refused'
   | 'list-failing'
 
 /**

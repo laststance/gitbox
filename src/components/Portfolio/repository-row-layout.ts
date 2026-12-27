@@ -11,10 +11,12 @@
  * The columns of a wide list and the lines of a narrow one. Between the two
  * the stage stands at the end of the first line, on a phone in a line of its
  * own. The list asks for its own width and not for the window's: the sidebar
- * takes a part of that. {@link RepositoryRowSkeletons} has the same.
+ * takes a part of that. From 64rem on the column of the last push has room for
+ * "Human commit 11mo ago" in one line; before that the names need it more.
+ * {@link RepositoryRowSkeletons} has the same.
  */
 export const ROW_GRID_CLASS =
-  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 compact:py-1.5 @md:grid-cols-[auto_minmax(0,1fr)_auto_auto] @4xl:grid-cols-[auto_minmax(0,1fr)_6rem_7rem_5.5rem_9rem_9rem_auto] @4xl:gap-x-4'
+  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 compact:py-1.5 @md:grid-cols-[auto_minmax(0,1fr)_auto_auto] @4xl:grid-cols-[auto_minmax(0,1fr)_6rem_7rem_5.5rem_9rem_9rem_auto] @4xl:gap-x-4 @5xl:grid-cols-[auto_minmax(0,1fr)_6rem_9rem_5.5rem_9rem_9rem_auto]'
 
 /** Where the stage and the button of the details stand while the row has lines. */
 export const ROW_STAGE_CLASS =

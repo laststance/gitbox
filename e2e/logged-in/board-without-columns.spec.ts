@@ -1,15 +1,14 @@
 /**
  * Board Without Columns E2E Tests
  *
- * A board is created together with its columns, but nothing stops its owner
- * from deleting every one of them: "Delete Column" is offered on the last
- * column too. A board without columns can take no card, so the next time it
- * is opened the server gives it the five columns of the Software Release
- * preset (`createDefaultStatusLists`, called by `getBoardBundle`).
- * Two repairs at once are `e2e/logged-in/default-columns-once.spec.ts`.
- *
- * Nothing fetches the board again after a column is deleted, so the columns
- * are written by the one page load this test makes.
+ * A board is created together with its columns and keeps the last one: the
+ * page offers no "Delete Column" for it, and the server refuses it to a tab
+ * that does not know yet that the others are gone. A board whose rows went
+ * away in another way can take no card, so the next time it is opened the
+ * server gives it the five columns of the Software Release preset
+ * (`createDefaultStatusLists`, called by `getBoardBundle`). Two repairs at
+ * once are `e2e/logged-in/default-columns-once.spec.ts`. How a board with one
+ * column looks is `e2e/logged-in/board-card-grid.spec.ts`.
  */
 
 import { test, expect } from '../fixtures/coverage'
@@ -40,10 +39,58 @@ test.describe('Board without columns', () => {
   test.beforeEach(removeBoardsOfThisSpec)
   test.afterEach(removeBoardsOfThisSpec)
 
-  test('a board whose last column was deleted gets the five default columns when it is opened again', async ({
+  test('keeps its last column when another tab has deleted the others, and shows that it is the last', async ({
     page,
   }) => {
-    // Arrange: a board of the test user with a single column
+    // Arrange: a page with two columns, one of which is gone by now
+    const created = await createTestUserSupabaseClient().rpc(
+      'create_board_with_status_lists',
+      {
+        p_name: BOARD_NAME,
+        p_columns: [
+          { name: 'First column', color: '#111111' },
+          { name: 'Second column', color: '#222222' },
+        ],
+      },
+    )
+    expect(created.error).toBeNull()
+    const boardId: string = created.data.id
+    await page.goto(`/board/${boardId}`)
+    await expect(
+      page.getByRole('heading', { name: 'Second column', exact: true }),
+    ).toBeVisible({ timeout: 15000 })
+    const deletedElsewhere = await createServiceRoleSupabaseClient()
+      .from('statuslist')
+      .delete()
+      .eq('board_id', boardId)
+      .eq('name', 'First column')
+    expect(deletedElsewhere.error).toBeNull()
+
+    // Act
+    await page
+      .locator('[data-testid^="status-column-"]')
+      .filter({ hasText: 'Second column' })
+      .getByRole('button', { name: 'Column options' })
+      .click()
+    await page.getByRole('menuitem', { name: 'Delete Column' }).click()
+    await page
+      .getByRole('button', { name: 'Delete column Second column' })
+      .click()
+
+    // Assert: it says why, and the board is read again
+    await expect(page.getByText('A board keeps its last column.')).toBeVisible()
+    await expect(page.getByTestId('card-grid')).toBeVisible()
+    const storedColumns = await createServiceRoleSupabaseClient()
+      .from('statuslist')
+      .select('name')
+      .eq('board_id', boardId)
+    expect(storedColumns.data).toEqual([{ name: 'Second column' }])
+  })
+
+  test('a board whose columns are all gone gets the five default columns when it is opened', async ({
+    page,
+  }) => {
+    // Arrange: a board of the test user whose only column went away
     const created = await createTestUserSupabaseClient().rpc(
       'create_board_with_status_lists',
       {
@@ -53,20 +100,14 @@ test.describe('Board without columns', () => {
     )
     expect(created.error).toBeNull()
     const boardId: string = created.data.id
-    await page.goto(`/board/${boardId}`)
-    await page.waitForLoadState('networkidle')
-    await expect(
-      page.getByRole('heading', { name: 'Only column', exact: true }),
-    ).toBeVisible({ timeout: 15000 })
+    const removed = await createServiceRoleSupabaseClient()
+      .from('statuslist')
+      .delete()
+      .eq('board_id', boardId)
+    expect(removed.error).toBeNull()
 
-    // Act: delete that column through its menu, then open the board again
-    await page.getByRole('button', { name: 'Column options' }).click()
-    await page.getByRole('menuitem', { name: 'Delete Column' }).click()
-    await page
-      .getByRole('button', { name: 'Delete column Only column' })
-      .click()
-    await expect(page.getByText('Column deleted')).toBeVisible()
-    await page.reload()
+    // Act
+    await page.goto(`/board/${boardId}`)
     await page.waitForLoadState('networkidle')
 
     // Assert: the page shows the default columns, and they are stored once

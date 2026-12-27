@@ -16,7 +16,8 @@ import type { CommentColor } from '@/lib/supabase/types'
 import type { CardDisplaySettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
 
-import { COLUMN_DRAG_TYPE, StatusColumn } from './StatusColumn'
+import { COLUMN_DRAG_TYPE } from './ColumnCards'
+import { StatusColumn } from './StatusColumn'
 
 // Re-export so existing consumers (useKanbanDnD) keep working.
 export { COLUMN_DRAG_TYPE }

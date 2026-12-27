@@ -8,6 +8,12 @@ import { type ProjectLink } from '@/components/ui/editable-url-item'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
 import { isValidUrl } from '@/lib/validations'
 
+/**
+ * The one toast "Link deleted" with "Undo". A second deletion takes its place,
+ * and {@link LinkManager} takes it away with the dialog.
+ */
+export const LINK_DELETED_TOAST_ID = 'link-deleted'
+
 interface UseEditableUrlParams {
   /** The link data */
   link: ProjectLink
@@ -376,6 +382,7 @@ export function useEditableUrl({
 
     if (onUndoDelete) {
       toast(`Link deleted`, {
+        id: LINK_DELETED_TOAST_ID,
         description: link.type ? `${link.type} link removed` : 'Link removed',
         duration: TOAST_WITH_ACTION_DURATION_MS,
         action: {

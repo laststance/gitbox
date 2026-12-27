@@ -8,25 +8,34 @@
  *
  * @param columnTitle - The column's name, as the user typed it.
  * @param cardCount - How many cards the column holds.
+ * @param columnsLeft - How many columns the board has afterwards. With one
+ *   left it shows its cards without a column, and the dialog says so.
  * @returns The dialog's description.
  * @example
- * describeColumnDeletion('Done', 0)
+ * describeColumnDeletion('Done', 0, 2)
  * // => 'Are you sure you want to delete "Done"? This action cannot be undone.'
- * describeColumnDeletion('Done', 1)
+ * describeColumnDeletion('Done', 0, 1)
+ * // => '... One column is left then, and the board shows its cards without columns.'
+ * describeColumnDeletion('Done', 1, 2)
  * // => '... This will also remove 1 card in this column. The note, links and comment of its repository are kept for when you add it again.'
  */
 export function describeColumnDeletion(
   columnTitle: string,
   cardCount: number,
+  columnsLeft: number,
 ): string {
+  const layoutChange =
+    columnsLeft === 1
+      ? ' One column is left then, and the board shows its cards without columns.'
+      : ''
   const question = `Are you sure you want to delete "${columnTitle}"? This action cannot be undone.`
   // An empty column takes nothing with it
-  if (cardCount === 0) return question
+  if (cardCount === 0) return `${question}${layoutChange}`
   // One card has one repository: "its", not "their"
   if (cardCount === 1) {
-    return `${question} This will also remove 1 card in this column. The note, links and comment of its repository are kept for when you add it again.`
+    return `${question} This will also remove 1 card in this column. The note, links and comment of its repository are kept for when you add it again.${layoutChange}`
   }
-  return `${question} This will also remove ${cardCount} cards in this column. The notes, links and comments of their repositories are kept for when you add them again.`
+  return `${question} This will also remove ${cardCount} cards in this column. The notes, links and comments of their repositories are kept for when you add them again.${layoutChange}`
 }
 
 /** The column name and the sentence the Delete Column dialog is showing. */

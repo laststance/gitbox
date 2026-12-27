@@ -30,7 +30,6 @@ import {
   GITHUB_FILTERS,
   INBOX_VIEWS,
   isInView,
-  needsOpenWork,
   passesFilter,
   STAGE_FILTERS,
   type InboxFilterId,
@@ -76,8 +75,7 @@ interface RepositoryInboxProps {
 export const RepositoryInbox = memo(function RepositoryInbox({
   portfolio,
 }: RepositoryInboxProps) {
-  const { repositories, isLoadingOpenWork, saveChange } =
-    usePortfolio(portfolio)
+  const { repositories, isWaitingFor, saveChange } = usePortfolio(portfolio)
   const [params, changeParams] = useAddressParams()
   const viewId = findId(INBOX_VIEWS, params.get('view')) ?? 'inbox'
   const filterId =
@@ -110,11 +108,10 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   const openedRowIndexRef = useRef(0)
 
   // The rows are not guessed while what they depend on is on its way
-  const isWaitingForOpenWork =
-    isLoadingOpenWork && [viewId, filterId, sortId].some(needsOpenWork)
+  const isWaiting = [viewId, filterId, sortId].some(isWaitingFor)
   const matching = useMemo(
     () =>
-      isWaitingForOpenWork
+      isWaiting
         ? []
         : sortRepositories(
             searchRepositories(
@@ -127,7 +124,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
             ),
             sortId,
           ),
-    [repositories, isWaitingForOpenWork, viewId, filterId, searchText, sortId],
+    [repositories, isWaiting, viewId, filterId, searchText, sortId],
   )
   const selected = matching.filter(({ id }) => selectedIds.has(id))
   const requestedName = params.get('repo') ?? ''
@@ -253,11 +250,10 @@ export const RepositoryInbox = memo(function RepositoryInbox({
         views={INBOX_VIEWS.map(({ id, label }) => ({
           id,
           label,
-          count:
-            isLoadingOpenWork && needsOpenWork(id)
-              ? null
-              : repositories.filter((repository) => isInView(repository, id))
-                  .length,
+          count: isWaitingFor(id)
+            ? null
+            : repositories.filter((repository) => isInView(repository, id))
+                .length,
         }))}
         onViewChange={(view) =>
           changeParams({
@@ -318,7 +314,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
               selected.length > 0 && '@max-md:sr-only',
             )}
           >
-            {isWaitingForOpenWork
+            {isWaiting
               ? 'Loading counts…'
               : describeList(selected.length, matching.length)}
           </p>
@@ -343,7 +339,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
           )}
         </div>
 
-        {isWaitingForOpenWork ? (
+        {isWaiting ? (
           <ul className="divide-y">
             <RepositoryRowSkeletons />
           </ul>
@@ -362,7 +358,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
           </ul>
         )}
 
-        {!isWaitingForOpenWork && matching.length === 0 && (
+        {!isWaiting && matching.length === 0 && (
           <EmptyList
             message={describeEmptyList(
               repositories.length,

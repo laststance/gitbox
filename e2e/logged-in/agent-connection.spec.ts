@@ -93,6 +93,16 @@ test.describe('Agent connection', REAL_AUTH, () => {
     await expect(
       page.getByText(`this computer (${new URL(callback.url).host})`),
     ).toBeVisible()
+    await expect(
+      page.getByText(
+        'Add public repositories, move cards, save links and add text to notes',
+      ),
+    ).toBeVisible()
+    await expect(
+      page.getByText(
+        'It cannot delete a board, a card or a note, and it cannot approve a v1 plan.',
+      ),
+    ).toBeVisible()
     await page.getByRole('button', { name: 'Allow' }).click()
     await page.waitForURL(`${callback.url}*`)
 

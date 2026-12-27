@@ -11,6 +11,7 @@
 import { AxiosError, AxiosHeaders } from 'axios'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
+import type { DefaultBranchFacts } from '@/lib/github/default-branches'
 import type { OpenWorkCounts } from '@/lib/github/open-work-counts'
 import { loadPortfolio, type Portfolio } from '@/lib/portfolio/load-portfolio'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
@@ -33,6 +34,13 @@ const harness = vi.hoisted(() => ({
         token: string,
         nodeIds: string[],
       ) => Promise<Record<number, OpenWorkCounts>>
+    >(),
+  readDefaultBranches:
+    vi.fn<
+      (
+        token: string,
+        nodeIds: string[],
+      ) => Promise<Record<number, DefaultBranchFacts>>
     >(),
 }))
 
@@ -68,6 +76,9 @@ vi.mock('@/lib/github/repository-catalog', () => ({
 }))
 vi.mock('@/lib/github/open-work-counts', () => ({
   readOpenWorkCounts: harness.readOpenWorkCounts,
+}))
+vi.mock('@/lib/github/default-branches', () => ({
+  readDefaultBranches: harness.readDefaultBranches,
 }))
 vi.mock('@/lib/rate-limit/check', () => ({
   checkRateLimit: vi.fn(() => ({ allowed: true })),
@@ -146,6 +157,7 @@ describe('loadPortfolio', () => {
       repositories: [buildGitHubRepository()],
     })
     harness.readOpenWorkCounts.mockResolvedValue({})
+    harness.readDefaultBranches.mockResolvedValue({})
   })
   afterEach(() => {
     vi.useRealTimers()
@@ -167,6 +179,7 @@ describe('loadPortfolio', () => {
       lastPush: { at: '2026-12-26T12:00:00Z', hoursAgo: 24 },
       websiteUrl: null,
       openWork: { status: 'loading' },
+      defaultBranch: { status: 'loading' },
       stage: 'Inbox',
       priority: 'Normal',
       nextAction: '',
@@ -299,6 +312,63 @@ describe('loadPortfolio', () => {
       7: {
         openWork: { status: 'known', issues: 3, pullRequests: 0 },
         lastPush: { at: '2026-12-27T11:00:00Z', hoursAgo: 1 },
+      },
+    })
+  })
+
+  test('CI and the last human commit follow on their own, also while GitHub still counts', async () => {
+    // Arrange
+    harness.getCatalog.mockResolvedValue({
+      repositories: [
+        buildGitHubRepository(),
+        buildGitHubRepository({ id: 8, node_id: 'R_8' }),
+        buildGitHubRepository({ id: 9, node_id: 'R_9' }),
+      ],
+    })
+    harness.readOpenWorkCounts.mockReturnValue(new Promise(() => undefined))
+    harness.readDefaultBranches.mockResolvedValue({
+      7: {
+        ci: 'failing',
+        lastHumanCommit: { status: 'found', at: '2026-12-25T11:30:00Z' },
+      },
+      8: { ci: 'passing', lastHumanCommit: { status: 'not-found' } },
+      9: { ci: 'none', lastHumanCommit: { status: 'no-commits' } },
+    })
+
+    // Act
+    const portfolio = await loadReady()
+
+    // Assert
+    expect(harness.readDefaultBranches).toHaveBeenCalledWith('fake-token', [
+      'R_7',
+      'R_8',
+      'R_9',
+    ])
+    await expect(portfolio.defaultBranchById).resolves.toEqual({
+      7: {
+        defaultBranch: {
+          status: 'known',
+          ci: 'failing',
+          lastHumanCommit: {
+            status: 'found',
+            at: '2026-12-25T11:30:00Z',
+            hoursAgo: 48,
+          },
+        },
+      },
+      8: {
+        defaultBranch: {
+          status: 'known',
+          ci: 'passing',
+          lastHumanCommit: { status: 'not-found' },
+        },
+      },
+      9: {
+        defaultBranch: {
+          status: 'known',
+          ci: 'none',
+          lastHumanCommit: { status: 'no-commits' },
+        },
       },
     })
   })
