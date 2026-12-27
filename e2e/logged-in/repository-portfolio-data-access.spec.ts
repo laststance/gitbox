@@ -365,7 +365,7 @@ test.describe('Repository portfolio data access', () => {
       const admin = createServiceRoleSupabaseClient()
       const created = await admin.auth.admin.createUser({
         email: `repository-portfolio-cascade-${crypto.randomUUID()}@gitbox.dev`,
-        password: 'throwaway-password-1',
+        password: 'dummy-password-1',
         email_confirm: true,
       })
       expect(created.error).toBeNull()
