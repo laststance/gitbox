@@ -2,18 +2,17 @@
  * V1 Plan Helpers for E2E Tests
  *
  * Most tests of a v1 plan start from one that is already there, as after an
- * agent wrote it through MCP. These helpers put one in the database for
- * laststance/use-app-state (card 5 of the test user on the Test Board), which
- * has no project info in the seed, read it back and take it away again.
+ * agent wrote it through MCP. These helpers put one in the database for a
+ * repository of the test user, and read it back. Most take
+ * laststance/use-app-state (card 5 on the Test Board), which has no project
+ * info in the seed. The mock GitHub does not know that one, so the pages over
+ * all boards do not list it: tests of those name another repository.
  */
 
 import { TEST_USER_ID, createServiceRoleSupabaseClient } from './db-query'
 
 /** The repository of card 5. */
-const REPOSITORY = {
-  repo_owner: 'laststance',
-  repo_name: 'use-app-state',
-} as const
+const REPOSITORY_OF_CARD_5 = 'laststance/use-app-state'
 
 /** The v1 columns of `projectinfo`, as the database holds them. */
 export interface StoredV1Plan {
@@ -26,20 +25,26 @@ export interface StoredV1Plan {
 }
 
 /**
- * Save a plan for the repository of card 5, in place of the one it has.
- * @param plan - The columns to set; the others are empty.
+ * Save a plan for a repository, in place of the one it has. Its note, links
+ * and comment stay.
+ * @param repository - `owner/name`, as the seed spells it.
+ * @param plan - The columns to set; the others are empty. `{}` clears the plan.
+ * @returns Nothing, once the row is stored.
  * @example
- * await saveV1PlanOfCard5({ v1_definition: 'A user can sign in.', v1_steps: [{ text: 'README.md exists', done: false }] })
+ * await saveV1Plan('laststance/nsx', { v1_definition: 'A user can sign in.', v1_steps: [{ text: 'README.md exists', done: false }] })
  */
-export async function saveV1PlanOfCard5(
+export async function saveV1Plan(
+  repository: string,
   plan: Partial<StoredV1Plan>,
 ): Promise<void> {
+  const [repo_owner = '', repo_name = ''] = repository.split('/')
   const { error } = await createServiceRoleSupabaseClient()
     .from('projectinfo')
     .upsert(
       {
         user_id: TEST_USER_ID,
-        ...REPOSITORY,
+        repo_owner,
+        repo_name,
         v1_definition: null,
         v1_steps: [],
         v1_proof_url: null,
@@ -50,25 +55,48 @@ export async function saveV1PlanOfCard5(
       },
       { onConflict: 'user_id,repo_key' },
     )
-  if (error) throw new Error(`saveV1PlanOfCard5 failed: ${error.message}`)
+  if (error) throw new Error(`saveV1Plan failed: ${error.message}`)
 }
 
 /**
- * The plan of the repository of card 5 as it is stored.
+ * The plan of a repository as it is stored.
+ * @param repository - `owner/name` in lower case.
  * @returns The v1 columns.
+ * @example
+ * (await readV1Plan('laststance/nsx')).v1_done_at // => null while it is open
  */
-export async function readV1PlanOfCard5(): Promise<StoredV1Plan> {
+export async function readV1Plan(repository: string): Promise<StoredV1Plan> {
   const { data, error } = await createServiceRoleSupabaseClient()
     .from('projectinfo')
     .select(
       'v1_definition, v1_steps, v1_proof_url, v1_release_url, v1_approved_at, v1_done_at',
     )
     .eq('user_id', TEST_USER_ID)
-    .eq('repo_key', 'laststance/use-app-state')
+    .eq('repo_key', repository)
     .single()
-  if (error) throw new Error(`readV1PlanOfCard5 failed: ${error.message}`)
+  if (error) throw new Error(`readV1Plan failed: ${error.message}`)
   return data
 }
+
+/**
+ * {@link saveV1Plan} for the repository of card 5.
+ * @param plan - As there.
+ * @returns Nothing, once the row is stored.
+ * @example
+ * await saveV1PlanOfCard5({ v1_definition: 'A user can sign in.', v1_steps: [{ text: 'README.md exists', done: false }] })
+ */
+export const saveV1PlanOfCard5 = async (
+  plan: Partial<StoredV1Plan>,
+): Promise<void> => saveV1Plan(REPOSITORY_OF_CARD_5, plan)
+
+/**
+ * {@link readV1Plan} for the repository of card 5.
+ * @returns The v1 columns.
+ * @example
+ * expect((await readV1PlanOfCard5()).v1_approved_at).toBeNull()
+ */
+export const readV1PlanOfCard5 = async (): Promise<StoredV1Plan> =>
+  readV1Plan(REPOSITORY_OF_CARD_5)
 
 /** Take the project info of card 5 away. seed.sql gives it none. */
 export async function removeV1PlanOfCard5(): Promise<void> {
@@ -76,6 +104,6 @@ export async function removeV1PlanOfCard5(): Promise<void> {
     .from('projectinfo')
     .delete()
     .eq('user_id', TEST_USER_ID)
-    .eq('repo_key', 'laststance/use-app-state')
+    .eq('repo_key', REPOSITORY_OF_CARD_5)
   if (error) throw new Error(`removeV1PlanOfCard5 failed: ${error.message}`)
 }
