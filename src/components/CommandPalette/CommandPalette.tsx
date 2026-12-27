@@ -49,7 +49,7 @@ const REPOSITORY_RESULT_LIMIT = 8
 
 /** Base styles for command item button */
 const COMMAND_BUTTON_BASE =
-  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors'
+  'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors'
 const COMMAND_BUTTON_SELECTED = 'bg-primary text-primary-foreground'
 const COMMAND_BUTTON_UNSELECTED = 'hover:bg-muted'
 
@@ -432,7 +432,7 @@ export const CommandPalette = memo(function CommandPalette() {
                   : { opacity: 0, scale: 0.95, y: -20 }
               }
               transition={{ duration: prefersReducedMotion ? 0 : 0.15 }}
-              className="border-border bg-background fixed top-[20%] left-1/2 z-50 w-full max-w-lg -translate-x-1/2 rounded-xl border shadow-2xl"
+              className="border-border bg-popover fixed top-[10dvh] left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 rounded-xl border shadow-2xl sm:top-[15dvh]"
               // A layer over the page for isOverlayOpen: it has no role that
               // says so, and a key typed here must not act on the board
               data-overlay
@@ -455,15 +455,21 @@ export const CommandPalette = memo(function CommandPalette() {
                 </kbd>
               </div>
 
-              {/* Command List */}
-              <div ref={listRef} className="max-h-80 overflow-y-auto p-2">
+              {/* Command List. As high as its commands, so Sign Out, the last
+                  one, is in view. In a low window it ends 1rem above the
+                  bottom edge and scrolls: 7rem are the search field, the
+                  footer and that gap. */}
+              <div
+                ref={listRef}
+                className="max-h-[calc(90dvh-7rem)] overflow-y-auto p-2 sm:max-h-[calc(85dvh-7rem)]"
+              >
                 {flatCommands.length === 0 ? (
                   <div className="text-muted-foreground py-8 text-center">
                     No commands found
                   </div>
                 ) : (
                   Object.entries(groupedCommands).map(([category, cmds]) => (
-                    <div key={category} className="mb-2">
+                    <div key={category} className="mb-2 last:mb-0">
                       <div className="text-muted-foreground mb-1 px-2 text-xs font-medium">
                         {categoryLabels[category]}
                       </div>

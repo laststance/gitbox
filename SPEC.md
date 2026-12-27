@@ -399,7 +399,7 @@ interface BoardSettings {
 - **Global Error** (`src/app/global-error.tsx`): Root-level error boundary
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
-- **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`
+- **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`. A skeleton has the shape of its page, so nothing moves when the page is there
   - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
 - **A read that failed is not an empty list**: when the boards, the favorites or the repositories cannot be read, the page shows its error page, not "No boards yet". `/account` stays and shows `–` for a number it could not read, because signing out, disconnecting an agent and deleting the account have to work without it
 
@@ -890,11 +890,17 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ```
 ┌───────────────────────────────────────────────┐
 │ Settings                                      │
-│-----------------------------------------------│
+│ Each change is saved at once, in this browser │
+│                                               │
 │ Display                                       │
-│  ☑ Compact Mode                               │
+│ ┌───────────────────────────────────────────┐ │
+│ │ Compact Mode                         (●  )│ │  ← Works the moment it is pressed
+│ └───────────────────────────────────────────┘ │
+│ [ Back to Boards ]                            │
 └───────────────────────────────────────────────┘
 ```
+
+Every page beside the sidebar begins like this one: the title at the place and in the size of a board's title, one line under it, and at the end of the row what the page offers (Create Board, how many repositories are out of Inbox). Below 640px that stands under the texts.
 
 **Theme** (via Sidebar):
 
@@ -1675,6 +1681,7 @@ export async function cdpBoardDragAndDrop(
 | Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
+| Page       | `page-header.spec.ts`                      | One header for every page, skeletons         |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
 | Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
 | Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |

@@ -10,11 +10,14 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 
 import { BoardGrid } from '@/components/Boards'
+import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { requireClaims } from '@/lib/auth/require-claims'
 import { ROUTES } from '@/lib/constants/routes'
 
 import { loadBoardSummaries } from '../load-board-summaries'
+
+import { FavoritesHeader } from './FavoritesHeader'
 
 export const metadata: Metadata = {
   title: 'Favorites',
@@ -42,21 +45,8 @@ export default async function FavoritesPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="mb-8 flex items-center justify-between">
-        <div>
-          <h1 className="text-foreground text-3xl font-bold">
-            Favorite Boards
-          </h1>
-          <p className="text-muted-foreground mt-2">
-            Your starred boards for quick access
-          </p>
-        </div>
-
-        <Button asChild variant="outline">
-          <Link href={ROUTES.BOARDS}>Back to Boards</Link>
-        </Button>
-      </div>
+    <div className={PAGE_FRAME_CLASS}>
+      <FavoritesHeader />
 
       {/* Empty State */}
       {boards.length === 0 ? (

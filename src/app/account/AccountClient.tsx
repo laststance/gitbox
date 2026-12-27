@@ -16,12 +16,18 @@ import Link from 'next/link'
 import { memo, useCallback, useState, useTransition } from 'react'
 
 import { GithubIcon } from '@/components/icons/GithubIcon'
+import {
+  PAGE_FRAME_CLASS,
+  PAGE_SECTION_TITLE_CLASS,
+  PageHeader,
+} from '@/components/Layout/PageHeader'
 import { LocalDate } from '@/components/LocalDate'
 import { DeleteAccountDialog } from '@/components/Modals/DeleteAccountDialog'
 import { Button } from '@/components/ui/button'
 import { signOut } from '@/lib/actions/auth'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
 import { store } from '@/lib/redux/store'
+import { cn } from '@/lib/utils'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 
 import { ConnectedAgents } from './ConnectedAgents'
@@ -60,22 +66,16 @@ export const AccountClient = memo(function AccountClient({
   }, [])
 
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-8">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-foreground text-3xl font-bold">Account</h1>
-        <p className="text-muted-foreground mt-2">
-          Manage your account settings and data
-        </p>
-      </div>
+    <div className={PAGE_FRAME_CLASS}>
+      <PageHeader
+        title="Account"
+        description="Manage your account settings and data"
+      />
 
-      <div className="space-y-8">
+      <div className="max-w-2xl space-y-8">
         <section className="space-y-4">
           <div className="space-y-1.5">
-            <h2 className="flex items-center gap-2 text-2xl leading-none font-semibold tracking-tight">
-              <GithubIcon className="h-5 w-5" />
-              Profile
-            </h2>
+            <h2 className={PAGE_SECTION_TITLE_CLASS}>Profile</h2>
             <p className="text-muted-foreground text-sm">
               Your GitHub account information
             </p>
@@ -103,17 +103,14 @@ export const AccountClient = memo(function AccountClient({
           </div>
           <div className="border-t pt-4">
             <p className="text-muted-foreground text-sm">
-              Linked since{' '}
-              <LocalDate isoDate={userProfile.linkedSince} dateStyle="long" />
+              Linked since <LocalDate isoDate={userProfile.linkedSince} />
             </p>
           </div>
         </section>
 
         <section className="space-y-4">
           <div className="space-y-1.5">
-            <h2 className="text-2xl leading-none font-semibold tracking-tight">
-              Account Data
-            </h2>
+            <h2 className={PAGE_SECTION_TITLE_CLASS}>Account Data</h2>
             <p className="text-muted-foreground text-sm">
               {accountData.boardsCount === null ||
               accountData.cardsCount === null
@@ -153,7 +150,7 @@ export const AccountClient = memo(function AccountClient({
 
         <section className="border-destructive space-y-4 border-t pt-6">
           <div className="space-y-1.5">
-            <h2 className="text-destructive text-2xl leading-none font-semibold tracking-tight">
+            <h2 className={cn(PAGE_SECTION_TITLE_CLASS, 'text-destructive')}>
               Danger Zone
             </h2>
             <p className="text-muted-foreground text-sm">
