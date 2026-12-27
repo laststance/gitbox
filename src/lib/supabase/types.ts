@@ -196,6 +196,36 @@ export type Database = {
           },
         ]
       }
+      repository_portfolio: {
+        Row: {
+          created_at: string
+          github_repo_id: number
+          next_action: string
+          priority: string
+          stage: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          github_repo_id: number
+          next_action?: string
+          priority?: string
+          stage?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          github_repo_id?: number
+          next_action?: string
+          priority?: string
+          stage?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       statuslist: {
         Row: {
           board_id: string
