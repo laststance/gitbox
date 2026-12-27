@@ -39,8 +39,8 @@ interface NoteModalProps {
   /** Initial links value from Supabase */
   initialLinks: ProjectLink[]
   /**
-   * When the saved note was written. Null when nothing is saved.
-   * An older draft loses to this time.
+   * When the row of the repository was written. Null when nothing is saved.
+   * Decides between a draft and a note that was saved elsewhere meanwhile.
    */
   savedAt?: string | null
   /** Card title for display */

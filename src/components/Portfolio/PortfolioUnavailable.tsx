@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { memo } from 'react'
 
+import { PAGE_FRAME_CLASS, PageHeader } from '@/components/Layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/lib/constants/routes'
 import type { PortfolioLoad } from '@/lib/portfolio/load-portfolio'
@@ -27,10 +28,10 @@ export const PortfolioUnavailable = memo(function PortfolioUnavailable({
   load,
 }: PortfolioUnavailableProps) {
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold">{title}</h1>
+    <div className={PAGE_FRAME_CLASS}>
+      <PageHeader title={title} />
       {load.status === 'sign-in-needed' ? (
-        <div className="mt-6 space-y-4">
+        <div className="space-y-4">
           <p>
             GitBox has no access to your GitHub account any more. Sign in again
             to see your repositories.
@@ -40,7 +41,7 @@ export const PortfolioUnavailable = memo(function PortfolioUnavailable({
           </Button>
         </div>
       ) : (
-        <p className="mt-6">{load.message}</p>
+        <p>{load.message}</p>
       )}
     </div>
   )

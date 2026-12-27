@@ -40,7 +40,7 @@ export const BoardSummaryLine = memo(function BoardSummaryLine({
     if (createdAt === null) return null
     return (
       <p className="text-muted-foreground mt-1 text-sm">
-        Created <LocalDate isoDate={createdAt} dateStyle="medium" />
+        Created <LocalDate isoDate={createdAt} />
       </p>
     )
   }
@@ -64,7 +64,7 @@ export const BoardSummaryLine = memo(function BoardSummaryLine({
         </span>
         {summary.updatedAt !== null && (
           <span>
-            Updated <LocalDate isoDate={summary.updatedAt} dateStyle="medium" />
+            Updated <LocalDate isoDate={summary.updatedAt} />
           </span>
         )}
       </p>
