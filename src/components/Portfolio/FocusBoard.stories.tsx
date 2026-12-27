@@ -6,8 +6,8 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { Toaster } from 'sonner'
-import { expect, mocked, userEvent, within } from 'storybook/test'
+import { toast, Toaster } from 'sonner'
+import { expect, mocked, userEvent, waitFor, within } from 'storybook/test'
 
 import { withAuthResultRateLimit } from '@/lib/actions/auth-guard'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
@@ -105,6 +105,8 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: { portfolio: toPortfolio(REPOSITORIES), leftOutCount: 1 },
   beforeEach: () => {
+    // Sonner shows the toast of the story before in the next Toaster
+    toast.dismiss()
     // The real action, on a database that stores everything
     mocked(withAuthResultRateLimit).mockImplementation(
       async (_limit, action) => ({
@@ -183,6 +185,51 @@ export const RefusedMove: Story = {
     await expect(
       waiting.getByRole('heading', { name: 'laststance/use-app-state' }),
     ).toBeVisible()
+  },
+}
+
+/** Its v1 plan is approved: the toast of the move offers to mark it done. */
+export const ShippedWithOpenV1Plan: Story = {
+  args: {
+    portfolio: toPortfolio([
+      // An id of its own, as below
+      buildRepository({
+        id: 201,
+        name: 'redux-storage-middleware',
+        stage: 'Polish',
+        card: { ...ON_BOARD, id: 'card-201', name: 'redux-storage-middleware' },
+        v1Plan: {
+          definition: 'Redux state survives a reload.',
+          steps: [
+            { text: 'README', done: true },
+            { text: 'v1.0.0 on npm', done: false },
+          ],
+          proofUrl: null,
+          releaseUrl: null,
+          approvedAt: '2026-12-26T09:00:00+00:00',
+          doneAt: null,
+        },
+      }),
+    ]),
+  },
+  render: (args) => (
+    <>
+      <FocusBoard {...args} />
+      <Toaster richColors position="bottom-right" />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    await userEvent.click(
+      canvas.getByRole('button', {
+        name: 'Ship laststance/redux-storage-middleware',
+      }),
+    )
+    // The toast fades in
+    await waitFor(async () => {
+      for (const name of ['Undo', 'Mark v1 Done']) {
+        await expect(canvas.getByRole('button', { name })).toBeVisible()
+      }
+    })
   },
 }
 
