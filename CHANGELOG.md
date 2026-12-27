@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.46.0] - 2026-12-28
+
+### Changed
+
+- The note dialog stays open until the note is stored. When a save fails, your text stays on the screen and the reason stands above the buttons.
+- A note that is too long says by how many characters, and Save waits. The text over the limit is kept; before, what you typed over 20,000 characters was not in the draft.
+
+### Fixed
+
+- **Save** in the note dialog no longer writes over a note that was changed elsewhere while the dialog was open. Text and links that were added meanwhile, by an AI agent for example, are kept, and the notice says so. When the note was changed in another way, nothing is stored: the dialog says it, **Show the saved note** and **Show my text** lead from one text to the other, and Save stores the one you see. The same on Project Cockpit.
+- A draft that meets a note that was changed elsewhere offers the same choice. Before, the later one of the two opened and the other was gone.
+
 ## [0.7.45.0] - 2026-12-28
 
 ### Added

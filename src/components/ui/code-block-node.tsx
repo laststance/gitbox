@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 
 export function CodeBlockElement(props: PlateElementProps<TCodeBlockElement>) {
   const { editor, element } = props
+  const readOnly = useReadOnly()
 
   return (
     <PlateElement
@@ -45,7 +46,7 @@ export function CodeBlockElement(props: PlateElementProps<TCodeBlockElement>) {
           className="absolute top-1 right-1 z-10 flex gap-0.5 select-none"
           contentEditable={false}
         >
-          {isLangSupported(element.lang) && (
+          {!readOnly && isLangSupported(element.lang) && (
             <Button
               size="icon"
               variant="ghost"

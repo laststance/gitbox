@@ -80,6 +80,9 @@ const DRAFT: V1Plan = {
   doneAt: null,
 }
 
+/** What a dialog starts from when nothing is saved. */
+const NO_NOTE = { note: '', links: [] }
+
 describe('project info actions', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -130,7 +133,7 @@ describe('project info actions', () => {
     {
       write: 'saving a note',
       run: async () =>
-        upsertProjectInfo('card-1', { note: 'a note', links: [] }),
+        upsertProjectInfo('card-1', { note: 'a note', links: [] }, NO_NOTE),
       core: upsertProjectInfoCore,
     },
     {
@@ -215,16 +218,26 @@ describe('project info actions', () => {
     vi.useFakeTimers({ now: 1_798_380_000_000 })
     vi.mocked(upsertProjectInfoCore).mockImplementationOnce(async () => {
       vi.setSystemTime(1_798_380_000_250)
+      return { outcome: 'stored', note: 'x', links: [] }
     })
 
     // Act
-    const result = await upsertProjectInfo('card-1', { note: 'x', links: [] })
+    const result = await upsertProjectInfo(
+      'card-1',
+      { note: 'x', links: [] },
+      NO_NOTE,
+    )
     vi.useRealTimers()
 
     // Assert
     expect(result).toEqual({
       success: true,
-      data: { savedAt: 1_798_380_000_250 },
+      data: {
+        outcome: 'stored',
+        note: 'x',
+        links: [],
+        savedAt: 1_798_380_000_250,
+      },
     })
   })
 
@@ -234,10 +247,11 @@ describe('project info actions', () => {
     vi.mocked(getCachedClaims).mockResolvedValueOnce(null)
 
     // Act
-    const result = await upsertProjectInfo('card-1', {
-      note: 'a note',
-      links: [],
-    })
+    const result = await upsertProjectInfo(
+      'card-1',
+      { note: 'a note', links: [] },
+      NO_NOTE,
+    )
 
     // Assert
     expect(result).toEqual({
@@ -256,10 +270,11 @@ describe('project info actions', () => {
     )
 
     // Act
-    const explained = await upsertProjectInfo('card-1', {
-      note: 'x',
-      links: [],
-    })
+    const explained = await upsertProjectInfo(
+      'card-1',
+      { note: 'x', links: [] },
+      NO_NOTE,
+    )
 
     // Assert
     expect(explained).toEqual({
@@ -272,7 +287,11 @@ describe('project info actions', () => {
       'duplicate key value violates unique constraint',
     )
     vi.mocked(upsertProjectInfoCore).mockRejectedValueOnce(databaseError)
-    const hidden = await upsertProjectInfo('card-1', { note: 'x', links: [] })
+    const hidden = await upsertProjectInfo(
+      'card-1',
+      { note: 'x', links: [] },
+      NO_NOTE,
+    )
     expect(hidden).toEqual({
       success: false,
       error: 'An unexpected error occurred',

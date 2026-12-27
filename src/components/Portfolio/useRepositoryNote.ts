@@ -14,6 +14,7 @@ import { useNoteModal } from '@/hooks/board/useNoteModal'
 import type { ProjectLink } from '@/lib/actions/project-info'
 import { getUserPresets } from '@/lib/actions/user-presets'
 import { findPresetByValue } from '@/lib/constants/link-presets'
+import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
 import type { PortfolioCard, PortfolioRepository } from '@/lib/portfolio/model'
 import { toShownMemory } from '@/lib/portfolio/to-shown-memory'
@@ -25,12 +26,13 @@ import {
 import { useAppDispatch } from '@/lib/redux/store'
 import { toRepoCardId } from '@/lib/types/brands'
 import { reloadPage } from '@/lib/utils/reload-page'
+import { settleWithin } from '@/lib/utils/settle-within'
 
 import { warnWhenOverdue } from './usePortfolio'
 
 /**
  * The last save of each card. It settles when it was answered or broke off,
- * and never rejects. Not in the page: a user can leave it and be back before
+ * or after 15 seconds, and never rejects. Not in the page: a user can leave it and be back before
  * the answer. Of each card: one save without an answer holds up no other note.
  */
 const lastSaves = new Map<string, Promise<unknown>>()
@@ -154,7 +156,7 @@ export function useRepositoryNote({
   const saveNote = async (
     note: string,
     links: ProjectLink[],
-  ): Promise<void> => {
+  ): ReturnType<typeof save> => {
     const cardId = noteModal.cardId ?? ''
     const repository = repositories.find(({ card }) => card?.id === cardId)
     const saveId = nanoid()
@@ -170,16 +172,23 @@ export function useRepositoryNote({
 
     const lastSave = lastSaves.get(cardId) ?? Promise.resolve()
     const answer = lastSave.then(async () => save(note, links))
-    lastSaves.set(
-      cardId,
-      answer.catch(() => undefined),
-    )
+    // The next one goes on without it when no answer comes
+    lastSaves.set(cardId, settleWithin(answer, SERVER_ANSWER_TIME_LIMIT_MS))
     void warnWhenOverdue(saveId, answer, 'upsertProjectInfo')
+    let result: Awaited<ReturnType<typeof save>>
     try {
-      const savedAt = await answer
-      if (savedAt !== null) {
-        dispatch(portfolioSaveStored({ saveId, change, savedAt }))
-      }
+      result = await answer
+      dispatch(
+        result
+          ? portfolioSaveStored({
+              saveId,
+              // As it is stored: with text that was added elsewhere, or the
+              // note of somebody else until the user has chosen in the dialog
+              change: toShownMemory(result),
+              savedAt: result.savedAt,
+            })
+          : portfolioSaveDropped(saveId),
+      )
     } catch (error) {
       dispatch(portfolioSaveDropped(saveId))
       // The dialog tells the user, and keeps the text as a draft
@@ -191,6 +200,7 @@ export function useRepositoryNote({
       customLinkTypes.some(({ value }) => value === type)
     // One was made in the dialog. Not awaited: the note is saved by now
     if (!links.every(isTypeKnown)) void readCustomLinkTypes()
+    return result
   }
 
   /** Brings the labels of the types made in the dialog. Without them the page shows the value. */

@@ -10,7 +10,8 @@
  * @see https://platejs.org for official documentation
  */
 
-import { createPlatePlugin } from 'platejs/react'
+import { createPlatePlugin, useEditorReadOnly } from 'platejs/react'
+import { memo, type ReactNode } from 'react'
 
 // Plugin Kits - Import from installed registry components
 import { FixedToolbar } from '@/components/ui/fixed-toolbar'
@@ -32,6 +33,15 @@ import { TableKit } from './table-kit'
 
 // Custom toolbar buttons without AI features
 
+/** Takes the toolbars away from a note that is only read. */
+const WhileEditable = memo(function WhileEditable({
+  children,
+}: {
+  children: ReactNode
+}) {
+  return useEditorReadOnly() ? null : children
+})
+
 /**
  * Custom Fixed Toolbar Kit for NoteModal
  * Uses NoteFixedToolbarButtons which excludes AI features
@@ -41,9 +51,11 @@ const NoteFixedToolbarKit = [
     key: 'fixed-toolbar',
     render: {
       beforeEditable: () => (
-        <FixedToolbar>
-          <NoteFixedToolbarButtons />
-        </FixedToolbar>
+        <WhileEditable>
+          <FixedToolbar>
+            <NoteFixedToolbarButtons />
+          </FixedToolbar>
+        </WhileEditable>
       ),
     },
   }),
@@ -58,9 +70,11 @@ const NoteFloatingToolbarKit = [
     key: 'floating-toolbar',
     render: {
       afterEditable: () => (
-        <FloatingToolbar>
-          <NoteFloatingToolbarButtons />
-        </FloatingToolbar>
+        <WhileEditable>
+          <FloatingToolbar>
+            <NoteFloatingToolbarButtons />
+          </FloatingToolbar>
+        </WhileEditable>
       ),
     },
   }),

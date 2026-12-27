@@ -346,7 +346,12 @@ describe('useNoteModal', () => {
       })
       mockUpsertProjectInfo.mockResolvedValueOnce({
         success: true,
-        data: { savedAt: 1798380000000 },
+        data: {
+          outcome: 'stored',
+          note: 'New note content',
+          links: [{ url: 'https://vercel.app', type: 'vercel' }],
+          savedAt: 1798380000000,
+        },
       })
 
       const { result } = renderHook(() =>
@@ -364,10 +369,93 @@ describe('useNoteModal', () => {
         await result.current.save('New note content', newLinks)
       })
 
-      expect(mockUpsertProjectInfo).toHaveBeenCalledWith('card-1', {
-        note: 'New note content',
-        links: newLinks,
+      expect(mockUpsertProjectInfo).toHaveBeenCalledWith(
+        'card-1',
+        { note: 'New note content', links: newLinks },
+        { note: 'Old note', links: [] },
+      )
+    })
+
+    test('an answer to a save from before the dialog was opened again leaves its note alone', async () => {
+      // Arrange
+      mockGetProjectInfo.mockResolvedValue({
+        success: true,
+        data: { note: 'Old note', comment: '', links: [] },
       })
+      const answer =
+        Promise.withResolvers<Awaited<ReturnType<typeof upsertProjectInfo>>>()
+      mockUpsertProjectInfo.mockReturnValueOnce(answer.promise)
+      const { result } = renderHook(() =>
+        useNoteModal({ repoCards: mockRepoCards }),
+      )
+      await act(async () => {
+        await result.current.open(toRepoCardId('card-1'))
+      })
+      act(() => {
+        void result.current.save('Typed here', [])
+      })
+
+      // Act
+      act(() => result.current.close())
+      await act(async () => {
+        await result.current.open(toRepoCardId('card-1'))
+      })
+      await act(async () =>
+        answer.resolve({
+          success: true,
+          data: {
+            outcome: 'changed',
+            note: 'Written in another tab',
+            links: [],
+            savedAt: 1798380000000,
+          },
+        }),
+      )
+
+      // Assert
+      expect(result.current.initialNote).toBe('Old note')
+    })
+
+    test('starts the next save from the stored note when it was changed elsewhere', async () => {
+      // Arrange
+      mockGetProjectInfo.mockResolvedValueOnce({
+        success: true,
+        data: { note: 'Old note', comment: '', links: [] },
+      })
+      mockUpsertProjectInfo.mockResolvedValue({
+        success: true,
+        data: {
+          outcome: 'changed',
+          note: 'Written in another tab',
+          links: [{ url: 'https://sentry.io', type: 'sentry' }],
+          savedAt: 1798380000000,
+        },
+      })
+      const { result } = renderHook(() =>
+        useNoteModal({ repoCards: mockRepoCards }),
+      )
+      await act(async () => {
+        await result.current.open(toRepoCardId('card-1'))
+      })
+
+      // Act
+      await act(async () => {
+        await result.current.save('Typed here', [])
+      })
+      await act(async () => {
+        await result.current.save('Typed here', [])
+      })
+
+      // Assert
+      expect(result.current.isOpen).toBe(true)
+      expect(mockUpsertProjectInfo).toHaveBeenLastCalledWith(
+        'card-1',
+        { note: 'Typed here', links: [] },
+        {
+          note: 'Written in another tab',
+          links: [{ url: 'https://sentry.io', type: 'sentry' }],
+        },
+      )
     })
 
     test('should not save when no card is selected', async () => {

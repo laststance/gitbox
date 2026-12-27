@@ -27,6 +27,9 @@ import {
   resetProjectInfoNotes,
 } from '../helpers/db-query'
 
+/** Moves the caret to the start of a line, on the Mac and on CI. */
+const LINE_START = process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home'
+
 test.describe('An agent adds to a note', REAL_AUTH, () => {
   test.use({ storageState: 'e2e/.auth/user.json' })
 
@@ -156,6 +159,43 @@ test.describe('An agent adds to a note', REAL_AUTH, () => {
         )
       })
       .toEqual([typedLine, 'v1 is live.'])
+  })
+
+  test('text that is added while the dialog is open is there after Save, below the typed text', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    await page.waitForLoadState('networkidle')
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card4}`)
+    const dialog = page.getByTestId('note-modal')
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await card.getByRole('button', { name: 'Open note' }).click()
+    await editor.click()
+    await page.keyboard.press(LINE_START)
+    await page.keyboard.type('Typed: ')
+    await expect(editor).toHaveText('Typed: CLI tool documentation')
+
+    // Act
+    await callMcpTool(
+      'append_project_note',
+      { repo: 'laststance/nsx', text: 'v1 is live.' },
+      agent.accessToken,
+    )
+    await dialog.getByRole('button', { name: 'Save' }).click()
+
+    // Assert
+    await expect(
+      page.getByText(
+        'What was changed in the note or the links of laststance/nsx elsewhere meanwhile is kept.',
+      ),
+    ).toBeVisible()
+    await expect(dialog).toBeHidden()
+    await card.getByRole('button', { name: 'Open note' }).click()
+    await expect(editor.locator('[data-slate-node="element"]')).toHaveText([
+      'Typed: CLI tool documentation',
+      'v1 is live.',
+    ])
   })
 
   test('a note takes text up to 20,000 characters and not one more', async () => {

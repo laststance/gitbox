@@ -44,8 +44,9 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
     await expect(noteButton).toBeVisible()
     await noteButton.click()
 
-    // Wait for NoteModal to appear
-    const dialog = page.getByRole('dialog')
+    // Not by its role: the list of link types is a dialog too, and is on the
+    // page for a moment after it was closed
+    const dialog = page.getByTestId('note-modal')
     await expect(dialog).toBeVisible({ timeout: 5000 })
 
     return dialog
@@ -574,8 +575,9 @@ test.describe('ProjectInfo Links - Edge Cases (Authenticated)', () => {
     await expect(noteButton).toBeVisible()
     await noteButton.click()
 
-    // Wait for NoteModal to appear
-    const dialog = page.getByRole('dialog')
+    // Not by its role: the list of link types is a dialog too, and is on the
+    // page for a moment after it was closed
+    const dialog = page.getByTestId('note-modal')
     await expect(dialog).toBeVisible({ timeout: 5000 })
 
     return dialog
