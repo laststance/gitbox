@@ -74,7 +74,7 @@ test.describe('Create Board Page (Authenticated)', () => {
       await expect(webAppCard).toBeChecked()
     })
 
-    test('should display all 6 preset cards', async ({ page }) => {
+    test('should display all 7 preset cards', async ({ page }) => {
       const presetLabels = [
         'Software Release',
         'Web App',
@@ -82,6 +82,7 @@ test.describe('Create Board Page (Authenticated)', () => {
         'CLI Tool',
         'Mobile',
         'macOS',
+        'Tiers',
       ]
       for (const label of presetLabels) {
         await expect(page.getByText(label, { exact: true })).toBeVisible()
@@ -105,8 +106,8 @@ test.describe('Create Board Page (Authenticated)', () => {
   })
 
   test.describe('Submitting the form', () => {
-    /** Name of the board this group creates. No other spec uses it. */
-    const CREATED_BOARD_NAME = 'Create board spec: CLI tools'
+    /** Name of the boards this group creates. No other spec uses it. */
+    const CREATED_BOARD_NAME = 'Create board spec: scratch'
 
     test.afterEach(async () => {
       // Later specs count the seed boards; take the created one away again
@@ -166,6 +167,32 @@ test.describe('Create Board Page (Authenticated)', () => {
       ])
       expect(new Set(placedColumns.map((column) => column.left)).size).toBe(5)
       expect(new Set(placedColumns.map((column) => column.top)).size).toBe(1)
+    })
+
+    test('a board made with the preset Tiers opens with Tier 1 to Tier 4', async ({
+      page,
+    }) => {
+      // Arrange: the keyboard reaches the last card
+      await page
+        .getByPlaceholder(/e\.g\., AI Experiments/i)
+        .fill(CREATED_BOARD_NAME)
+      const tiers = page.getByRole('radio', { name: /^Tiers/ })
+      await page.getByRole('radio', { name: /^macOS/ }).click()
+      // Radix chooses the card its focus reaches while the key is down, a
+      // task after the press: a key without a length only moves the focus
+      await page.keyboard.press('ArrowRight', { delay: 100 })
+      await expect(tiers).toBeChecked()
+
+      // Act
+      await page.getByRole('button', { name: 'Create Board' }).click()
+
+      // Assert: columns are read in their order on the board
+      await expect(page).toHaveURL(/\/board\/[0-9a-f-]{36}$/, {
+        timeout: 15000,
+      })
+      await expect(
+        page.locator('[data-testid^="status-column-"] h2'),
+      ).toHaveText(['Tier 1', 'Tier 2', 'Tier 3', 'Tier 4'])
     })
   })
 
