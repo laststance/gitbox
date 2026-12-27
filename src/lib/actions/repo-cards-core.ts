@@ -65,32 +65,87 @@ import { ActionUserError } from './types'
 const log = createModuleLogger('repo-cards-core')
 
 /**
+ * Gives a card the name its repository has on GitHub now.
+ *
+ * The database moves the repository's memory along in the same transaction
+ * (trigger `keep_memory_with_card`), so the note, the links and the v1 plan
+ * stay with the card. Called by {@link followRenamesOfPlacedCards} and
+ * {@link releaseNamesHeldByAnotherRepository}.
+ *
+ * @param supabase - Authenticated client.
+ * @param cardId - The card, with a confirmed GitHub id.
+ * @param repository - Owner and name as GitHub returned them for that id.
+ * @returns `false` when another card or memory of the user has that name:
+ *   nothing was changed.
+ * @throws When the database fails for another reason.
+ * @example
+ * await renameCard(supabase, 'card-1', { owner: 'laststance', name: 'gitbox' })
+ */
+async function renameCard(
+  supabase: SupabaseClient<Database>,
+  cardId: string,
+  repository: { owner: string; name: string },
+): Promise<boolean> {
+  const { error } = await supabase
+    .from('repocard')
+    .update({ repo_owner: repository.owner, repo_name: repository.name })
+    .eq('id', cardId)
+  if (!error) return true
+  if (isUniqueViolation(error)) return false
+  throw new Error('Failed to update the repository name', { cause: error })
+}
+
+/**
+ * Renames the cards whose repository was asked for under its new name.
+ *
+ * The user has a card of that repository, so nothing is added. Its card still
+ * has the old name, and the MCP tools find a card by its name: without this an
+ * agent hears "already on board" and then finds no card. Called by
+ * {@link addRepositoriesToBoardCore}.
+ *
+ * @param supabase - Authenticated client.
+ * @param repositories - Repositories GitHub just confirmed.
+ * @param placements - Every card the user already has.
+ * @example
+ * await followRenamesOfPlacedCards(supabase, confirmed, placements)
+ */
+async function followRenamesOfPlacedCards(
+  supabase: SupabaseClient<Database>,
+  repositories: Array<{ id?: number; name: string; owner: { login: string } }>,
+  placements: BoardPlacement[],
+): Promise<void> {
+  for (const { id, name, owner } of repositories) {
+    const renamed = placements.find(
+      (placement) =>
+        typeof id === 'number' &&
+        placement.githubRepoId === id &&
+        placement.identifier !== toRepoIdentifier(owner.login, name),
+    )
+    // A name that is taken leaves the card as it is: it stays on its board
+    if (renamed) {
+      await renameCard(supabase, renamed.cardId, { owner: owner.login, name })
+    }
+  }
+}
+
+/**
  * Moves a card off a name that now belongs to a different repository.
  *
  * The card was confirmed under its own GitHub id and still spells the old
  * name. Called by {@link addRepositoriesToBoardCore} before the insert, so the
  * unique owner/name index does not reject the repository that has the name now.
  *
- * The memory rename runs before the card rename, so a failed attempt can be
- * retried. When the rename does not land this repository's own row on the
- * destination name — the 23505 conflict, or a zero-row update because the
- * held repository has no memory row — the destination is read: the card is
- * only moved when the name is free or held by this repository's own memory
- * (a retry finishing what a previous attempt renamed). A row of another
- * repository throws {@link ActionUserError} instead of pointing the card at
- * memory that is not its own.
- *
  * @param supabase - Authenticated client.
- * @param userId - The signed-in user.
  * @param repositories - Repositories GitHub just confirmed and the board does not hold.
  * @param placements - Every card the user already has.
  * @param githubToken - Bearer to send GitHub instead of the cookie token, when set.
+ * @throws {@link ActionUserError} when GitHub does not say what the card's
+ *   repository is called now, or another card or memory has that name.
  * @example
- * await releaseNamesHeldByAnotherRepository(supabase, claims.sub, newRepos, placements)
+ * await releaseNamesHeldByAnotherRepository(supabase, newRepos, placements)
  */
 async function releaseNamesHeldByAnotherRepository(
   supabase: SupabaseClient<Database>,
-  userId: string,
   repositories: Array<{
     id?: number
     name: string
@@ -130,69 +185,8 @@ async function releaseNamesHeldByAnotherRepository(
       throw new ActionUserError(REPOSITORY_UNCONFIRMED_MESSAGE)
     }
 
-    // The memory row moves first: a failed memory update leaves the card
-    // name old, so a retry still finds the name held and can complete both.
-    // `select('id')` returns the rows the update renamed, so an update that
-    // matched nothing — the held repository has no memory row at all — is
-    // told apart from one that moved it.
-    const { data: movedMemories, error: memoryError } = await supabase
-      .from('projectinfo')
-      .update({
-        repo_owner: current.repository.owner,
-        repo_name: current.repository.name,
-      })
-      .eq('user_id', userId)
-      .eq('github_repo_id', held.githubRepoId)
-      .select('id')
-    if (memoryError && !isUniqueViolation(memoryError)) {
-      throw new Error('Failed to update the repository name')
-    }
-
-    // The destination name is checked whenever the update did not move
-    // this repository's own row onto it. 23505 proves a row already holds
-    // the name; a zero-row update proves the held repository has no memory,
-    // but says nothing about who holds the destination name — a memory of
-    // another repository saved under it would leave the moved card
-    // pointing at a note that is not its own.
-    if (memoryError || (movedMemories ?? []).length === 0) {
-      const { data: destination, error: destinationError } = await supabase
-        .from('projectinfo')
-        .select('github_repo_id')
-        .eq('user_id', userId)
-        .eq(
-          'repo_key',
-          toRepoIdentifier(current.repository.owner, current.repository.name),
-        )
-        .maybeSingle()
-      if (destinationError) {
-        throw new Error('Failed to update the repository name')
-      }
-      const destinationIsOwn = destination?.github_repo_id === held.githubRepoId
-      // On a 23505 a row provably holds the name: only this repository's
-      // own memory tolerates the conflict — a previous attempt renamed it
-      // before the call died, so the rename is done and the card can
-      // follow. Any other owner (a different confirmed id, an unconfirmed
-      // row, or a read that comes back empty) refuses. On a zero-row
-      // update only a destination row this repository does not own
-      // refuses; a missing one leaves the name free and the card moves.
-      const destinationBlocks =
-        memoryError !== null
-          ? !destinationIsOwn
-          : destination !== null && !destinationIsOwn
-      if (destinationBlocks) {
-        throw new ActionUserError('Another repository already saved that name')
-      }
-    }
-
-    const { error: cardError } = await supabase
-      .from('repocard')
-      .update({
-        repo_owner: current.repository.owner,
-        repo_name: current.repository.name,
-      })
-      .eq('id', held.cardId)
-    if (cardError) {
-      throw new Error('Failed to update the repository name')
+    if (!(await renameCard(supabase, held.cardId, current.repository))) {
+      throw new ActionUserError('Another repository already saved that name')
     }
   }
 }
@@ -546,6 +540,8 @@ export async function addRepositoriesToBoardCore(params: {
     })
   }
 
+  await followRenamesOfPlacedCards(supabase, confirmed, placements)
+
   const { addable: newRepos, skipped: confirmedSkipped } = splitRequestedRepos(
     confirmed,
     placements,
@@ -562,7 +558,6 @@ export async function addRepositoriesToBoardCore(params: {
   // GitHub gives its id, then the insert can take the name.
   await releaseNamesHeldByAnotherRepository(
     supabase,
-    userId,
     newRepos,
     placements,
     githubToken,

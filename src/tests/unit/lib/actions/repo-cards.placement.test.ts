@@ -142,8 +142,8 @@ function signInWithSupabaseStub(tables: {
   repocard: QueryResult
   repocardSingle?: QueryResult
   repocardMaybeSingle?: QueryResult
-  projectinfo?: QueryResult
-  projectinfoMaybeSingle?: QueryResult
+  /** The answer of the database to a change of a card's name. */
+  repocardUpdate?: QueryResult
   insert?: QueryResult
   rpc?: QueryResult
 }) {
@@ -176,16 +176,9 @@ function signInWithSupabaseStub(tables: {
       })
       query.update = (payload?: unknown) => {
         cardUpdate(payload)
-        return query
+        return makeQuery(tables.repocardUpdate ?? { data: null, error: null })
       }
       return query
-    }
-    if (table === 'projectinfo') {
-      // `then` answers the update of the rename release; `maybeSingle`
-      // answers the destination-row read it makes on a 23505.
-      return makeQuery(tables.projectinfo ?? { data: null, error: null }, {
-        maybeSingle: tables.projectinfoMaybeSingle,
-      })
     }
     throw new Error(`Unexpected table read: ${table}`)
   })
@@ -700,19 +693,10 @@ describe('addRepositoriesToBoard', () => {
     ])
   })
 
-  // Value: protects=a memory row another repository already has under the
-  //   destination name stops the rename — the card is not pointed at memory
-  //   that is not its own, and the refusal reaches the user;
-  //   fails_when=a 23505 on the memory update is tolerated unconditionally,
-  //   so the card move runs while the memory keeps the old repository;
-  //   why_new=the conflict refusal is new (23505 was always tolerated
-  //   before); seam=none;
-  //   no_claim=which side wins once the conflict clears
-  test('refuses to move the card when the destination memory belongs to another repository', async () => {
-    // Arrange: the card for repository 99 still spells free-repo; GitHub
-    // says repository 99 is now moved-99, but a different repository's
-    // memory (github_repo_id 7) already holds the moved-99 name
-    const { insert, cardUpdate } = signInWithSupabaseStub({
+  test('adds nothing when the repository that lost its name cannot take its new one', async () => {
+    // Arrange: GitHub calls repository 99 moved-99 now, and another card or
+    // memory of the user has that name
+    const { insert } = signInWithSupabaseStub({
       repocard: {
         data: [
           {
@@ -725,17 +709,12 @@ describe('addRepositoriesToBoard', () => {
         ],
         error: null,
       },
-      projectinfo: {
+      repocardUpdate: {
         data: null,
         error: {
           code: '23505',
-          message:
-            'duplicate key value violates unique constraint "projectinfo_unique_repo_per_user"',
+          message: 'another repository has a memory with this name',
         },
-      },
-      projectinfoMaybeSingle: {
-        data: { github_repo_id: 7 },
-        error: null,
       },
     })
 
@@ -744,54 +723,29 @@ describe('addRepositoriesToBoard', () => {
       makeRepository('laststance', 'free-repo'),
     ])
 
-    // Assert: the card keeps its name and nothing is inserted
+    // Assert
     expect(result).toEqual({
       success: false,
       error: 'Another repository already saved that name',
     })
-    expect(cardUpdate).not.toHaveBeenCalled()
     expect(insert).not.toHaveBeenCalled()
   })
 
-  // Value: protects=a retry whose earlier attempt already renamed the
-  //   memory still completes — the card follows and the new repository is
-  //   placed;
-  //   fails_when=the 23505 tolerance loses its same-repository carve-out,
-  //   so a repeated call keeps refusing against its own earlier write;
-  //   why_new=the destination-row ownership check is new; seam=none;
-  //   no_claim=that the database ever produces this state on its own — the
-  //   stub answers 23505 and the same id unconditionally
-  test('moves the card when the conflicting memory already belongs to the same repository', async () => {
-    // Arrange: same held card; the memory update conflicts, but the row
-    // holding moved-99 carries repository 99's own id — a previous attempt
-    // did the rename before dying, so the card can follow
+  test('gives the card of a renamed repository its new name when it is asked for under that name', async () => {
+    // Arrange: repository 1001 was old-name when it was added
     const { insert, cardUpdate } = signInWithSupabaseStub({
       repocard: {
         data: [
           {
             id: '00000000-0000-4000-8000-0000000000c2',
             repo_owner: 'laststance',
-            repo_name: 'free-repo',
-            github_repo_id: 99,
+            repo_name: 'old-name',
+            github_repo_id: 1001,
             board: { id: 'board-2', user_id: 'user-1', name: 'Work Projects' },
           },
         ],
         error: null,
       },
-      repocardMaybeSingle: { data: { order: 0 }, error: null },
-      projectinfo: {
-        data: null,
-        error: {
-          code: '23505',
-          message:
-            'duplicate key value violates unique constraint "projectinfo_unique_repo_per_user"',
-        },
-      },
-      projectinfoMaybeSingle: {
-        data: { github_repo_id: 99 },
-        error: null,
-      },
-      insert: { data: [], error: null },
     })
 
     // Act
@@ -799,114 +753,61 @@ describe('addRepositoriesToBoard', () => {
       makeRepository('laststance', 'free-repo'),
     ])
 
-    // Assert: the card follows the memory and the add completes
-    expect(result.success).toBe(true)
+    // Assert
     expect(cardUpdate).toHaveBeenCalledWith({
       repo_owner: 'laststance',
-      repo_name: 'moved-99',
+      repo_name: 'free-repo',
     })
-    expect(insert).toHaveBeenCalledWith([
-      expect.objectContaining({
-        repo_owner: 'laststance',
-        repo_name: 'free-repo',
-        github_repo_id: 1001,
-      }),
-    ])
-  })
-
-  // Value: protects=a held repository without a memory row still has its
-  //   card moved and the new repository placed — the destination check
-  //   must not read a missing destination as a refusal;
-  //   fails_when=the zero-row update is treated like a 23505 whose
-  //   destination read comes back empty, so the card never moves;
-  //   why_new=the destination check is new on this path; seam=none
-  test('moves the card when the held repository has no memory row and the destination name is free', async () => {
-    // Arrange: same held card as above, but repository 99 never saved a
-    // memory — the rename update matches no row, and nothing holds the
-    // moved-99 name
-    const { insert, cardUpdate } = signInWithSupabaseStub({
-      repocard: {
-        data: [
-          {
-            id: '00000000-0000-4000-8000-0000000000c2',
-            repo_owner: 'laststance',
-            repo_name: 'free-repo',
-            github_repo_id: 99,
-            board: { id: 'board-2', user_id: 'user-1', name: 'Work Projects' },
-          },
-        ],
-        error: null,
-      },
-      repocardMaybeSingle: { data: { order: 0 }, error: null },
-      // The update renamed zero rows — no memory carries repository 99's id
-      projectinfo: { data: [], error: null },
-      // and no memory holds the destination name either
-      projectinfoMaybeSingle: { data: null, error: null },
-      insert: { data: [], error: null },
-    })
-
-    // Act
-    const result = await addRepositoriesToBoard('board-1', 'status-1', [
-      makeRepository('laststance', 'free-repo'),
-    ])
-
-    // Assert: the card moves to the name GitHub gives repository 99
-    expect(result.success).toBe(true)
-    expect(cardUpdate).toHaveBeenCalledWith({
-      repo_owner: 'laststance',
-      repo_name: 'moved-99',
-    })
-    expect(insert).toHaveBeenCalledWith([
-      expect.objectContaining({
-        repo_owner: 'laststance',
-        repo_name: 'free-repo',
-        github_repo_id: 1001,
-      }),
-    ])
-  })
-
-  // Value: protects=a card is never moved onto a name whose memory belongs
-  //   to another repository, even when the held repository saved no memory
-  //   of its own — later note saves would fail against the foreign row;
-  //   fails_when=the destination check only runs on a 23505, so a zero-row
-  //   update lets the card move while the foreign memory stays;
-  //   why_new=the zero-row gap is the reported finding; seam=none
-  test('refuses to move the card when the held repository has no memory row and the destination memory belongs to another repository', async () => {
-    // Arrange: repository 99 has no memory row (the update renames nothing),
-    // but a different repository's memory (github_repo_id 7) already holds
-    // the moved-99 name
-    const { insert, cardUpdate } = signInWithSupabaseStub({
-      repocard: {
-        data: [
-          {
-            id: '00000000-0000-4000-8000-0000000000c2',
-            repo_owner: 'laststance',
-            repo_name: 'free-repo',
-            github_repo_id: 99,
-            board: { id: 'board-2', user_id: 'user-1', name: 'Work Projects' },
-          },
-        ],
-        error: null,
-      },
-      projectinfo: { data: [], error: null },
-      projectinfoMaybeSingle: {
-        data: { github_repo_id: 7 },
-        error: null,
-      },
-    })
-
-    // Act
-    const result = await addRepositoriesToBoard('board-1', 'status-1', [
-      makeRepository('laststance', 'free-repo'),
-    ])
-
-    // Assert: the card keeps its name and nothing is inserted
+    expect(insert).not.toHaveBeenCalled()
     expect(result).toEqual({
-      success: false,
-      error: 'Another repository already saved that name',
+      success: true,
+      data: {
+        addedCount: 0,
+        cards: [],
+        skipped: [
+          {
+            fullName: 'laststance/free-repo',
+            reason: 'other-board',
+            message: 'laststance/free-repo is already on board "Work Projects"',
+            boardId: 'board-2',
+            boardName: 'Work Projects',
+          },
+        ],
+      },
     })
-    expect(cardUpdate).not.toHaveBeenCalled()
+  })
+
+  test('still says where a renamed repository is when its new name is taken here', async () => {
+    // Arrange
+    const { insert } = signInWithSupabaseStub({
+      repocard: {
+        data: [
+          {
+            id: '00000000-0000-4000-8000-0000000000c2',
+            repo_owner: 'laststance',
+            repo_name: 'old-name',
+            github_repo_id: 1001,
+            board: { id: 'board-2', user_id: 'user-1', name: 'Work Projects' },
+          },
+        ],
+        error: null,
+      },
+      repocardUpdate: {
+        data: null,
+        error: { code: '23505', message: 'duplicate key value' },
+      },
+    })
+
+    // Act
+    const result = await addRepositoriesToBoard('board-1', 'status-1', [
+      makeRepository('laststance', 'free-repo'),
+    ])
+
+    // Assert
     expect(insert).not.toHaveBeenCalled()
+    expect(result.success && result.data.skipped[0]?.message).toBe(
+      'laststance/free-repo is already on board "Work Projects"',
+    )
   })
 
   test('adds nothing when GitHub does not confirm the repository', async () => {

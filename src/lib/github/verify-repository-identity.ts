@@ -32,7 +32,7 @@ const BACKFILL_CONCURRENCY = 5
  * opening skips it for an hour. GitHub answers 404 both when the repository
  * is gone and when this token cannot see it, even with the `repo` scope — a
  * `gone` or `unavailable` outcome writes nothing, so the row sorts first
- * again instead of deferring a rename repair by the window.
+ * again instead of waiting for an hour.
  */
 const BACKFILL_RETRY_MS = 60 * 60 * 1000
 
@@ -59,6 +59,8 @@ export interface VerifiedRepository {
   visibility?: Visibility
   /** `updated_at` GitHub returned (ISO-8601). */
   updated_at?: string
+  /** When the repository was made (ISO-8601). A rename keeps it. */
+  created_at?: string
 }
 
 interface GitHubRepositoryResponse {
@@ -71,6 +73,7 @@ interface GitHubRepositoryResponse {
   stargazers_count?: number
   visibility?: Visibility
   updated_at?: string
+  created_at?: string
 }
 
 /**
@@ -96,6 +99,7 @@ function toVerifiedRepository(
     description: data.description,
     visibility: data.visibility,
     updated_at: data.updated_at,
+    created_at: data.created_at,
   }
 }
 
@@ -264,21 +268,64 @@ export async function verifyRepositoryIdentities(
   return results
 }
 
+/** A card that has no confirmed GitHub id yet. */
+interface UnconfirmedCard {
+  repo_owner: string
+  repo_name: string
+  /** When the user added the repository. */
+  created_at: string | null
+}
+
 /**
- * Fills `github_repo_id` on cards that do not have one yet, from the GitHub API.
+ * Whether the repository GitHub returns for a card's name is the one the user
+ * added, and not another one that took the name later.
  *
- * Also copies that id onto the repository's memory, so the note keeps matching
- * the card after a rename. A card whose id is already taken by another card of
- * the user is left null: the unique index refuses the write, and deleting a
- * card is not this function's decision. A 404 or 451 leaves the row
- * unchanged: a token without the repository's scope gets the same answer,
- * so it proves nothing about the card — stamping the check would defer the
- * rename repair by the retry window. A rate limit or a network failure
- * leaves the row unchanged too. One opening confirms at most
- * 25 cards, five GitHub requests at a time. The id is written only when
- * GitHub's answer names a different owner or name (a rename redirect). An
- * answer that still spells the stored name is the repository that has that
- * name now, which may be a new repository, so the card stays unconfirmed.
+ * Called by {@link backfillVerifiedRepositoryIds}. It is the same repository
+ * when GitHub redirects the stored name to a new one, and when it is older
+ * than the card: it had this name on the day the card was added. Wrong only
+ * for a repository that was renamed to this name after that day.
+ *
+ * @param card - The card as it is stored.
+ * @param repository - What GitHub returned for the card's owner and name.
+ * @returns `false` as well when either date is missing.
+ * @example
+ * isRepositoryOfCard(
+ *   { repo_owner: 'laststance', repo_name: 'gitbox', created_at: '2026-01-02T00:00:00Z' },
+ *   { id: 42, owner: 'laststance', name: 'gitbox', created_at: '2026-01-01T00:00:00Z' },
+ * ) // => true
+ */
+function isRepositoryOfCard(
+  card: UnconfirmedCard,
+  repository: VerifiedRepository,
+): boolean {
+  const isRenamed =
+    toRepoIdentifier(repository.owner, repository.name) !==
+    toRepoIdentifier(card.repo_owner, card.repo_name)
+  if (isRenamed) return true
+  // Date.parse('') is NaN, and no comparison with NaN is true
+  return (
+    Date.parse(repository.created_at ?? '') < Date.parse(card.created_at ?? '')
+  )
+}
+
+/**
+ * Stores GitHub's id and current name on cards that have no id yet.
+ *
+ * The only code that confirms a card after it was added. The database copies
+ * both onto the repository's memory in the same transaction (trigger
+ * `keep_memory_with_card`), so the note, the links and the v1
+ * plan stay with the repository when another one takes its old name.
+ *
+ * A card is confirmed when {@link isRepositoryOfCard} says so. When another
+ * card or memory of the user has the name, the id is stored alone. When
+ * another one has the id, the card stays as it is: deleting a card is not this
+ * function's decision. In both cases, and for a repository that only took the
+ * name, `github_identity_checked_at` keeps the card out of the next batch for
+ * an hour. Without an answer of GitHub nothing is written. A 404 or 451 counts
+ * as no answer: a token without the repository's scope gets it too, so it
+ * proves nothing about the card.
+ *
+ * One call confirms at most 25 cards, five GitHub requests at a time.
  *
  * @param supabase - Authenticated client. Row level security applies.
  * @param userId - The signed-in user (`claims.sub`).
@@ -304,7 +351,7 @@ export async function backfillVerifiedRepositoryIds(
   const { data, error } = await supabase
     .from('repocard')
     .select(
-      `id, repo_owner, repo_name, ${BOARD_OF_CARD_RELATION}!inner(user_id)`,
+      `id, repo_owner, repo_name, created_at, ${BOARD_OF_CARD_RELATION}!inner(user_id)`,
     )
     .eq('board.user_id', userId)
     .is('github_repo_id', null)
@@ -329,60 +376,36 @@ export async function backfillVerifiedRepositoryIds(
       card.repo_name,
       githubToken,
     )
-    // GitHub did not confirm — `unavailable`, or `gone` (a 404/451 this
-    // token gets for a repository it cannot see, not only a deleted one).
-    // The row keeps a null stamp so the next opening tries it again:
-    // stamping it would defer the rename repair by the retry window.
     if (confirmation.outcome !== 'confirmed') return
 
-    const checkedAt = new Date().toISOString()
-    // A redirect to a new name is this card's repository. The same name is
-    // whoever holds it now, which may be a different repository, so the id
-    // stays null and only the check is stamped — the card is confirmed
-    // again after the retry window.
-    const renamed =
-      toRepoIdentifier(
-        confirmation.repository.owner,
-        confirmation.repository.name,
-      ) !== toRepoIdentifier(card.repo_owner, card.repo_name)
-    const verified = renamed ? confirmation.repository : null
-    const { error: cardError } = await supabase
-      .from('repocard')
-      .update(
-        verified
-          ? {
-              github_repo_id: verified.id,
-              github_identity_checked_at: checkedAt,
-            }
-          : { github_identity_checked_at: checkedAt },
-      )
-      .eq('id', card.id)
-      .is('github_repo_id', null)
-
-    // 23505: another card of this user already has this id. Remember the
-    // attempt so this card does not occupy the next batch, and leave the id null.
-    if (cardError?.code === '23505') {
-      await supabase
+    const { repository } = confirmation
+    const checked = { github_identity_checked_at: new Date().toISOString() }
+    const withId = { ...checked, github_repo_id: repository.id }
+    // Each write asks for less than the one before
+    const writes = isRepositoryOfCard(card, repository)
+      ? [
+          {
+            ...withId,
+            repo_owner: repository.owner,
+            repo_name: repository.name,
+          },
+          withId,
+          checked,
+        ]
+      : [checked]
+    for (const fields of writes) {
+      const { error: cardError } = await supabase
         .from('repocard')
-        .update({ github_identity_checked_at: checkedAt })
+        .update(fields)
         .eq('id', card.id)
         .is('github_repo_id', null)
-      return
-    }
-    if (cardError) {
-      throw new Error('Failed to store the confirmed GitHub id')
-    }
-    if (!verified) return
-
-    const { error: memoryError } = await supabase
-      .from('projectinfo')
-      .update({ github_repo_id: verified.id })
-      .eq('user_id', userId)
-      .eq('repo_key', toRepoIdentifier(card.repo_owner, card.repo_name))
-      .is('github_repo_id', null)
-
-    if (memoryError && memoryError.code !== '23505') {
-      throw new Error('Failed to store the confirmed GitHub id on the memory')
+      if (!cardError) return
+      // 23505: another card or memory of the user has this name or this id
+      if (cardError.code !== '23505') {
+        throw new Error('Failed to store the confirmed GitHub id', {
+          cause: cardError,
+        })
+      }
     }
   })
 }

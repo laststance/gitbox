@@ -95,8 +95,7 @@ function fakeSupabase(options: {
 }
 
 describe('refreshCardMetadataCore', () => {
-  // Value: protects=a card that never stored a GitHub id gets that id and the current snapshot; fails_when=the refresh rewrites the description but leaves github_repo_id null, so a renamed repository can be added a second time; why_new=cards added before the id was stored have none; seam=none; no_claim=the picker match (find-board-placement)
-  test('stores the GitHub id and the snapshot when the card has no id yet', async () => {
+  test('stores the snapshot and does not decide which repository a card without a GitHub id is', async () => {
     // Arrange
     const supabase = fakeSupabase({
       card: {
@@ -129,15 +128,10 @@ describe('refreshCardMetadataCore', () => {
         githubId: 42,
       },
     })
-    expect(supabase.updates).toEqual([
-      {
-        meta: refreshed.meta,
-        github_repo_id: 42,
-      },
-    ])
+    expect(supabase.updates).toEqual([{ meta: refreshed.meta }])
   })
 
-  // Value: protects=a renamed repository keeps the note's owner and name and still stores the same GitHub id; fails_when=the card is renamed and the note, which is keyed by owner and name, no longer belongs to it; why_new=GitHub's redirect returns the new name; seam=none; no_claim=the picker, which matches the id
+  // Value: protects=a renamed repository keeps the note's owner and name; fails_when=the card is renamed and the note, which is keyed by owner and name, no longer belongs to it; why_new=GitHub's redirect returns the new name; seam=none; no_claim=the picker, which matches the id
   test('keeps the card name when GitHub has renamed the repository', async () => {
     // Arrange
     const supabase = fakeSupabase({
@@ -175,11 +169,8 @@ describe('refreshCardMetadataCore', () => {
           updatedAt: '2026-10-16T00:00:00Z',
           githubId: 42,
         },
-        github_repo_id: 42,
       },
     ])
-    expect(supabase.updates[0]).not.toHaveProperty('repo_owner')
-    expect(supabase.updates[0]).not.toHaveProperty('repo_name')
   })
 
   // Value: protects=a name that now belongs to a different repository does not replace this card's snapshot; fails_when=the card takes the other repository's stars and id; why_new=the stored id is how a reused name is told apart; seam=none; no_claim=the toast text beyond the sentence
