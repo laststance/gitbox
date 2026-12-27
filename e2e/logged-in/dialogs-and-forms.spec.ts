@@ -203,6 +203,27 @@ test.describe('Dialogs and forms', () => {
       .click()
     const dialog = page.getByRole('dialog', { name: 'Add v1 Plan' })
 
+    // One line each, and the inputs beside them line up
+    const rows = await dialog
+      .getByRole('textbox', { name: /^Step \d$/ })
+      .evaluateAll((inputs) =>
+        inputs.map((input) => {
+          const [label] = (input as HTMLInputElement).labels ?? []
+          return {
+            labelText: label?.textContent,
+            labelHeight: (label as HTMLElement).offsetHeight,
+            left: Math.round(input.getBoundingClientRect().left),
+          }
+        }),
+      )
+    const [first] = rows
+    expect(rows).toEqual([
+      { ...first, labelText: 'Step 1' },
+      { ...first, labelText: 'Step 2' },
+      { ...first, labelText: 'Step 3' },
+    ])
+    expect(first?.labelHeight).toBeLessThan(20)
+
     // Act
     await dialog.getByText('Step 2', { exact: true }).click()
 
