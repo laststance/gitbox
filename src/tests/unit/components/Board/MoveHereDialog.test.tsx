@@ -157,6 +157,31 @@ describe('Move Here from a held row', () => {
     )
   })
 
+  test('moves to the column that is left when the picked one was deleted in another tab', async () => {
+    // Arrange: Done is picked, then a fetch of the board brings To Do only
+    vi.mocked(moveCardToBoard).mockResolvedValue({
+      success: true,
+      data: undefined,
+    })
+    const { store } = renderHeldList()
+    const { user, dialog } = await openDialog()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Column' }))
+    await user.click(await screen.findByRole('option', { name: 'Done' }))
+    act(() => {
+      store.dispatch(setStatusLists([makeColumn(TODO_COLUMN_ID, 'To Do', 0)]))
+    })
+
+    // Act
+    await user.click(within(dialog).getByRole('button', { name: 'Move Here' }))
+
+    // Assert
+    expect(moveCardToBoard).toHaveBeenCalledWith(
+      CARD_ID,
+      BOARD_ID,
+      TODO_COLUMN_ID,
+    )
+  })
+
   test('says why a refused move did not happen', async () => {
     // Arrange
     vi.mocked(moveCardToBoard).mockResolvedValue({

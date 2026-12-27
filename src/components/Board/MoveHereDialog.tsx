@@ -84,9 +84,12 @@ export const MoveHereDialog = memo(function MoveHereDialog({
   const dispatch = useAppDispatch()
   const columns = useAppSelector(selectStatusLists)
   const orderedColumns = useMemo(() => columnsInBoardOrder(columns), [columns])
-  const [columnId, setColumnId] = useState<string>(
-    startingColumnId(orderedColumns, defaultStatusId),
-  )
+  const [pickedColumnId, setPickedColumnId] = useState<string | null>(null)
+  // A picked column can be gone by now: another tab deleted it, and a refused
+  // move had the board fetched
+  const columnId =
+    orderedColumns.find((column) => column.id === pickedColumnId)?.id ??
+    startingColumnId(orderedColumns, defaultStatusId)
   const [isBusy, setIsBusy] = useState(false)
   const [failure, setFailure] = useState<MoveFailure | null>(null)
   const moveButtonRef = useRef<HTMLButtonElement>(null)
@@ -176,7 +179,7 @@ export const MoveHereDialog = memo(function MoveHereDialog({
               </Label>
               <Select
                 value={columnId}
-                onValueChange={setColumnId}
+                onValueChange={setPickedColumnId}
                 disabled={isBusy || orderedColumns.length === 0}
               >
                 <SelectTrigger id="move-here-column" className="w-full">

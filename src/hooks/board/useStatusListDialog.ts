@@ -163,6 +163,14 @@ export function useStatusListDialog({
           }
           // Update Redux
           dispatch(setStatusLists([...statusLists, created.data]))
+          // Its cell is taken on this page: another tab deleted or moved a
+          // column meanwhile, and the two would lie on each other
+          const { gridRow, gridCol } = created.data
+          const isCellTaken = statusLists.some(
+            (column) =>
+              column.gridRow === gridRow && column.gridCol === gridCol,
+          )
+          if (isCellTaken) dispatch(boardRefreshRequested())
           toast.success('Column created', {
             description: `"${data.name}" has been created.`,
           })

@@ -246,6 +246,42 @@ describe('useStatusListDialog', () => {
       expect(state.board.statusLists[0]!.title).toBe('New Column')
     })
 
+    test('has the board fetched when the new column stands in a cell this page shows as taken', async () => {
+      // Arrange: another tab deleted the first of two columns, and the second
+      // moved to its place, where this page does not show it
+      const store = configureStore({
+        reducer: { board: boardSlice, boardSync: boardSyncReducer },
+        preloadedState: {
+          board: {
+            statusLists: [
+              createMockStatus({ id: toStatusListId('gone'), gridCol: 0 }),
+              createMockStatus({ id: toStatusListId('moved'), gridCol: 1 }),
+            ],
+            repoCards: [],
+          },
+        },
+      })
+      mockCreateStatusList.mockResolvedValueOnce({
+        success: true,
+        data: createMockStatus({ id: toStatusListId('new'), gridCol: 1 }),
+      })
+      const { result } = renderHook(
+        () => useStatusListDialog({ boardId: toBoardId('board-1') }),
+        { wrapper: createWrapper(store) },
+      )
+      act(() => {
+        result.current.openCreate()
+      })
+
+      // Act
+      await act(async () => {
+        await result.current.save({ name: 'New Column', color: '#10b981' })
+      })
+
+      // Assert
+      expect(store.getState().boardSync.isRefreshWanted).toBe(true)
+    })
+
     test('should handle create error', async () => {
       const store = createTestStore([])
       const error = new Error('Create failed')
@@ -465,7 +501,11 @@ describe('useStatusListDialog', () => {
         id: toStatusListId('status-1'),
         title: 'Deleted Status',
       })
-      const keptColumn = createMockStatus({ id: toStatusListId('status-2') })
+      const keptColumn = createMockStatus({
+        id: toStatusListId('status-2'),
+        gridRow: 1,
+        gridCol: 3,
+      })
       const store = configureStore({
         reducer: { board: boardSlice },
         preloadedState: {
@@ -500,6 +540,11 @@ describe('useStatusListDialog', () => {
       expect(state.board.statusLists.map((column) => column.id)).toEqual([
         'status-2',
       ])
+      // Left alone, it moves to the first cell, as the server stores it
+      expect(state.board.statusLists[0]).toMatchObject({
+        gridRow: 0,
+        gridCol: 0,
+      })
       expect(state.board.repoCards.map((card) => card.id)).toEqual([
         'card-in-kept-column',
       ])

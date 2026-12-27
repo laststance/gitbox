@@ -74,10 +74,9 @@ function dragOverGrid(pointer: { x: number; y: number } | null) {
     makeTarget('right', { top: 0, left: 296, width: 280, height: 120 }, {}),
   ]
   const collisions = cardGridCollisionDetection({
-    active: { id: 'right', data: { current: {} } },
-    // The dragged card is held at its left edge: its middle is still over
-    // its own place
-    collisionRect: targets[1]!.rect,
+    active: { id: 'left', data: { current: {} } },
+    // The tall card has just been picked up. Its copy holds the title only
+    collisionRect: { ...targets[0]!.rect, height: 70, bottom: 70 },
     droppableRects: new Map(targets.map(({ id, rect }) => [id, rect])),
     droppableContainers: targets.map(({ container }) => container),
     pointerCoordinates: pointer,
@@ -107,7 +106,7 @@ describe('cardGridCollisionDetection()', () => {
     expect(dragOverGrid(pointer)[0]).toBe(first)
   })
 
-  test('a card moved with the keyboard is over the card its middle is nearest to', () => {
-    expect(dragOverGrid(null)[0]).toBe('right')
+  test('a tall card picked up with the keyboard is over its own place until it is moved', () => {
+    expect(dragOverGrid(null)[0]).toBe('left')
   })
 })
