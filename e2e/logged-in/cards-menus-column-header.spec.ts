@@ -160,6 +160,16 @@ test.describe('Cards, menus and the column header', () => {
       await expect(page.getByRole('menu')).toHaveCount(2)
       await expect.poll(async () => items.count()).toBeGreaterThan(8)
       await expect.poll(lowestItem).toBeGreaterThanOrEqual(44)
+
+      // Eight colors of 44px do not fit a phone on its side: the list scrolls
+      await page.setViewportSize({ width: 844, height: 300 })
+      const lastColor = page
+        .getByRole('menu')
+        .last()
+        .getByRole('menuitem')
+        .last()
+      await lastColor.scrollIntoViewIfNeeded()
+      await expect(lastColor).toBeInViewport({ ratio: 1 })
       await expect(
         page
           .getByTestId(`sortable-column-${STATUS_IDS.pending}`)

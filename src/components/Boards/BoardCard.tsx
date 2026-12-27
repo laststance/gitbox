@@ -142,7 +142,7 @@ export const BoardCard = memo(function BoardCard({
     <>
       <div
         data-testid={`board-card-${board.id}`}
-        className="group border-border bg-card hover:border-foreground/25 compact:p-4 relative block h-full rounded-lg border p-6 shadow-sm transition-[border-color,box-shadow] hover:shadow-md"
+        className="group border-border bg-card hover:border-foreground/25 contrast-more:hover:border-foreground/60 compact:p-4 relative block h-full rounded-lg border p-6 shadow-sm transition-[border-color,box-shadow] hover:shadow-md"
       >
         {/* Board link - covers the card but not the menu */}
         <Link

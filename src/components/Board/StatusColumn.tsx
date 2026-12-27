@@ -83,7 +83,7 @@ export const StatusColumn = memo<StatusColumnProps>(
               type="button"
               {...dragAttributes}
               {...dragListeners}
-              className="text-muted-foreground focus-visible:ring-ring compact:w-3 absolute left-0 flex h-6 w-4 cursor-grab items-center justify-center rounded-sm transition-opacity group-hover/column-header:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing pointer-fine:opacity-0"
+              className="text-muted-foreground focus-visible:ring-ring compact:w-3 absolute left-0 flex h-6 w-4 cursor-grab items-center justify-center rounded-sm transition-opacity group-hover/column-header:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:outline-hidden active:cursor-grabbing pointer-fine:opacity-0"
               aria-label={`Drag to reorder ${status.title} column, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}. Use arrow keys to move in any direction.`}
             >
               <GripVertical className="h-3.5 w-3.5 shrink-0" />
