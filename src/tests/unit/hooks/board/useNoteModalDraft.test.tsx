@@ -18,6 +18,7 @@ import { Provider } from 'react-redux'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import type { ProjectLink } from '@/components/ui/editable-url-item'
 import { useNoteModalDraft } from '@/hooks/board/useNoteModalDraft'
 import { ActionUserError } from '@/lib/actions/types'
 import draftReducer, { updateDraftNote } from '@/lib/redux/slices/draftSlice'
@@ -469,6 +470,171 @@ describe('useNoteModalDraft', () => {
       expect(
         store.getState().draft.notes['user-1/laststance/gitbox']?.content,
       ).toBe('typed after the save')
+    })
+  })
+
+  describe('a draft when the repository was saved elsewhere', () => {
+    /** What the server sends when the dialog opens. */
+    interface Saved {
+      note: string
+      links?: ProjectLink[]
+      savedAt: string
+    }
+
+    /** One browser: the store outlives the dialog, as localStorage does. */
+    function createBrowser() {
+      const store = configureStore({ reducer: { draft: draftReducer } })
+      const openNote = ({ note, links = [], savedAt }: Saved) =>
+        renderHook(
+          () =>
+            useNoteModalDraft({
+              cardId: toRepoCardId('card-1'),
+              userId: 'user-1',
+              repoKey: 'laststance/gitbox',
+              initialNote: note,
+              initialLinks: links,
+              savedAt,
+              isOpen: true,
+              onSave: vi.fn(async () => undefined),
+              onClose: vi.fn(),
+              cardTitle: 'laststance/gitbox',
+            }),
+          {
+            wrapper: ({ children }: { children: ReactNode }) => (
+              <Provider store={store}>{children}</Provider>
+            ),
+          },
+        )
+      return { openNote, store }
+    }
+
+    const DOCS: ProjectLink = { type: 'docs', url: 'https://docs.example' }
+    const SENTRY: ProjectLink = {
+      type: 'sentry',
+      url: 'https://sentry.example',
+    }
+    /** Before anything the tests type, and after it. */
+    const BEFORE = '2020-01-01T00:00:00.000Z'
+    const LATER = '2099-01-01T00:00:00.000Z'
+
+    // Value: protects=typed text that was not saved outlives a comment, a v1
+    //   plan press or a write of an agent on the same repository (#350);
+    //   fails_when=the draft is compared with the time of the row alone;
+    //   why_new=the tests above change the note itself; seam=none; no_claim=the
+    //   writers (the note comes back unchanged with a later time)
+    test('opens the typed text after the comment or the v1 plan of the repository was saved', () => {
+      // Arrange
+      const { openNote, store } = createBrowser()
+      const first = openNote({ note: 'the saved note', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('typed and closed without Save')
+      })
+      first.unmount()
+
+      // Act: the row was written since, the note in it was not
+      const second = openNote({ note: 'the saved note', savedAt: LATER })
+
+      // Assert
+      expect(second.result.current.note).toBe('typed and closed without Save')
+      expect(
+        store.getState().draft.notes['user-1/laststance/gitbox']?.content,
+      ).toBe('typed and closed without Save')
+    })
+
+    test('shows the typed text with the link an agent added since, so Save keeps both', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: '', links: [DOCS], savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('typed text')
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({
+        note: '',
+        links: [DOCS, SENTRY],
+        savedAt: LATER,
+      })
+
+      // Assert
+      expect(second.result.current.note).toBe('typed text')
+      expect(second.result.current.links).toEqual([DOCS, SENTRY])
+    })
+
+    test('shows a link that was added and not saved with the note that was written since', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: 'old note', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleLinksChange([DOCS])
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({ note: 'new note', savedAt: LATER })
+
+      // Assert
+      expect(second.result.current.note).toBe('new note')
+      expect(second.result.current.links).toEqual([DOCS])
+    })
+
+    test('keeps the links of the draft when they were changed here and elsewhere', () => {
+      // Arrange
+      const { openNote } = createBrowser()
+      const first = openNote({ note: '', links: [DOCS], savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleLinksChange([])
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({
+        note: '',
+        links: [DOCS, SENTRY],
+        savedAt: LATER,
+      })
+
+      // Assert
+      expect(second.result.current.links).toEqual([])
+    })
+
+    test('shows the saved note when it was written after the typed text', () => {
+      // Arrange
+      const { openNote, store } = createBrowser()
+      const first = openNote({ note: 'old note', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('typed here')
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({ note: 'written elsewhere', savedAt: LATER })
+
+      // Assert
+      expect(second.result.current.note).toBe('written elsewhere')
+      expect(
+        store.getState().draft.notes['user-1/laststance/gitbox'],
+      ).toBeUndefined()
+    })
+
+    test('has no draft left when the typed text was saved elsewhere', () => {
+      // Arrange
+      const { openNote, store } = createBrowser()
+      const first = openNote({ note: 'old note', savedAt: BEFORE })
+      act(() => {
+        first.result.current.handleNoteChange('the same words')
+      })
+      first.unmount()
+
+      // Act
+      const second = openNote({ note: 'the same words', savedAt: LATER })
+
+      // Assert
+      expect(second.result.current.hasChanges).toBe(false)
+      expect(
+        store.getState().draft.notes['user-1/laststance/gitbox'],
+      ).toBeUndefined()
     })
   })
 })

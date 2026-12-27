@@ -42,8 +42,8 @@ interface UseNoteModalDraftParams {
   /** Initial links value from Supabase */
   initialLinks: ProjectLink[]
   /**
-   * When the saved note was written (`projectinfo.updated_at`).
-   * Null when nothing is saved. A draft older than this stays closed.
+   * When the row of the repository was written (`projectinfo.updated_at`): the
+   * note, or its comment or v1 plan. Null when nothing is saved.
    */
   savedAt: string | null
   /** Whether the modal is currently open */
@@ -122,8 +122,6 @@ export function useNoteModalDraft({
   const draftKey = noteDraftKey(userId, repoKey)
   const draft = useAppSelector(selectDraftNote(draftKey, cardId))
 
-  // A draft opens only when it is newer than the saved note and is not
-  // that note. The editor's first report of an unchanged note is not a draft.
   const shownDraft = draftToShow(draft, initialNote, initialLinks, savedAt)
   const [note, setNote] = useState(shownDraft?.content ?? initialNote)
   const [links, setLinks] = useState<ProjectLink[]>(
@@ -191,7 +189,7 @@ export function useNoteModalDraft({
     (content: string, nextLinks: ProjectLink[]): void => {
       if (
         notesAreTheSame(content, initialNote) &&
-        JSON.stringify(nextLinks) === JSON.stringify(initialLinks)
+        linksAreTheSame(nextLinks, initialLinks)
       ) {
         dispatch(deleteDraftNote({ repoKey: draftKey, legacyCardId: cardId }))
         return
@@ -202,6 +200,7 @@ export function useNoteModalDraft({
           legacyCardId: cardId,
           content,
           links: nextLinks,
+          base: { note: initialNote, links: initialLinks },
         }),
       )
     },
@@ -312,8 +311,7 @@ export function useNoteModalDraft({
   )
 
   const hasChanges =
-    !notesAreTheSame(note, initialNote) ||
-    JSON.stringify(links) !== JSON.stringify(initialLinks)
+    !notesAreTheSame(note, initialNote) || !linksAreTheSame(links, initialLinks)
 
   return {
     note,
@@ -374,13 +372,13 @@ function endWithFullStop(message: string): string {
 }
 
 /**
- * The draft the dialog should open, or null when the saved note wins.
+ * The note and links the dialog should open instead of the saved ones, or
+ * null when there is nothing the user typed and did not save.
  *
- * A draft that is the note the server sent (the editor's first report of
- * an empty document, ids included) is not shown. A draft older than
- * `projectinfo.updated_at` is text from before the save that another
- * browser made; the saved note wins. With no saved time, a draft that
- * differs from the server note is the only copy, so it is shown.
+ * What the user did not change follows the server: a link an agent added is
+ * there next to the typed text, and Save does not delete it. The typed text
+ * itself stays, whatever else of the repository was saved since. Only when the
+ * note was saved elsewhere too, the later one of the two wins.
  *
  * Called by {@link useNoteModalDraft} when the dialog opens.
  *
@@ -388,34 +386,46 @@ function endWithFullStop(message: string): string {
  * @param initialNote - The note the server sent.
  * @param initialLinks - The links the server sent.
  * @param savedAt - `projectinfo.updated_at`, or null when nothing is saved.
- * @returns The draft to show, or null so the dialog shows the saved note.
+ * @returns The note and links to show, or null for the saved ones.
  */
 function draftToShow(
-  draft:
-    | {
-        content: string
-        links: ProjectLink[]
-        lastModified: number
-      }
-    | null
-    | undefined,
+  draft: ReturnType<ReturnType<typeof selectDraftNote>>,
   initialNote: string,
   initialLinks: ProjectLink[],
   savedAt: string | null,
 ): { content: string; links: ProjectLink[] } | null {
   if (!draft) return null
+  const { base } = draft
+  const isNoteTyped = !base || !notesAreTheSame(draft.content, base.note)
+  const areLinksEdited = !base || !linksAreTheSame(draft.links, base.links)
+  const content = isNoteTyped ? draft.content : initialNote
+  const links = areLinksEdited ? draft.links : initialLinks
+
   // The editor's copy of the saved note is not a draft
   if (
-    notesAreTheSame(draft.content, initialNote) &&
-    JSON.stringify(draft.links) === JSON.stringify(initialLinks)
+    notesAreTheSame(content, initialNote) &&
+    linksAreTheSame(links, initialLinks)
   ) {
     return null
   }
-  if (savedAt === null) return draft
-  const savedTime = Date.parse(savedAt)
-  // A time that cannot be read leaves the draft, which is the only copy
-  // we can trust
-  if (Number.isNaN(savedTime)) return draft
-  if (draft.lastModified > savedTime) return draft
-  return null
+  // The note was not saved elsewhere, or the user did not touch it
+  if (base && (!isNoteTyped || notesAreTheSame(base.note, initialNote))) {
+    return { content, links }
+  }
+  // Two versions of the note, or a draft of an older version, which does not
+  // know what it started from. A time that is missing or cannot be read leaves
+  // the draft, the only copy of its text
+  const savedTime = savedAt === null ? Number.NaN : Date.parse(savedAt)
+  return draft.lastModified <= savedTime ? null : { content, links }
+}
+
+/** Whether two lists hold the same links in the same order. */
+function linksAreTheSame(left: ProjectLink[], right: ProjectLink[]): boolean {
+  return (
+    left.length === right.length &&
+    left.every(
+      ({ type, url }, index) =>
+        type === right[index]?.type && url === right[index]?.url,
+    )
+  )
 }
