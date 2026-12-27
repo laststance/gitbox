@@ -81,7 +81,7 @@ test.describe('SSR Hydration - Board Page (Authenticated)', () => {
 
     // Action buttons should be visible after hydration
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
 

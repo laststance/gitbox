@@ -107,7 +107,7 @@ async function openTestBoard(page: Page): Promise<void> {
 /** Open the Add Repositories picker and wait until it finished loading. */
 async function openPicker(page: Page): Promise<void> {
   const searchInput = page.getByPlaceholder(/search repositories/i)
-  const trigger = page.getByRole('button', { name: /add repositories/i })
+  const trigger = page.getByRole('button', { name: /^add repositories$/i })
   await expect(trigger).toBeVisible({ timeout: 10000 })
   // After Back navigation the picker can still be open. The trigger carries
   // the open state itself, so read it there instead of probing for the panel,

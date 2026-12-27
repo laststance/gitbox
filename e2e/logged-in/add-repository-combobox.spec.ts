@@ -59,7 +59,7 @@ test.describe('AddRepositoryCombobox - Existing Repo Filtering', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -108,7 +108,7 @@ test.describe('AddRepositoryCombobox - Existing Repo Filtering', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -153,7 +153,7 @@ test.describe('AddRepositoryCombobox - Existing Repo Filtering', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -198,7 +198,7 @@ test.describe('AddRepositoryCombobox - Existing Repo Filtering', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -251,7 +251,7 @@ test.describe('AddRepositoryCombobox - Organization Filter', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -303,7 +303,7 @@ test.describe('AddRepositoryCombobox - Organization Filter', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -359,7 +359,7 @@ test.describe('AddRepositoryCombobox - Optimistic Update', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -423,7 +423,7 @@ test.describe('AddRepositoryCombobox - Optimistic Update', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -472,7 +472,7 @@ test.describe('AddRepositoryCombobox - Optimistic Update', () => {
 
     // Open AddRepositoryCombobox
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
     await addRepoButton.click()
@@ -673,7 +673,7 @@ test.describe('AddRepositoryCombobox - Column Add Repositories Button', () => {
 
     // Test 1: Open from header button
     const headerAddRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(headerAddRepoButton).toBeVisible({ timeout: 10000 })
     await headerAddRepoButton.click()
@@ -818,7 +818,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
     ).toBeVisible({ timeout: 15000 })
 
     // Act
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
 
     // Assert: the list holds all five and is shorter than they are ...
     const panel = page.getByRole('combobox', { expanded: true })
@@ -859,7 +859,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     const panel = page.getByRole('combobox', { expanded: true })
     await expect(
       panel
@@ -896,7 +896,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
     })
 
     // Act
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
 
     // Assert: the panel starts 120px lower than its usual 68px ...
     const panel = page.getByRole('combobox', { expanded: true })
@@ -928,7 +928,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     const panel = page.getByRole('combobox', { expanded: true })
     await expect(
       panel
@@ -977,7 +977,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
     })
 
     // Act
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
 
     // Assert: the panel starts 27rem above the bottom edge, 23px higher than
     // below the button, and is 26rem high ...
@@ -1027,7 +1027,7 @@ test.describe('AddRepositoryCombobox - Short Viewport', () => {
     ).toBeVisible({ timeout: 15000 })
 
     // Act
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
 
     // Assert: both lists are there, and the list of placed repositories is
     // lower than the 184px (max-h-46) it has when the window has room ...
@@ -1104,7 +1104,7 @@ test.describe('AddRepositoryCombobox - Panel Position', () => {
         page.getByRole('heading', { name: 'Pending', exact: true }),
       ).toBeVisible({ timeout: 15000 })
       const addRepositoriesButton = page.getByRole('button', {
-        name: /add repositories/i,
+        name: /^add repositories$/i,
       })
 
       // Act
@@ -1141,7 +1141,7 @@ test.describe('AddRepositoryCombobox - Panel Position', () => {
     ).toBeVisible({ timeout: 15000 })
 
     // Act
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
 
     // Assert
     const panelBox = await page
@@ -1169,7 +1169,7 @@ test.describe('AddRepositoryCombobox - Panel Position', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     // Found by its attributes: the opened sidebar sets the page aside, and a
     // locator by role does not see what is set aside
     const panel = page.locator('main [role="combobox"][aria-expanded="true"]')
@@ -1234,7 +1234,7 @@ test.describe('AddRepositoryCombobox - Option Row Colors', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     // Of the list of repositories: the visibility filter has options too
     const options = page
       .getByRole('listbox', { name: 'Repository options' })
@@ -1301,7 +1301,7 @@ test.describe('AddRepositoryCombobox - Escape', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     const searchBox = page.getByRole('textbox', {
       name: 'Search repositories',
     })
@@ -1343,7 +1343,7 @@ test.describe('AddRepositoryCombobox - Escape', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     const searchBox = page.getByRole('textbox', {
       name: 'Search repositories',
     })
@@ -1394,7 +1394,7 @@ test.describe('AddRepositoryCombobox - Visibility and stars', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     const visibilityFilter = page.getByRole('combobox', {
       name: 'Visibility filter',
     })
@@ -1432,7 +1432,7 @@ test.describe('AddRepositoryCombobox - Visibility and stars', () => {
     await expect(
       page.getByRole('heading', { name: 'Pending', exact: true }),
     ).toBeVisible({ timeout: 15000 })
-    await page.getByRole('button', { name: /add repositories/i }).click()
+    await page.getByRole('button', { name: /^add repositories$/i }).click()
     const nsx = page.getByRole('option', { name: /laststance\/nsx/ })
     await expect(nsx).toBeVisible({ timeout: 10000 })
 

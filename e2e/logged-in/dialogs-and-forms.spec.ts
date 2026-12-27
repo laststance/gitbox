@@ -167,6 +167,11 @@ test.describe('Dialogs and forms', () => {
       name: 'Organization filter',
     })
     await expect(organization).toHaveText('All Organizations')
+    // Until the repositories are there a note stands in the same row
+    await expect(
+      page.getByRole('listbox', { name: 'Repository options' }),
+    ).toBeVisible()
+    await expect(page.getByText('Loading GitHub data...')).toHaveCount(0)
 
     // Assert
     const boxes = await Promise.all(
