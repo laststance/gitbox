@@ -20,6 +20,12 @@ export interface GitHubRepository {
   updated_at: string
   /** Legacy fields remain optional for callers that already provide full GitHub payloads. */
   node_id?: string
+  /** Last push, `null` for a repository nobody has pushed to. Set by the catalog. */
+  pushed_at?: string | null
+  /** Set by the catalog. */
+  fork?: boolean
+  /** Read-only on GitHub. Set by the catalog. */
+  archived?: boolean
   html_url?: string
   homepage?: string | null
   watchers_count?: number

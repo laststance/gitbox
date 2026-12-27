@@ -1,0 +1,363 @@
+/**
+ * Repository Details Panel
+ *
+ * One repository in full, at the right edge of the page: its stage, how it is
+ * doing, the way to GitHub and to its card, the next action, and what its
+ * card keeps about it. On a phone it covers the page.
+ */
+
+'use client'
+
+import { ArrowUpRight, Check, Circle } from 'lucide-react'
+import Link from 'next/link'
+import { memo, useState, type ReactNode } from 'react'
+
+import { LocalDate } from '@/components/LocalDate'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { findPresetByValue } from '@/lib/constants/link-presets'
+import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
+import type { V1Plan } from '@/lib/models/domain'
+import { describeLastPush, listSignals } from '@/lib/portfolio/health'
+import type {
+  PortfolioChange,
+  PortfolioRepository,
+} from '@/lib/portfolio/model'
+import { cn } from '@/lib/utils'
+import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
+import { linkedCardHref } from '@/lib/utils/linked-card'
+import { readV1State } from '@/lib/utils/read-v1-state'
+
+import { NextActionForm, type NextActionDraft } from './NextActionForm'
+import { OpenWorkText } from './OpenWorkText'
+import { RepositoryHealth } from './RepositoryHealth'
+import { StageSelect } from './StageSelect'
+import type { SaveChange } from './usePortfolio'
+
+/** Text that leads somewhere, in the panel. */
+const PANEL_LINK_CLASS = `${LINK_TEXT_CLASS} focus-visible:ring-ring inline-flex min-h-6 items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11`
+
+interface RepositoryDetailsPanelProps {
+  repository: PortfolioRepository
+  saveChange: SaveChange
+  /** Called when the panel may go: nothing in it is unsaved, or the user said so. */
+  onClose: () => void
+  /**
+   * Puts the keyboard focus back on the page once the panel is gone: Radix
+   * knows no control that opened it.
+   */
+  onReturnFocus: () => void
+}
+
+/**
+ * The details of one repository over the page.
+ *
+ * Render it with the repository's id as `key` while it is open: the form
+ * starts from what is saved then. The stage is saved at once, the next action
+ * and the priority with Save. Escape, a press outside and Close ask first
+ * while one of those two is not saved.
+ *
+ * Rendered by {@link RepositoryInbox}.
+ *
+ * @example
+ * {openRepository && (
+ *   <RepositoryDetailsPanel
+ *     key={openRepository.id}
+ *     repository={openRepository}
+ *     saveChange={saveChange}
+ *     onClose={() => changeParams({ repo: '' })}
+ *     onReturnFocus={focusOpener}
+ *   />
+ * )}
+ */
+export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
+  repository,
+  saveChange,
+  onClose,
+  onReturnFocus,
+}: RepositoryDetailsPanelProps) {
+  const [draft, setDraft] = useState<NextActionDraft>({
+    nextAction: repository.nextAction,
+    priority: repository.priority,
+  })
+  const [isAskingToDiscard, setIsAskingToDiscard] = useState(false)
+  const edit = toEdit(draft, repository)
+  const hasUnsavedEdit = Object.keys(edit).length > 0
+
+  const requestClose = (): void => {
+    if (hasUnsavedEdit) setIsAskingToDiscard(true)
+    else onClose()
+  }
+
+  const signals = listSignals(repository)
+  const gitHubUrl = `https://github.com/${repository.fullName}`
+
+  return (
+    <Dialog open onOpenChange={(isOpen) => !isOpen && requestClose()}>
+      <DialogContent
+        className="data-[state=open]:slide-in-from-right data-[state=open]:zoom-in-100 top-0 right-0 left-auto h-dvh max-h-none max-w-xl translate-x-0 translate-y-0 content-start gap-6 border-y-0 border-r-0 max-sm:border-l-0 sm:rounded-none"
+        onEscapeKeyDown={(event) => {
+          // This Escape ends the conversion of an input method
+          if (event.isComposing) event.preventDefault()
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          onReturnFocus()
+        }}
+      >
+        <header className="space-y-2 pr-8">
+          <DialogTitle className="leading-snug">
+            {repository.fullName}
+          </DialogTitle>
+          <DialogDescription>
+            {describeRepository(repository)}
+          </DialogDescription>
+          {repository.description && (
+            <p className="text-sm">{repository.description}</p>
+          )}
+          <nav
+            aria-label="Links of the repository"
+            className="flex flex-wrap gap-x-4 gap-y-1 text-sm"
+          >
+            <OutsideLink href={gitHubUrl}>GitHub</OutsideLink>
+            <OutsideLink href={`${gitHubUrl}#readme`}>README</OutsideLink>
+            <OutsideLink href={`${gitHubUrl}/issues`}>Issues</OutsideLink>
+            <OutsideLink href={`${gitHubUrl}/pulls`}>Pull requests</OutsideLink>
+            {repository.websiteUrl && (
+              <OutsideLink href={repository.websiteUrl}>Website</OutsideLink>
+            )}
+          </nav>
+        </header>
+
+        <PanelSection title="Stage">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <StageSelect
+              label={`Stage of ${repository.fullName}`}
+              stage={repository.stage}
+              className="w-40"
+              onStageChange={(stage) =>
+                void saveChange([repository], { stage })
+              }
+            />
+            {repository.card ? (
+              <span>
+                On board{' '}
+                <Link
+                  href={linkedCardHref(
+                    repository.card.boardId,
+                    repository.card.id,
+                  )}
+                  className={PANEL_LINK_CLASS}
+                >
+                  {repository.card.boardName}
+                </Link>
+              </span>
+            ) : (
+              <span className="text-muted-foreground">On no board</span>
+            )}
+          </div>
+        </PanelSection>
+
+        <PanelSection title="Health">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <RepositoryHealth repository={repository} />
+            <span className="text-muted-foreground">
+              <OpenWorkText openWork={repository.openWork} />
+            </span>
+            <span className="text-muted-foreground">
+              {describeLastPush(repository.lastPush)}
+            </span>
+          </div>
+          {signals.length > 0 && (
+            <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
+              {signals.map((signal) => (
+                <li key={signal}>{signal}</li>
+              ))}
+            </ul>
+          )}
+        </PanelSection>
+
+        <div className="border-t pt-6">
+          <NextActionForm
+            draft={draft}
+            hasUnsavedEdit={hasUnsavedEdit}
+            onDraftChange={setDraft}
+            onSave={() => {
+              // Nothing changed: there is nothing to send
+              if (hasUnsavedEdit) void saveChange([repository], edit)
+            }}
+          />
+        </div>
+
+        {repository.v1Plan && <V1PlanSection plan={repository.v1Plan} />}
+
+        {repository.links.length > 0 && (
+          <PanelSection title="Links">
+            <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              {repository.links.map(({ type, url }) => (
+                <li key={`${type} ${url}`}>
+                  <OutsideLink href={url}>
+                    {findPresetByValue(type)?.label ?? type}
+                  </OutsideLink>
+                </li>
+              ))}
+            </ul>
+          </PanelSection>
+        )}
+
+        {repository.note && (
+          <PanelSection title="Note">
+            <p className="text-sm whitespace-pre-wrap">{repository.note}</p>
+          </PanelSection>
+        )}
+
+        <AlertDialog
+          open={isAskingToDiscard}
+          onOpenChange={setIsAskingToDiscard}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Discard your changes?</AlertDialogTitle>
+              <AlertDialogDescription>
+                The next action or the priority of {repository.fullName} is not
+                saved yet.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Keep Editing</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={onClose}
+                className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+              >
+                Discard Changes
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </DialogContent>
+    </Dialog>
+  )
+})
+
+/** The fields of the form that differ from what is saved: what Save sends. */
+function toEdit(
+  draft: NextActionDraft,
+  repository: PortfolioRepository,
+): PortfolioChange {
+  const nextAction = draft.nextAction.trim()
+  return {
+    ...(nextAction !== repository.nextAction && { nextAction }),
+    ...(draft.priority !== repository.priority && { priority: draft.priority }),
+  }
+}
+
+/** `TypeScript · Private · Fork · Archived on GitHub`. */
+function describeRepository(repository: PortfolioRepository): string {
+  const { language, visibility } = repository
+  return [
+    language,
+    visibility.charAt(0).toUpperCase() + visibility.slice(1),
+    repository.isFork && 'Fork',
+    repository.isArchivedOnGitHub && 'Archived on GitHub',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** A titled part of the panel, set off by a line. */
+const PanelSection = memo(function PanelSection({
+  title,
+  children,
+}: {
+  title: string
+  children: ReactNode
+}) {
+  return (
+    <section className="space-y-3 border-t pt-6">
+      <h3 className="text-sm leading-none font-medium">{title}</h3>
+      {children}
+    </section>
+  )
+})
+
+/** A link that leaves GitBox, opened beside it. */
+const OutsideLink = memo(function OutsideLink({
+  href,
+  children,
+}: {
+  href: string
+  children: ReactNode
+}) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={PANEL_LINK_CLASS}
+    >
+      {children}
+      <ArrowUpRight className="size-3.5 shrink-0" aria-hidden />
+    </a>
+  )
+})
+
+/** The v1 plan to read. It is changed on the card, where its buttons are. */
+const V1PlanSection = memo(function V1PlanSection({ plan }: { plan: V1Plan }) {
+  return (
+    <PanelSection title={`v1 · ${describeV1Plan(plan)}`}>
+      <p className="text-sm">{plan.definition}</p>
+      {plan.steps.length > 0 && (
+        <ul className="space-y-1 text-sm">
+          {plan.steps.map(({ text, done }) => {
+            const StepIcon = done ? Check : Circle
+            return (
+              <li key={text} className="flex items-start gap-2">
+                <StepIcon
+                  className="text-muted-foreground mt-0.5 size-4 shrink-0"
+                  aria-hidden
+                />
+                <span className={cn(done && 'text-muted-foreground')}>
+                  {done && <span className="sr-only">Done: </span>}
+                  {text}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {plan.doneAt && (
+        <p className="text-muted-foreground text-sm">
+          Done on <LocalDate isoDate={plan.doneAt} dateStyle="medium" />
+        </p>
+      )}
+    </PanelSection>
+  )
+})
+
+/** The words the card uses for the state of its plan ({@link V1Block}). */
+function describeV1Plan(plan: V1Plan): string {
+  switch (readV1State(plan)) {
+    case 'draft':
+      return 'Draft'
+    case 'ready':
+      return 'Ready to release'
+    case 'done':
+      return 'Done'
+    default:
+      return `${countV1StepsLeft(plan)} left`
+  }
+}

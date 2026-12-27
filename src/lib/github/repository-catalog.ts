@@ -41,6 +41,11 @@ interface GitHubRepositoryResponse {
   topics: string[]
   visibility: GitHubRepository['visibility']
   updated_at: string
+  node_id: string
+  pushed_at: string | null
+  homepage: string | null
+  fork: boolean
+  archived: boolean
 }
 
 interface CatalogPage<T> {
@@ -83,7 +88,8 @@ class GitHubCatalogRequestError extends Error {
 }
 
 /**
- * Copies only picker and card-creation fields, skipping malformed rows that cannot be added safely.
+ * Copies only the fields of the picker, of card creation and of Repository
+ * Inbox, skipping malformed rows that cannot be added safely.
  * @param repository - Raw repository returned by GitHub REST.
  * @returns A compact repository, or null when owner identity is missing.
  * @example
@@ -108,6 +114,11 @@ function selectRepository(
     topics: repository.topics,
     visibility: repository.visibility,
     updated_at: repository.updated_at,
+    node_id: repository.node_id,
+    pushed_at: repository.pushed_at,
+    homepage: repository.homepage,
+    fork: repository.fork,
+    archived: repository.archived,
   }
 }
 

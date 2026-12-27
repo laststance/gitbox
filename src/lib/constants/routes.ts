@@ -8,6 +8,7 @@ export const ROUTES = {
   BOARDS: '/boards',
   BOARDS_NEW: '/boards/new',
   FAVORITES: '/boards/favorites',
+  INBOX: '/inbox',
   ACCOUNT: '/account',
   SETTINGS: '/settings',
   TERMS: '/terms',

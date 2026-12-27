@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Inbox,
   LayoutDashboard,
   Star,
   Settings,
@@ -37,6 +38,7 @@ import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-b
 import { store } from '@/lib/redux/store'
 import { cn } from '@/lib/utils'
 
+const ICON_INBOX = <Inbox className="h-4 w-4" />
 const ICON_LAYOUT_DASHBOARD = <LayoutDashboard className="h-4 w-4" />
 const ICON_STAR = <Star className="h-4 w-4" />
 const ICON_SETTINGS = <Settings className="h-4 w-4" />
@@ -226,6 +228,7 @@ interface SidebarProps {
  *
  * A collapsible navigation sidebar for authenticated users.
  * - GitBox logo
+ * - Repository Inbox
  * - Boards section (All Boards, Favorites)
  * - Settings and Shortcuts links
  * - MCP Server guide, in a new tab: that page has no sidebar to come back by
@@ -412,6 +415,17 @@ export const Sidebar = memo(function Sidebar({
               isRail ? 'px-2' : 'px-3',
             )}
           >
+            <div className="mb-4">
+              <NavItem
+                href={ROUTES.INBOX}
+                icon={ICON_INBOX}
+                label="Repository Inbox"
+                isActive={pathname === ROUTES.INBOX}
+                isCollapsed={isRail}
+                onNavigate={closeOverPage}
+              />
+            </div>
+
             {/* Boards Section - collapsible header only when expanded */}
             {/* SSR: Always render expanded content for stable hydration */}
             {!isRail && (

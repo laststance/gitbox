@@ -4,6 +4,7 @@
  * Application-wide state management store
  * - boardSlice: Board state (not persisted: the server sends it with every page)
  * - boardSyncSlice: Pending board writes and refreshes (not persisted)
+ * - portfolioSlice: Stages, priorities and next actions saved since the load (not persisted)
  * - settingsSlice: Settings (theme, language)
  * - storageMiddleware: LocalStorage synchronization
  *
@@ -24,6 +25,7 @@ import {
 import boardReducer from './slices/boardSlice'
 import boardSyncReducer from './slices/boardSyncSlice'
 import draftReducer from './slices/draftSlice'
+import portfolioReducer from './slices/portfolioSlice'
 import settingsReducer from './slices/settingsSlice'
 
 // Combine all reducers
@@ -31,6 +33,7 @@ const rootReducer = combineReducers({
   board: boardReducer,
   boardSync: boardSyncReducer,
   draft: draftReducer,
+  portfolio: portfolioReducer,
   settings: settingsReducer,
 })
 

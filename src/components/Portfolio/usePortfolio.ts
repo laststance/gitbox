@@ -1,0 +1,263 @@
+/**
+ * usePortfolio Hook
+ *
+ * The repositories of a page with everything that changes after the page has
+ * loaded: the counts of issues and pull requests, which arrive later, and the
+ * stage, priority and next action the user saves.
+ */
+
+import { nanoid } from '@reduxjs/toolkit'
+import * as Sentry from '@sentry/nextjs'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { toast } from 'sonner'
+
+import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
+import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
+import { PAGE_OUT_OF_DATE_MESSAGE } from '@/lib/constants/stale-page'
+import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
+import type { OpenWorkById, Portfolio } from '@/lib/portfolio/load-portfolio'
+import type {
+  PortfolioChange,
+  PortfolioRepository,
+} from '@/lib/portfolio/model'
+import {
+  collectChanges,
+  portfolioSaveDropped,
+  portfolioSaveStarted,
+  portfolioSaveStored,
+} from '@/lib/redux/slices/portfolioSlice'
+import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
+import { isStalePageAction } from '@/lib/utils/is-stale-page-action'
+import { reloadPage } from '@/lib/utils/reload-page'
+
+/** One toast for the saves that landed: sorting many repositories stacks none. */
+const SAVED_TOAST_ID = 'portfolio-saved'
+/** One toast for the saves without an answer, however many wait behind the first. */
+const UNCONFIRMED_TOAST_ID = 'portfolio-save-unconfirmed'
+
+const RELOAD_PAGE_ACTION = { label: 'Reload page', onClick: reloadPage }
+
+/** What a save is about: its id is sent, its name is told to the user. */
+export type SaveTarget = Pick<PortfolioRepository, 'id' | 'fullName'>
+
+/**
+ * Saves one change for one or many repositories. Shows it at once.
+ *
+ * @returns `true` once the server has stored it. `false` when it was refused
+ *   or broke off, and after 15 seconds without an answer; a toast says which.
+ */
+export type SaveChange = (
+  targets: readonly SaveTarget[],
+  change: PortfolioChange,
+) => Promise<boolean>
+
+interface UsePortfolioReturn {
+  /** The repositories as the page shows them. */
+  repositories: PortfolioRepository[]
+  /** The counts of issues and pull requests have not arrived yet. */
+  isLoadingOpenWork: boolean
+  /** Never changes, so a row that gets it is not drawn again for it. */
+  saveChange: SaveChange
+}
+
+/**
+ * Holds the repositories of a page and saves what the user decides about
+ * them. Called once by {@link RepositoryInbox}.
+ *
+ * What the server sent and the changes since are kept apart
+ * ({@link collectChanges}); the page shows the second over the first. So a
+ * save locks nothing, a second change can be made before the first is
+ * answered, and a refusal takes back its own change only:
+ *
+ * - stored: the change stays
+ * - refused, or the connection broke off: the change goes, and what was there
+ *   before it shows again
+ * - no answer in 15 seconds: the change stays, and the user is told that
+ *   nobody knows. An answer that comes later still counts
+ *
+ * @param portfolio - What {@link loadPortfolio} returned. The same object
+ *   until the server sends the page again.
+ * @returns See {@link UsePortfolioReturn}.
+ * @example
+ * const { repositories, saveChange } = usePortfolio(portfolio)
+ * await saveChange([repository], { stage: 'Active' }) // => true
+ */
+export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
+  const { repositories: sentRepositories, openWorkById, loadedAt } = portfolio
+  const dispatch = useAppDispatch()
+  const saves = useAppSelector((state) => state.portfolio.saves)
+  const arrivedOpenWork = useArrivedOpenWork(openWorkById)
+
+  const countedRepositories = useMemo(
+    () =>
+      arrivedOpenWork === null
+        ? sentRepositories
+        : sentRepositories.map((repository): PortfolioRepository => ({
+            ...repository,
+            openWork: { status: 'unavailable' },
+            ...arrivedOpenWork[repository.id],
+          })),
+    [sentRepositories, arrivedOpenWork],
+  )
+  const repositories = useMemo(() => {
+    const changes = collectChanges(saves, loadedAt)
+    return countedRepositories.map((repository) => {
+      const change = changes.get(repository.id)
+      // Without a change the same object, so its row is not drawn again
+      return change ? { ...repository, ...change } : repository
+    })
+  }, [countedRepositories, saves, loadedAt])
+
+  const saveChange = useCallback<SaveChange>(
+    async (targets, change) => {
+      if (targets.length === 0) return false
+      const saveId = nanoid()
+      const repositoryIds = targets.map(({ id }) => id)
+      dispatch(portfolioSaveStarted({ saveId, repositoryIds, change }))
+
+      const readAnswer = async (): Promise<boolean> => {
+        try {
+          const result = await saveInOrder(repositoryIds, change)
+          // It may come after the time limit: nobody has to reload any more
+          toast.dismiss(UNCONFIRMED_TOAST_ID)
+          if (!result.success) {
+            dispatch(portfolioSaveDropped(saveId))
+            toast.error('Failed to save the change', {
+              description: result.error,
+            })
+            return false
+          }
+          dispatch(portfolioSaveStored({ saveId, ...result.data }))
+          toast.success(describeSavedChange(targets, change), {
+            id: SAVED_TOAST_ID,
+          })
+          return true
+        } catch (error) {
+          dispatch(portfolioSaveDropped(saveId))
+          toast.dismiss(UNCONFIRMED_TOAST_ID)
+          reportBrokenSave(error)
+          return false
+        }
+      }
+
+      return withinTimeLimit(readAnswer(), reportUnconfirmedSave)
+    },
+    [dispatch],
+  )
+
+  return {
+    repositories,
+    isLoadingOpenWork: arrivedOpenWork === null,
+    saveChange,
+  }
+}
+
+/** Settles when the last save was answered or broke off. Never rejects. */
+let previousSave: Promise<unknown> = Promise.resolve()
+
+/**
+ * Sends a save once the one before it has been answered.
+ *
+ * Exists because two changes of one repository have to land in the order they
+ * were made. Next.js queues Server Actions, but a change of the address sends
+ * the waiting one at once, beside the one that is still on its way.
+ */
+async function saveInOrder(
+  ...save: Parameters<typeof saveRepositoryPortfolio>
+): ReturnType<typeof saveRepositoryPortfolio> {
+  const answer = previousSave.then(async () => saveRepositoryPortfolio(...save))
+  previousSave = answer.catch(() => undefined)
+  return answer
+}
+
+/**
+ * Waits for the counts that stream in behind the page.
+ *
+ * @returns The counts, `null` until the first have arrived. Counts of an
+ *   earlier read stay until the next ones are here.
+ */
+function useArrivedOpenWork(
+  openWorkById: Promise<OpenWorkById>,
+): OpenWorkById | null {
+  const [arrived, setArrived] = useState<OpenWorkById | null>(null)
+
+  useEffect(() => {
+    let isCurrent = true
+    const show = (counts: OpenWorkById): void => {
+      if (isCurrent) setArrived(counts)
+    }
+    // The stream can break off with the connection: then nothing was counted.
+    // Both handlers in one call: React's promise returns nothing from `then`
+    void openWorkById.then(show, () => show({}))
+    return (): void => {
+      isCurrent = false
+    }
+  }, [openWorkById])
+
+  return arrived
+}
+
+/** Resolves with the answer, or with `false` once the time is up. */
+async function withinTimeLimit(
+  answer: Promise<boolean>,
+  onOverdue: () => void,
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      onOverdue()
+      resolve(false)
+    }, SERVER_ANSWER_TIME_LIMIT_MS)
+    void answer.then((isStored) => {
+      clearTimeout(timer)
+      resolve(isStored)
+    })
+  })
+}
+
+/** `laststance/nsx moved to Active`, `51 repositories moved to Active`. */
+function describeSavedChange(
+  targets: readonly SaveTarget[],
+  change: PortfolioChange,
+): string {
+  const [first] = targets
+  const subject =
+    first && targets.length === 1
+      ? first.fullName
+      : `${targets.length.toLocaleString('en-US')} repositories`
+  return change.stage
+    ? `${subject} moved to ${change.stage}`
+    : `${subject} saved`
+}
+
+/** The request broke off, or this page is older than the server. */
+function reportBrokenSave(error: unknown): void {
+  Sentry.captureException(error, {
+    tags: { action: 'saveRepositoryPortfolio' },
+  })
+  if (!navigator.onLine) {
+    toast.error('Failed to save the change', {
+      description: "You're offline. Try again when the connection is back.",
+    })
+    return
+  }
+  toast.error('Failed to save the change', {
+    description: isStalePageAction(error)
+      ? PAGE_OUT_OF_DATE_MESSAGE
+      : 'The connection broke off. Reload the page to see what was saved.',
+    duration: TOAST_WITH_ACTION_DURATION_MS,
+    action: RELOAD_PAGE_ACTION,
+  })
+}
+
+function reportUnconfirmedSave(): void {
+  Sentry.captureMessage('A portfolio save got no answer in time', {
+    level: 'warning',
+    tags: { action: 'saveRepositoryPortfolio' },
+  })
+  toast.warning('Could not confirm that the change was saved', {
+    id: UNCONFIRMED_TOAST_ID,
+    description: 'Reload the page to see what was saved.',
+    duration: TOAST_WITH_ACTION_DURATION_MS,
+    action: RELOAD_PAGE_ACTION,
+  })
+}
