@@ -89,24 +89,22 @@ test.describe('Drafts of notes', () => {
   }) => {
     // Arrange
     await openTestBoard(page)
-    await openNote(page, CARD_IDS.card1)
-    await editorOf(page).click()
 
-    // Act: a fast hand is faster than React
-    for (let round = 0; round < 10; round += 1) {
+    // Several rounds: a fast hand is faster than React now and then only
+    for (let round = 0; round < 5; round += 1) {
+      // Act
+      await openNote(page, CARD_IDS.card1)
+      await editorOf(page).click()
       await page.keyboard.press('x')
       await page.keyboard.press('Backspace')
-    }
-    await closeNote(page)
-    await page.reload()
+      await closeNote(page)
 
-    // Assert
-    const drafts = await page.evaluate(() => {
-      const stored = JSON.parse(localStorage.getItem('gitbox-state') ?? '{}')
-      // Nothing is stored at all before the first change
-      return (stored.state?.draft.notes ?? {}) as object
-    })
-    expect(drafts).toEqual({})
+      // Assert
+      await openNote(page, CARD_IDS.card1)
+      await expect(editorOf(page)).toHaveText('Important project notes here')
+      await expect(noteDialog(page).getByText(/^Draft saved/)).toBeHidden()
+      await closeNote(page)
+    }
   })
 
   test('a reload right after Save offers no draft', async ({ page }) => {

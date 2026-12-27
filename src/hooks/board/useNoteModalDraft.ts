@@ -264,7 +264,11 @@ export function useNoteModalDraft({
       }
       if (
         notesAreTheSame(content, initialNote) &&
-        linksAreTheSame(nextLinks, initialLinks)
+        // A row without an address is not a link yet
+        linksAreTheSame(
+          nextLinks.filter(({ url }) => url),
+          initialLinks,
+        )
       ) {
         dispatch(deleteDraftNote({ repoKey: draftKey, legacyCardId: cardId }))
         return
