@@ -6,7 +6,7 @@ import { RouteErrorFallback } from '@/components/RouteErrorFallback'
 
 interface ErrorProps {
   error: Error & { digest?: string }
-  reset: () => void
+  retry: () => void
 }
 
 const BoardError = memo(function BoardError(props: ErrorProps) {
