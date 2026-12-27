@@ -534,8 +534,9 @@ test.describe('Focus Board', () => {
   test('a reload keeps the search, the priority, the order and the open repository', async ({
     page,
   }) => {
-    // Arrange
+    // Arrange: a key needs the page to listen
     await page.goto('/focus')
+    await expect(cardsIn(page, 'Later')).toHaveCount(4)
     await page.keyboard.press('/')
     const search = page.getByRole('searchbox', { name: 'Search repositories' })
     await expect(search).toBeFocused()

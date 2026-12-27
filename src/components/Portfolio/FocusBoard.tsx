@@ -217,6 +217,9 @@ export const FocusBoard = memo(function FocusBoard({
       accessibility={{
         announcements: FOCUS_ANNOUNCEMENTS,
         screenReaderInstructions: { draggable: FOCUS_DRAG_INSTRUCTIONS },
+        // useFocusFollowsCard does. dnd-kit would take the focus back from the
+        // field that ended the drag
+        restoreFocus: false,
       }}
       onDragEnd={dropCard}
       onDragCancel={showCardAgain}
