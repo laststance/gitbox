@@ -143,7 +143,9 @@ test.describe('Drafts of notes', () => {
     const secondTab = await openSecondTab(page)
     await openNote(secondTab, CARD_IDS.card1)
     await typeNote(secondTab, 'Typed in the second tab')
-    await secondTab.close({ runBeforeUnload: false })
+    // Closed at once: the text is written when the page goes
+    await secondTab.close()
+    await expectStoredDraft(page, 'Typed in the second tab')
 
     // Act: without a reload
     await openNote(page, CARD_IDS.card1)

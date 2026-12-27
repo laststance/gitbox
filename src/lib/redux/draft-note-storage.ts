@@ -72,9 +72,22 @@ export function createDraftNoteStorage(): {
   /** The rest of the state when this tab last read or wrote it. */
   let knownRest: string | null = null
 
+  /** The drafts typed in this tab when its sessionStorage does not take them. */
+  let refusedDrafts: DraftNotes | null = null
+
   /** Read each time: Back can show a page from before the last ones. */
-  const readTypedDrafts = (): DraftNotes =>
-    parseObject(ofThisTab.getItem(TYPED_DRAFTS_KEY))
+  const readTypedDrafts = (): DraftNotes => ({
+    ...(refusedDrafts ??
+      parseObject<DraftNotes>(ofThisTab.getItem(TYPED_DRAFTS_KEY))),
+  })
+
+  const storeTypedDrafts = (drafts: DraftNotes): void => {
+    const text = JSON.stringify(drafts)
+    ofThisTab.setItem(TYPED_DRAFTS_KEY, text)
+    // The browser can be full, or set to store nothing. The page is the only
+    // place of the text then
+    refusedDrafts = ofThisTab.getItem(TYPED_DRAFTS_KEY) === text ? null : drafts
+  }
 
   /** The drafts of all tabs, those of this one over them. */
   const takeDrafts = (stored: StoredState | null): DraftNotes => {
@@ -134,7 +147,7 @@ export function createDraftNoteStorage(): {
         }
       }
       shared.setItem(key, JSON.stringify(withDrafts(next, storedDrafts)))
-      ofThisTab.setItem(TYPED_DRAFTS_KEY, JSON.stringify(typed))
+      storeTypedDrafts(typed)
       knownVersions = versions
       knownRest = rest
     },
@@ -154,12 +167,12 @@ export function createDraftNoteStorage(): {
           Reflect.deleteProperty(typed, draftKey)
         }
       }
-      ofThisTab.setItem(TYPED_DRAFTS_KEY, JSON.stringify(typed))
+      storeTypedDrafts(typed)
       return takeDrafts(parseStoredState(shared.getItem(PERSISTED_STATE_KEY)))
     },
 
     forgetDrafts: (): void => {
-      ofThisTab.removeItem(TYPED_DRAFTS_KEY)
+      storeTypedDrafts({})
       knownVersions = {}
       // The next write goes through, also when nothing has changed here: other
       // tabs can have stored settings that go with the account

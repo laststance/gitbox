@@ -304,7 +304,32 @@ describe('drafts of notes in two tabs', () => {
     expect(readSharedTexts()).toEqual({ [GITBOX]: 'typed in another tab' })
   })
 
-  test('sign-out forgets the drafts of every tab, and keeps the theme', () => {
+  test('a browser that stores nothing keeps the typed text while the page is open', () => {
+    // Arrange
+    const refusing: Storage = {
+      ...createSession(),
+      length: 0,
+      getItem: () => null,
+      setItem: () => {
+        throw new DOMException('full', 'QuotaExceededError')
+      },
+    }
+    vi.stubGlobal('localStorage', refusing)
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const page = openTab(refusing)
+    page.setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed here', 1) }),
+    )
+
+    // Act: the note is opened again
+    const drafts = page.readDrafts(GITBOX_REPOSITORY, isNeverSaved)
+
+    // Assert
+    expect(drafts[GITBOX]?.content).toBe('typed here')
+  })
+
+  test('sign-out forgets the drafts all tabs share and those of this tab, and keeps the theme', () => {
     // Arrange
     localStorage.setItem('gitbox-state', stateWith({}, 'rust'))
     const session = createSession()
