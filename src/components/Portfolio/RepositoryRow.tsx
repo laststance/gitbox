@@ -22,6 +22,12 @@ import { StageSelect } from './StageSelect'
 /** Keeps a focused control out from under the bar that stays at the top. */
 const BELOW_BAR_CLASS = 'scroll-mt-20'
 
+/** A mark behind the name: private, a fork. */
+const ROW_MARK_CLASS =
+  'text-muted-foreground mr-1 inline size-3.5 align-[-0.125em]'
+/** A word behind the name. It stays in one piece. */
+const ROW_BADGE_CLASS = 'mr-1 font-normal whitespace-nowrap'
+
 interface RepositoryRowProps {
   repository: PortfolioRepository
   isSelected: boolean
@@ -77,34 +83,32 @@ export const RepositoryRow = memo(function RepositoryRow({
       />
 
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="min-w-0 wrap-anywhere">
+        {/* One flow of text, with spaces between its parts: a mark follows the
+            last word of a name that takes two lines */}
+        <div className="wrap-anywhere">
+          <h2 className="inline">
             <span className="text-muted-foreground">{repository.owner}/</span>
             <span className="font-medium">{repository.name}</span>
-          </h2>
+          </h2>{' '}
           {repository.visibility !== 'public' && (
             <Lock
               role="img"
               aria-label={
                 repository.visibility === 'internal' ? 'Internal' : 'Private'
               }
-              className="text-muted-foreground size-3.5 shrink-0"
+              className={ROW_MARK_CLASS}
             />
           )}
           {repository.isFork && (
-            <GitFork
-              role="img"
-              aria-label="Fork"
-              className="text-muted-foreground size-3.5 shrink-0"
-            />
+            <GitFork role="img" aria-label="Fork" className={ROW_MARK_CLASS} />
           )}
           {repository.isArchivedOnGitHub && (
-            <Badge variant="outline" className="font-normal">
+            <Badge variant="outline" className={ROW_BADGE_CLASS}>
               Archived on GitHub
             </Badge>
           )}
           {priority !== 'Normal' && (
-            <Badge variant="outline" className="font-normal">
+            <Badge variant="outline" className={ROW_BADGE_CLASS}>
               {priority} priority
             </Badge>
           )}

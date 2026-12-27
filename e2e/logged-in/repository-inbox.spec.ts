@@ -154,6 +154,28 @@ test.describe('Repository Inbox', () => {
     expect(isDone).toBe(false)
   })
 
+  test('hydrates without an error while the answer is still open', async ({
+    page,
+  }) => {
+    // Arrange
+    await useGitHubScenario(page, 'counts-held')
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+
+    // Act: a press that works shows that the page has hydrated
+    await page.goto('/inbox', { waitUntil: 'commit' })
+    await page.getByRole('button', { name: 'All repositories 5' }).click()
+    await expect(
+      page.getByRole('button', { name: 'All repositories 5' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    // Assert
+    expect(errors.filter((text) => /hydrat|#418|#423/i.test(text))).toEqual([])
+  })
+
   test('works while the counts are on their way: Needs attention waits, a stage does not', async ({
     page,
   }) => {
@@ -632,6 +654,18 @@ test.describe('Repository Inbox', () => {
           return box && [Math.round(box.x), Math.round(box.width)]
         })
         .toEqual([0, 375])
+    })
+
+    test('the chosen view is in sight, also when the address chose it', async ({
+      page,
+    }) => {
+      // Act
+      await page.goto('/inbox?view=maintenance')
+
+      // Assert
+      await expect(
+        page.getByRole('button', { name: 'Maintenance 0' }),
+      ).toBeInViewport({ ratio: 1 })
     })
 
     test('the stage of a row changes under a finger', async ({ page }) => {

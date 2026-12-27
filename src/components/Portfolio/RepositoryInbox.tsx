@@ -8,7 +8,15 @@
 
 'use client'
 
-import { memo, useCallback, useMemo, useRef, useState, type Ref } from 'react'
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from 'react'
 import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
@@ -97,6 +105,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   const shownRowCount = rows.count
 
   const pageRef = useRef<HTMLDivElement>(null)
+  const activeViewRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const selectAllRef = useRef<HTMLButtonElement>(null)
   const showAllRef = useRef<HTMLButtonElement>(null)
@@ -130,6 +139,15 @@ export const RepositoryInbox = memo(function RepositoryInbox({
   const uncountedCount = repositories.filter(
     ({ openWork }) => openWork.status === 'unavailable',
   ).length
+
+  // On a phone the strip of the views is wider than the screen, and the chosen
+  // one can lie outside, also when the address chose it
+  useEffect(() => {
+    activeViewRef.current?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+    })
+  }, [viewId])
 
   /** Where the focus goes when what had it is gone, and no row takes it. */
   const focusBar = useCallback((): void => {
@@ -251,6 +269,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
           <button
             key={id}
             type="button"
+            ref={id === viewId ? activeViewRef : undefined}
             aria-pressed={id === viewId}
             onClick={() =>
               changeParams({
