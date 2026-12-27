@@ -46,9 +46,14 @@ export const InboxFilterSelect = memo(function InboxFilterSelect({
     >
       <SelectTrigger
         aria-label="Filter"
-        className="h-9 w-auto gap-2 pointer-coarse:h-11"
+        // Beside the search from 32rem on, in a row of their own below: there
+        // the two share the width, and the words need the room of the icon
+        className="h-9 w-auto gap-2 text-left @max-lg:flex-auto pointer-coarse:h-11"
       >
-        <ListFilter className="size-4 shrink-0 opacity-50" aria-hidden />
+        <ListFilter
+          className="size-4 shrink-0 opacity-50 @max-lg:hidden"
+          aria-hidden
+        />
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

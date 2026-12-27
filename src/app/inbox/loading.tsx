@@ -20,7 +20,7 @@ const Loading = memo(function Loading() {
             Decide what to work on, keep or set aside.
           </p>
         </div>
-        <div className="w-56 max-w-full space-y-2">
+        <div className="w-56 space-y-2 @max-lg:w-full">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-1.5 w-full" />
         </div>
@@ -40,7 +40,7 @@ const Loading = memo(function Loading() {
         <Skeleton className="h-9 w-44" />
       </div>
       <div className="bg-card rounded-lg border">
-        <div className="bg-column flex min-h-13 items-center gap-3 rounded-t-lg border-b px-4">
+        <div className="flex min-h-13 items-center gap-3 border-b px-4 @4xl:gap-4">
           <Skeleton className="size-4 rounded-sm" />
           <Skeleton className="h-4 w-28" />
         </div>

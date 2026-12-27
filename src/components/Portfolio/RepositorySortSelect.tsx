@@ -38,9 +38,14 @@ export const RepositorySortSelect = memo(function RepositorySortSelect({
     >
       <SelectTrigger
         aria-label="Sort"
-        className="h-9 w-auto gap-2 pointer-coarse:h-11"
+        // Beside the search from 32rem on, in a row of their own below: there
+        // the two share the width, and the words need the room of the icon
+        className="h-9 w-auto gap-2 text-left @max-lg:flex-auto pointer-coarse:h-11"
       >
-        <ArrowUpDown className="size-4 shrink-0 opacity-50" aria-hidden />
+        <ArrowUpDown
+          className="size-4 shrink-0 opacity-50 @max-lg:hidden"
+          aria-hidden
+        />
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

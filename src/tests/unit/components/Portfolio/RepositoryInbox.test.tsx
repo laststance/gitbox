@@ -423,7 +423,10 @@ describe('Repository Inbox', () => {
             'repo',
           ),
       ],
-      ['filter', async (user): Promise<void> => choose(user, 'Filter', 'Public')],
+      [
+        'filter',
+        async (user): Promise<void> => choose(user, 'Filter', 'Public'),
+      ],
     ])('is cleared by another %s', async (_name, change) => {
       // Arrange
       const { user } = renderInbox(buildRepositories(3))

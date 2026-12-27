@@ -86,18 +86,19 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
   const { repositories: sentRepositories, openWorkById, loadedAt } = portfolio
   const dispatch = useAppDispatch()
   const saves = useAppSelector((state) => state.portfolio.saves)
-  const arrivedOpenWork = useArrivedOpenWork(openWorkById)
+  const { counts, isLatest } = useArrivedOpenWork(openWorkById)
 
   const countedRepositories = useMemo(
     () =>
-      arrivedOpenWork === null
+      counts === null
         ? sentRepositories
         : sentRepositories.map((repository): PortfolioRepository => ({
             ...repository,
-            openWork: { status: 'unavailable' },
-            ...arrivedOpenWork[repository.id],
+            // A repository only the next counts can name is still counted
+            openWork: { status: isLatest ? 'unavailable' : 'loading' },
+            ...counts[repository.id],
           })),
-    [sentRepositories, arrivedOpenWork],
+    [sentRepositories, counts, isLatest],
   )
   const repositories = useMemo(() => {
     const changes = collectChanges(saves, loadedAt)
@@ -147,7 +148,7 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
 
   return {
     repositories,
-    isLoadingOpenWork: arrivedOpenWork === null,
+    isLoadingOpenWork: counts === null,
     saveChange,
   }
 }
@@ -170,21 +171,30 @@ async function saveInOrder(
   return answer
 }
 
-/**
- * Waits for the counts that stream in behind the page.
- *
- * @returns The counts, `null` until the first have arrived. Counts of an
- *   earlier read stay until the next ones are here.
- */
+/** The counts that have arrived, and whether they are those of this page. */
+interface ArrivedOpenWork {
+  /** `null` until the first have arrived. */
+  counts: OpenWorkById | null
+  /**
+   * `false` while the server sent the page again and its counts are still on
+   * their way: the ones of before stay on screen meanwhile.
+   */
+  isLatest: boolean
+}
+
+/** Waits for the counts that stream in behind the page. */
 function useArrivedOpenWork(
   openWorkById: Promise<OpenWorkById>,
-): OpenWorkById | null {
-  const [arrived, setArrived] = useState<OpenWorkById | null>(null)
+): ArrivedOpenWork {
+  const [arrived, setArrived] = useState<{
+    source: Promise<OpenWorkById>
+    counts: OpenWorkById
+  } | null>(null)
 
   useEffect(() => {
     let isCurrent = true
     const show = (counts: OpenWorkById): void => {
-      if (isCurrent) setArrived(counts)
+      if (isCurrent) setArrived({ source: openWorkById, counts })
     }
     // The stream can break off with the connection: then nothing was counted.
     // Both handlers in one call: React's promise returns nothing from `then`
@@ -194,7 +204,10 @@ function useArrivedOpenWork(
     }
   }, [openWorkById])
 
-  return arrived
+  return {
+    counts: arrived?.counts ?? null,
+    isLatest: arrived?.source === openWorkById,
+  }
 }
 
 /** Resolves with the answer, or with `false` once the time is up. */

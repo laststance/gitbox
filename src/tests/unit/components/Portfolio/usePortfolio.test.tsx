@@ -418,6 +418,44 @@ describe('usePortfolio', () => {
     })
   })
 
+  test('a repository that is new on a page sent again is still being counted, not "unavailable"', async () => {
+    // Arrange
+    const known = {
+      openWork: { status: 'known' as const, issues: 3, pullRequests: 0 },
+      lastPush: null,
+    }
+    const loadingGitbox = {
+      ...gitbox,
+      openWork: { status: 'loading' as const },
+    }
+    const { result, rerender } = renderPortfolio(
+      buildPortfolio({
+        repositories: [nsx],
+        openWorkById: Promise.resolve({ 1: known }),
+      }),
+    )
+    await act(async () => undefined)
+
+    // Act
+    const next = Promise.withResolvers<OpenWorkById>()
+    rerender(
+      buildPortfolio({
+        repositories: [nsx, loadingGitbox],
+        openWorkById: next.promise,
+      }),
+    )
+    const whileCounting = result.current.repositories.map(
+      ({ openWork }) => openWork.status,
+    )
+    await act(async () => next.resolve({ 1: known }))
+
+    // Assert
+    expect(whileCounting).toEqual(['known', 'loading'])
+    expect(
+      result.current.repositories.map(({ openWork }) => openWork.status),
+    ).toEqual(['known', 'unavailable'])
+  })
+
   test('a stream that breaks off leaves every count unavailable', async () => {
     // Arrange
     const { promise, reject } = Promise.withResolvers<OpenWorkById>()

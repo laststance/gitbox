@@ -136,5 +136,5 @@ export function describeLastPush(lastPush: LastPush | null): string {
 
 /** `1 open issue`, `2 open issues`. */
 function count(amount: number, singular: string): string {
-  return `${amount} ${singular}${amount === 1 ? '' : 's'}`
+  return `${amount.toLocaleString('en-US')} ${singular}${amount === 1 ? '' : 's'}`
 }

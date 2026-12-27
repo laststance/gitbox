@@ -11,16 +11,13 @@ import type { PortfolioRepository, Stage } from '@/lib/portfolio/model'
 import { cn } from '@/lib/utils'
 
 import { OpenWorkText } from './OpenWorkText'
+import {
+  ROW_DETAILS_CLASS,
+  ROW_GRID_CLASS,
+  ROW_STAGE_CLASS,
+} from './repository-row-layout'
 import { RepositoryHealth } from './RepositoryHealth'
 import { StageSelect } from './StageSelect'
-
-/**
- * The columns of a wide list and the lines of a narrow one. The list asks for
- * its own width and not for the window's: the sidebar takes a part of that.
- * {@link RepositoryRowSkeleton} has the same.
- */
-export const ROW_GRID_CLASS =
-  'grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-4 py-3 compact:py-1.5 @4xl:grid-cols-[auto_minmax(0,1fr)_6.5rem_7.5rem_5.5rem_8.5rem_9rem_auto] @4xl:gap-x-4'
 
 /** Keeps a focused control out from under the bar that stays at the top. */
 const BELOW_BAR_CLASS = 'scroll-mt-20'
@@ -132,7 +129,7 @@ export const RepositoryRow = memo(function RepositoryRow({
 
       {/* One wrapping line on a narrow list, four columns on a wide one */}
       <div className="text-muted-foreground col-span-2 col-start-2 flex flex-wrap items-center gap-x-4 gap-y-1 @4xl:contents">
-        <span className="max-@4xl:empty:hidden truncate">
+        <span className="truncate @max-4xl:empty:hidden">
           {repository.language}
         </span>
         <span className="whitespace-nowrap">
@@ -142,7 +139,7 @@ export const RepositoryRow = memo(function RepositoryRow({
         <OpenWorkText openWork={repository.openWork} />
       </div>
 
-      <div className="max-@4xl:col-span-2 max-@4xl:col-start-2 z-10">
+      <div className={cn('z-10', ROW_STAGE_CLASS)}>
         <StageSelect
           data-row-control="stage"
           label={`Stage of ${fullName}`}
@@ -158,7 +155,8 @@ export const RepositoryRow = memo(function RepositoryRow({
         size="icon"
         className={cn(
           // The button itself is not `relative`: the row is what it covers
-          'text-muted-foreground max-@4xl:col-start-3 max-@4xl:row-start-1 after:absolute after:inset-0',
+          'text-muted-foreground after:absolute after:inset-0',
+          ROW_DETAILS_CLASS,
           BELOW_BAR_CLASS,
         )}
         aria-label={`Details of ${fullName}`}

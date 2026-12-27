@@ -108,7 +108,8 @@ export const NextActionForm = memo(function NextActionForm({
       </div>
 
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-2">
+        {/* gap, not space-y: Radix puts a hidden select of its own in here */}
+        <div className="flex flex-col gap-2">
           <Label htmlFor={PRIORITY_ID}>Priority</Label>
           <Select
             value={draft.priority}

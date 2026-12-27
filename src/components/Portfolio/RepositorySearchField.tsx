@@ -44,7 +44,7 @@ export const RepositorySearchField = memo(function RepositorySearchField({
   }, [])
 
   return (
-    <div className="relative min-w-0 flex-1 basis-56">
+    <div className="relative min-w-0 flex-1 basis-56 @max-lg:basis-full">
       <Search
         className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
         aria-hidden

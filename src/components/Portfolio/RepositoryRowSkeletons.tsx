@@ -3,7 +3,11 @@ import { memo } from 'react'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
-import { ROW_GRID_CLASS } from './RepositoryRow'
+import {
+  ROW_DETAILS_CLASS,
+  ROW_GRID_CLASS,
+  ROW_STAGE_CLASS,
+} from './repository-row-layout'
 
 /** Rows that fill a window of ordinary height. */
 const SKELETON_ROWS = 8
@@ -19,7 +23,7 @@ const SKELETON_ROWS = 8
  */
 export const RepositoryRowSkeletons = memo(function RepositoryRowSkeletons() {
   return Array.from({ length: SKELETON_ROWS }, (_, index) => (
-    <li key={index} aria-hidden className={cn(ROW_GRID_CLASS)}>
+    <li key={index} aria-hidden className={ROW_GRID_CLASS}>
       <Skeleton className="size-4 rounded-sm" />
       <div className="space-y-2">
         <Skeleton className="h-4 w-48 max-w-full" />
@@ -31,8 +35,8 @@ export const RepositoryRowSkeletons = memo(function RepositoryRowSkeletons() {
         <Skeleton className="h-4 w-16" />
         <Skeleton className="h-4 w-24" />
       </div>
-      <Skeleton className="max-@4xl:col-start-2 h-9 w-36" />
-      <div className="max-@4xl:col-start-3 max-@4xl:row-start-1 size-9" />
+      <Skeleton className={cn('h-9 w-36', ROW_STAGE_CLASS)} />
+      <div className={cn('size-9', ROW_DETAILS_CLASS)} />
     </li>
   ))
 })

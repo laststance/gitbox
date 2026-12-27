@@ -104,6 +104,9 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   }
 
   const signals = listSignals(repository)
+  const { openWork } = repository
+  const isWorkOpen =
+    openWork.status === 'known' && openWork.issues + openWork.pullRequests > 0
   const gitHubUrl = `https://github.com/${repository.fullName}`
 
   return (
@@ -161,7 +164,8 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
                     repository.card.boardId,
                     repository.card.id,
                   )}
-                  className={PANEL_LINK_CLASS}
+                  // Underlined: it stands in a sentence, without an arrow
+                  className={`${PANEL_LINK_CLASS} underline`}
                 >
                   {repository.card.boardName}
                 </Link>
@@ -175,9 +179,12 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
         <PanelSection title="Health">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <RepositoryHealth repository={repository} />
-            <span className="text-muted-foreground">
-              <OpenWorkText openWork={repository.openWork} />
-            </span>
+            {/* What is open is listed below */}
+            {!isWorkOpen && (
+              <span className="text-muted-foreground">
+                <OpenWorkText openWork={openWork} />
+              </span>
+            )}
             <span className="text-muted-foreground">
               {describeLastPush(repository.lastPush)}
             </span>

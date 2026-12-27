@@ -219,11 +219,11 @@ export const RepositoryInbox = memo(function RepositoryInbox({
         inboxCount={inboxCount}
       />
 
-      {/* A strip that scrolls sideways where the seven do not fit, with room
-          for the ring of a focused view */}
+      {/* A strip that scrolls sideways where the seven do not fit. The ring
+          of a focused view is drawn inside it: the strip cuts off the rest */}
       <nav
         aria-label="Views"
-        className="-mx-1 mt-6 flex gap-1 overflow-x-auto border-b px-1 pt-1"
+        className="mt-6 flex gap-1 overflow-x-auto border-b"
       >
         {INBOX_VIEWS.map(({ id, label }) => (
           <button
@@ -237,7 +237,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
                 q: '',
               })
             }
-            className="text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground focus-visible:ring-ring rounded-t-sm border-b-2 border-transparent px-2.5 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none pointer-coarse:py-3"
+            className="text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground focus-visible:ring-ring rounded-t-sm border-b-2 border-transparent px-2.5 py-2 text-sm font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset pointer-coarse:py-3"
           >
             {label}{' '}
             <span className="ml-0.5 text-xs font-normal tabular-nums">
@@ -286,7 +286,7 @@ export const RepositoryInbox = memo(function RepositoryInbox({
       )}
 
       <div className="bg-card rounded-lg border">
-        <div className="bg-column sticky top-0 z-20 flex min-h-13 flex-wrap items-center gap-x-3 gap-y-2 rounded-t-lg border-b px-4 py-2 text-sm">
+        <div className="bg-card sticky top-0 z-20 flex min-h-13 flex-wrap items-center gap-x-3 gap-y-2 rounded-t-lg border-b px-4 py-2 text-sm @4xl:gap-x-4">
           <Checkbox
             ref={selectAllRef}
             aria-label="Select all matching repositories"
@@ -408,7 +408,7 @@ const InboxHeader = memo(function InboxHeader({
           Decide what to work on, keep or set aside.
         </p>
       </div>
-      <div className="w-56 max-w-full space-y-2 text-sm">
+      <div className="w-56 space-y-2 text-sm @max-lg:w-full">
         <p className="tabular-nums">{progressText}</p>
         <div
           role="progressbar"
