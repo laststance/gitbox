@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.37.6] - 2026-12-28
+
+### Fixed
+
+- A note you typed and closed without **Save** is still there when you open it again, also after the comment or the v1 plan of the repository was saved, or an AI agent added a link. A link that was added meanwhile stands beside your text, so **Save** keeps both. Only when the note itself was saved elsewhere does the later one win, as before.
+
 ## [0.7.37.5] - 2026-12-28
 
 ### Fixed

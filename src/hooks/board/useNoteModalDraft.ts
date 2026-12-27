@@ -400,7 +400,9 @@ function draftToShow(
   if (!draft) return null
   const { base } = draft
   const isNoteTyped = !base || !notesAreTheSame(draft.content, base.note)
-  const areLinksEdited = !base || !linksAreTheSame(draft.links, base.links)
+  // A row without an address is not a link yet; Save leaves it out
+  const typedLinks = draft.links.filter((link) => link.url)
+  const areLinksEdited = !base || !linksAreTheSame(typedLinks, base.links)
   const content = isNoteTyped ? draft.content : initialNote
   const links = areLinksEdited ? draft.links : initialLinks
 
@@ -427,7 +429,9 @@ function draftToShow(
   // know what it started from. A time that is missing or cannot be read leaves
   // the draft, the only copy of its text
   const savedTime = savedAt === null ? Number.NaN : Date.parse(savedAt)
-  return draft.lastModified <= savedTime ? null : { content, links }
+  if (!(draft.lastModified <= savedTime)) return { content, links }
+  // The saved note wins. Links that were edited are not part of that question
+  return base && areLinksEdited ? { content: initialNote, links } : null
 }
 
 /** Whether two lists hold the same links in the same order. */
