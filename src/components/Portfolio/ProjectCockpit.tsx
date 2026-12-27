@@ -274,9 +274,10 @@ export const ProjectCockpit = memo(function ProjectCockpit({
       <div className="flex flex-wrap items-center gap-2 py-4">
         <RepositorySearchField
           searchText={searchText}
-          onSearchTextChange={(text) =>
+          onSearchTextChange={(text) => {
+            cancelNote()
             changeParams({ q: text }, { isTyping: true })
-          }
+          }}
         />
         <RepositorySortSelect
           sortId={sortId}

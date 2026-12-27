@@ -230,6 +230,36 @@ describe('useNoteModal', () => {
       expect(result.current.initialNote).toBe('note of the second card')
     })
 
+    // Value: protects=a note that was read before a save cannot open over the one read after it; fails_when=an answer counts for its card and not for its request; why_new=Project Cockpit can ask for one card twice in a row; seam=none; no_claim=what the editor does with the text
+    test('opens with the later answer when one card is asked for twice', async () => {
+      // Arrange
+      const older =
+        Promise.withResolvers<Awaited<ReturnType<typeof getProjectInfo>>>()
+      mockGetProjectInfo
+        .mockReturnValueOnce(older.promise)
+        .mockResolvedValueOnce({
+          success: true,
+          data: { note: 'after the save', links: [] },
+        })
+      const { result } = renderHook(() =>
+        useNoteModal({ repoCards: mockRepoCards }),
+      )
+
+      // Act
+      await act(async () => {
+        const first = result.current.open(toRepoCardId('card-1'))
+        await result.current.open(toRepoCardId('card-1'))
+        older.resolve({
+          success: true,
+          data: { note: 'before the save', links: [] },
+        })
+        await first
+      })
+
+      // Assert
+      expect(result.current.initialNote).toBe('after the save')
+    })
+
     test('should not open when card is not found', async () => {
       const { result } = renderHook(() =>
         useNoteModal({ repoCards: mockRepoCards }),
