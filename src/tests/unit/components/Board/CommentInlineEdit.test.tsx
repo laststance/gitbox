@@ -421,6 +421,25 @@ describe('CommentInlineEdit', () => {
       expect(mockOnSave).not.toHaveBeenCalled()
     })
 
+    test('saves again when the focus is lost after an earlier Escape', () => {
+      // Arrange: the editor stays on the page while it is closed
+      render(<CommentInlineEdit {...defaultProps} initialValue="Original" />)
+      const textarea = screen.getByTestId('comment-textarea')
+      fireEvent.change(textarea, { target: { value: 'given up' } })
+      fireEvent.keyDown(textarea, { key: 'Escape' })
+      const shownAfterEscape = (textarea as HTMLTextAreaElement).value
+
+      // Act
+      fireEvent.change(textarea, { target: { value: 'typed later' } })
+      fireEvent.blur(textarea)
+
+      // Assert
+      expect(shownAfterEscape).toBe('Original')
+      expect(mockOnSave.mock.calls).toEqual([
+        ['typed later', { closeOnSave: false }],
+      ])
+    })
+
     test('should not auto-save after Escape is pressed', async () => {
       render(<CommentInlineEdit {...defaultProps} initialValue="Original" />)
 
@@ -615,6 +634,56 @@ describe('CommentInlineEdit', () => {
         expect(textarea).toHaveValue('second text')
       },
     )
+
+    test('an editor is empty when its comment is deleted before its own save was answered', async () => {
+      // Arrange
+      let answer = (_isStored: boolean): void => undefined
+      mockOnSave.mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          answer = resolve
+        }),
+      )
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      const textarea = screen.getByTestId('comment-textarea')
+      fireEvent.change(textarea, { target: { value: 'typed here' } })
+      fireEvent.click(screen.getByTestId('comment-save-btn'))
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+      )
+
+      // Act: Delete Comment, then the answer to the save before it
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="" />)
+      await act(async () => answer(true))
+      fireEvent.blur(textarea)
+
+      // Assert: leaving the editor does not save the deleted text again
+      expect(textarea).toHaveValue('')
+      expect(mockOnSave).toHaveBeenCalledTimes(1)
+    })
+
+    test('an editor follows the comment again once the text of a refused save was put back by hand', async () => {
+      // Arrange
+      mockOnSave.mockResolvedValueOnce(false)
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      const textarea = screen.getByTestId('comment-textarea')
+      fireEvent.change(textarea, { target: { value: 'typed here' } })
+      fireEvent.blur(textarea)
+      await act(async () => undefined)
+      fireEvent.change(textarea, { target: { value: 'old text' } })
+      fireEvent.blur(textarea)
+
+      // Act
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="newer text" />,
+      )
+
+      // Assert
+      expect(textarea).toHaveValue('newer text')
+    })
 
     test('an editor is empty once its comment is deleted, although an earlier save was refused', async () => {
       // Arrange: the comment was empty at first, and only the second save is
