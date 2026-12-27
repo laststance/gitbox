@@ -436,7 +436,7 @@ describe('KanbanBoard Column Auto-Height Tests', () => {
     test('should calculate column height based on card count', () => {
       // Approximate card height: 130px (varies by content)
       // Column header: ~50px
-      // Add Repo button: ~40px
+      // Add Repositories button: ~40px
       // Padding: ~32px
 
       const cardHeight = 130

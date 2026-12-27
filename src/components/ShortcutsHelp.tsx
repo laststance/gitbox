@@ -225,8 +225,8 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
         aria-describedby="keyboard-shortcuts-description"
       >
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-2xl font-bold">
-            <Keyboard className="h-6 w-6" />
+          <DialogTitle className="flex items-center gap-2">
+            <Keyboard className="h-5 w-5" />
             Keyboard Shortcuts
           </DialogTitle>
           <DialogDescription id="keyboard-shortcuts-description">
@@ -234,7 +234,7 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="mt-6 space-y-6">
+        <div className="mt-2 space-y-6">
           {Object.entries(shownShortcuts).map(([category, items]) => (
             <div key={category} className="space-y-3">
               <h3 className="text-foreground text-sm font-semibold tracking-wider uppercase">

@@ -23,15 +23,12 @@ import settingsSlice, {
   toggleSidebarCollapsed,
   setMoveDestination,
   setNoteEditorHeight,
-  setNoteEditorOpen,
-  clearNoteEditorOpenByRepo,
   selectTheme,
   selectCompactMode,
   selectOrganizationFilter,
   selectSidebarCollapsed,
   selectMoveDestination,
   selectNoteEditorHeight,
-  selectNoteEditorOpen,
 } from '@/lib/redux/slices/settingsSlice'
 
 describe('settingsSlice', () => {
@@ -390,51 +387,6 @@ describe('settingsSlice', () => {
         expect(result).toBe(NOTE_EDITOR_HEIGHT_DEFAULT_PX)
       })
     })
-
-    describe('selectNoteEditorOpen', () => {
-      test('returns the visibility remembered for that repository', () => {
-        // Arrange
-        const rootState = {
-          settings: {
-            ...initialState,
-            noteEditorOpenByRepo: { 'laststance/gitbox': false },
-          },
-        }
-
-        // Act
-        const result = selectNoteEditorOpen(rootState, 'laststance/gitbox')
-
-        // Assert
-        expect(result).toBe(false)
-      })
-
-      test('returns nothing for a repository whose switch was never toggled', () => {
-        // Arrange
-        const rootState = {
-          settings: {
-            ...initialState,
-            noteEditorOpenByRepo: { 'laststance/gitbox': false },
-          },
-        }
-
-        // Act
-        const result = selectNoteEditorOpen(rootState, 'vercel/next.js')
-
-        // Assert
-        expect(result).toBeUndefined()
-      })
-
-      test('returns nothing while the settings are still hydrating', () => {
-        // Arrange
-        const rootState = { settings: undefined }
-
-        // Act
-        const result = selectNoteEditorOpen(rootState, 'laststance/gitbox')
-
-        // Assert
-        expect(result).toBeUndefined()
-      })
-    })
   })
 
   describe('setMoveDestination action', () => {
@@ -513,101 +465,6 @@ describe('settingsSlice', () => {
 
       // Assert
       expect(nextState.noteEditorHeight).toBe(620)
-    })
-  })
-
-  describe('setNoteEditorOpen action', () => {
-    test('remembers the editor visibility for one repository', () => {
-      // Arrange
-      const action = setNoteEditorOpen({
-        repoKey: 'laststance/gitbox',
-        open: false,
-      })
-
-      // Act
-      const nextState = settingsSlice(initialState, action)
-
-      // Assert
-      expect(nextState.noteEditorOpenByRepo).toEqual({
-        'laststance/gitbox': false,
-      })
-    })
-
-    test('remembers each repository separately', () => {
-      // Arrange
-      const stateWithOneChoice = {
-        ...initialState,
-        noteEditorOpenByRepo: { 'laststance/gitbox': false },
-      }
-
-      // Act
-      const nextState = settingsSlice(
-        stateWithOneChoice,
-        setNoteEditorOpen({ repoKey: 'vercel/next.js', open: true }),
-      )
-
-      // Assert
-      expect(nextState.noteEditorOpenByRepo).toEqual({
-        'laststance/gitbox': false,
-        'vercel/next.js': true,
-      })
-    })
-
-    test('replaces the remembered visibility when the same repository is toggled again', () => {
-      // Arrange
-      const stateWithOneChoice = {
-        ...initialState,
-        noteEditorOpenByRepo: { 'laststance/gitbox': false },
-      }
-
-      // Act
-      const nextState = settingsSlice(
-        stateWithOneChoice,
-        setNoteEditorOpen({ repoKey: 'laststance/gitbox', open: true }),
-      )
-
-      // Assert
-      expect(nextState.noteEditorOpenByRepo).toEqual({
-        'laststance/gitbox': true,
-      })
-    })
-
-    test('remembers a visibility in settings saved before editor visibility was remembered', () => {
-      // Arrange: persisted state of an older version has no such key
-      const stateSavedByAnOlderVersion = initialState
-
-      // Act
-      const nextState = settingsSlice(
-        stateSavedByAnOlderVersion,
-        setNoteEditorOpen({ repoKey: 'laststance/gitbox', open: true }),
-      )
-
-      // Assert
-      expect(nextState.noteEditorOpenByRepo).toEqual({
-        'laststance/gitbox': true,
-      })
-    })
-  })
-
-  describe('clearNoteEditorOpenByRepo action', () => {
-    test('forgets every remembered editor visibility', () => {
-      // Arrange
-      const stateWithChoices = {
-        ...initialState,
-        noteEditorOpenByRepo: {
-          'laststance/gitbox': false,
-          'vercel/next.js': true,
-        },
-      }
-
-      // Act
-      const nextState = settingsSlice(
-        stateWithChoices,
-        clearNoteEditorOpenByRepo(),
-      )
-
-      // Assert
-      expect(nextState.noteEditorOpenByRepo).toEqual({})
     })
   })
 })

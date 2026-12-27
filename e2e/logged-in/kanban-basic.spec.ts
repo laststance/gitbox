@@ -42,7 +42,7 @@ test.describe('Kanban Board (Authenticated)', () => {
 
     // Look for Add Repositories button (visible in the snapshot)
     const addRepoButton = page.getByRole('button', {
-      name: /add repositories/i,
+      name: /^add repositories$/i,
     })
     await expect(addRepoButton).toBeVisible({ timeout: 10000 })
 

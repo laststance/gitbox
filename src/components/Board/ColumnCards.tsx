@@ -219,15 +219,15 @@ export const ColumnCards = memo<ColumnCardsProps & { layout: CardLayout }>(
                 <Inbox className="text-muted-foreground/40 h-8 w-8" />
                 <p className="text-muted-foreground text-xs">
                   {layout === 'column'
-                    ? 'Drop repos here or click "Add Repo" below'
-                    : 'No repositories yet. Click "Add Repo" below'}
+                    ? 'Drop a card here, or press Add Repositories'
+                    : 'No repositories yet. Press Add Repositories'}
                 </p>
               </div>
             )}
           </div>
         </SortableContext>
 
-        {/* Add Repo button at column bottom (Trello-style), under the message
+        {/* The button of the board's header, for this column. Under the message
             when the whole board is empty */}
         {onAddCard && (
           <Button
@@ -238,11 +238,17 @@ export const ColumnCards = memo<ColumnCardsProps & { layout: CardLayout }>(
             }}
             className={`text-muted-foreground hover:text-foreground hover:bg-foreground/10 mt-3 ${layout === 'column' ? 'w-full justify-start' : ''} ${layout === 'board' && cards.length === 0 ? 'mx-auto flex' : ''}`}
             data-testid="add-repo-button"
+            // The visible words first: what is read out is what can be spoken
+            aria-label={
+              layout === 'column'
+                ? `Add Repositories to ${status.title}`
+                : 'Add Repositories to this board'
+            }
             // Read by card-focus-target.ts: takes the focus when the column empties
             data-column-add-repo
           >
             <Plus className="h-4 w-4" />
-            Add Repo
+            Add Repositories
           </Button>
         )}
       </>

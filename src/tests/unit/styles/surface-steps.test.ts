@@ -46,7 +46,7 @@ describe('the surfaces of a board', () => {
     },
   )
 
-  // Value: protects=a menu opened over a card is not darker than the card; fails_when=a dark theme raises its cards and forgets its menus; why_new=menus were the darker of the two in six dark themes; seam=none; no_claim=dialogs, which have the color of the page
+  // Value: protects=a menu opened over a card is not darker than the card; fails_when=a dark theme raises its cards and forgets its menus; why_new=menus were the darker of the two in six dark themes; seam=none; no_claim=who uses the color; dialogs-and-forms.spec.ts asks a dialog
   test.each(THEME_SELECTORS)(
     'a menu has the color of a card: %s',
     (themeSelector) => {
@@ -61,7 +61,7 @@ describe('the surfaces of a board', () => {
     },
   )
 
-  // Value: protects=the name of a column, its card count and "Add Repo" can be read; fails_when=a column gets a fill too close to muted text; why_new=they stood on the page before the column had a fill; seam=none; no_claim=that the elements carry the color
+  // Value: protects=the name of a column, its card count and "Add Repositories" can be read; fails_when=a column gets a fill too close to muted text; why_new=they stood on the page before the column had a fill; seam=none; no_claim=that the elements carry the color
   test.each(THEME_SELECTORS)(
     'muted text can be read on a column: %s',
     (themeSelector) => {
