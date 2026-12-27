@@ -4,13 +4,13 @@
  * A modal dialog for editing project notes with:
  * - Redux draft state persistence (survives browser close)
  * - Character count display with warning near 20000 limit
- * - Closes on save at once; a Sonner toast reports the server's answer
+ * - Stays open until the server has answered a save
  * - Automatic draft saving during typing
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
 import { memo, useEffect, useState, type ComponentProps } from 'react'
-import { expect, userEvent, waitFor, fn } from 'storybook/test'
+import { expect, fn, screen, userEvent, waitFor } from 'storybook/test'
 
 import { updateDraftNote } from '@/lib/redux/slices/draftSlice'
 import { useAppDispatch } from '@/lib/redux/store'
@@ -232,6 +232,98 @@ export const SaveTriggers: Story = {
     if (saveButton) {
       await userEvent.click(saveButton)
     }
+  },
+}
+
+/**
+ * Save sends nothing while an address is not valid, and gives it the focus.
+ * Escape there ends that edit and not the dialog.
+ */
+export const SaveLeadsToAWrongAddress: Story = {
+  args: {
+    isOpen: true,
+    onClose: fn(),
+    onSave: fn(),
+    cardId: toRepoCardId('card-wrong-address'),
+    repoKey: 'test/wrong-address',
+    initialNote: 'Test note',
+    initialLinks: [{ type: 'docs', url: 'https://docs.example.com' }],
+    cardTitle: 'test/repo',
+  },
+  play: async ({ args }) => {
+    // Arrange
+    await userEvent.click(await screen.findByTestId('url-edit-0'))
+    const field = screen.getByTestId('url-input-0')
+    await userEvent.clear(field)
+    await userEvent.type(field, 'docs.example.com')
+
+    // Act 1
+    await userEvent.click(screen.getByTestId('save-button'))
+
+    // Assert 1
+    await expect(field).toHaveFocus()
+    await expect(await screen.findByTestId('url-error')).toHaveTextContent(
+      'URL must start with http:// or https://',
+    )
+    await expect(args.onSave).not.toHaveBeenCalled()
+
+    // Enter does not end the edit either
+    await userEvent.keyboard('{Enter}')
+    await expect(field).toHaveFocus()
+
+    // Act 2
+    await userEvent.keyboard('{Escape}')
+
+    // Assert 2
+    await expect(await screen.findByTestId('url-link-0')).toHaveAttribute(
+      'href',
+      'https://docs.example.com',
+    )
+    await expect(args.onClose).not.toHaveBeenCalled()
+  },
+}
+
+/**
+ * The note was changed elsewhere: the dialog stays open and shows either text.
+ */
+export const NoteChangedElsewhere: Story = {
+  args: {
+    isOpen: true,
+    onClose: fn(),
+    // Not `mockResolvedValue`: Storybook resets it before the story runs
+    onSave: fn(async () => ({
+      outcome: 'changed' as const,
+      note: 'Written in another tab',
+      links: [],
+    })),
+    cardId: toRepoCardId('card-changed-elsewhere'),
+    repoKey: 'test/changed-elsewhere',
+    initialNote: 'Typed here',
+    initialLinks: [],
+    cardTitle: 'test/repo',
+  },
+  play: async ({ args }) => {
+    // Act 1
+    await userEvent.click(await screen.findByTestId('save-button'))
+
+    // Assert 1
+    const swapButton = await screen.findByTestId('swap-note-versions')
+    await expect(swapButton).toHaveTextContent('Show the saved note')
+    await waitFor(async () => expect(swapButton).toHaveFocus())
+    await expect(screen.getByTestId('note-editor')).toHaveTextContent(
+      'Typed here',
+    )
+    await expect(args.onClose).not.toHaveBeenCalled()
+
+    // Act 2
+    await userEvent.click(swapButton)
+
+    // Assert 2
+    await expect(swapButton).toHaveTextContent('Show my text')
+    await expect(screen.getByTestId('note-editor')).toHaveTextContent(
+      'Written in another tab',
+    )
+    await expect(screen.queryByRole('toolbar')).not.toBeInTheDocument()
   },
 }
 
