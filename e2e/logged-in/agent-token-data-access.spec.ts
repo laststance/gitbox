@@ -279,4 +279,32 @@ test.describe('Agent token data access', () => {
     expect(created.data).toBeNull()
     expect(created.error?.code).toBe(REFUSED_BY_POLICY)
   })
+
+  test("an agent cannot change the settings of its user's board through a database function", async () => {
+    // Arrange
+    const serviceRole = createServiceRoleSupabaseClient()
+    const seeded = await serviceRole.from('board').insert({
+      id: SPEC_BOARD_ID,
+      user_id: TEST_USER_ID,
+      name: 'Agent token: board',
+      settings: { showSubtitle: true },
+    })
+    expect(seeded.error).toBeNull()
+
+    // Act
+    const merged = await createAgentSupabaseClient().rpc(
+      'merge_board_settings',
+      { p_board_id: SPEC_BOARD_ID, p_patch: { showSubtitle: false } },
+    )
+
+    // Assert: the function found no board the agent may change
+    expect(merged.data).toBeNull()
+    expect(merged.error?.code).toBe('P0002')
+    const { data: stored } = await serviceRole
+      .from('board')
+      .select('settings')
+      .eq('id', SPEC_BOARD_ID)
+      .single()
+    expect(stored).toEqual({ settings: { showSubtitle: true } })
+  })
 })
