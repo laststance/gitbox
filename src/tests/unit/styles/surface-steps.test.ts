@@ -53,7 +53,7 @@ describe('the surfaces of a board', () => {
     },
   )
 
-  // Value: protects=a menu opened over a card is not darker than the card; fails_when=a dark theme raises its cards and forgets its menus; why_new=menus were the darker of the two in six dark themes; seam=none; no_claim=dialogs, which have the color of the page
+  // Value: protects=a menu opened over a card is not darker than the card; fails_when=a dark theme raises its cards and forgets its menus; why_new=menus were the darker of the two in six dark themes; seam=none; no_claim=who uses the color; dialogs-and-forms.spec.ts asks a dialog
   test.each(THEME_SELECTORS)(
     'a menu has the color of a card: %s',
     (themeSelector) => {

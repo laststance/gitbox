@@ -894,7 +894,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ Add notes about owner/repo-name. Use toolbar for         │
 │ formatting.                                               │
 │-----------------------------------------------------------│
-│ Note                              1,234 / 20,000  [switch]│ ← Show/hide toggle
+│ Note                                                      │
 │ ┌───────────────────────────────────────────────────────┐ │
 │ │ [B] [I] [U] [S] [~] [<>] | [H▾] | [•] [1.] | [🔗] [📊] │ │ ← Fixed Toolbar
 │ └───────────────────────────────────────────────────────┘ │
@@ -1614,6 +1614,8 @@ export async function cdpBoardDragAndDrop(
 | Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone              |
 | Board      | `board-settings-two-tabs.spec.ts`          | Settings of one board saved in two tabs      |
 | Board      | `board-settings-data-access.spec.ts`       | What `merge_board_settings` does by itself   |
+| Board      | `dialogs-and-forms.spec.ts`                | Color, labels and sizes of dialogs and forms |
+| Board      | `toast-over-dialog.spec.ts`                | Notifications above an open dialog           |
 | Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                 |
 | Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                      |
 | Board      | `create-board.spec.ts`                     | Board creation                               |
