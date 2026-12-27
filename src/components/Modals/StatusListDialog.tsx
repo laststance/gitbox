@@ -100,12 +100,12 @@ const StatusListForm = memo(function StatusListForm({
     <DialogContent className="sm:max-w-md">
       <DialogHeader>
         <DialogTitle>
-          {mode === 'create' ? 'Add Status Column' : 'Edit Status Column'}
+          {mode === 'create' ? 'Add Column' : 'Edit Column'}
         </DialogTitle>
         <DialogDescription>
           {mode === 'create'
-            ? 'Create a new status column for your Kanban board.'
-            : 'Edit the settings for this status column.'}
+            ? 'A column holds the cards of one status.'
+            : 'Change the name and the color of this column.'}
         </DialogDescription>
       </DialogHeader>
 

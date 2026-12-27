@@ -54,7 +54,8 @@ export default meta
 type Story = StoryObj<typeof meta>
 
 /**
- * Default empty state
+ * Default empty state. These saves go to the console and nowhere else, so
+ * they answer "not stored" and the typed text stays in the field.
  */
 export const Empty: Story = {
   args: {
@@ -62,7 +63,7 @@ export const Empty: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -77,7 +78,7 @@ export const WithValue: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -93,7 +94,7 @@ export const LongComment: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -109,7 +110,7 @@ export const WarningState: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -125,7 +126,7 @@ export const OverLimit: Story = {
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
       await new Promise((resolve) => setTimeout(resolve, 500))
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -144,7 +145,7 @@ export const BlueBorder: Story = {
     style: { borderColor: 'blue' },
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -159,7 +160,7 @@ export const GreenBorder: Story = {
     style: { borderColor: 'green' },
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -174,7 +175,7 @@ export const AmberBorder: Story = {
     style: { borderColor: 'amber' },
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },
@@ -244,7 +245,7 @@ export const CustomMaxLength: Story = {
     maxLength: 100,
     onSave: async (value, options) => {
       console.log('Saved:', value, 'closeOnSave:', options.closeOnSave)
-      return true
+      return false
     },
     onCancel: () => console.log('Cancelled'),
   },

@@ -18,7 +18,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type * as UsePortfolioModule from '@/components/Portfolio/usePortfolio'
 import type { SaveChange } from '@/components/Portfolio/usePortfolio'
 import type { ActionResult } from '@/lib/actions/types'
-import type { OpenWorkById, Portfolio } from '@/lib/portfolio/load-portfolio'
+import type {
+  DefaultBranchById,
+  OpenWorkById,
+  Portfolio,
+} from '@/lib/portfolio/load-portfolio'
 import type { PortfolioChange } from '@/lib/portfolio/model'
 import portfolioReducer from '@/lib/redux/slices/portfolioSlice'
 import { buildRepository } from '@/tests/unit/portfolio-repository'
@@ -53,10 +57,23 @@ const AFTER_LOAD = LOADED_AT + 5_000
 const nsx = buildRepository({ id: 1, name: 'nsx' })
 const gitbox = buildRepository({ id: 2, name: 'gitbox' })
 
+const FAILING = {
+  defaultBranch: {
+    status: 'known',
+    ci: 'failing',
+    lastHumanCommit: {
+      status: 'found',
+      at: '2026-12-26T12:00:00Z',
+      hoursAgo: 24,
+    },
+  },
+} as const
+
 function buildPortfolio(overrides: Partial<Portfolio> = {}): Portfolio {
   return {
     repositories: [nsx, gitbox],
     openWorkById: new Promise<OpenWorkById>(() => undefined),
+    defaultBranchById: new Promise<DefaultBranchById>(() => undefined),
     loadedAt: LOADED_AT,
     ...overrides,
   }
@@ -147,7 +164,9 @@ describe('usePortfolio', () => {
     expect(result.current.repositories[1]?.stage).toBe('Inbox')
     expect(toast.success).toHaveBeenCalledWith(
       'laststance/nsx moved to Active',
-      expect.objectContaining({ id: 'portfolio-saved' }),
+      expect.objectContaining({
+        id: expect.stringMatching(/^portfolio-saved-\d+$/),
+      }),
     )
   })
 
@@ -195,9 +214,9 @@ describe('usePortfolio', () => {
     await answer.store({ nextAction: 'Ship it' })
 
     // Assert
-    expect(toast.success).toHaveBeenCalledWith('laststance/nsx saved', {
-      id: 'portfolio-saved',
-    })
+    const [title, options] = vi.mocked(toast.success).mock.lastCall ?? []
+    expect(title).toBe('laststance/nsx saved')
+    expect(options).toMatchObject({ action: undefined, cancel: undefined })
   })
 
   test('a save after a move takes the "Undo" of that move off the toast', async () => {
@@ -215,11 +234,13 @@ describe('usePortfolio', () => {
     // Assert: Sonner keeps what the new toast does not name
     const [, options] = vi.mocked(toast.success).mock.lastCall ?? []
     expect(options).toStrictEqual({
-      id: 'portfolio-saved',
+      id: vi.mocked(toast.success).mock.calls[0]?.[1]?.id,
       duration: undefined,
       action: undefined,
       cancel: undefined,
       classNames: undefined,
+      onAutoClose: expect.any(Function),
+      onDismiss: expect.any(Function),
     })
   })
 
@@ -529,7 +550,7 @@ describe('usePortfolio', () => {
     const { result } = renderPortfolio(
       buildPortfolio({ repositories: loading, openWorkById: promise }),
     )
-    const isLoadingBefore = result.current.isLoadingOpenWork
+    const isWaitingBefore = result.current.isWaitingFor('open-prs')
 
     // Act
     await act(async () =>
@@ -542,8 +563,8 @@ describe('usePortfolio', () => {
     )
 
     // Assert
-    expect(isLoadingBefore).toBe(true)
-    expect(result.current.isLoadingOpenWork).toBe(false)
+    expect(isWaitingBefore).toBe(true)
+    expect(result.current.isWaitingFor('open-prs')).toBe(false)
     expect(result.current.repositories[0]).toMatchObject({
       openWork: { status: 'known', issues: 3, pullRequests: 1 },
       lastPush: { hoursAgo: 1 },
@@ -602,9 +623,105 @@ describe('usePortfolio', () => {
     await act(async () => reject(new Error('Connection closed.')))
 
     // Assert
-    expect(result.current.isLoadingOpenWork).toBe(false)
+    expect(result.current.isWaitingFor('open-prs')).toBe(false)
     expect(
       result.current.repositories.map(({ openWork }) => openWork.status),
     ).toEqual(['unavailable', 'unavailable'])
+  })
+
+  test('counts that arrive before CI show at once, and only Needs attention waits for CI', async () => {
+    // Arrange
+    const counts = Promise.withResolvers<OpenWorkById>()
+    const branches = Promise.withResolvers<DefaultBranchById>()
+    const loading = {
+      ...nsx,
+      openWork: { status: 'loading' as const },
+      defaultBranch: { status: 'loading' as const },
+    }
+    const { result } = renderPortfolio(
+      buildPortfolio({
+        repositories: [loading],
+        openWorkById: counts.promise,
+        defaultBranchById: branches.promise,
+      }),
+    )
+
+    // Act
+    await act(async () =>
+      counts.resolve({
+        1: {
+          openWork: { status: 'known', issues: 3, pullRequests: 0 },
+          lastPush: null,
+        },
+      }),
+    )
+    const [withCounts] = result.current.repositories
+    const isWaitingForCi = {
+      openIssues: result.current.isWaitingFor('open-issues'),
+      needsAttention: result.current.isWaitingFor('needs-attention'),
+    }
+    await act(async () => branches.resolve({ 1: FAILING }))
+
+    // Assert
+    expect(withCounts).toMatchObject({
+      openWork: { status: 'known', issues: 3 },
+      defaultBranch: { status: 'loading' },
+    })
+    expect(isWaitingForCi).toEqual({ openIssues: false, needsAttention: true })
+    expect(result.current.isWaitingFor('needs-attention')).toBe(false)
+    expect(result.current.repositories[0]).toMatchObject({
+      openWork: { status: 'known', issues: 3 },
+      ...FAILING,
+    })
+  })
+
+  test('CI that arrives before the counts stays when they follow', async () => {
+    // Arrange
+    const counts = Promise.withResolvers<OpenWorkById>()
+    const { result } = renderPortfolio(
+      buildPortfolio({
+        repositories: [nsx],
+        openWorkById: counts.promise,
+        defaultBranchById: Promise.resolve({ 1: FAILING }),
+      }),
+    )
+    await act(async () => undefined)
+    const beforeCounts = result.current.repositories[0]?.defaultBranch
+
+    // Act
+    await act(async () => counts.resolve({}))
+
+    // Assert
+    expect(beforeCounts).toEqual(FAILING.defaultBranch)
+    expect(result.current.repositories[0]).toMatchObject({
+      openWork: { status: 'unavailable' },
+      ...FAILING,
+    })
+  })
+
+  test('without an answer about CI the counts stay, and the repository says so', async () => {
+    // Arrange
+    const { result } = renderPortfolio(
+      buildPortfolio({
+        repositories: [nsx],
+        openWorkById: Promise.resolve({
+          1: {
+            openWork: { status: 'known', issues: 3, pullRequests: 0 },
+            lastPush: null,
+          },
+        }),
+        defaultBranchById: Promise.reject(new Error('Connection closed.')),
+      }),
+    )
+
+    // Act
+    await act(async () => undefined)
+
+    // Assert
+    expect(result.current.isWaitingFor('needs-attention')).toBe(false)
+    expect(result.current.repositories[0]).toMatchObject({
+      openWork: { status: 'known', issues: 3 },
+      defaultBranch: { status: 'unavailable' },
+    })
   })
 })

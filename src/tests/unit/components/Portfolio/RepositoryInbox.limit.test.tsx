@@ -45,6 +45,7 @@ test('"Select all" stops at the limit and says so, and a single row does not go 
         portfolio={{
           repositories,
           openWorkById: new Promise(() => undefined),
+          defaultBranchById: new Promise(() => undefined),
           loadedAt: 0,
         }}
       />

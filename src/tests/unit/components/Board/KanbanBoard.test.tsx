@@ -17,7 +17,13 @@ import { Provider } from 'react-redux'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { KanbanBoard } from '@/components/Board/KanbanBoard'
-import boardSlice, { removeRepoCard } from '@/lib/redux/slices/boardSlice'
+import boardSlice, {
+  removeRepoCard,
+  setStatusLists,
+} from '@/lib/redux/slices/boardSlice'
+import boardSyncReducer, {
+  serverSnapshotApplied,
+} from '@/lib/redux/slices/boardSyncSlice'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
 // Mock the board DnD action functions (board data is fetched by the
@@ -28,6 +34,18 @@ vi.mock('@/lib/actions/board', () => ({
   swapStatusListPositions: vi.fn(async () => ({})),
   batchUpdateStatusListPositions: vi.fn(async () => ({})),
 }))
+
+/** Beside the column of a test: a board with one column shows none. */
+const SECOND_COLUMN = {
+  id: toStatusListId('status-second'),
+  title: 'Second Column',
+  color: '#3B82F6',
+  gridRow: 0,
+  gridCol: 1,
+  boardId: toBoardId('board-1'),
+  createdAt: '2024-01-01T00:00:00.000Z',
+  updatedAt: '2024-01-01T00:00:00.000Z',
+}
 
 /**
  * Create mock Redux store with initial state
@@ -52,6 +70,7 @@ function createMockStore() {
             createdAt: '2024-01-01T00:00:00.000Z',
             updatedAt: '2024-01-01T00:00:00.000Z',
           },
+          SECOND_COLUMN,
         ],
         repoCards: [],
       },
@@ -417,7 +436,7 @@ describe('KanbanBoard Column Auto-Height Tests', () => {
     test('should calculate column height based on card count', () => {
       // Approximate card height: 130px (varies by content)
       // Column header: ~50px
-      // Add Repo button: ~40px
+      // Add Repositories button: ~40px
       // Padding: ~32px
 
       const cardHeight = 130
@@ -578,6 +597,70 @@ describe('KanbanBoard Loading States', () => {
     })
   })
 
+  // Issue #169: the skeleton stayed for good
+  test('says that the board has no columns, not that it is loading, once the store holds the board', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    const store = configureStore({
+      reducer: { board: boardSlice, boardSync: boardSyncReducer },
+    })
+    store.dispatch(serverSnapshotApplied(toBoardId('board-1')))
+    const onAddColumn = vi.fn()
+    const { container } = render(
+      <Provider store={store}>
+        <KanbanBoard boardId="board-1" onAddColumn={onAddColumn} />
+      </Provider>,
+    )
+
+    // Act
+    await user.click(screen.getByRole('button', { name: 'Add Column' }))
+
+    // Assert
+    expect(
+      screen.getByText(
+        'This board has no columns. Its cards need one to stand in.',
+      ),
+    ).toBeVisible()
+    expect(container.querySelector('[class*="animate-pulse"]')).toBeNull()
+    expect(onAddColumn).toHaveBeenCalledTimes(1)
+  })
+
+  test('shows no name and no menu for the only column of a board, and both again with a second one', () => {
+    // Arrange
+    const store = configureStore({ reducer: { board: boardSlice } })
+    const onlyColumn = {
+      ...SECOND_COLUMN,
+      id: toStatusListId('only'),
+      title: 'Repositories of the board',
+      gridCol: 0,
+    }
+    store.dispatch(setStatusLists([onlyColumn]))
+    render(
+      <Provider store={store}>
+        <KanbanBoard boardId="board-1" onAddCard={vi.fn()} />
+      </Provider>,
+    )
+    const headingsBefore = screen.queryAllByText('Repositories of the board')
+    const menusBefore = screen.queryAllByRole('button', {
+      name: 'Column options',
+    })
+
+    // Act
+    act(() => {
+      store.dispatch(setStatusLists([onlyColumn, SECOND_COLUMN]))
+    })
+
+    // Assert
+    expect(headingsBefore).toEqual([])
+    expect(menusBefore).toEqual([])
+    expect(
+      screen.getByRole('heading', { name: 'Repositories of the board' }),
+    ).toBeVisible()
+    expect(
+      screen.getAllByRole('button', { name: 'Column options' }),
+    ).toHaveLength(2)
+  })
+
   test('should not show skeleton when status lists exist', async () => {
     const store = configureStore({
       reducer: {
@@ -596,6 +679,7 @@ describe('KanbanBoard Loading States', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [],
         },
@@ -793,6 +877,7 @@ describe('KanbanBoard Callbacks', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [],
         },
@@ -853,6 +938,7 @@ describe('KanbanBoard Initial Comments', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [
             {
@@ -925,6 +1011,7 @@ describe('KanbanBoard Card Display Settings', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [],
         },
@@ -974,6 +1061,7 @@ describe('KanbanBoard Card Display Settings', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [],
         },
@@ -1036,6 +1124,7 @@ describe('KanbanBoard Undo Keyboard Shortcut', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [],
         },
@@ -1082,6 +1171,7 @@ describe('KanbanBoard Undo Keyboard Shortcut', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [],
         },
@@ -1137,6 +1227,7 @@ describe('KanbanBoard Undo Keyboard Shortcut', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [],
         },
@@ -1195,6 +1286,7 @@ describe('KanbanBoard DndContext Configuration', () => {
               createdAt: '2024-01-01T00:00:00.000Z',
               updatedAt: '2024-01-01T00:00:00.000Z',
             },
+            SECOND_COLUMN,
           ],
           repoCards: [
             {

@@ -54,7 +54,7 @@ interface UseAddRepositoryComboboxReturn {
  *
  * // Open for specific column
  * <button onClick={() => addRepoCombobox.openForStatus(statusId)}>
- *   Add Repo
+ *   Add Repositories
  * </button>
  *
  * // Render combobox
@@ -78,7 +78,7 @@ export function useAddRepositoryCombobox({
   const [userSelectedStatusId, setUserSelectedStatusId] =
     useState<StatusListId | null>(null)
   const [isOpen, setIsOpen] = useState<boolean | null>(null)
-  // The column's "Add Repo" button. Remembered at the click, because Safari
+  // The column's "Add Repositories" button. Remembered at the click, because Safari
   // does not focus a button that is clicked, and the search box takes the
   // focus once the panel is on the page.
   const [focusReturnTarget, setFocusReturnTarget] =

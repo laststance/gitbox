@@ -2,7 +2,7 @@ import { memo } from 'react'
 
 import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
-import { SELECTABLE_PRESET_IDS } from '@/lib/constants/board-presets'
+import { PRESET_IDS } from '@/lib/constants/board-presets'
 
 import { NewBoardHeader } from './NewBoardHeader'
 
@@ -25,7 +25,7 @@ const Loading = memo(function Loading() {
         <div className="space-y-2">
           <Skeleton className="h-4 w-28" />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {SELECTABLE_PRESET_IDS.map((presetId) => (
+            {PRESET_IDS.map((presetId) => (
               <Skeleton key={presetId} className="h-40" />
             ))}
           </div>

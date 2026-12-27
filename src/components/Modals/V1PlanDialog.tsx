@@ -15,6 +15,7 @@
 'use client'
 
 import { memo, useRef, useState, type FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -31,12 +32,18 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
 import { useCardDialogFocusReturn } from '@/hooks/board/useCardDialogFocusReturn'
-import { useV1PlanForm } from '@/hooks/board/useV1PlanForm'
+import {
+  useV1PlanForm,
+  type V1PlanSaveOutcome,
+} from '@/hooks/board/useV1PlanForm'
 import { NEAR_LIMIT_COUNTER_TEXT_CLASS } from '@/lib/constants/character-counter'
+import { OUTCOME_UNKNOWN_TEXT_CLASS } from '@/lib/constants/outcome-unknown'
+import { COARSE_HIT_TARGET_CLASS } from '@/lib/constants/touch-target'
 import type { V1Plan, V1PlanEdit, V1StateChoice } from '@/lib/models/domain'
 import type { RepoCardId } from '@/lib/types/brands'
 import { cn } from '@/lib/utils'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
+import { reloadPage } from '@/lib/utils/reload-page'
 import { toV1StateChoice } from '@/lib/utils/to-v1-state-choice'
 import {
   V1_DEFINITION_MAX_LENGTH,
@@ -54,6 +61,7 @@ const PROOF_HINT_ID = `${PROOF_ID}-hint`
 const PROOF_ERROR_ID = `${PROOF_ID}-error`
 const STATE_LABEL_ID = 'v1-plan-state-label'
 const STATE_HINT_ID = 'v1-plan-state-hint'
+const UNCONFIRMED_ID = 'v1-plan-unconfirmed'
 
 /**
  * For each state: the name of its radio button, what Save does with it, and
@@ -105,8 +113,8 @@ interface V1PlanDialogProps {
   plan: V1Plan | null
   /** A save is on its way: every control waits, and the dialog stays open */
   isPending: boolean
-  /** Saves the text and the state; resolves `true` once the server has stored them */
-  onSave: (edit: V1PlanEdit) => Promise<boolean>
+  /** Saves the text and the state, and resolves what became of the save */
+  onSave: (edit: V1PlanEdit) => Promise<V1PlanSaveOutcome>
   onClose: () => void
 }
 
@@ -146,6 +154,7 @@ export const V1PlanDialog = memo(function V1PlanDialog({
     errors,
     hasUnsavedChanges,
     hasPlanChanged,
+    isSentSaveStored,
     editDefinition,
     editStep,
     editProofUrl,
@@ -156,6 +165,9 @@ export const V1PlanDialog = memo(function V1PlanDialog({
   const { rememberCardMayLeave, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
   const formRef = useRef<HTMLFormElement>(null)
+  const reloadButtonRef = useRef<HTMLButtonElement>(null)
+  // The last save got no answer in time: nobody knows whether it is stored
+  const [isUnconfirmed, setIsUnconfirmed] = useState(false)
 
   /** Stops Escape and a press outside while closing would lose something. */
   const keepOpenOverChanges = (event: Event): void => {
@@ -178,8 +190,17 @@ export const V1PlanDialog = memo(function V1PlanDialog({
 
     // A refused save has the board fetched, which can take the card away
     rememberCardMayLeave()
+    setIsUnconfirmed(false)
+    const outcome = await sendEdit(edit, onSave)
     // A save that failed leaves the dialog open with the text in it
-    if (await sendEdit(edit, onSave)) onClose()
+    if (outcome === 'stored') onClose()
+    if (outcome === 'unconfirmed') {
+      // A second Save would wait behind the one without an answer. A reload
+      // waits for nothing, so its button is the next one. flushSync: it is on
+      // the page once this returns
+      flushSync(() => setIsUnconfirmed(true))
+      reloadButtonRef.current?.focus()
+    }
   }
 
   const definitionLength = fields.definition.length
@@ -194,7 +215,13 @@ export const V1PlanDialog = memo(function V1PlanDialog({
           'The v1 plan changed while this dialog was open. Save replaces it.',
           ...describeNewPlan(openedPlan, plan),
         ]
-      : []
+      : isUnconfirmed && isSentSaveStored
+        ? [
+            hasUnsavedChanges
+              ? 'The v1 plan is saved as you sent it. What you changed since is not.'
+              : 'The v1 plan is saved now. You can close this dialog.',
+          ]
+        : []
 
   return (
     <Dialog
@@ -286,24 +313,34 @@ export const V1PlanDialog = memo(function V1PlanDialog({
             </p>
             {fields.steps.map((text, inputIndex) => {
               const stepNumber = inputIndex + 1
-              const errorId = `v1-plan-step-${stepNumber}-error`
+              const inputId = `v1-plan-step-${stepNumber}`
+              const errorId = `${inputId}-error`
               const message = errors.steps[inputIndex]
               return (
-                <div key={errorId} className="space-y-1">
-                  <Input
-                    aria-label={`Step ${stepNumber}`}
-                    value={text}
-                    onChange={(event) =>
-                      editStep(inputIndex, event.target.value)
-                    }
-                    disabled={isPending}
-                    aria-invalid={Boolean(message)}
-                    aria-describedby={toDescribedBy(
-                      STEPS_HINT_ID,
-                      message && errorId,
-                    )}
-                    {...NO_AUTOFILL_PROPS}
-                  />
+                <div key={inputId} className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Label
+                      htmlFor={inputId}
+                      // A width of its own: the digits differ, the inputs line up
+                      className="text-muted-foreground w-11 shrink-0 text-xs whitespace-nowrap"
+                    >
+                      Step {stepNumber}
+                    </Label>
+                    <Input
+                      id={inputId}
+                      value={text}
+                      onChange={(event) =>
+                        editStep(inputIndex, event.target.value)
+                      }
+                      disabled={isPending}
+                      aria-invalid={Boolean(message)}
+                      aria-describedby={toDescribedBy(
+                        STEPS_HINT_ID,
+                        message && errorId,
+                      )}
+                      {...NO_AUTOFILL_PROPS}
+                    />
+                  </div>
                   <FormError id={errorId} message={message} />
                 </div>
               )
@@ -365,6 +402,30 @@ export const V1PlanDialog = memo(function V1PlanDialog({
               {V1_STATE_COPY[fields.state].hint}
             </p>
           </div>
+
+          {isUnconfirmed && !isSentSaveStored && (
+            <div className="space-y-2">
+              <p
+                id={UNCONFIRMED_ID}
+                role="alert"
+                className={cn(OUTCOME_UNKNOWN_TEXT_CLASS, 'text-sm')}
+              >
+                Could not confirm that the v1 plan was saved. Reload the page to
+                see what was saved. Copy your text first: a reload clears it.
+              </p>
+              <Button
+                ref={reloadButtonRef}
+                type="button"
+                variant="outline"
+                size="sm"
+                className={COARSE_HIT_TARGET_CLASS}
+                aria-describedby={UNCONFIRMED_ID}
+                onClick={reloadPage}
+              >
+                Reload page
+              </Button>
+            </div>
+          )}
 
           <DialogFooter>
             <Button

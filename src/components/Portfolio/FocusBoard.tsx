@@ -41,7 +41,6 @@ import {
   searchRepositories,
   sortRepositories,
 } from '@/lib/portfolio/search'
-import { needsOpenWork } from '@/lib/portfolio/views'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import {
   OwnElementKeyboardSensor,
@@ -101,7 +100,7 @@ export const FocusBoard = memo(function FocusBoard({
 }: FocusBoardProps) {
   const {
     repositories: loadedRepositories,
-    isLoadingOpenWork,
+    isWaitingFor,
     saveChange,
   } = usePortfolio(portfolio)
   useRefreshWhenOutdated(portfolio)
@@ -159,7 +158,6 @@ export const FocusBoard = memo(function FocusBoard({
       void saveChange(
         [repository],
         { stage },
-        // Not from the details: no toast can be pressed while they are open
         stage === 'Done' ? offerV1Done(repository) : undefined,
       ),
     [saveChange, offerV1Done],
@@ -291,7 +289,7 @@ export const FocusBoard = memo(function FocusBoard({
                   ({ stage }) => readFocusColumn(stage) === name,
                 )}
                 totalCount={countInColumn(name)}
-                isWaiting={isLoadingOpenWork && needsOpenWork(sortId)}
+                isWaiting={isWaitingFor(sortId)}
                 pickedIds={pickedIds}
                 {...cardProps}
               />
@@ -324,6 +322,7 @@ export const FocusBoard = memo(function FocusBoard({
           key={openRepository.id}
           repository={openRepository}
           saveChange={saveChange}
+          onStageChange={(stage) => moveToStage(openRepository, stage)}
           onClose={() => changeParams({ repo: '' })}
           onReturnFocus={() =>
             focusCard(openRepository.id, detailsOpenerRef.current)

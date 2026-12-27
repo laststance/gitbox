@@ -88,13 +88,16 @@ test.describe('Shipped TODO coverage', () => {
   })
 
   // Value: protects=Escape and Cancel return focus to the button that opened the picker; fails_when=focus falls on the page; why_new=stories cover it and the Escape test of the organization list does not; seam=the board page; no_claim=focus while an add is in flight
-  test('returns focus to Add Repositories and to the column Add Repo button', async ({
+  test('returns focus to Add Repositories and to the column Add Repositories button', async ({
     page,
   }) => {
     // Arrange
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
     await page.waitForLoadState('networkidle')
-    const headerButton = page.getByRole('button', { name: 'Add Repositories' })
+    const headerButton = page.getByRole('button', {
+      name: 'Add Repositories',
+      exact: true,
+    })
     const addRepo = page
       .getByTestId(`status-column-${STATUS_IDS.pending}`)
       .locator('[data-column-add-repo]')
@@ -107,7 +110,7 @@ test.describe('Shipped TODO coverage', () => {
     // Assert
     await expect(headerButton).toBeFocused()
 
-    // Act: a column's Add Repo button
+    // Act: a column's Add Repositories button
     await addRepo.click()
     await expect(page.getByPlaceholder('Search repositories...')).toBeVisible()
     await page
@@ -128,7 +131,9 @@ test.describe('Shipped TODO coverage', () => {
     await page.waitForLoadState('networkidle')
 
     // Act: open the picker
-    await page.getByRole('button', { name: 'Add Repositories' }).click()
+    await page
+      .getByRole('button', { name: 'Add Repositories', exact: true })
+      .click()
 
     // Assert: placeholder stays three ASCII dots; the ASCII busy label is gone
     await expect(page.getByPlaceholder('Search repositories...')).toBeVisible()
@@ -426,6 +431,8 @@ test.describe('Shipped TODO coverage', () => {
           p_columns: [
             { name: 'Alpha', color: '#111111' },
             { name: 'Beta', color: '#222222' },
+            // Two are left once Beta is deleted: one alone shows no name
+            { name: 'Gamma', color: '#333333' },
           ],
         },
       )

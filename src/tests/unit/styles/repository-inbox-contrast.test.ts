@@ -8,6 +8,7 @@
  *
  * @see src/components/Portfolio/RepositoryRow.tsx
  * @see src/components/Portfolio/RepositoryHealth.tsx
+ * @see src/components/Portfolio/CiFailingBadge.tsx
  */
 
 import { describe, expect, test } from 'vitest'
@@ -61,6 +62,26 @@ describe('a row of Repository Inbox', () => {
     },
   )
 })
+
+/** The badge stands on a row, and on a card of the other two pages (`bg-card`). */
+test.each(THEME_SELECTORS)(
+  'the mark and the label of "CI failing" can be told from its tint: %s',
+  (themeSelector) => {
+    // Arrange
+    const destructive = readThemeColor(themeSelector, 'destructive')
+    const tints = readRowFills(themeSelector).map((fill) =>
+      paintOver(destructive, fill, 0.1),
+    )
+
+    // Assert
+    expect(lowestContrast(destructive, tints)).toBeGreaterThanOrEqual(
+      AA_ICON_CONTRAST,
+    )
+    expect(
+      lowestContrast(readThemeColor(themeSelector, 'foreground'), tints),
+    ).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
+  },
+)
 
 test.each(THEME_SELECTORS)(
   'the progress "out of Inbox" can be told from its track: %s',

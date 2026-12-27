@@ -387,7 +387,7 @@ test.describe('Remove from Board - Keyboard Accessibility', () => {
     await resetRepoCards()
   })
 
-  test("puts the keyboard focus on the column's Add Repo button after its only card was removed", async ({
+  test("puts the keyboard focus on the column's Add Repositories button after its only card was removed", async ({
     page,
   }) => {
     // Arrange: Pending holds card-3 and nothing else
@@ -414,7 +414,7 @@ test.describe('Remove from Board - Keyboard Accessibility', () => {
       page.locator(`[data-testid="repo-card-${cardId}"]`),
     ).toHaveCount(0, { timeout: 10000 })
     await expect(addRepoButtonOfPending).toBeFocused()
-    await expect(addRepoButtonOfPending).toHaveText('Add Repo')
+    await expect(addRepoButtonOfPending).toHaveText('Add Repositories')
 
     // Cleanup: wait for the delete to land so the reset is not undone by it
     await expect(async () => {

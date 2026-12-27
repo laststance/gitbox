@@ -45,13 +45,13 @@ test.describe('Repo Card Display (Authenticated)', () => {
     await expect(addColumnButton).toBeVisible({ timeout: 10000 })
   })
 
-  test('should have Add Repo buttons in columns', async ({ page }) => {
+  test('should have Add Repositories buttons in columns', async ({ page }) => {
     await page.goto(BOARD_URL)
 
     // Wait for page to stabilize
     await page.waitForLoadState('networkidle')
 
-    // Each column should have an "Add Repo" button
+    // Each column should have an "Add Repositories" button
     // This verifies columns are rendering their content area
     const addRepoText = page.getByText(/add repo/i).first()
     await expect(addRepoText).toBeVisible({ timeout: 10000 })

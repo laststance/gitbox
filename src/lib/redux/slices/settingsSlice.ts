@@ -15,10 +15,7 @@ import { createSlice } from '@reduxjs/toolkit'
 
 import { NOTE_EDITOR_HEIGHT_DEFAULT_PX } from '@/lib/constants/note-editor'
 import type { ThemeType } from '@/lib/constants/themes'
-import type {
-  OrganizationFilter,
-  RepoIdentifier,
-} from '@/lib/types/domain-primitives'
+import type { OrganizationFilter } from '@/lib/types/domain-primitives'
 
 /** Shape of the `state.settings` Redux slice. */
 interface SettingsState {
@@ -50,16 +47,6 @@ interface SettingsState {
    * editor, not the repository. This browser only.
    */
   noteEditorHeight: number
-  /**
-   * Per-repository "show the note editor" choice in NoteModal
-   * (`owner/name` → visible). A repository missing from the map derives
-   * its visibility from whether the note has content. This browser only.
-   *
-   * Optional: state persisted before the field existed has no such key, and
-   * the storage middleware puts the persisted slice in place of the initial
-   * one as a whole.
-   */
-  noteEditorOpenByRepo?: Record<string, boolean>
 }
 
 const initialState: SettingsState = {
@@ -69,7 +56,6 @@ const initialState: SettingsState = {
   sidebarCollapsed: false,
   moveDestinationByBoard: {},
   noteEditorHeight: NOTE_EDITOR_HEIGHT_DEFAULT_PX,
-  noteEditorOpenByRepo: {},
 }
 
 export const settingsSlice = createSlice({
@@ -135,37 +121,6 @@ export const settingsSlice = createSlice({
     setNoteEditorHeight: (state, action: PayloadAction<number>) => {
       state.noteEditorHeight = action.payload
     },
-    /**
-     * Remembers the note editor's visibility for one repository. Dispatched
-     * by {@link NoteSection} when its switch is toggled. A repository absent
-     * from the map falls back to showing the editor when the note has
-     * content.
-     *
-     * @param action.payload.repoKey - Lowercase `owner/name` the note belongs to.
-     * @param action.payload.open - Whether the editor is shown for it.
-     */
-    setNoteEditorOpen: (
-      state,
-      action: PayloadAction<{ repoKey: RepoIdentifier; open: boolean }>,
-    ) => {
-      // Spread, not an assignment into the map: the map is missing in state
-      // persisted before the field existed
-      state.noteEditorOpenByRepo = {
-        ...state.noteEditorOpenByRepo,
-        [action.payload.repoKey]: action.payload.open,
-      }
-    },
-    /**
-     * Forgets every remembered note-editor visibility.
-     *
-     * Called by {@link forgetAccountOnThisBrowser} on sign-out and account
-     * deletion: the map's keys are repository names of the account that
-     * left, which the next account must not read. The editor's height
-     * stays: a display choice of this browser, like the theme.
-     */
-    clearNoteEditorOpenByRepo: (state) => {
-      state.noteEditorOpenByRepo = {}
-    },
   },
 })
 
@@ -178,8 +133,6 @@ export const {
   setMoveDestination,
   clearMoveDestinations,
   setNoteEditorHeight,
-  setNoteEditorOpen,
-  clearNoteEditorOpenByRepo,
 } = settingsSlice.actions
 
 export default settingsSlice.reducer
@@ -243,20 +196,3 @@ export const selectMoveDestination = (
  */
 export const selectNoteEditorHeight = (state: { settings?: SettingsState }) =>
   state.settings?.noteEditorHeight ?? NOTE_EDITOR_HEIGHT_DEFAULT_PX
-
-/**
- * Reads the remembered note-editor visibility of one repository. Called by
- * {@link NoteSection} when the note modal opens.
- *
- * @param state - Redux state with settings slice
- * @param repoKey - Lowercase `owner/name` the note belongs to.
- * @returns `true`/`false` when the user toggled it for this repository,
- *   `undefined` when never toggled (and while hydrating) — the caller then
- *   derives visibility from whether the note has content.
- * @example
- * selectNoteEditorOpen(state, 'laststance/gitbox') // => true | false | undefined
- */
-export const selectNoteEditorOpen = (
-  state: { settings?: SettingsState },
-  repoKey: RepoIdentifier,
-): boolean | undefined => state.settings?.noteEditorOpenByRepo?.[repoKey]

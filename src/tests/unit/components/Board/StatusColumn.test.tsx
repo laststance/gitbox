@@ -14,7 +14,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
-import { StatusColumn, CARD_DRAG_TYPE } from '@/components/Board/StatusColumn'
+import { StatusColumn } from '@/components/Board/StatusColumn'
 import type { StatusListDomain, RepoCardForRedux } from '@/lib/models/domain'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
 
@@ -32,6 +32,7 @@ vi.mock('@dnd-kit/sortable', () => ({
     <div data-testid="sortable-context">{children}</div>
   ),
   verticalListSortingStrategy: {},
+  rectSortingStrategy: vi.fn(),
 }))
 
 // Mock framer-motion
@@ -388,7 +389,7 @@ describe('StatusColumn', () => {
   })
 
   describe('Add Card Button', () => {
-    test('should render Add Repo button when onAddCard is provided', () => {
+    test('should render Add Repositories button when onAddCard is provided', () => {
       render(
         <StatusColumn
           status={defaultStatus}
@@ -398,10 +399,10 @@ describe('StatusColumn', () => {
       )
 
       expect(screen.getByTestId('add-repo-button')).toBeInTheDocument()
-      expect(screen.getByText('Add Repo')).toBeInTheDocument()
+      expect(screen.getByText('Add Repositories')).toBeInTheDocument()
     })
 
-    test('should not render Add Repo button when onAddCard is not provided', () => {
+    test('should not render Add Repositories button when onAddCard is not provided', () => {
       render(<StatusColumn status={defaultStatus} cards={[]} />)
 
       expect(screen.queryByTestId('add-repo-button')).not.toBeInTheDocument()
@@ -528,12 +529,6 @@ describe('StatusColumn', () => {
     })
   })
 
-  describe('CARD_DRAG_TYPE Export', () => {
-    test('should export CARD_DRAG_TYPE constant', () => {
-      expect(CARD_DRAG_TYPE).toBe('card')
-    })
-  })
-
   describe('Edge Cases', () => {
     test('should handle status with empty color', () => {
       const minimalStatus: StatusListDomain = {
@@ -577,7 +572,7 @@ describe('StatusColumn', () => {
   })
 
   describe('Keyboard focus hand-over', () => {
-    test('marks the column and its Add Repo button, which take the focus when the last card of the column leaves', () => {
+    test('marks the column and its Add Repositories button, which take the focus when the last card of the column leaves', () => {
       // Arrange
       const noCards: RepoCardForRedux[] = []
 

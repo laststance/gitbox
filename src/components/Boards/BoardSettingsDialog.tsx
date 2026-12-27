@@ -499,8 +499,9 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
               </TabsTrigger>
             </TabsList>
 
-            {/* Tab Panels */}
-            <div className="min-h-70 py-4">
+            {/* The height of the tallest panel, Cards, so the dialog does not
+                jump with the tab. A phone scrolls it, and keeps no room */}
+            <div className="py-4 sm:min-h-137">
               {/* General Tab: Rename */}
               <TabsContent value="general">
                 <h3 className="mb-4 text-lg font-semibold">Rename Board</h3>
@@ -587,6 +588,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
                     </div>
                     <Button
                       type="button"
+                      variant="outline"
                       disabled={isSavingSubtitle}
                       onClick={handleSaveSubtitle}
                       data-testid="save-subtitle"

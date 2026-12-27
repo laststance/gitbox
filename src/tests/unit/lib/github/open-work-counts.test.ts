@@ -86,8 +86,8 @@ describe('readOpenWorkCounts', () => {
     // Assert
     expect(Object.keys(counts)).toEqual(['26', '27', '28', '29', '30'])
     expect(warn).toHaveBeenCalledWith(
-      { status: 502, repositories: 25 },
-      'GitHub did not count the open work of a batch',
+      { subject: 'open work', status: 502, repositories: 25 },
+      'GitHub did not answer for a batch of repositories',
     )
   })
 

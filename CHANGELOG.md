@@ -5,6 +5,62 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.43.0] - 2026-12-28
+
+### Changed
+
+- Dialogs have the color of a card and a menu. In the dark themes they were darker than the cards they cover.
+- **Note** opens with the editor and the cursor in it, 720px wide at most. The switch that hid the editor is gone.
+- **Board Settings** keeps its height on every tab, and each tab has one filled button.
+- One name for one thing: the dialogs of a column are **Add Column** and **Edit Column**, and the button at the foot of a column is **Add Repositories**, as at the top of the board.
+- The steps in the dialog of a v1 plan have labels you can see, and a label stands 8px above its field in every form.
+- On New Board the presets stand in line, and Cancel is narrower than Create Board.
+- The filter of the organizations in **Add Repositories** has the room for their names.
+- **Keyboard Shortcuts** has a title like other dialogs, and **Delete Account** stands inside its red box.
+
+## [0.7.42.0] - 2026-12-28
+
+### Added
+
+- **Alt+T** leads the keyboard to the notifications, also from an open dialog. Keyboard Shortcuts names it.
+- On Focus Board the stage `Done` offers **Mark v1 Done** also when you choose it in the details of a repository.
+
+### Fixed
+
+- The buttons of a notification work while a dialog is open, with the mouse, a finger and the keyboard: "Undo" over the details of a repository, for example. A press on the notification no longer closes the dialog behind it, and Escape on it goes back to the dialog.
+- When a v1 plan could not be confirmed as saved, the dialog says so itself, with **Reload page** ready to press and a word to copy your text first. It also says when the plan turns out to be saved.
+- On Repository Inbox, Focus Board and Project Cockpit the message after "Undo" stays its eight seconds. It vanished when the server answered fast.
+
+## [0.7.41.0] - 2026-12-28
+
+### Added
+
+- Repository Inbox, Focus Board and Project Cockpit show **CI failing** on a repository whose last commit on the default branch fails its checks. It counts for Needs attention and for the health, like an open pull request. The details and **Compare** also name CI that passes, is pending or is not there.
+- They show how old the last human commit is when a bot, or a push to another branch, makes a repository look fresher: "Pushed 1d ago", "Human commit 8mo ago". When none of the last ten commits is by a person, they say "No human commit in the last 10".
+- When GitHub does not answer about this, the list and the counts stay, and a line says for how many repositories it is missing.
+
+## [0.7.40.0] - 2026-12-28
+
+### Added
+
+- **A board without columns**: a board with one column shows its cards side by side over the whole board, without the column. Drag, undo and **Add Repo** work as before, and **Add Column** brings the columns back. Make one with the preset **No Columns** on **Create New Board**, or delete columns until one is left.
+
+### Changed
+
+- A board keeps its last column. The confirmation of **Delete Column** says when one column will be left.
+- **Move to Another Board** and **Move Here** ask for no column when the board has only one, and the list of boards does not name it.
+
+### Fixed
+
+- A board whose last column was deleted no longer shows its loading skeleton for good.
+
+## [0.7.39.2] - 2026-12-28
+
+### Fixed
+
+- When your boards cannot be read, the page says so and offers **Try again**. It said "No boards yet" and asked you to create the first one. Favorites did the same.
+- The account page shows a dash for the number of boards and cards when it cannot read them, not 0.
+
 ## [0.7.39.1] - 2026-12-28
 
 ### Fixed

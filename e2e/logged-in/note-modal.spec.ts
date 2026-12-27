@@ -714,88 +714,61 @@ test.describe('NoteModal Editor Visibility & Resize (Authenticated)', () => {
     await page.waitForLoadState('networkidle')
   })
 
-  // Value: protects=empty notes open with the editor tucked away so the links
-  //   stay in reach; fails_when=an empty note opens with the editor shown or
-  //   the switch does not reveal it; seam=none
-  test('hides the editor on an empty note until the switch shows it', async ({
+  // Value: protects=Note leads to writing: the editor is there and has the cursor, also for a repository without a note; fails_when=an empty note opens without its editor, or a choice an earlier version stored hides it; why_new=the editor was behind a switch; seam=localStorage as an earlier version left it; no_claim=none
+  test('opens an empty note with the editor and the cursor in it, whatever an earlier version stored', async ({
     page,
   }) => {
     // Arrange: card3's seed note (projinfo3) is empty
+    await page.evaluate(() =>
+      localStorage.setItem(
+        'gitbox-state',
+        JSON.stringify({
+          state: {
+            settings: {
+              noteEditorHeight: 400,
+              noteEditorOpenByRepo: { 'testuser/private-project': false },
+            },
+          },
+        }),
+      ),
+    )
+    await page.reload()
     const card = page.locator(`[data-testid="repo-card-${CARD_IDS.card3}"]`)
-    await expect(card).toBeVisible({ timeout: 10000 })
     await card.getByRole('button', { name: 'Open note' }).click()
     const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible({ timeout: 5000 })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await expect(editor).toBeFocused()
 
-    // Assert: empty note → the editor is hidden and the switch is off
-    await expect(dialog.locator('[data-testid="note-editor"]')).toHaveCount(0)
-    const toggle = dialog.getByTestId('note-editor-toggle')
-    await expect(toggle).toHaveAttribute('data-state', 'unchecked')
+    // Act
+    await page.keyboard.type('Ship it')
 
-    // Act: flip the switch on
-    await toggle.click()
-
-    // Assert
-    await expect(toggle).toHaveAttribute('data-state', 'checked')
-    await expect(dialog.locator('[data-testid="note-editor"]')).toBeVisible()
-    await expect(dialog.locator('[data-slate-editor="true"]')).toBeVisible()
+    // Assert: and no switch is left
+    await expect(editor).toContainText('Ship it')
+    await expect(dialog.getByRole('switch')).toHaveCount(0)
   })
 
-  // Value: protects=a toggled position is remembered per repository so the
-  //   dialog reopens the way the card was left; fails_when=a reopen derives
-  //   visibility from content again or shares the choice across repositories;
-  //   seam=localStorage of the fixture browser
-  test('remembers the switch position per repository across a reload', async ({
-    page,
-  }) => {
-    // Arrange: card1's note has content — open and hide the editor
-    const cardWithNote = page.locator(
-      `[data-testid="repo-card-${CARD_IDS.card1}"]`,
-    )
-    await expect(cardWithNote).toBeVisible({ timeout: 10000 })
-    await cardWithNote.getByRole('button', { name: 'Open note' }).click()
-    const dialog = page.getByRole('dialog')
-    await expect(dialog).toBeVisible({ timeout: 5000 })
-    await expect(dialog.locator('[data-testid="note-editor"]')).toBeVisible()
+  for (const width of [1440, 375]) {
+    // Value: protects=a line of a note has a length that can be read, and nothing of the dialog lies outside of it; fails_when=the dialog is as wide as the window again, or its toolbar is wider than a phone; why_new=no test measured this dialog; seam=none; no_claim=how the toolbar wraps
+    test(`is 720px wide at most and does not scroll sideways at ${width}px`, async ({
+      page,
+    }) => {
+      // Arrange
+      await page.setViewportSize({ width, height: 900 })
+      const card = page.locator(`[data-testid="repo-card-${CARD_IDS.card1}"]`)
 
-    // Act: hide a note that has content
-    await dialog.getByTestId('note-editor-toggle').click()
-    await expect(dialog.locator('[data-testid="note-editor"]')).toHaveCount(0)
-    // The hidden-but-written note keeps a character count hint
-    await expect(dialog.getByTestId('note-char-count-collapsed')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(dialog).toBeHidden()
+      // Act
+      await card.getByRole('button', { name: 'Open note' }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.locator('[data-slate-editor="true"]')).toBeVisible()
 
-    // Wait until the storage middleware's debounced write has landed,
-    // or the reload drops the toggled position
-    await page.waitForFunction(() => {
-      const raw = localStorage.getItem('gitbox-state')
-      if (!raw) return false
-      const map = JSON.parse(raw).state?.settings?.noteEditorOpenByRepo
-      return map && Object.keys(map).length > 0
+      // Assert
+      const size = await dialog.evaluate((element) => ({
+        width: (element as HTMLElement).offsetWidth,
+        hiddenWidth: element.scrollWidth - element.clientWidth,
+      }))
+      expect(size).toEqual({ width: Math.min(width, 720), hiddenWidth: 0 })
     })
-
-    // Act: reload the board and reopen the same note
-    await page.reload()
-    await page.waitForLoadState('networkidle')
-    await cardWithNote.getByRole('button', { name: 'Open note' }).click()
-    await expect(dialog).toBeVisible({ timeout: 5000 })
-
-    // Assert: the remembered OFF wins over the note's content
-    await expect(dialog.locator('[data-testid="note-editor"]')).toHaveCount(0)
-    await expect(dialog.getByTestId('note-char-count-collapsed')).toBeVisible()
-    await dialog.getByRole('button', { name: 'Cancel' }).click()
-    await expect(dialog).toBeHidden()
-
-    // Assert: card3's choice was never toggled — it still derives hidden
-    const emptyCard = page.locator(
-      `[data-testid="repo-card-${CARD_IDS.card3}"]`,
-    )
-    await emptyCard.getByRole('button', { name: 'Open note' }).click()
-    await expect(dialog).toBeVisible({ timeout: 5000 })
-    await expect(dialog.locator('[data-testid="note-editor"]')).toHaveCount(0)
-    await expect(dialog.getByTestId('note-char-count-collapsed')).toHaveCount(0)
-  })
+  }
 
   // Value: protects=the editor's bottom edge drags to a new height that the
   //   next visit keeps; fails_when=the handle does not move the box or the

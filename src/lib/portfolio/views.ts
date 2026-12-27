@@ -49,19 +49,37 @@ const NEEDS_OPEN_WORK: ReadonlySet<string> = new Set<
   InboxViewId | InboxFilterId
 >(['needs-attention', 'open-prs', 'open-issues'])
 
+/** What cannot be answered before CI has arrived. */
+const NEEDS_DEFAULT_BRANCH: ReadonlySet<string> = new Set<InboxViewId>([
+  'needs-attention',
+])
+
+/** What of GitHub's data is still on its way to the page. */
+export interface PortfolioLoading {
+  openWork: boolean
+  defaultBranch: boolean
+}
+
 /**
- * Whether a view, a filter or a sort order has to wait for the counts of
- * issues and pull requests. Called by {@link RepositoryInbox} and
- * {@link FocusBoard}, which show "Loading counts…" in its place.
+ * Whether a view, a filter or a sort order has to wait for data that is on
+ * its way. {@link RepositoryInbox}, {@link FocusBoard} and
+ * {@link ProjectCockpit} show "Loading counts…" in its place.
+ *
+ * Called by {@link usePortfolio}.
  *
  * @param id - Id of a view, a filter or a sort order.
- * @returns `true` for Needs attention, Open PRs and Open issues.
+ * @param loading - What has not arrived.
+ * @returns `true` for Needs attention without the counts or CI, and for Open
+ *   PRs and Open issues without the counts.
  * @example
- * needsOpenWork('open-prs') // => true
- * needsOpenWork('inbox')    // => false
+ * hasToWait('open-prs', { openWork: false, defaultBranch: true })        // => false
+ * hasToWait('needs-attention', { openWork: false, defaultBranch: true }) // => true
  */
-export function needsOpenWork(id: string): boolean {
-  return NEEDS_OPEN_WORK.has(id)
+export function hasToWait(id: string, loading: PortfolioLoading): boolean {
+  return (
+    (loading.openWork && NEEDS_OPEN_WORK.has(id)) ||
+    (loading.defaultBranch && NEEDS_DEFAULT_BRANCH.has(id))
+  )
 }
 
 /**

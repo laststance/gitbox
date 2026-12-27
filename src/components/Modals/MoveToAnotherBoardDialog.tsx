@@ -481,64 +481,70 @@ export const MoveToAnotherBoardDialog = memo(function MoveToAnotherBoardDialog({
                   </Button>
                 </div>
 
-                {/* Status (Column) Selection */}
-                <div className="space-y-2">
-                  <Label
-                    htmlFor="status-select"
-                    className="flex items-center gap-2"
-                  >
-                    <Columns3 className="text-muted-foreground h-4 w-4" />
-                    Column
-                  </Label>
-                  <Select
-                    value={selectedStatusId}
-                    onValueChange={(statusId) =>
-                      pickColumn(selectedBoard.id, statusId)
-                    }
-                    disabled={isBusy || selectedBoard.statusLists.length === 0}
-                  >
-                    <SelectTrigger id="status-select" className="w-full">
-                      <SelectValue
-                        placeholder={
-                          selectedBoard.statusLists.length === 0
-                            ? 'No columns available'
-                            : 'Select a column'
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {selectedBoard.statusLists.map((status) => (
-                        <SelectItem key={status.id} value={status.id}>
-                          <span className="flex items-center gap-2">
-                            <span
-                              // shrink-0: beside a name that gives way
-                              // the dot would give way too
-                              className="inline-block h-3 w-3 shrink-0 rounded-full"
-                              style={{ backgroundColor: status.color }}
-                              aria-hidden="true"
-                            />
-                            {status.name}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {selectedBoard.statusLists.length === 0 && (
-                    <p className="text-muted-foreground text-sm">
-                      This board has no columns. Add columns to the board first.{' '}
-                      {/* Opening a board without columns gives it the default ones.
+                {/* Status (Column) Selection. A board with one column shows
+                    none: the card goes there without a question */}
+                {selectedBoard.statusLists.length !== 1 && (
+                  <div className="space-y-2">
+                    <Label
+                      htmlFor="status-select"
+                      className="flex items-center gap-2"
+                    >
+                      <Columns3 className="text-muted-foreground h-4 w-4" />
+                      Column
+                    </Label>
+                    <Select
+                      value={selectedStatusId}
+                      onValueChange={(statusId) =>
+                        pickColumn(selectedBoard.id, statusId)
+                      }
+                      disabled={
+                        isBusy || selectedBoard.statusLists.length === 0
+                      }
+                    >
+                      <SelectTrigger id="status-select" className="w-full">
+                        <SelectValue
+                          placeholder={
+                            selectedBoard.statusLists.length === 0
+                              ? 'No columns available'
+                              : 'Select a column'
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {selectedBoard.statusLists.map((status) => (
+                          <SelectItem key={status.id} value={status.id}>
+                            <span className="flex items-center gap-2">
+                              <span
+                                // shrink-0: beside a name that gives way
+                                // the dot would give way too
+                                className="inline-block h-3 w-3 shrink-0 rounded-full"
+                                style={{ backgroundColor: status.color }}
+                                aria-hidden="true"
+                              />
+                              {status.name}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {selectedBoard.statusLists.length === 0 && (
+                      <p className="text-muted-foreground text-sm">
+                        This board has no columns. Add columns to the board
+                        first.{' '}
+                        {/* Opening a board without columns gives it the default ones.
                             text-foreground + underline: text-primary is below
                             AA contrast in most themes. */}
-                      <Link
-                        href={`/board/${selectedBoard.id}`}
-                        className="text-foreground focus-visible:ring-primary rounded-sm underline underline-offset-4 hover:decoration-2 focus-visible:ring-2 focus-visible:outline-none"
-                        onClick={handleClose}
-                      >
-                        Open {selectedBoard.name}
-                      </Link>
-                    </p>
-                  )}
-                </div>
+                        <Link
+                          href={`/board/${selectedBoard.id}`}
+                          className="text-foreground focus-visible:ring-primary rounded-sm underline underline-offset-4 hover:decoration-2 focus-visible:ring-2 focus-visible:outline-none"
+                          onClick={handleClose}
+                        >
+                          Open {selectedBoard.name}
+                        </Link>
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {moveFailure && (
                   <div className="space-y-2">

@@ -10,6 +10,8 @@ import { describeLastPush } from '@/lib/portfolio/health'
 import type { PortfolioRepository, Stage } from '@/lib/portfolio/model'
 import { cn } from '@/lib/utils'
 
+import { CiFailingBadge } from './CiFailingBadge'
+import { OlderHumanCommit } from './DefaultBranchTexts'
 import { OpenWorkText } from './OpenWorkText'
 import {
   CHECKBOX_FOCUS_CLASS,
@@ -116,6 +118,7 @@ export const RepositoryRow = memo(function RepositoryRow({
               {priority} priority
             </Badge>
           )}
+          <CiFailingBadge defaultBranch={repository.defaultBranch} />
         </div>
         {secondLine && (
           <p
@@ -140,9 +143,16 @@ export const RepositoryRow = memo(function RepositoryRow({
         <span className="truncate @max-4xl:empty:hidden">
           {repository.language}
         </span>
-        <span className="whitespace-nowrap">
-          {describeLastPush(repository.lastPush)}
-        </span>
+        {/* Two entries of the line, or one column: the second under the first */}
+        <div className="contents @4xl:block">
+          <span className="whitespace-nowrap">
+            {describeLastPush(repository.lastPush)}
+          </span>
+          <OlderHumanCommit
+            repository={repository}
+            className="@4xl:block @4xl:text-xs"
+          />
+        </div>
         <RepositoryHealth repository={repository} />
         <OpenWorkText openWork={repository.openWork} />
       </div>

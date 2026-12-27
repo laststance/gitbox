@@ -112,7 +112,10 @@ export const AccountClient = memo(function AccountClient({
           <div className="space-y-1.5">
             <h2 className={PAGE_SECTION_TITLE_CLASS}>Account Data</h2>
             <p className="text-muted-foreground text-sm">
-              Summary of your GitBox data
+              {accountData.boardsCount === null ||
+              accountData.cardsCount === null
+                ? 'Could not load the numbers. Reload the page to try again.'
+                : 'Summary of your GitBox data'}
             </p>
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -122,7 +125,7 @@ export const AccountClient = memo(function AccountClient({
             >
               <LayoutDashboard className="text-muted-foreground h-6 w-6" />
               <span className="text-2xl font-bold">
-                {accountData.boardsCount}
+                {accountData.boardsCount ?? '–'}
               </span>
               <span className="text-muted-foreground min-h-[2lh] text-sm leading-5">
                 Boards
@@ -134,7 +137,7 @@ export const AccountClient = memo(function AccountClient({
             >
               <FileText className="text-muted-foreground h-6 w-6" />
               <span className="text-2xl font-bold">
-                {accountData.cardsCount}
+                {accountData.cardsCount ?? '–'}
               </span>
               <span className="text-muted-foreground min-h-[2lh] text-sm leading-5">
                 Repository Cards
@@ -163,14 +166,15 @@ export const AccountClient = memo(function AccountClient({
             <p className="text-foreground mt-2 text-sm font-medium">
               Your GitHub repositories will NOT be affected.
             </p>
+            <Button
+              variant="destructive"
+              className="mt-4"
+              onClick={handleOpenDeleteDialog}
+              data-testid="delete-account-button"
+            >
+              Delete Account
+            </Button>
           </div>
-          <Button
-            variant="destructive"
-            onClick={handleOpenDeleteDialog}
-            data-testid="delete-account-button"
-          >
-            Delete Account
-          </Button>
         </section>
 
         {/* Actions */}
