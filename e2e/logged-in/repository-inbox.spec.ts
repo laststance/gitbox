@@ -427,7 +427,7 @@ test.describe('Repository Inbox', () => {
     expect(saveCount).toBe(1)
   })
 
-  test('"Show 10 more" shows the rest and goes on at the first new row', async ({
+  test('"Show 10 more" shows the rest and goes on at the first new row, and another order starts with 50 again', async ({
     page,
   }) => {
     // Arrange
@@ -441,6 +441,15 @@ test.describe('Repository Inbox', () => {
     // Assert
     await expect(rowNames(page)).toHaveCount(60)
     await expect(detailsOf(page, 'testuser/sample-47')).toBeFocused()
+    await expect(
+      page.getByRole('button', { name: /^Show \d+ more$/ }),
+    ).toHaveCount(0)
+    await choose(
+      page,
+      page.getByRole('combobox', { name: 'Sort' }),
+      'Oldest push',
+    )
+    await expect(rowNames(page)).toHaveCount(50)
   })
 
   test('a reload shows the same view, search, filter, order and open repository', async ({

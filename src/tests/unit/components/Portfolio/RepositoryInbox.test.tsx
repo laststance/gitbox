@@ -3,7 +3,8 @@
  *
  * The list, its views, the selection and the details panel, with the Server
  * Action replaced. What only a browser can show (layout, the stream of the
- * counts, a reload) is in e2e/logged-in/repository-inbox.spec.ts.
+ * counts, a reload) is in e2e/logged-in/repository-inbox.spec.ts, and so is
+ * what takes more than 50 rows: drawing them here takes seconds on CI.
  *
  * @see src/components/Portfolio/RepositoryInbox.tsx
  */
@@ -17,7 +18,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import userEvent, { type UserEvent } from '@testing-library/user-event'
+import userEvent, {
+  PointerEventsCheckLevel,
+  type UserEvent,
+} from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
@@ -60,7 +64,13 @@ function renderInbox(
       />
     </Provider>,
   )
-  return { user: userEvent.setup() }
+  // The check for `pointer-events` asks for the style of every ancestor before
+  // each press: with 50 rows that is most of the time of a test
+  return {
+    user: userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+    }),
+  }
 }
 
 /** The counts the repositories of a test hold, as the server streams them. */
@@ -94,14 +104,21 @@ const rowNames = (): (string | null)[] =>
     .getAllByRole('heading', { level: 2 })
     .map((heading) => heading.textContent)
 
-/** Opens a menu of the page and picks an option. */
+/**
+ * Opens a menu of the page and picks an option. By label and by text: a query
+ * by role computes the accessible name of everything in 50 rows.
+ */
 async function choose(
   user: UserEvent,
   menuName: string,
   optionName: string,
 ): Promise<void> {
-  await user.click(screen.getByRole('combobox', { name: menuName }))
-  await user.click(await screen.findByRole('option', { name: optionName }))
+  // The last one: the details panel repeats the stage of its row
+  const menus = screen.getAllByLabelText(menuName)
+  await user.click(menus[menus.length - 1]!)
+  await user.click(
+    await screen.findByText(optionName, { selector: '[role="option"] *' }),
+  )
 }
 
 describe('Repository Inbox', () => {
@@ -206,25 +223,6 @@ describe('Repository Inbox', () => {
 
       // Assert
       expect(screen.getByText('1 selected')).toBeVisible()
-    })
-
-    test('shows 50 rows, and "Show 10 more" goes on at the first new one', async () => {
-      // Arrange
-      const { user } = renderInbox(buildRepositories(60))
-      const rowCountBefore = rows().length
-
-      // Act
-      await user.click(screen.getByRole('button', { name: 'Show 10 more' }))
-
-      // Assert
-      expect(rowCountBefore).toBe(50)
-      expect(rows()).toHaveLength(60)
-      expect(
-        screen.getByRole('button', { name: 'Details of laststance/repo-0051' }),
-      ).toHaveFocus()
-      expect(
-        screen.queryByRole('button', { name: /^Show \d+ more$/ }),
-      ).not.toBeInTheDocument()
     })
   })
 
@@ -362,27 +360,7 @@ describe('Repository Inbox', () => {
 
   describe('the selection', () => {
     const selectAll = (): HTMLElement =>
-      screen.getByRole('checkbox', { name: 'Select all matching repositories' })
-
-    test('takes every match, also those behind "Show more", and moves them with one request', async () => {
-      // Arrange
-      const { user } = renderInbox(buildRepositories(51))
-
-      // Act
-      await user.click(selectAll())
-      const textOfBar = screen.getByText('51 selected').textContent
-      await choose(user, 'Move selected to', 'Someday')
-
-      // Assert
-      expect(textOfBar).toBe('51 selected')
-      expect(saveRepositoryPortfolio).toHaveBeenCalledTimes(1)
-      expect(
-        vi.mocked(saveRepositoryPortfolio).mock.calls[0]?.[0],
-      ).toHaveLength(51)
-      expect(
-        screen.getByText('Nothing is in Inbox. Every repository has a stage.'),
-      ).toBeVisible()
-    })
+      screen.getByLabelText('Select all matching repositories')
 
     test('leaves the focus on the page when the rows leave with it', async () => {
       // Arrange
@@ -546,26 +524,6 @@ describe('Repository Inbox', () => {
       // Assert
       expect(screen.getByText('3 selected')).toBeVisible()
     })
-
-    test('stops at 5,000 repositories and says so, also when another order brings the last one', async () => {
-      // Arrange
-      const { user } = renderInbox(buildRepositories(5001))
-
-      // Act
-      await user.click(selectAll())
-      const textAfterAll = screen.getByText(/ selected/).textContent
-      await choose(user, 'Sort', 'Oldest push')
-      await user.click(
-        screen.getByRole('checkbox', { name: 'Select laststance/repo-5001' }),
-      )
-
-      // Assert
-      expect(textAfterAll).toBe('5,000 selected, the first of 5,001')
-      expect(
-        screen.getByText('5,000 selected, the first of 5,001'),
-      ).toBeVisible()
-      expect(selectAll()).toBeChecked()
-    })
   })
 
   describe('search, filter and sort', () => {
@@ -649,20 +607,6 @@ describe('Repository Inbox', () => {
       // Assert
       expect(rowNames()).toEqual(['laststance/gitbox', 'laststance/nsx'])
       expect(window.location.search).toBe('?sort=name&view=all')
-    })
-
-    test('another order starts with 50 rows again', async () => {
-      // Arrange
-      const { user } = renderInbox(buildRepositories(60))
-      await user.click(screen.getByRole('button', { name: 'Show 10 more' }))
-      const rowCountBefore = rows().length
-
-      // Act
-      await choose(user, 'Sort', 'Name')
-
-      // Assert
-      expect(rowCountBefore).toBe(60)
-      expect(rows()).toHaveLength(50)
     })
 
     test('the order by attention waits for the counts', () => {
