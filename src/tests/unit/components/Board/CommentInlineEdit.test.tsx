@@ -681,6 +681,35 @@ describe('CommentInlineEdit', () => {
       expect(mockOnSave).toHaveBeenCalledTimes(1)
     })
 
+    test('typed text stays in the editor when it is left a second time before its save is refused', async () => {
+      // Arrange
+      let answer = (_isStored: boolean): void => undefined
+      mockOnSave.mockReturnValueOnce(
+        new Promise<boolean>((resolve) => {
+          answer = resolve
+        }),
+      )
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      const textarea = screen.getByTestId('comment-textarea')
+      fireEvent.change(textarea, { target: { value: 'typed here' } })
+      fireEvent.blur(textarea)
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+      )
+
+      // Act: the field is visited once more, then the server refuses
+      fireEvent.focus(textarea)
+      fireEvent.blur(textarea)
+      rerender(<CommentInlineEdit {...defaultProps} initialValue="old text" />)
+      await act(async () => answer(false))
+
+      // Assert
+      expect(textarea).toHaveValue('typed here')
+      expect(mockOnSave).toHaveBeenCalledTimes(1)
+    })
+
     test('an editor follows the comment again once the text of a refused save was put back by hand', async () => {
       // Arrange
       mockOnSave.mockResolvedValueOnce(false)

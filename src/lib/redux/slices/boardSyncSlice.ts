@@ -178,6 +178,11 @@ export const boardSyncSlice = createSlice({
           state.isRefreshWanted &&
           state.refreshForBoardId === state.hydratedBoardId
         ) {
+          // A Server Action would wait behind that unanswered save, whichever
+          // board it reads
+          if (action.payload.bypassActionQueue === true) {
+            state.refreshBypassesActionQueue = true
+          }
           return
         }
         const targetChanged =

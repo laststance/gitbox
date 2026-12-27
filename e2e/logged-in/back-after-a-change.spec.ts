@@ -44,6 +44,7 @@ test.describe('Back after a change on a card', () => {
   }) => {
     // Arrange
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    await page.waitForLoadState('networkidle')
     const comment = page
       .getByTestId(`repo-card-${CARD_IDS.card1}`)
       .getByTestId('comment-display')
@@ -78,6 +79,7 @@ test.describe('Back after a change on a card', () => {
       v1_steps: [{ text: 'pnpm test passes', done: false }],
     })
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    await page.waitForLoadState('networkidle')
     const card = page.getByTestId(`repo-card-${CARD_IDS.card5}`)
     const addPlan = card.getByRole('button', { name: 'Add v1 Plan' })
     await expect(card.getByTestId('v1-block')).toBeVisible()
@@ -110,6 +112,7 @@ test.describe('Back after a change on a card', () => {
   }) => {
     // Arrange
     await page.goto(`/board/${BOARD_IDS.testBoard}`)
+    await page.waitForLoadState('networkidle')
     const card1 = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
     const card2 = page.getByTestId(`repo-card-${CARD_IDS.card2}`)
     await expect(card1.getByTestId('comment-display')).toBeVisible()
