@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.36.0] - 2026-12-28
+
+### Changed
+
+- In Compact Mode an approved v1 plan is one button on its card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the plan on that card, a second press closes it. A draft stays whole, because it waits for you.
+- A draft of a v1 plan has a solid frame and a badge **Draft**, in place of the dashed box.
+
 ## [0.7.35.4] - 2026-12-28
 
 ### Fixed
