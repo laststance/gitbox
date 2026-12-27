@@ -333,38 +333,44 @@ interface Place {
 
 /** Where each card stands, once the cards have come to rest. */
 async function readPlaces(page: Page): Promise<Record<Repository, Place>> {
-  const read = async (): Promise<Record<string, Place>> =>
-    page
-      .getByTestId('card-grid')
-      .locator('[data-testid^="repo-card-"]')
-      .evaluateAll((cards) =>
-        Object.fromEntries(
-          cards.map((card) => {
-            const { x, y, width, height } = card.getBoundingClientRect()
-            const title = card.querySelector('h3')?.textContent ?? ''
-            return [
-              title.split('/').pop()?.trim() ?? '',
-              {
-                x: Math.round(x),
-                y: Math.round(y),
-                width: Math.round(width),
-                height: Math.round(height),
-              },
-            ]
-          }),
-        ),
-      )
-  // A card slides in by 20px when the page has mounted
-  let last = await read()
+  const cards = page
+    .getByTestId('card-grid')
+    .locator('[data-testid^="repo-card-"]')
+  // A card slides in by 20px when the page has mounted. Two reads have to
+  // lie frames apart, or both can see the same moment of it
   await expect
-    .poll(async () => {
-      const now = await read()
-      const isAtRest = JSON.stringify(now) === JSON.stringify(last)
-      last = now
-      return isAtRest
-    })
+    .poll(async () =>
+      cards.evaluateAll(async (elements) => {
+        const readTops = (): string =>
+          elements
+            .map((element) => element.getBoundingClientRect().top)
+            .join(' ')
+        const before = readTops()
+        await new Promise((resolve) => {
+          requestAnimationFrame(() => setTimeout(resolve, 50))
+        })
+        return readTops() === before
+      }),
+    )
     .toBe(true)
-  return last as Record<Repository, Place>
+  const places = await cards.evaluateAll((elements) =>
+    Object.fromEntries(
+      elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        const title = element.querySelector('h3')?.textContent ?? ''
+        return [
+          title.split('/').pop()?.trim() ?? '',
+          {
+            x: Math.round(x),
+            y: Math.round(y),
+            width: Math.round(width),
+            height: Math.round(height),
+          },
+        ]
+      }),
+    ),
+  )
+  return places as Record<Repository, Place>
 }
 
 /**
