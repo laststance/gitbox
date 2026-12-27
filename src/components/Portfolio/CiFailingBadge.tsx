@@ -30,7 +30,7 @@ export const CiFailingBadge = memo(function CiFailingBadge({
     <Badge
       variant="outline"
       // The label keeps the text color: red on its own tint is too weak
-      className="border-destructive/40 bg-destructive/10 gap-1 py-0 pl-1.5 align-middle font-medium whitespace-nowrap"
+      className="border-destructive/40 bg-destructive/10 gap-1 py-0 pr-2 pl-1.5 align-middle font-medium whitespace-nowrap"
     >
       <CircleX className="text-destructive size-3.5 shrink-0" aria-hidden />
       {describeCi('failing')}

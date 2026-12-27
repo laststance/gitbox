@@ -74,10 +74,18 @@ export const LastHumanCommitText = memo(function LastHumanCommitText({
  */
 export const OlderHumanCommit = memo(function OlderHumanCommit({
   repository,
+  className,
 }: {
   repository: PortfolioRepository
+  className?: string
 }) {
-  return isPushWithoutHuman(repository) ? (
-    <LastHumanCommitText defaultBranch={repository.defaultBranch} />
-  ) : null
+  const { defaultBranch } = repository
+  if (defaultBranch.status !== 'known' || !isPushWithoutHuman(repository)) {
+    return null
+  }
+  return (
+    <span className={className}>
+      {describeLastHumanCommit(defaultBranch.lastHumanCommit)}
+    </span>
+  )
 })

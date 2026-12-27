@@ -145,10 +145,13 @@ export const RepositoryRow = memo(function RepositoryRow({
         </span>
         {/* Two entries of the line, or one column: the second under the first */}
         <div className="contents @4xl:block">
-          <span className="block whitespace-nowrap">
+          <span className="whitespace-nowrap">
             {describeLastPush(repository.lastPush)}
           </span>
-          <OlderHumanCommit repository={repository} />
+          <OlderHumanCommit
+            repository={repository}
+            className="@4xl:block @4xl:text-xs"
+          />
         </div>
         <RepositoryHealth repository={repository} />
         <OpenWorkText openWork={repository.openWork} />
