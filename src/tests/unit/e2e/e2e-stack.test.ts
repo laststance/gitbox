@@ -266,7 +266,7 @@ describe('the database of an E2E run', () => {
     'gitbox-e2e 24321 24322: stop --project-id gitbox-e2e --no-backup'
   const START_CALL =
     'gitbox-e2e 24321 24322: start --exclude studio,mailpit,logflare,vector,realtime,storage-api,imgproxy,edge-runtime,postgres-meta'
-  const RESET_CALL = 'gitbox-e2e 24321 24322: db reset --local'
+  const RESET_CALL = 'gitbox-e2e 24321 24322: db reset'
 
   beforeEach(() => {
     mkdirSync(join(root, 'bin'))

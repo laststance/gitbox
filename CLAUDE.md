@@ -223,15 +223,17 @@ A migration that takes `EXECUTE` on a function away from a role needs the same `
 3. Test locally: `pnpm db:reset` applies every migration to a fresh local database
 4. Merge to `main` → the workflow runs `supabase db push` on production right away. There is no approval step, so remove any data the migration would reject before merging
 
-The workflow installs the Supabase CLI at the version it pins (`version:` in `.github/workflows/supabase-production.yml`), and `.github/workflows/e2e.yml` pins the same one. The two pins and the local CLI are raised together, so a migration is tested with the CLI that runs it.
+The workflow installs the Supabase CLI at the version it pins (`version:` in `.github/workflows/supabase-production.yml`), and `.github/workflows/e2e.yml` pins the same one. The two pins and the local CLI are raised together, so a migration is tested with the CLI that runs it. `src/tests/unit/supabase-cli-version.test.ts` holds the version and the commands of the production workflow.
+
+Since 3.0 the CLI works on the local stack unless a command ends with `--remote`, which is the linked project. It asks before it changes a hosted project, and refuses when nobody can answer (CI, an agent): `--yes` is the answer. `--linked` and `--local` still work and print a warning.
 
 **Migrations that move or delete data:**
 
 - Count what the migration will touch, and print counts only: the job log of this repository is public.
-- Refuse to run when a row cannot be carried over. Raise before the first write, so a refusal changes nothing. Put what to do next into `DETAIL`: the CLI prints a failed migration's message and `DETAIL`, not its `HINT` or `NOTICE` (seen on 2.120.0).
+- Refuse to run when a row cannot be carried over. Raise before the first write, so a refusal changes nothing. Put what to do next into `DETAIL`: the CLI prints a failed migration's message and `DETAIL`, not its `HINT` or `NOTICE` (seen on 2.120.0 and 3.8.0).
 - Do the work in one transaction (one `DO` block) that returns early when the work is already done, so a second run does nothing.
 - Dump the data first, to a file outside the repository and outside synced folders.
-- Compare production's schema with the repository's before trusting a local result: `diff` a `supabase db dump --linked --schema public` against a `supabase db dump --local --schema public` of a database built from the migrations.
+- Compare production's schema with the repository's before trusting a local result: `diff` a `supabase db dump --schema public --remote` against a `supabase db dump --schema public` of a database built from the migrations.
 - Rehearse on a local copy of production's data, with the CLI version the workflow pins.
 - Write a manifest (ids, owners, timestamps, content hashes) before and after the run, and compare the two files with `diff`.
 
@@ -250,15 +252,16 @@ The workflow installs the Supabase CLI at the version it pins (`version:` in `.g
 # Link to production (use with caution)
 supabase link --project-ref zfcwvzazzzsefbkztsyp
 
-# Push migrations
-supabase db push --linked
+# Show what a push would apply, then push
+supabase db push --dry-run --remote
+supabase db push --yes --remote
 
 # Check status
-supabase migration list
+supabase migration list --remote
 
 # Repair history (if version mismatch)
-supabase migration repair --status applied <VERSION>
-supabase migration repair --status reverted <VERSION>
+supabase migration repair --status applied <VERSION> --yes --remote
+supabase migration repair --status reverted <VERSION> --yes --remote
 ```
 
 ---
