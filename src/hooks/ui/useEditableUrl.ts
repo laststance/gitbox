@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { type ProjectLink } from '@/components/ui/editable-url-item'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
+import { startedOnOwnElement } from '@/lib/utils/started-on-own-element'
 import { isValidUrl } from '@/lib/validations'
 
 /**
@@ -32,8 +33,10 @@ interface UseEditableUrlReturn {
   isEditing: boolean
   /** Current edit value in the input */
   editValue: string
-  /** Validation error message */
+  /** Validation error message. Up to 300 ms behind the typed text */
   error: string | null
+  /** Whether the typed text can be stored as it is now */
+  isAddressValid: boolean
   /** Whether save is in progress */
   isSaving: boolean
   /** Whether to show save success animation */
@@ -56,6 +59,8 @@ interface UseEditableUrlReturn {
   handleKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void
   /** Stores the address when the focus leaves the row that is edited */
   handleRowBlur: (e: React.FocusEvent<HTMLElement>) => void
+  /** Keeps the focus in the field while a button of the row is pressed */
+  handleRowMouseDown: (e: React.MouseEvent<HTMLElement>) => void
   /** Handle delete action */
   handleDelete: () => void
 }
@@ -297,13 +302,38 @@ export function useEditableUrl({
       const goesTo = e.relatedTarget
       const staysInRow =
         e.currentTarget.contains(goesTo) ||
-        // The menu of the link type, which is drawn elsewhere on the page
-        goesTo?.closest('[data-radix-popper-content-wrapper]')
-      // The focus stays where the user went, unlike after Enter
-      if (!staysInRow) storeAddress()
+        // The menu of the type is drawn elsewhere on the page
+        goesTo?.closest('[data-link-type-menu]')
+      if (staysInRow) return
+
+      if (!goesTo) {
+        storeAddress()
+        return
+      }
+      // Once the focus has arrived. Storing takes the field off the page, and a
+      // dialog of Radix that sees this while nothing has the focus takes the
+      // focus itself: Tab would not reach the next control
+      document.addEventListener(
+        'focusin',
+        () => {
+          if (isMountedRef.current) storeAddress()
+        },
+        { once: true },
+      )
     },
     [storeAddress],
   )
+
+  /**
+   * A press on a button of the row leaves the focus in the field. Safari takes
+   * it away otherwise and gives it to nothing, as if the user had left the row.
+   */
+  const handleRowMouseDown = useCallback((e: React.MouseEvent<HTMLElement>) => {
+    // React hands up a press in the menu of the type too
+    if (startedOnOwnElement(e) && e.target !== inputRef.current) {
+      e.preventDefault()
+    }
+  }, [])
 
   // ----------------------------------------
   // Delete handler with undo toast
@@ -341,6 +371,7 @@ export function useEditableUrl({
     isEditing,
     editValue,
     error,
+    isAddressValid: isValidUrl(editValue).valid,
     isSaving,
     showSaveSuccess,
     announcement,
@@ -352,6 +383,7 @@ export function useEditableUrl({
     handleEditStart,
     handleKeyDown,
     handleRowBlur,
+    handleRowMouseDown,
     handleDelete,
   }
 }

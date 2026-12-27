@@ -1,7 +1,8 @@
 'use client'
 
 import { StickyNote } from 'lucide-react'
-import { memo, useRef } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
+import { flushSync } from 'react-dom'
 
 import { LinkManager } from '@/components/Modals/LinkManager'
 import { NoteSection } from '@/components/Modals/NoteSection'
@@ -139,10 +140,16 @@ export const NoteModal = memo(function NoteModal({
   const swapButtonRef = useRef<HTMLButtonElement>(null)
   const saveButtonRef = useRef<HTMLButtonElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
+  // With the links as they are after the row was left
+  const handleSaveRef = useRef(handleSave)
+  useLayoutEffect(() => {
+    handleSaveRef.current = handleSave
+  }, [handleSave])
 
   const handleSavePress = async (): Promise<void> => {
-    // The press left the row of a link, which stored its address or says what
-    // is wrong with it. Save would leave that one out
+    // Leaves the row of a link that is being edited: it stores its address, or
+    // says what is wrong with it. flushSync: the save below has to know
+    flushSync(() => saveButtonRef.current?.focus())
     const wrongAddress = contentRef.current?.querySelector<HTMLElement>(
       'input[aria-invalid="true"]',
     )
@@ -151,7 +158,7 @@ export const NoteModal = memo(function NoteModal({
       return
     }
 
-    const nextStep = await handleSave()
+    const nextStep = await handleSaveRef.current()
     if (nextStep === 'nothing') return
     // Save was disabled while it ran and lost the focus, to the page or to the
     // dialog around it. A user who went to Cancel or to a toast keeps it
@@ -248,6 +255,9 @@ export const NoteModal = memo(function NoteModal({
             </Button>
             <Button
               ref={saveButtonRef}
+              // The focus stays in the row until the click. A row that is left
+              // can change its height and move this button from under the press
+              onMouseDown={(event) => event.preventDefault()}
               onClick={handleSavePress}
               disabled={isSaving || !isFormValid}
               data-testid="save-button"

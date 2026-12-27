@@ -285,7 +285,8 @@ const SeveralLinksStory = memo(function SeveralLinksStory() {
       </p>
       {links.map((link, index) => (
         <EditableUrlItem
-          key={`${link.type}-${index}`}
+          // Not the type: a row that is built anew loses its typed text
+          key={index}
           link={link}
           index={index}
           onUrlChange={(url) =>

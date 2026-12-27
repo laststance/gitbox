@@ -436,21 +436,28 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
   })
 
   test.describe('An address that is typed and not confirmed', () => {
-    let storedLinks: unknown
+    let seededLinks: unknown
 
-    test.beforeEach(async () => {
+    async function storeLinks(links: unknown): Promise<void> {
+      const { error } = await createServiceRoleSupabaseClient()
+        .from('projectinfo')
+        .update({ links })
+        .eq('id', PROJECT_INFO_IDS.projinfo1)
+      if (error) throw new Error(`storeLinks failed: ${error.message}`)
+    }
+
+    test.beforeAll(async () => {
       const row = await querySingle<{ links: unknown }>('projectinfo', {
         id: PROJECT_INFO_IDS.projinfo1,
       })
-      storedLinks = row?.links ?? []
+      seededLinks = row?.links ?? []
+    })
+    test.beforeEach(async () => {
+      await storeLinks([{ type: 'docs', url: 'https://docs.example.com' }])
     })
     // The other tests expect the links of the seed on this card
     test.afterEach(async () => {
-      const { error } = await createServiceRoleSupabaseClient()
-        .from('projectinfo')
-        .update({ links: storedLinks })
-        .eq('id', PROJECT_INFO_IDS.projinfo1)
-      if (error) throw new Error(`links not restored: ${error.message}`)
+      await storeLinks(seededLinks)
     })
 
     /** The addresses of the links that are stored for card 1. */
@@ -459,8 +466,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
         'projectinfo',
         { id: PROJECT_INFO_IDS.projinfo1 },
       )
-      // The seed has an object there, from before links were a list
-      return Array.isArray(row?.links) ? row.links.map(({ url }) => url) : []
+      return (row?.links ?? []).map(({ url }) => url)
     }
 
     /** Presses Tab until the control has the focus, and names what it passed. */
@@ -485,11 +491,9 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
     }) => {
       // Arrange
       const dialog = await openNoteModal(page)
-      const stored = await readAddresses()
-      const row = stored.length
       await dialog.getByTestId('add-url-button').focus()
       await page.keyboard.press('Enter')
-      await expect(dialog.getByTestId(`url-input-${row}`)).toBeFocused()
+      await expect(dialog.getByTestId('url-input-1')).toBeFocused()
       await page.keyboard.type('https://gitbox.example.com/by-keyboard')
 
       // Act
@@ -498,14 +502,14 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
 
       // Assert
       expect(passed).toEqual([
-        `url-save-${row}`,
-        `url-delete-${row}`,
+        'url-save-1',
+        'url-delete-1',
         'cancel-button',
         'save-button',
       ])
       await expect(dialog).toBeHidden()
       expect(await readAddresses()).toEqual([
-        ...stored,
+        'https://docs.example.com',
         'https://gitbox.example.com/by-keyboard',
       ])
     })
@@ -515,29 +519,27 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
     }) => {
       // Arrange
       const dialog = await openNoteModal(page)
-      const stored = await readAddresses()
-      const row = stored.length
       await dialog.getByTestId('add-url-button').click()
       await page.keyboard.type('https://gitbox.example.com/backwards')
 
       // Act: over the menu of the type
       await page.keyboard.press('Shift+Tab')
       await expect(
-        dialog.getByTestId('link-type-combobox-trigger').nth(row),
+        dialog.getByTestId('link-type-combobox-trigger').nth(1),
       ).toBeFocused()
       await page.keyboard.press('Shift+Tab')
 
       // Assert: the row is stored, and the focus is where the user went
-      await expect(dialog.getByTestId(`url-link-${row}`)).toHaveAttribute(
+      await expect(dialog.getByTestId('url-link-1')).toHaveAttribute(
         'href',
         'https://gitbox.example.com/backwards',
       )
-      await expect(dialog.getByTestId(`url-edit-${row}`)).not.toBeFocused()
+      await expect(dialog.getByTestId('add-url-button')).toBeFocused()
       await tabTo(page, 'save-button')
       await page.keyboard.press('Enter')
       await expect(dialog).toBeHidden()
       expect(await readAddresses()).toEqual([
-        ...stored,
+        'https://docs.example.com',
         'https://gitbox.example.com/backwards',
       ])
     })
@@ -547,13 +549,17 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
     }) => {
       // Arrange
       const dialog = await openNoteModal(page)
-      const stored = await readAddresses()
-      const field = dialog.getByTestId(`url-input-${stored.length}`)
+      const field = dialog.getByTestId('url-input-1')
       await dialog.getByTestId('add-url-button').click()
       await page.keyboard.type('gitbox.example.com')
 
       // Act 1
       await tabTo(page, 'save-button')
+      const sentActions: string[] = []
+      page.on('request', (request) => {
+        const action = request.headers()['next-action']
+        if (action) sentActions.push(action)
+      })
       await page.keyboard.press('Enter')
 
       // Assert 1
@@ -563,18 +569,47 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
         'URL must start with http:// or https://',
       )
       await expect(dialog).toBeVisible()
-      expect(await readAddresses()).toEqual(stored)
+      expect(sentActions).toEqual([])
 
-      // Act 2: corrected where the focus is, and saved with the mouse at once
+      // Act 2: corrected where the focus is, and saved with the mouse at once.
+      // At the lower edge: the dialog gets lower when the message goes
       await page.keyboard.press('Home')
       await page.keyboard.type('https://')
-      await dialog.getByTestId('save-button').click()
+      await dialog.getByTestId('save-button').click({
+        position: { x: 8, y: 34 },
+      })
 
       // Assert 2
       await expect(dialog).toBeHidden()
       expect(await readAddresses()).toEqual([
-        ...stored,
+        'https://docs.example.com',
         'https://gitbox.example.com',
+      ])
+    })
+
+    test('an address is saved after a press in the toolbar of the note, whose menus are drawn elsewhere too', async ({
+      page,
+    }) => {
+      // Arrange
+      const dialog = await openNoteModal(page)
+      await dialog.getByTestId('add-url-button').click()
+      await page.keyboard.type('https://gitbox.example.com/toolbar')
+
+      // Act: the menu takes the focus from the field without a stop between
+      await dialog
+        .getByRole('toolbar')
+        .getByRole('button', { name: 'Text', exact: true })
+        .click()
+      await expect(page.getByRole('menu')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('menu')).toBeHidden()
+      await dialog.getByTestId('save-button').click()
+
+      // Assert
+      await expect(dialog).toBeHidden()
+      expect(await readAddresses()).toEqual([
+        'https://docs.example.com',
+        'https://gitbox.example.com/toolbar',
       ])
     })
 
@@ -583,20 +618,18 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
     }) => {
       // Arrange
       const dialog = await openNoteModal(page)
-      const stored = await readAddresses()
-      const row = stored.length
       await dialog.getByTestId('add-url-button').click()
       await page.keyboard.type('https://gitbox.example.com/thrown-away')
 
       // Act
-      await tabTo(page, `url-delete-${row}`)
+      await tabTo(page, 'url-delete-1')
       await page.keyboard.press('Enter')
-      await expect(dialog.getByTestId(`url-input-${row}`)).toBeHidden()
+      await expect(dialog.getByTestId('url-input-1')).toBeHidden()
       await dialog.getByTestId('save-button').click()
 
       // Assert
       await expect(dialog).toBeHidden()
-      expect(await readAddresses()).toEqual(stored)
+      expect(await readAddresses()).toEqual(['https://docs.example.com'])
     })
 
     test('Escape in the field throws the typed address away', async ({
@@ -604,7 +637,6 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
     }) => {
       // Arrange
       const dialog = await openNoteModal(page)
-      const row = (await readAddresses()).length
       await dialog.getByTestId('add-url-button').click()
       await page.keyboard.type('https://gitbox.example.com/thrown-away')
 
@@ -617,7 +649,7 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       await expect(
         dialog.getByText('https://gitbox.example.com/thrown-away'),
       ).toBeHidden()
-      await expect(dialog.getByTestId(`url-input-${row}`)).toBeHidden()
+      await expect(dialog.getByTestId('url-input-1')).toBeHidden()
     })
   })
 

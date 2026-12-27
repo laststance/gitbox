@@ -19,7 +19,7 @@
 'use client'
 
 import { Check, Loader2, Pencil, X } from 'lucide-react'
-import { memo, type MouseEvent } from 'react'
+import { memo } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { FormError } from '@/components/ui/form-error'
@@ -68,9 +68,6 @@ export interface EditableUrlItemProps {
   autoEdit?: boolean
 }
 
-/** A press on a button of the row leaves the focus, and the typing, in the field. */
-const keepFocusInField = (event: MouseEvent): void => event.preventDefault()
-
 export const EditableUrlItem = memo(function EditableUrlItem({
   link,
   index,
@@ -87,6 +84,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
     isEditing,
     editValue,
     error,
+    isAddressValid,
     isSaving,
     showSaveSuccess,
     announcement,
@@ -97,6 +95,7 @@ export const EditableUrlItem = memo(function EditableUrlItem({
     handleEditStart,
     handleKeyDown,
     handleRowBlur,
+    handleRowMouseDown,
     handleDelete,
   } = useEditableUrl({
     link,
@@ -119,7 +118,11 @@ export const EditableUrlItem = memo(function EditableUrlItem({
       </div>
 
       {isEditing ? (
-        <div className="flex items-center gap-2" onBlur={handleRowBlur}>
+        <div
+          className="flex items-center gap-2"
+          onBlur={handleRowBlur}
+          onMouseDown={handleRowMouseDown}
+        >
           <LinkTypeCombobox
             value={link.type}
             onValueChange={onTypeChange}
@@ -154,8 +157,9 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             className={`${COARSE_HIT_TARGET_CLASS} shrink-0`}
             onClick={handleSave}
             onPointerDown={(e) => e.stopPropagation()}
-            onMouseDown={keepFocusInField}
-            disabled={!!error || isSaving}
+            // By the text, not by the message, which comes 300 ms later: Tab
+            // would skip this button and end on Delete
+            disabled={!isAddressValid || isSaving}
             data-testid={`url-save-${index}`}
             data-role="url-save-button"
             aria-label="Save URL"
@@ -174,7 +178,6 @@ export const EditableUrlItem = memo(function EditableUrlItem({
             className={`${COARSE_HIT_TARGET_CLASS} shrink-0`}
             onClick={handleDelete}
             onPointerDown={(e) => e.stopPropagation()}
-            onMouseDown={keepFocusInField}
             disabled={disabled || isSaving}
             data-testid={`url-delete-${index}`}
             aria-label={`Delete ${link.type || 'link'}`}
