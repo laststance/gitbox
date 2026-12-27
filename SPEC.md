@@ -14,7 +14,7 @@
 - **Repository Inbox** (`/inbox`) — Every GitHub repository of the user, with a stage for each (§3.14)
 - **Focus Board** (`/focus`) — What to work on now, in four columns, with a warning above five (§3.15)
 - **Project Cockpit** (`/cockpit`) — Next action, note and services of each repository on a board (§3.16)
-- **Command Palette (⌘K)**
+- **Command Palette (⌘K, or Search in the sidebar)** — Finds a repository on any board, and a command (§4.2)
 - **Settings** — Display/Typography
 - **Shortcuts (?)**
 - **Account** — Profile, statistics, connected AI agents, account deletion
@@ -140,7 +140,7 @@
 - Column CRUD operations (2D grid layout: gridRow, gridCol)
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too. The mouse and a finger drag the column by the whole header, the keyboard by a handle beside the color, which shows on hover and on focus and always on a touch screen
-- **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repo and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
+- **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repositories and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
 - **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
 - **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **v1 Plan** beside its Note button, which opens the dialog Add v1 Plan
@@ -353,7 +353,7 @@ interface BoardSettings {
 
 - **useSidebar Hook**: Mounted state management for hydration safety
 - **CSS**: `transition-[width] duration-300 ease-out`
-- **Responsive**: Below 768px the sidebar is the 64px icon rail at the left edge, whatever state is stored, and the page lies beside it. The toggle opens the full sidebar over the page, which keeps its place; the backdrop, Escape, a link of the sidebar and a second press on the toggle, which stays where it was in the rail, close it again. The sidebar is as high as the part of the screen that is in view. This opened state is not stored
+- **Responsive**: Below 768px the sidebar is the 64px icon rail at the left edge, whatever state is stored, and the page lies beside it. The toggle opens the full sidebar over the page, which keeps its place; the backdrop, Escape, a link of the sidebar, Search, Shortcuts and a second press on the toggle, which stays where it was in the rail, close it again. The sidebar is as high as the part of the screen that is in view. This opened state is not stored
 - **SSR**: Renders expanded (default) state on server, applies persisted state after mount
 
 #### Acceptance Criteria
@@ -781,7 +781,10 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 - `.` — Focused card's Overflow menu
 - `Enter` — Open card
-- `⌘K` / `Ctrl+K` — Command Palette
+- `⌘K` / `Ctrl+K` — Command Palette: search repositories and commands. The row Search of the sidebar opens it too, which is the way on a phone
+  - A repository is found by owner, name or the board that holds it, and opens that board at its card, also a second time from the board itself. The exact name comes first, then names that begin with the search. Eight are listed, and a line says how many there are. The board is named beside the repository, below 640px under it, so the name of the repository has the row to itself
+  - While the repositories load, and when they could not be loaded, a line says so; the commands work all the same
+  - Escape, `⌘K`, the page behind it and, on a touch screen or below 640px, a close button dismiss it. What opened it has the focus again
 - `⌥T` / `Alt+T` — Go to the notifications, also from an open dialog
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
 - `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
@@ -802,6 +805,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 ┌───────────────────────────────┐
 │ [Logo] GitBox             [«]  │  ← Collapse toggle button, beside the name
 │ ───────────────────────────── │
+│ [🔍] Search               ⌘K   │  ← Opens the command palette (4.2)
 │ [📥] Repository Inbox          │  ← Every GitHub repository (3.14)
 │ [🎯] Focus Board               │  ← What to work on now (3.15)
 │ [🧭] Project Cockpit           │  ← Every repository on a board (3.16)
@@ -826,6 +830,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ ────── │
 │  [»]   │  ← Expand toggle button, in a row of its own under the logo
 │ ────── │
+│  [🔍]  │  ← Search (Tooltip: "Search")
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
 │  [🧭]  │  ← Project Cockpit (Tooltip: "Project Cockpit")
@@ -855,6 +860,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - **Rows**: all alike, 36px high (44px where a finger is the pointer), 14px text, 8px corners. Icons and texts each stand on one line, from the logo to Sign Out
 - **Where the user is**: the row of the page is filled and carries `aria-current="page"`. A board and the page that creates one fill Boards (`aria-current="true"`), the account page fills the row with the user's name
 - **Logo**: a link to the boards
+- **Search**: the first row, a button. It opens the command palette (4.2) and shows `⌘K`, except on a touch screen
 - **Colors**: those of the theme. The sidebar has the fill of a column
 
 #### Animation
@@ -936,7 +942,7 @@ Every page beside the sidebar begins like this one: the title at the place and i
 │ Add notes about owner/repo-name. Use toolbar for         │
 │ formatting.                                               │
 │-----------------------------------------------------------│
-│ Note                              1,234 / 20,000  [switch]│ ← Show/hide toggle
+│ Note                                                      │
 │ ┌───────────────────────────────────────────────────────┐ │
 │ │ [B] [I] [U] [S] [~] [<>] | [H▾] | [•] [1.] | [🔗] [📊] │ │ ← Fixed Toolbar
 │ └───────────────────────────────────────────────────────┘ │
@@ -975,8 +981,7 @@ Every page beside the sidebar begins like this one: the title at the place and i
 
 **Editor visibility & height**:
 
-- The editor is **hidden when the note is empty and shown when it has content** (saved note or a newer draft), until the switch next to the `Note` label is toggled.
-- The switch position is **remembered per repository** (`settings.noteEditorOpenByRepo`, localStorage) — a remembered OFF hides even a note with content; a small character count next to the switch keeps hidden text discoverable.
+- The editor is there at once and has the cursor, for an empty note too. The dialog is 720px wide at most.
 - Dragging the editor's **bottom-edge handle** (or ArrowUp/ArrowDown on it) resizes between 160px and 70vh; the height is persisted globally (`settings.noteEditorHeight`, default 400px).
 
 #### Toolbar Buttons
@@ -1197,7 +1202,7 @@ interface RepoCardMeta {
 ### Accessibility
 
 - All 14 themes meet **4.5:1** for body text, **3:1+** for UI elements (includes automated tests)
-- The keyboard focus stays on the board when a dialog opened from a card's menu closes: on the card after Cancel, and after Move to Another Board or Remove from Board on the next card of the column (the card above when it was the last one, the column's "Add Repo" button when it was the only one). The same holds when a move without a confirmation went through all the same and the card is gone by the time its dialog is closed
+- The keyboard focus stays on the board when a dialog opened from a card's menu closes: on the card after Cancel, and after Move to Another Board or Remove from Board on the next card of the column (the card above when it was the last one, the column's "Add Repositories" button when it was the only one). The same holds when a move without a confirmation went through all the same and the card is gone by the time its dialog is closed
 
 ---
 
@@ -1571,22 +1576,22 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 
 ### 11.6 E2E Test Coverage Requirements
 
-| Test Name                    | Status                                                            |
-| ---------------------------- | ----------------------------------------------------------------- |
-| Card: Column display         | ✅ Added (`should display cards in columns`)                      |
-| Card: Cross-column move      | ✅ Added (`should move card to different column`)                 |
-| Card: Same column reorder    | ✅ Added (`should reorder cards within same column`)              |
-| Card: statusId update        | ✅ Verified in above tests                                        |
-| Column: Grid position verify | ✅ Added (`should have correct initial column grid positions`)    |
-| Column: Swap operation       | ✅ Added (`should execute column drag operation successfully`)    |
-| Column: Vertical Swap        | ✅ Added (11.3.5 - 2 tests in `column-swap-between-rows.spec.ts`) |
-| Column: Diagonal Swap        | ✅ Added (11.3.6 - 3 tests in `column-swap-between-rows.spec.ts`) |
-| Column: NewRowDropZone       | ✅ Added (7 test cases in `column-drop-zones.spec.ts`)            |
-| Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-drop-zones.spec.ts`)            |
-| Column: Auto-Height          | ✅ Added (`e2e/kanban.spec.ts` - 6 tests)                         |
-| Column: Width constraint     | ✅ Added (`e2e/kanban-column-width.spec.ts` - 4 tests)            |
-| Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 4 tests)                          |
-| Board: DB persistence        | ✅ Added (position verified after reload)                         |
+| Test Name                    | Status                                                         |
+| ---------------------------- | -------------------------------------------------------------- |
+| Card: Column display         | ✅ Added (`should display cards in columns`)                   |
+| Card: Cross-column move      | ✅ Added (`should move card to different column`)              |
+| Card: Same column reorder    | ✅ Added (`should reorder cards within same column`)           |
+| Card: statusId update        | ✅ Verified in above tests                                     |
+| Column: Grid position verify | ✅ Added (`should have correct initial column grid positions`) |
+| Column: Swap operation       | ✅ Added (`should execute column drag operation successfully`) |
+| Column: Vertical Swap        | ✅ Added (11.3.5 - 2 tests in `column-swap-two-rows.spec.ts`)  |
+| Column: Diagonal Swap        | ✅ Added (11.3.6 - 3 tests in `column-swap-two-rows.spec.ts`)  |
+| Column: NewRowDropZone       | ✅ Added (7 test cases in `column-drop-zones.spec.ts`)         |
+| Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-drop-zones.spec.ts`)         |
+| Column: Auto-Height          | ✅ Added (`e2e/kanban.spec.ts` - 6 tests)                      |
+| Column: Width constraint     | ✅ Added (`e2e/kanban-column-width.spec.ts` - 4 tests)         |
+| Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 4 tests)                       |
+| Board: DB persistence        | ✅ Added (position verified after reload)                      |
 
 ### 11.7 CDP Drag Helper List
 
@@ -1646,77 +1651,80 @@ export async function cdpBoardDragAndDrop(
 
 ### 12.4 E2E Test Spec Files
 
-| Category   | File                                          | Description                                  |
-| ---------- | --------------------------------------------- | -------------------------------------------- |
-| Kanban D&D | `kanban-dnd/card-dnd.spec.ts`                 | Card drag & drop                             |
-| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`               | Column swaps within a row                    |
-| Kanban D&D | `kanban-dnd/column-swap-between-rows.spec.ts` | Column swaps between rows                    |
-| Kanban D&D | `column-drop-zones.spec.ts`                   | New row and empty cells for a dragged column |
-| Kanban D&D | `what-starts-a-drag.spec.ts`                  | Menus and buttons do not start a drag        |
-| Kanban     | `kanban-basic.spec.ts`                        | Basic kanban operations                      |
-| Kanban     | `kanban-scroll.spec.ts`                       | Scroll behavior                              |
-| Kanban     | `kanban-auto-height.spec.ts`                  | Column auto-height                           |
-| Kanban     | `kanban-column-width.spec.ts`                 | Column width constraint                      |
-| Kanban     | `kanban-column-edit.spec.ts`                  | Column edit operations                       |
-| Kanban     | `board-card-grid.spec.ts`                     | Cards of a board without columns             |
-| Kanban     | `cards-menus-column-header.spec.ts`           | Handle, focus ring, 44px menu items          |
-| Board      | `board-dnd.spec.ts`                           | Board card D&D reorder                       |
-| Board      | `board-settings.spec.ts`                      | Board settings dialog                        |
-| Board      | `board-settings-card-display.spec.ts`         | Card display settings                        |
-| Board      | `board-settings-subtitle.spec.ts`             | Subtitle edit & visibility                   |
-| Board      | `board-settings-narrow-viewport.spec.ts`      | Board settings on a 375px phone              |
-| Board      | `board-settings-two-tabs.spec.ts`             | Settings of one board saved in two tabs      |
-| Board      | `board-settings-data-access.spec.ts`          | What `merge_board_settings` does by itself   |
-| Board      | `board-header-inline-edit.spec.ts`            | Inline editable board header                 |
-| Board      | `boards-page-header-inline-edit.spec.ts`      | Boards page header edit                      |
-| Board      | `create-board.spec.ts`                        | Board creation                               |
-| Board      | `boards.spec.ts`                              | Board list                                   |
-| Board      | `favorites.spec.ts`                           | Favorites feature                            |
-| Account    | `account-deletion.spec.ts`                    | Account deletion flow                        |
-| MCP        | `agent-connection.spec.ts`                    | Sign-in, Allow, Deny, Disconnect of an agent |
-| Repo       | `add-repository-combobox.spec.ts`             | Add repository combobox                      |
-| Repo       | `add-repository-pagination.spec.ts`           | Repository pagination                        |
-| Repo       | `repo-card-display.spec.ts`                   | Card display                                 |
-| Repo       | `repo-card-description.spec.ts`               | Card description                             |
-| Repo       | `remove-from-board.spec.ts`                   | Remove card from board                       |
-| Repo       | `one-repo-across-boards.spec.ts`              | One repo per user (#215)                     |
-| Repo       | `repository-memory.spec.ts`                   | Note, links, comment kept (#216)             |
-| Repo       | `move-to-another-board.spec.ts`               | Move card between boards                     |
-| Comment    | `comment-display.spec.ts`                     | Comment display                              |
-| Comment    | `comment-inline-edit.spec.ts`                 | Comment inline editing                       |
-| Comment    | `comment-color-theme-independence.spec.ts`    | Color theme independence                     |
-| Comment    | `comment-actions-menu.spec.ts`                | Comment menu (pointer, keys)                 |
-| Comment    | `comment-visibility.spec.ts`                  | Hide and show the comment of a card          |
-| Comment    | `back-after-a-change.spec.ts`                 | Comments and v1 plans after Back             |
-| Note       | `note-modal.spec.ts`                          | Note modal (rich text)                       |
-| Links      | `project-info-links.spec.ts`                  | Project info links                           |
-| V1 plan    | `v1-plan.spec.ts`                             | Write, edit, approve, reopen, clear          |
-| V1 plan    | `v1-plan-data-access.spec.ts`                 | What the table refuses of a v1 plan          |
-| Portfolio  | `repository-portfolio-data-access.spec.ts`    | Who reads and writes a stage, and the checks |
-| Portfolio  | `repository-inbox.spec.ts`                    | Repository Inbox: stages, search, details    |
-| Portfolio  | `focus-board.spec.ts`                         | Focus Board: drags, the limit, Compare       |
-| Portfolio  | `mark-v1-done-on-ship.spec.ts`                | Focus Board: Mark v1 Done after a move       |
-| Portfolio  | `project-cockpit.spec.ts`                     | Project Cockpit: cards, note, services       |
-| MCP        | `mcp-api.spec.ts`                             | Agent tools through the real route           |
-| Settings   | `settings.spec.ts`                            | Settings page                                |
-| Page       | `page-header.spec.ts`                         | One header for every page, skeletons         |
-| Theme      | `sidebar-theme-toggle.spec.ts`                | Theme toggle                                 |
-| Theme      | `theme-persistence.spec.ts`                   | Theme persistence                            |
-| Theme      | `theme-visual-application.spec.ts`            | Theme visual application                     |
-| Sidebar    | `sidebar-collapse.spec.ts`                    | Sidebar collapse                             |
-| Sidebar    | `sidebar-narrow-viewport.spec.ts`             | Sidebar below 768px                          |
-| Sidebar    | `sidebar-rows.spec.ts`                        | Rows, marked row, logo, colors of the theme  |
-| Layout     | `names-that-cannot-break.spec.ts`             | Long names and ordinary words                |
-| SSR        | `ssr-hydration-board.spec.ts`                 | SSR hydration (board)                        |
-| Page       | `page-titles.spec.ts`                         | Page titles                                  |
-| Unauth     | `landing.spec.ts`                             | Landing page                                 |
-| Unauth     | `login.spec.ts`                               | Login page                                   |
-| Unauth     | `mcp-guide.spec.ts`                           | MCP Server guide and the way to it           |
-| Unauth     | `page-titles.spec.ts`                         | Unauthenticated page titles                  |
-| Unauth     | `board-data-access.spec.ts`                   | Board database access                        |
-| Unauth     | `ssr-hydration.spec.ts`                       | SSR hydration (unauth)                       |
-| Security   | `xss-smoke.spec.ts`                           | XSS injection prevention                     |
-| Coverage   | `shipped-todo-coverage.spec.ts`               | Playwright for shipped TODO fixes            |
+| Category   | File                                       | Description                                  |
+| ---------- | ------------------------------------------ | -------------------------------------------- |
+| Kanban D&D | `kanban-dnd/card-dnd.spec.ts`              | Card drag & drop                             |
+| Kanban D&D | `kanban-dnd/column-dnd.spec.ts`            | Column swaps within a row                    |
+| Kanban D&D | `kanban-dnd/column-swap-two-rows.spec.ts`  | Column swaps between rows                    |
+| Kanban D&D | `column-drop-zones.spec.ts`                | New row and empty cells for a dragged column |
+| Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag        |
+| Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations                      |
+| Kanban     | `kanban-scroll.spec.ts`                    | Scroll behavior                              |
+| Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                           |
+| Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
+| Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
+| Kanban     | `board-card-grid.spec.ts`                  | Cards of a board without columns             |
+| Kanban     | `cards-menus-column-header.spec.ts`        | Handle, focus ring, 44px menu items          |
+| Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
+| Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
+| Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
+| Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |
+| Board      | `board-settings-narrow-viewport.spec.ts`   | Board settings on a 375px phone              |
+| Board      | `board-settings-two-tabs.spec.ts`          | Settings of one board saved in two tabs      |
+| Board      | `board-settings-data-access.spec.ts`       | What `merge_board_settings` does by itself   |
+| Board      | `dialogs-and-forms.spec.ts`                | Color, labels and sizes of dialogs and forms |
+| Board      | `toast-over-dialog.spec.ts`                | Notifications above an open dialog           |
+| Board      | `board-header-inline-edit.spec.ts`         | Inline editable board header                 |
+| Board      | `boards-page-header-inline-edit.spec.ts`   | Boards page header edit                      |
+| Board      | `create-board.spec.ts`                     | Board creation                               |
+| Board      | `boards.spec.ts`                           | Board list                                   |
+| Board      | `favorites.spec.ts`                        | Favorites feature                            |
+| Account    | `account-deletion.spec.ts`                 | Account deletion flow                        |
+| MCP        | `agent-connection.spec.ts`                 | Sign-in, Allow, Deny, Disconnect of an agent |
+| Repo       | `add-repository-combobox.spec.ts`          | Add repository combobox                      |
+| Repo       | `add-repository-pagination.spec.ts`        | Repository pagination                        |
+| Repo       | `repo-card-display.spec.ts`                | Card display                                 |
+| Repo       | `repo-card-description.spec.ts`            | Card description                             |
+| Repo       | `remove-from-board.spec.ts`                | Remove card from board                       |
+| Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)                     |
+| Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)             |
+| Repo       | `move-to-another-board.spec.ts`            | Move card between boards                     |
+| Comment    | `comment-display.spec.ts`                  | Comment display                              |
+| Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                       |
+| Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |
+| Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)                 |
+| Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card          |
+| Comment    | `back-after-a-change.spec.ts`              | Comments and v1 plans after Back             |
+| Note       | `note-modal.spec.ts`                       | Note modal (rich text)                       |
+| Links      | `project-info-links.spec.ts`               | Project info links                           |
+| V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |
+| V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
+| Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
+| Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, search, details    |
+| Portfolio  | `focus-board.spec.ts`                      | Focus Board: drags, the limit, Compare       |
+| Portfolio  | `mark-v1-done-on-ship.spec.ts`             | Focus Board: Mark v1 Done after a move       |
+| Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |
+| MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
+| Settings   | `settings.spec.ts`                         | Settings page                                |
+| Page       | `page-header.spec.ts`                      | One header for every page, skeletons         |
+| Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
+| Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
+| Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
+| Search     | `command-palette.spec.ts`                  | Command palette, the row Search              |
+| Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
+| Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
+| Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |
+| Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
+| SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
+| Page       | `page-titles.spec.ts`                      | Page titles                                  |
+| Unauth     | `landing.spec.ts`                          | Landing page                                 |
+| Unauth     | `login.spec.ts`                            | Login page                                   |
+| Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it           |
+| Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles                  |
+| Unauth     | `board-data-access.spec.ts`                | Board database access                        |
+| Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                       |
+| Security   | `xss-smoke.spec.ts`                        | XSS injection prevention                     |
+| Coverage   | `shipped-todo-coverage.spec.ts`            | Playwright for shipped TODO fixes            |
 
 ---
 

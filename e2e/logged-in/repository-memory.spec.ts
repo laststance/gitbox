@@ -123,13 +123,13 @@ async function openBoard(page: Page, boardUrl: string): Promise<void> {
   await page.goto(boardUrl)
   await page.waitForLoadState('networkidle')
   await expect(
-    page.getByRole('button', { name: /add repositories/i }),
+    page.getByRole('button', { name: /^add repositories$/i }),
   ).toBeVisible({ timeout: 15000 })
 }
 
 /** Open the Add Repositories picker and wait until it finished loading. */
 async function openPicker(page: Page): Promise<void> {
-  await page.getByRole('button', { name: /add repositories/i }).click()
+  await page.getByRole('button', { name: /^add repositories$/i }).click()
   await expect(page.getByPlaceholder(/search repositories/i)).toBeVisible({
     timeout: 10000,
   })

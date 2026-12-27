@@ -12,7 +12,8 @@ import {
 } from '@/lib/utils/linked-card'
 
 /**
- * Scrolls to and focuses the card named by the held-row link.
+ * Scrolls to and focuses the card named by a link: the held row of the Add
+ * Repositories picker, or a repository chosen in the command palette.
  *
  * Called once by {@link BoardPageClient}. The store can still hold another
  * board's cards when this page mounts, so the reveal waits until
@@ -34,7 +35,12 @@ export function useRevealLinkedCard(boardId: BoardId): void {
   const attemptedCardId = useRef<string | null>(null)
 
   useLayoutEffect(() => {
-    if (cardId === null || cardId.length === 0) return
+    if (cardId === null || cardId.length === 0) {
+      // The parameter is gone. The next link may name the same card again, as
+      // a second search for it does: the user has scrolled away meanwhile
+      attemptedCardId.current = null
+      return
+    }
     // Another board's cards may still be what the store and the page show.
     if (hydratedBoardId !== boardId) return
     if (attemptedCardId.current === cardId) return

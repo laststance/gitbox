@@ -5,6 +5,54 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.45.0] - 2026-12-28
+
+### Added
+
+- **Search** is the first row of the sidebar. It finds a repository on any of your boards, by its name, its owner or the board, and opens that board at the card. `⌘K` does the same. On a phone, where nothing opened the search before, it is the first icon of the rail.
+- On a phone and a tablet the search has a close button, rows a finger can hit, and no hints for keys that are not there.
+
+### Changed
+
+- The repository whose name you typed in full comes first, then names that begin with it. When more than eight match, a line says how many there are.
+- On a phone the board stands under the repository in the results, so the name of the repository is no longer cut after a few letters.
+
+### Fixed
+
+- While your repositories were loading, and when they could not be loaded, the search said "No commands found". Now it says which of the two it is.
+- Closing the search puts the keyboard back where it was.
+- Searching for the same repository a second time on its board leads to the card again.
+
+## [0.7.44.0] - 2026-12-28
+
+### Added
+
+- The header of a column has a handle for the keyboard and screen readers, beside its color. Space picks the column up, the arrow keys move it. The mouse and a finger drag by the whole header, as before.
+
+### Changed
+
+- With a finger every item of a menu is 44px high, and a list that does not fit a low screen scrolls.
+- On a phone the title and the first column of a board begin where the title of every page does.
+- A board card gets a soft border under the pointer instead of a near white one, and the description of a card has closer lines.
+
+### Fixed
+
+- The frame of the control that has the focus no longer has a white line in the dark themes.
+- The theme menu shows the swatch of Dark on a dark menu.
+
+## [0.7.43.0] - 2026-12-28
+
+### Changed
+
+- Dialogs have the color of a card and a menu. In the dark themes they were darker than the cards they cover.
+- **Note** opens with the editor and the cursor in it, 720px wide at most. The switch that hid the editor is gone.
+- **Board Settings** keeps its height on every tab, and each tab has one filled button.
+- One name for one thing: the dialogs of a column are **Add Column** and **Edit Column**, and the button at the foot of a column is **Add Repositories**, as at the top of the board.
+- The steps in the dialog of a v1 plan have labels you can see, and a label stands 8px above its field in every form.
+- On New Board the presets stand in line, and Cancel is narrower than Create Board.
+- The filter of the organizations in **Add Repositories** has the room for their names.
+- **Keyboard Shortcuts** has a title like other dialogs, and **Delete Account** stands inside its red box.
+
 ## [0.7.42.0] - 2026-12-28
 
 ### Added

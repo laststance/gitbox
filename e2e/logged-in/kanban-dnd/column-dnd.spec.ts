@@ -10,7 +10,7 @@
  * - 10.3.1 カラムSwap（位置入れ替え）
  * - 10.3.4 同一Row内横移動
  *
- * The other sections are in column-swap-between-rows.spec.ts (10.3.5, 10.3.6)
+ * The other sections are in column-swap-two-rows.spec.ts (10.3.5, 10.3.6)
  * and ../column-drop-zones.spec.ts (10.3.2, 10.3.3).
  *
  * @see Spec/PRD.md Section 10.3

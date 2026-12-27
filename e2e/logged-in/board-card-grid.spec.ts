@@ -59,7 +59,10 @@ test.describe('Board with one column', () => {
       page.getByRole('button', { name: 'Column options' }),
     ).toHaveCount(0)
     await expect(
-      page.getByRole('button', { name: 'Add Repo', exact: true }),
+      page.getByRole('button', {
+        name: 'Add Repositories to this board',
+        exact: true,
+      }),
     ).toHaveCount(1)
   })
 
@@ -275,9 +278,14 @@ test.describe('Board with one column', () => {
     // Assert: an empty board says what to do
     await expect(page).toHaveURL(/\/board\/[0-9a-f-]{36}$/, { timeout: 15000 })
     await expect(
-      page.getByText('No repositories yet. Click "Add Repo" below'),
+      page.getByText('No repositories yet. Press Add Repositories'),
     ).toBeVisible()
-    await page.getByRole('button', { name: 'Add Repo', exact: true }).click()
+    await page
+      .getByRole('button', {
+        name: 'Add Repositories to this board',
+        exact: true,
+      })
+      .click()
     await expect(page.getByPlaceholder('Search repositories...')).toBeFocused()
 
     // A card of its own, then the list of boards

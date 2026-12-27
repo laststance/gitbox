@@ -51,7 +51,12 @@ function makeStore() {
   })
 }
 
-const Harness = memo(function Harness(): ReactElement {
+interface HarnessProps {
+  /** A new number renders the page again, as a changed address does. */
+  render?: number
+}
+
+const Harness = memo(function Harness(_props: HarnessProps): ReactElement {
   useRevealLinkedCard(toBoardId(BOARD_ID))
   return <div />
 })
@@ -105,6 +110,33 @@ describe('useRevealLinkedCard', () => {
     expect(document.activeElement).toBe(card)
     expect(window.location.pathname).toBe(`/board/${BOARD_ID}`)
     expect(window.location.search).toBe('')
+  })
+
+  // Value: protects=a second search for the same repository on its board leads to the card again; fails_when=the hook remembers the card for as long as the page is open; why_new=the picker's link always came from another board, the search does not (#170); seam=the parameter is set by hand; no_claim=the navigation
+  test('leads to the same card again when the link is followed a second time', () => {
+    // Arrange: the first visit, after which the user went elsewhere on the page
+    const card = mountCard(CARD_ID)
+    const store = makeStore()
+    store.dispatch(setRepoCards([makeCard(CARD_ID, BOARD_ID)]))
+    store.dispatch(serverSnapshotApplied(toBoardId(BOARD_ID)))
+    const drawPage = (count: number): ReactElement => (
+      <Provider store={store}>
+        <Harness render={count} />
+      </Provider>
+    )
+    const { rerender } = render(drawPage(1))
+    expect(document.activeElement).toBe(card)
+    expect(window.location.search).toBe('')
+    rerender(drawPage(2))
+    card.blur()
+
+    // Act
+    window.history.replaceState({}, '', `/board/${BOARD_ID}?card=${CARD_ID}`)
+    rerender(drawPage(3))
+
+    // Assert
+    expect(document.activeElement).toBe(card)
+    expect(card.scrollIntoView).toHaveBeenCalledTimes(2)
   })
 
   test('drops the card parameter when this board does not hold that card', () => {

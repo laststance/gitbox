@@ -255,7 +255,7 @@ export const SelectedBadgeStaysInThePanel: Story = {
 const STORY_BOARD_ID = toBoardId('board-1')
 const STORY_STATUS_ID = toStatusListId('status-1')
 
-/** The picker, opened by a column's "Add Repo" button. */
+/** The picker, opened by a column's "Add Repositories to Pending" button. */
 const OpenedFromAColumn = memo(function OpenedFromAColumn() {
   const [isOpen, setIsOpen] = useState(false)
   const [opener, setOpener] = useState<HTMLElement | null>(null)
@@ -268,7 +268,7 @@ const OpenedFromAColumn = memo(function OpenedFromAColumn() {
           setIsOpen(true)
         }}
       >
-        Add Repo
+        Add Repositories to Pending
       </button>
       <AddRepositoryCombobox
         boardId={STORY_BOARD_ID}
@@ -308,7 +308,7 @@ const storyArgs = {
  */
 export const EscapeReturnsToAddRepositories: Story = {
   args: storyArgs,
-  // Value: protects=closing the picker with Escape puts the keyboard back on "Add Repositories"; fails_when=the focus falls to the page and a keyboard user starts again from the top of the board; why_new=the panel's Escape blurs the search box and nothing remembered the button; seam=none; no_claim=a column's "Add Repo" button
+  // Value: protects=closing the picker with Escape puts the keyboard back on "Add Repositories"; fails_when=the focus falls to the page and a keyboard user starts again from the top of the board; why_new=the panel's Escape blurs the search box and nothing remembered the button; seam=none; no_claim=a column's "Add Repositories to Pending" button
   play: async ({ canvasElement }) => {
     // Arrange
     const canvas = within(canvasElement)
@@ -331,16 +331,18 @@ export const EscapeReturnsToAddRepositories: Story = {
 }
 
 /**
- * Cancel from a picker a column opened puts the keyboard back on "Add Repo".
+ * Cancel from a picker a column opened puts the keyboard back on "Add Repositories to Pending".
  */
 export const CancelReturnsToAddRepo: Story = {
   args: storyArgs,
   render: () => <OpenedFromAColumn />,
-  // Value: protects=Cancel puts the keyboard back on the column's "Add Repo" button that opened the picker; fails_when=the focus falls to the page; why_new=the header button and a column button are different openers; seam=none; no_claim=the header button
+  // Value: protects=Cancel puts the keyboard back on the column's "Add Repositories to Pending" button that opened the picker; fails_when=the focus falls to the page; why_new=the header button and a column button are different openers; seam=none; no_claim=the header button
   play: async ({ canvasElement }) => {
     // Arrange
     const canvas = within(canvasElement)
-    const addRepo = canvas.getByRole('button', { name: 'Add Repo' })
+    const addRepo = canvas.getByRole('button', {
+      name: 'Add Repositories to Pending',
+    })
 
     // Act
     await userEvent.click(addRepo)
