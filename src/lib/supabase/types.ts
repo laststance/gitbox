@@ -364,6 +364,10 @@ export type Database = {
         Args: { p_board_id: string; p_columns: Json }
         Returns: Json
       }
+      merge_board_settings: {
+        Args: { p_board_id: string; p_patch: Json }
+        Returns: Json
+      }
       move_card_to_board: {
         Args: {
           p_card_id: string
