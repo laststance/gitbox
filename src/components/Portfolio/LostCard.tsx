@@ -50,7 +50,7 @@ export const LostCard = memo(function LostCard({
           href={linkedCardHref(card.boardId, card.id)}
           className={cn(
             LINK_TEXT_CLASS,
-            'focus-visible:ring-link rounded-sm wrap-anywhere underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none',
+            'focus-visible:ring-ring rounded-sm wrap-anywhere underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none',
           )}
         >
           {card.boardName}

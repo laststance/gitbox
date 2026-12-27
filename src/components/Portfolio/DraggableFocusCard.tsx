@@ -56,7 +56,7 @@ export const DraggableFocusCard = memo(function DraggableFocusCard({
         // touch-none: a finger on the handle drags and does not scroll
         className={cn(
           COARSE_HIT_TARGET_AFTER_CLASS,
-          'text-muted-foreground hover:text-foreground focus-visible:ring-link absolute top-2 right-2 z-10 flex size-8 cursor-grab touch-none scroll-mt-16 scroll-mb-24 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing',
+          'text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute top-2 right-2 z-10 flex size-8 cursor-grab touch-none scroll-mt-16 scroll-mb-24 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none active:cursor-grabbing',
         )}
       >
         <GripVertical className="size-4" aria-hidden />

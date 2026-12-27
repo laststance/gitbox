@@ -12,13 +12,13 @@
  * Landing page uses default shadcn/ui light theme.
  */
 
-import { Analytics } from '@vercel/analytics/next'
 import type { Metadata } from 'next'
 import NextTopLoader from 'nextjs-toploader'
 
 import { CommandPalette } from '@/components/CommandPalette/CommandPalette'
 import { ShortcutsHelp } from '@/components/ShortcutsHelp'
 import { ThemedToaster } from '@/components/ThemedToaster'
+import { WebAnalytics } from '@/components/WebAnalytics'
 import { DARK_THEME_IDS } from '@/lib/constants/themes'
 import { ReduxProvider } from '@/lib/redux/reduxProvider'
 import '@/styles/globals.css'
@@ -109,7 +109,7 @@ export default function RootLayout({
             <ShortcutsHelp />
             <CommandPalette />
             <ThemedToaster />
-            <Analytics />
+            <WebAnalytics />
           </MSWProvider>
         </ReduxProvider>
       </body>

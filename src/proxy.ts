@@ -244,12 +244,11 @@ function dropSpentRefreshAttempt(
 }
 
 /**
- * Tells whether a request is for the Sentry tunnel. Exists because the
- * `tunnelRoute` option in next.config.ts also adds a rewrite of its own, which
- * takes its destination from the query string, forwards cookies, and matches
- * the path in any letter case with trailing slashes. A tunnel request this
- * check missed would fall through to that rewrite, so the check has to be at
- * least as wide. Called by {@link proxy} for every request.
+ * Tells whether a request is for the Sentry tunnel. The path matches in any
+ * letter case and with trailing slashes: until `@sentry/nextjs` 11.27 the
+ * `tunnelRoute` option added a rewrite that was as wide, took its destination
+ * from the query string and forwarded cookies. If an update brings it back,
+ * no request reaches it. Called by {@link proxy} for every request.
  *
  * @param pathname - Path of the incoming request, without the query string.
  * @returns
@@ -319,7 +318,6 @@ const SENTRY_TUNNEL_FORWARDED_HEADERS = [
   'content-encoding',
   'user-agent',
   'origin',
-  'referer',
   'x-forwarded-for',
   'accept-encoding',
 ] as const
