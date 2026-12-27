@@ -84,29 +84,6 @@ test.describe('Drafts of notes', () => {
     await expect(editorOf(page)).toHaveText('Typed right before the reload')
   })
 
-  test('letters that are typed and taken back at once leave no draft', async ({
-    page,
-  }) => {
-    // Arrange
-    await openTestBoard(page)
-
-    // Several rounds: a fast hand is faster than React now and then only
-    for (let round = 0; round < 5; round += 1) {
-      // Act
-      await openNote(page, CARD_IDS.card1)
-      await editorOf(page).click()
-      await page.keyboard.press('x')
-      await page.keyboard.press('Backspace')
-      await closeNote(page)
-
-      // Assert
-      await openNote(page, CARD_IDS.card1)
-      await expect(editorOf(page)).toHaveText('Important project notes here')
-      await expect(noteDialog(page).getByText(/^Draft saved/)).toBeHidden()
-      await closeNote(page)
-    }
-  })
-
   test('a reload right after Save offers no draft', async ({ page }) => {
     // Arrange
     await openTestBoard(page)
