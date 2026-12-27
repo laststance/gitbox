@@ -67,8 +67,25 @@ const E2E_MCP_GITHUB_TOKEN = 'mock-github-provider-token-for-testing'
  */
 const isParallelMode = !!process.env.E2E_PARALLEL_MODE
 
+/**
+ * The folder of this shard, inside `test-results` and `blob-report`. The setup
+ * project, run by hand for an app that is up already, is no shard and must not
+ * empty the folder of one.
+ */
+const shardFolder = `shard-${process.env.SHARD_INDEX || 'setup'}`
+
 export default defineConfig({
   testDir: './e2e',
+
+  /**
+   * Traces, videos and screenshots. Playwright removes the whole folder before
+   * the first test. The shards run in one checkout, so each has its own: with
+   * one for all, a shard failed with EPERM when another removed the folder at
+   * the same moment, and lost its results to one that started later (#389).
+   */
+  outputDir: isParallelMode
+    ? `./test-results/${shardFolder}`
+    : './test-results',
 
   /**
    * Disable full parallel execution for database state consistency.
@@ -110,7 +127,7 @@ export default defineConfig({
         [
           'blob',
           {
-            outputDir: `./blob-report/shard-${process.env.SHARD_INDEX || '1'}`,
+            outputDir: `./blob-report/${shardFolder}`,
           },
         ],
       ]

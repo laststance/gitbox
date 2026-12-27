@@ -30,8 +30,8 @@ export async function GET(request: Request) {
   const publicOrigin = callbackOrigin(request, origin)
   const code = searchParams.get('code')
 
-  // Set by /api/auth/github/refresh on silent re-auth and reserved for future
-  // middleware-driven "return to original page" flows on protected routes.
+  // The page the visitor asked for: from the proxy through the login page, or
+  // from /api/auth/github/refresh on silent re-auth
   const next = sanitizeNextPath(searchParams.get('next'), '/boards')
 
   if (code) {

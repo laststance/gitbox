@@ -120,6 +120,7 @@
 - **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board), and whether its card shows the comment. Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color or a hidden comment alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
   - The card and its memory follow their repository through a rename or a transfer on GitHub ([#347](https://github.com/laststance/gitbox/issues/347), [#368](https://github.com/laststance/gitbox/issues/368)). They are known by GitHub's repository id. The card gets the new name when its repository is added under that name, or when another repository is added that has the old name now, and its memory gets the name in the same step. A card from before 2026-10-16 can be without an id: it gets the id and the new name once GitHub redirects its name, which GitBox asks for when the combobox opens or a repository is added, at most once an hour for each card
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
+- **Return to the requested page**: a visitor without a session who opens a link (a board, a card, a repository on Project Cockpit, Settings) goes to `/login?next=…` and lands on that page after GitHub. Without such a link a sign-in ends on `/boards`.
 - **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
 - **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, and Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance
 
@@ -152,7 +153,8 @@
   - A plan an agent writes shows when the board is loaded the next time
   - **In Compact Mode** an approved plan is one button on the card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the block on that card, a second press closes it. It stays open after a change made in it; that it is open is not stored. A draft is always whole, because it waits for Approve, and a done plan is one line already
 - **⋯ (Overflow menu)**: external links, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
-- **A save without an answer**: a drag, an undo or a removal that gets no answer from the server within 15 seconds stays on screen. A notice says that the change could not be confirmed and offers **Reload page**, and the board is fetched again once the request has settled
+- **A save without an answer**: a drag, an undo, a removal or a comment edit that gets no answer from the server within 15 seconds stays on screen until the board has been fetched again, which happens at once and a second time when the answer comes late. A notice says that the change could not be confirmed and offers **Reload page**
+- **Back and Forward**: a board that the browser's Back or Forward button brings shows the cards, comments and v1 plans as they are stored. The page opens at once with what the app still has, and the board is read again behind it
 - **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
@@ -394,7 +396,7 @@ interface BoardSettings {
 #### Specifications
 
 - **Error Boundary** (`src/app/error.tsx`): Global error boundary with Sentry integration
-  - Retry and "Go to Boards" recovery actions
+  - "Try again" asks the server for the page again; "Go to Boards" leaves it. The same on every per-route error page
 - **Global Error** (`src/app/global-error.tsx`): Root-level error boundary
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
@@ -1664,6 +1666,7 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |
 | Comment    | `comment-actions-menu.spec.ts`             | Comment menu (pointer, keys)                 |
 | Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card          |
+| Comment    | `back-after-a-change.spec.ts`              | Comments and v1 plans after Back             |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                       |
 | Links      | `project-info-links.spec.ts`               | Project info links                           |
 | V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |

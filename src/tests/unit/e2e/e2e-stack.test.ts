@@ -91,6 +91,47 @@ describe('the lock of the E2E stack', () => {
     expect(outputWhileWaiting).not.toContain('started')
   })
 
+  test('a run that waits leaves the processor to the run it waits for', async () => {
+    // Arrange: `times` prints what the shell and its ended children have used
+    const first = startRun('read -r _')
+    await first.waitFor('started')
+    const waiting = startRun('times; echo measured')
+    await waiting.waitFor('Another E2E run is going on')
+
+    // Act
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    first.process.stdin?.end('\n')
+    await waiting.waitFor('measured')
+
+    // Assert: a wait that asks without a pause uses most of the 3 seconds
+    expect(sumProcessorSeconds(waiting.output())).toBeLessThan(0.3)
+  })
+
+  // Linux waits in the kernel, with `flock`: what a killed script leaves there
+  // sleeps until the lock is free, and ends
+  test.runIf(process.platform === 'darwin')(
+    'a waiting run that was killed stops asking for the lock',
+    async () => {
+      // Arrange
+      const first = startRun('read -r _')
+      await first.waitFor('started')
+      const killed = startRun('true')
+      await killed.waitFor('Another E2E run is going on')
+      const waitPid = await vi.waitUntil(() =>
+        findChildPid(killed.process.pid ?? 0),
+      )
+
+      // Act
+      killed.process.kill('SIGKILL')
+
+      // Assert: the first run still has the lock
+      await expect
+        .poll(() => isRunning(waitPid), { timeout: 10_000 })
+        .toBe(false)
+      expect(first.process.exitCode).toBeNull()
+    },
+  )
+
   test('a run that was killed leaves no lock behind, although its server lives on', async () => {
     // Arrange: a server is started as scripts/e2e-parallel.sh does it
     const killed = startRun('sleep 30 9>&- & echo "server $!"; read -r _')
@@ -418,3 +459,51 @@ describe('the addresses of an E2E run', () => {
     expect(config).toContain("process.env.E2E_SHARD_PORT || '3108'")
   })
 })
+
+/**
+ * Adds up what the bash command `times` printed.
+ *
+ * @param output - Output with lines such as `0m0.004s 0m0.007s`: user and
+ * system time, first of the shell, then of its children.
+ * @returns The seconds of processor time.
+ * @example
+ * sumProcessorSeconds('0m0.100s 0m0.050s\n0m1.000s 0m0.250s') // => 1.4
+ */
+function sumProcessorSeconds(output: string): number {
+  return Array.from(output.matchAll(/(\d+)m([\d.]+)s/g)).reduce(
+    (sum, [, minutes, seconds]) => sum + Number(minutes) * 60 + Number(seconds),
+    0,
+  )
+}
+
+/**
+ * Finds a process that another one has started.
+ *
+ * @param parentPid - The process that started it.
+ * @returns The number of its first child, or 0 when it has none.
+ * @example
+ * findChildPid(4711) // => 4712
+ */
+function findChildPid(parentPid: number): number {
+  const { stdout } = spawnSync('pgrep', ['-P', String(parentPid)], {
+    encoding: 'utf8',
+  })
+
+  return Number(stdout.split('\n')[0])
+}
+
+/**
+ * Says whether a process is there. Signal 0 only asks.
+ *
+ * @param pid - The number of the process.
+ * @returns `false` once it has ended.
+ * @example
+ * isRunning(process.pid) // => true
+ */
+function isRunning(pid: number): boolean {
+  try {
+    return process.kill(pid, 0)
+  } catch {
+    return false
+  }
+}

@@ -196,8 +196,9 @@ export const WithCommentEdit: Story = {
       color: 'primary',
       showComment: null,
     },
-    onCommentChange: (id, newComment) => {
+    onCommentChange: async (id, newComment) => {
       console.log(`Card ${id} comment changed to: ${newComment}`)
+      return true
     },
   },
 }
