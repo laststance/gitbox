@@ -163,7 +163,8 @@ const WORKFLOW_EMAILS: ReadonlySet<string> = new Set([
 /**
  * Whether a commit was written by a bot. The address counts too: an agent can
  * sign as `Devin AI` with `…+devin-ai-integration[bot]@users.noreply.github.com`.
- * Who merged the commit does not matter.
+ * A pull request of a bot that a person squashes stays a commit of the bot; the
+ * merge commit of a person is one of a person.
  */
 function isBot(author: z.infer<typeof authorSchema>): boolean {
   if (!author) return false
