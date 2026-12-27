@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.39.1] - 2026-12-28
+
+### Fixed
+
+- The address of a link you are typing stays when you change the type of the link, and the cursor is back in the field. It was gone, and the row stood empty.
+- An address that is only half typed stays when you delete the link above it.
+
+## [0.7.39.0] - 2026-12-28
+
+### Added
+
+- An AI agent can add text to the end of the note of a repository, for example where to start next time (`append_project_note`). It cannot change or delete what the note holds. The page where you allow an agent says so, and the [MCP Server guide](https://gitbox-laststance.vercel.app/docs/mcp) lists the tool.
+
+### Fixed
+
+- Text you typed in a note and did not save stays when text was added after the saved note meanwhile. The dialog shows yours first and the added lines after it, and Save keeps both.
+
 ## [0.7.38.0] - 2026-12-28
 
 ### Changed
