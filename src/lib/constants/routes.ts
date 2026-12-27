@@ -36,3 +36,10 @@ export const MCP_RESOURCE_METADATA_PATH =
  * must name the same path.
  */
 export const SENTRY_TUNNEL_ROUTE = '/monitoring'
+
+/**
+ * Path browsers post violations of the Content-Security-Policy to
+ * (`report-uri` in next.config.ts). `src/app/api/csp-report/route.ts` answers
+ * it.
+ */
+export const CSP_REPORT_ROUTE = '/api/csp-report'
