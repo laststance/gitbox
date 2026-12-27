@@ -45,12 +45,20 @@ import type { V1Plan } from '@/lib/models/domain'
 import { checkRateLimit } from '@/lib/rate-limit/check'
 import { logSecurityEvent } from '@/lib/security-events'
 import type { Database } from '@/lib/supabase/types'
+import {
+  getSlateTextLength,
+  parseSlateValue,
+  serializeSlateValue,
+} from '@/lib/utils/slate-utils'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import {
+  NOTE_MAX_LENGTH,
+  noteAdditionSchema,
   projectLinkSchema,
   projectLinkUrlSchema,
 } from '@/lib/validations/project-info'
 
+import { appendToNote } from './append-to-note'
 import { describeV1Plan } from './describe-v1-plan'
 import { mcpError, nameTakenError, type McpErrorEnvelope } from './errors'
 
@@ -740,35 +748,133 @@ export async function addProjectLinks(
   const { cardId } = found.placement
 
   let links: ProjectLink[] = []
+  const conflict = await writeMemory(ctx, cardId, (memory) => {
+    const saved = normalizeLinks(memory?.links)
+    links = mergeLinksByUrl(saved, args.links)
+    return links.length === saved.length
+      ? null
+      : // Plain literals so `links` satisfies the `Json` column type
+        { links: links.map(({ type, url }) => ({ type, url })) }
+  })
+  if (conflict) return conflict
+  return { ok: true, repo: args.repo, cardId, links }
+}
+
+/**
+ * `append_project_note` — add text to the end of a repository's note.
+ *
+ * Only the note is written, through {@link changeRepositoryMemory}. The text
+ * becomes plain paragraphs after what the note holds, so nothing the user
+ * wrote is changed. A note that ends with the text already stays as it is.
+ *
+ * @param ctx - Per-request MCP context.
+ * @param args.repo - `owner/name`.
+ * @param args.text - Plain text, one paragraph for each line.
+ * @returns `{ ok: true, repo, cardId, appended, charactersLeft }` or the
+ *   refusal envelope. `appended: false` when the note ended with the text.
+ * @example
+ * // tools/call params: { name: 'append_project_note', arguments: { repo: 'laststance/gitbox', text: 'v1 is live.' } }
+ * await appendProjectNote(ctx, { repo: 'laststance/gitbox', text: 'v1 is live.' })
+ */
+export async function appendProjectNote(
+  ctx: McpToolContext,
+  args: { repo: string; text: string },
+): Promise<McpToolResult> {
+  const rateLimit = checkRateLimit('projectInfo', ctx.ownerId)
+  if (!rateLimit.allowed) {
+    return mcpError(
+      'RATE_LIMITED',
+      rateLimit.error ?? 'Too many project info requests',
+    )
+  }
+
+  const parsed = parseRepo(args.repo)
+  if ('ok' in parsed) return parsed
+  const text = noteAdditionSchema.safeParse(args.text)
+  if (!text.success) {
+    return mcpError(
+      'INVALID_NOTE_TEXT',
+      `text: ${text.error.issues[0]?.message ?? 'invalid text'}`,
+    )
+  }
+
+  const found = await requirePlacement(ctx, parsed.owner, parsed.name)
+  if (found.error) return found.error
+  const { cardId } = found.placement
+
+  // Both of the last round: the change can be asked for more than once
+  let answer: 'appended' | 'there already' | 'too long' = 'too long'
+  let charactersLeft = 0
+  const conflict = await writeMemory(ctx, cardId, (memory) => {
+    const saved = memory?.note ?? null
+    const next = appendToNote(saved, text.data)
+    charactersLeft =
+      NOTE_MAX_LENGTH - getSlateTextLength(parseSlateValue(saved))
+    if (next === null) {
+      answer = 'there already'
+      return null
+    }
+    const left = NOTE_MAX_LENGTH - getSlateTextLength(next)
+    if (left < 0) {
+      answer = 'too long'
+      return null
+    }
+    answer = 'appended'
+    charactersLeft = left
+    return { note: serializeSlateValue(next) }
+  })
+  if (conflict) return conflict
+  if (answer === 'too long') {
+    return mcpError(
+      'NOTE_TOO_LONG',
+      `The note would be longer than ${NOTE_MAX_LENGTH} characters`,
+      { charactersLeft },
+    )
+  }
+  return {
+    ok: true,
+    repo: args.repo,
+    cardId,
+    appended: answer === 'appended',
+    charactersLeft,
+  }
+}
+
+/**
+ * Runs {@link changeRepositoryMemory} for a tool and words what stopped it.
+ *
+ * @param ctx - Per-request MCP context.
+ * @param cardId - A card of the repository.
+ * @param change - What to store, given what is stored.
+ * @returns `null` when the memory is as `change` asked, or the refusal
+ *   envelope.
+ * @throws What {@link runTool} answers and reports: a failure of the database.
+ */
+async function writeMemory(
+  ctx: McpToolContext,
+  cardId: string,
+  change: Parameters<typeof changeRepositoryMemory>[0]['change'],
+): Promise<McpErrorEnvelope | null> {
   try {
     const { outcome } = await changeRepositoryMemory({
       supabase: ctx.supabase,
       ownerId: ctx.ownerId,
       cardId,
+      change,
       ...(ctx.githubToken ? { githubToken: ctx.githubToken } : {}),
-      change: (memory) => {
-        const saved = normalizeLinks(memory?.links)
-        links = mergeLinksByUrl(saved, args.links)
-        return links.length === saved.length
-          ? null
-          : // Plain literals so `links` satisfies the `Json` column type
-            { links: links.map(({ type, url }) => ({ type, url })) }
-      },
     })
-    if (outcome === 'conflict') {
-      return mcpError(
-        'CONFLICT',
-        'The project info changed while the links were merged — run the call again',
-      )
-    }
+    return outcome === 'conflict'
+      ? mcpError(
+          'CONFLICT',
+          'The project info kept changing during the write — run the call again',
+        )
+      : null
   } catch (error) {
-    // Anything else is answered and reported by runTool
     if (!(error instanceof ActionUserError)) throw error
     return error.errorCode === 'MEMORY_NAME_TAKEN'
       ? nameTakenError(error.message)
       : mcpError('CARD_NOT_FOUND', error.message)
   }
-  return { ok: true, repo: args.repo, cardId, links }
 }
 
 // ========================================
@@ -977,6 +1083,19 @@ export function registerGitboxTools(
     },
     async (args) =>
       runTool(ctx, 'add_project_links', async () => addProjectLinks(ctx, args)),
+  )
+
+  server.registerTool(
+    'append_project_note',
+    {
+      title: 'Append project note',
+      description: `Add text to the end of a repository's note, for example where to start next time. The text is plain: each line becomes a paragraph, and Markdown stays as typed. What the note holds is kept; no tool changes or deletes it. A note has ${NOTE_MAX_LENGTH} characters at most. When the note ends with the text already, nothing is added (appended: false).`,
+      inputSchema: z.object({ repo: repoInput, text: z.string() }),
+    },
+    async (args) =>
+      runTool(ctx, 'append_project_note', async () =>
+        appendProjectNote(ctx, args),
+      ),
   )
 
   server.registerTool(

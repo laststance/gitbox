@@ -1,5 +1,6 @@
 import { memo } from 'react'
 
+import { PAGE_FRAME_CLASS, PageHeader } from '@/components/Layout/PageHeader'
 import { Skeleton } from '@/components/ui/skeleton'
 
 /**
@@ -12,16 +13,16 @@ import { Skeleton } from '@/components/ui/skeleton'
  */
 const Loading = memo(function Loading() {
   return (
-    <div className="container mx-auto max-w-2xl px-4 py-8" role="status">
-      <span className="sr-only">Loading account</span>
+    <div className={PAGE_FRAME_CLASS}>
+      <p role="status" className="sr-only">
+        Loading account
+      </p>
+      <PageHeader
+        title="Account"
+        description="Manage your account settings and data"
+      />
 
-      {/* Header: title (text-3xl) and one line of text */}
-      <div className="mb-8">
-        <Skeleton className="h-9 w-40" />
-        <Skeleton className="mt-2 h-6 w-72 max-w-full" />
-      </div>
-
-      <div className="space-y-8">
+      <div className="max-w-2xl space-y-8">
         <section className="space-y-4">
           <div className="space-y-1.5">
             <Skeleton className="h-6 w-28" />
