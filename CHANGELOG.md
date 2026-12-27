@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.34.1] - 2026-12-28
+
+### Changed
+
+- The database can write one display setting of a board and leave the others as they are (`merge_board_settings`). Nothing on a page changes yet: the next version makes Board Settings use it.
+
+## [0.7.34.0] - 2026-12-28
+
+### Added
+
+- When you ship a repository on Focus Board and its v1 plan is approved, the message after the move offers **Mark v1 Done** beside "Undo". One press marks the plan done with every step ticked, and the card on the board shows it. Shipping alone changes no plan, and marking a plan done moves no repository.
+- If an AI agent or another tab changed the plan meanwhile, nothing is marked: a message says so, and the page loads the current plan.
+
+### Fixed
+
+- On Repository Inbox, Focus Board and Project Cockpit the message of a saved next action no longer shows the "Undo" of the move before it.
+
 ## [0.7.33.0] - 2026-12-28
 
 ### Added
