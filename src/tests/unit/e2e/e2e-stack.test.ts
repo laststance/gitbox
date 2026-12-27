@@ -22,10 +22,13 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const REPO_ROOT = process.cwd()
 const STACK_SCRIPT = join(REPO_ROOT, 'scripts/e2e-stack.sh')
+
+// Each test starts real processes, which takes seconds on a busy machine
+vi.setConfig({ testTimeout: 20_000 })
 
 /** Holds the lock file, the stand-ins and the checkout of one test. */
 let root = ''
@@ -65,7 +68,7 @@ describe('the lock of the E2E stack', () => {
       process: run,
       output: () => output,
       waitFor: async (text: string): Promise<void> =>
-        expect.poll(() => output, { timeout: 5_000 }).toContain(text),
+        expect.poll(() => output, { timeout: 15_000 }).toContain(text),
     }
   }
 
@@ -274,6 +277,9 @@ describe('the database of an E2E run', () => {
     )
     writeCommand('curl', 'exit 0')
     writeCommand('sleep', 'exit 0')
+    // The script asks up to sixty times whether the stack answers. The stand-in
+    // answers at once or never.
+    writeCommand('seq', 'echo 1')
   })
 
   test('the first run starts a stack of its own, and the next one only resets it', () => {
