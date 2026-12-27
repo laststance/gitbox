@@ -54,7 +54,13 @@ const repositories: PortfolioRepository[] = [
       priority: 'High',
       nextAction: 'Order the second humidity sensor and calibrate both',
       websiteUrl: 'https://weather.example.com/',
-      card: { id: 'card-1', boardId: 'board-1', boardName: 'Side projects' },
+      card: {
+        id: 'card-1',
+        boardId: 'board-1',
+        boardName: 'Side projects',
+        owner: 'octocat',
+        name: 'weather-station',
+      },
       note: 'The first sensor reads 4 % too high.\nThe manual says how to correct it.',
       links: [
         { type: 'vercel', url: 'https://weather.vercel.app/' },

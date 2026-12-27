@@ -1,6 +1,7 @@
 /**
- * Reads what Repository Inbox shows: every repository of the user on GitHub,
- * joined with the stage, priority and next action they gave it and with the card and the memory it has here.
+ * Reads what the pages over all boards show: the repositories of the user on
+ * GitHub, joined with the stage, priority and next action they gave each one
+ * and with the card and the memory it has here.
  */
 
 import { isAxiosError } from 'axios'
@@ -16,6 +17,7 @@ import {
 } from '@/lib/constants/board-bundle'
 import { readOpenWorkCounts } from '@/lib/github/open-work-counts'
 import {
+  getCachedGitHubRepository,
   getCachedGitHubRepositoryCatalog,
   getGitHubCatalogErrorStatus,
 } from '@/lib/github/repository-catalog'
@@ -24,6 +26,7 @@ import type {
   GitHubRepository,
   GitHubRepositoryCatalog,
 } from '@/lib/types/github'
+import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
 import { readEveryRow } from '@/lib/utils/read-every-row'
 import { extractAllText, parseSlateValue } from '@/lib/utils/slate-utils'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
@@ -34,12 +37,16 @@ import {
   stages,
   type LastPush,
   type OpenWork,
+  type PortfolioCard,
   type PortfolioEntry,
   type PortfolioRepository,
 } from './model'
 import { toWebsiteUrl } from './to-website-url'
 
 const HOUR_MS = 60 * 60 * 1000
+
+/** Requests at once for the cards whose repository is not in the catalog. */
+const LOOKUPS_AT_ONCE = 10
 
 /** What a repository without a row in `repository_portfolio` stands for. */
 const NO_ENTRY: PortfolioEntry = {
@@ -73,14 +80,31 @@ export interface Portfolio {
  * How reading the repositories ended. Anything else is thrown and ends on the
  * error page of the route.
  *
- * - `ready`: the list
+ * - `ready`: the list, and the cards that lead to no repository
  * - `sign-in-needed`: no GitHub token, or GitHub refused it
  * - `too-many-requests`: `message` says so
  */
 export type PortfolioLoad =
-  | { status: 'ready'; portfolio: Portfolio }
+  | {
+      status: 'ready'
+      portfolio: Portfolio
+      /**
+       * Cards whose repository GitHub does not return: deleted, out of the
+       * user's reach, or GitHub gave no answer. Empty for a page that lists the
+       * catalog only.
+       */
+      cardsWithoutRepository: PortfolioCard[]
+    }
   | { status: 'sign-in-needed' }
   | { status: 'too-many-requests'; message: string }
+
+/**
+ * Whether a page shows a repository. {@link loadPortfolio} asks before it
+ * counts the open work, and the page may ask again after a change.
+ */
+export type IsOnPage = (
+  repository: Pick<PortfolioRepository, 'stage' | 'card'>,
+) => boolean
 
 /**
  * Loads the repositories of the signed-in user for a page.
@@ -91,15 +115,22 @@ export type PortfolioLoad =
  * found by its name. Counting issues and pull requests takes seconds: it is
  * started here and not awaited, so pass the promise on as it is.
  *
- * Called by the page `/inbox`.
+ * Called by the pages `/inbox` and `/focus`.
  *
+ * @param isOnPage - Leave it out for the catalog as it is. With it the list
+ *   also holds the repositories of cards that the catalog lacks (an AI agent
+ *   can add a public repository of somebody else), and only what it accepts is
+ *   listed and counted.
  * @returns See {@link PortfolioLoad}.
  * @throws When GitHub does not answer with the list, or the database fails.
  * @example
  * const load = await loadPortfolio()
  * if (load.status === 'ready') load.portfolio.repositories.length // => 247
+ * await loadPortfolio(({ card }) => card !== null) // those on a board
  */
-export async function loadPortfolio(): Promise<PortfolioLoad> {
+export async function loadPortfolio(
+  isOnPage?: IsOnPage,
+): Promise<PortfolioLoad> {
   const { claims, supabase } = await requireClaims()
   const token = await getGitHubToken()
   if (!token) return { status: 'sign-in-needed' }
@@ -135,31 +166,122 @@ export async function loadPortfolio(): Promise<PortfolioLoad> {
   if (!catalog) return { status: 'sign-in-needed' }
 
   const findCard = toCardLookup(cards)
+  const listed = catalog.repositories.map((repository) => ({
+    repository,
+    card: findCard(repository),
+  }))
+  const { found, cardsWithoutRepository } = isOnPage
+    ? await addRepositoriesOfCards(token, listed, cards)
+    : { found: listed, cardsWithoutRepository: [] }
+
   const entryById = new Map(entries.map((row) => [row.github_repo_id, row]))
+  if (isOnPage) {
+    // Not again for a card: it is among those without a repository
+    const askedIds = new Set([
+      ...found.map(({ repository }) => repository.id),
+      ...cards.map(({ github_repo_id }) => github_repo_id),
+    ])
+    found.push(
+      ...(await findRepositoriesOfEntries(
+        token,
+        entries.filter(
+          (row) =>
+            !askedIds.has(row.github_repo_id) &&
+            isOnPage({ stage: toEntry(row).stage, card: null }),
+        ),
+      )),
+    )
+  }
+  const shown = found
+    .map(({ repository, card }) => ({
+      source: repository,
+      repository: {
+        ...toRepositoryFacts(repository, loadedAt),
+        ...toEntry(entryById.get(repository.id)),
+        ...toMemory(card?.projectinfo, repository.id),
+        openWork: { status: 'loading' },
+        card: card ? toPortfolioCard(card) : null,
+      } satisfies PortfolioRepository,
+    }))
+    .filter(({ repository }) => isOnPage?.(repository) ?? true)
 
   return {
     status: 'ready',
     portfolio: {
-      repositories: catalog.repositories.map((repository) => {
-        const card = findCard(repository)
-        return {
-          ...toRepositoryFacts(repository, loadedAt),
-          ...toEntry(entryById.get(repository.id)),
-          ...toMemory(card?.projectinfo, repository.id),
-          openWork: { status: 'loading' },
-          card: card
-            ? {
-                id: card.id,
-                boardId: card.board.id,
-                boardName: card.board.name,
-              }
-            : null,
-        }
-      }),
-      openWorkById: loadOpenWork(token, catalog.repositories, loadedAt),
+      repositories: shown.map(({ repository }) => repository),
+      openWorkById: loadOpenWork(
+        token,
+        shown.map(({ source }) => source),
+        loadedAt,
+      ),
       loadedAt,
     },
+    cardsWithoutRepository,
   }
+}
+
+/** A repository on GitHub and the card that holds it, if any. */
+interface FoundRepository {
+  repository: GitHubRepository
+  card: CardRow | undefined
+}
+
+/**
+ * Asks GitHub for the repositories of the cards that match nothing in the
+ * catalog, and adds them to the list.
+ *
+ * @param token - GitHub token of the signed-in user.
+ * @param listed - The catalog with the cards that were found for it.
+ * @param cards - Every card of the user.
+ * @returns The list with each repository once, and the cards GitHub returns no
+ *   repository for.
+ */
+async function addRepositoriesOfCards(
+  token: string,
+  listed: readonly FoundRepository[],
+  cards: readonly CardRow[],
+): Promise<{
+  found: FoundRepository[]
+  cardsWithoutRepository: PortfolioCard[]
+}> {
+  const matchedCardIds = new Set(listed.map(({ card }) => card?.id))
+  const listedRepositoryIds = new Set<number | null>(
+    listed.map(({ repository }) => repository.id),
+  )
+  const otherCards = cards.filter(
+    ({ id, github_repo_id }) =>
+      !matchedCardIds.has(id) &&
+      // A second card of a repository that is listed with another one
+      !listedRepositoryIds.has(github_repo_id),
+  )
+  const repositoryByCardId = new Map<string, GitHubRepository | null>()
+  await mapWithConcurrency(otherCards, LOOKUPS_AT_ONCE, async (card) => {
+    const repository = await getCachedGitHubRepository(
+      token,
+      card.github_repo_id === null
+        ? { owner: card.repo_owner, name: card.repo_name }
+        : { id: card.github_repo_id },
+    ).catch(() => null) // No answer: the page opens without this one
+    repositoryByCardId.set(card.id, repository)
+  })
+
+  const foundById = new Map(listed.map((one) => [one.repository.id, one]))
+  const cardsWithoutRepository: PortfolioCard[] = []
+  for (const card of otherCards) {
+    const repository = repositoryByCardId.get(card.id)
+    if (!repository) {
+      cardsWithoutRepository.push(toPortfolioCard(card))
+      continue
+    }
+    const known = foundById.get(repository.id)
+    // Two cards of one repository, one of them from before a rename
+    if (known?.card) continue
+    foundById.set(repository.id, {
+      repository: known?.repository ?? repository,
+      card,
+    })
+  }
+  return { found: [...foundById.values()], cardsWithoutRepository }
 }
 
 /**
@@ -228,6 +350,29 @@ type MemoryRow = Parameters<typeof toV1Plan>[0] & {
 }
 
 /**
+ * Asks GitHub for the repositories that have a stage and are neither in the
+ * catalog nor on a board: a public one of somebody else whose card was
+ * removed. One that GitHub does not return is left out.
+ */
+async function findRepositoriesOfEntries(
+  token: string,
+  entries: readonly { github_repo_id: number }[],
+): Promise<FoundRepository[]> {
+  const found: FoundRepository[] = []
+  await mapWithConcurrency(
+    entries,
+    LOOKUPS_AT_ONCE,
+    async ({ github_repo_id }) => {
+      const repository = await getCachedGitHubRepository(token, {
+        id: github_repo_id,
+      }).catch(() => null)
+      if (repository) found.push({ repository, card: undefined })
+    },
+  )
+  return found
+}
+
+/**
  * Finds the card of a repository.
  *
  * By GitHub's id first: a repository that was renamed has another name than
@@ -254,6 +399,16 @@ function toCardLookup(
     unconfirmedCardByName.get(
       toRepoIdentifier(repository.owner.login, repository.name),
     )
+}
+
+function toPortfolioCard(card: CardRow): PortfolioCard {
+  return {
+    id: card.id,
+    boardId: card.board.id,
+    boardName: card.board.name,
+    owner: card.repo_owner,
+    name: card.repo_name,
+  }
 }
 
 /** What GitHub says about the repository. */

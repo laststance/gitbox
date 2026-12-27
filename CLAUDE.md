@@ -286,6 +286,7 @@ src/app/
 ├── (landing)/               # Landing page components (route group)
 ├── auth/callback/route.ts   # GitHub OAuth callback
 ├── inbox/                   # Repository Inbox: every GitHub repository and its stage
+├── focus/                   # Focus Board: what to work on now, in four columns
 ├── boards/page.tsx          # Board list
 ├── boards/favorites/page.tsx # Favorite boards
 ├── boards/new/page.tsx      # New board creation
@@ -377,7 +378,7 @@ On a card `V1Block` draws the plan, and `Edit v1 Plan` and `Clear v1 Plan` stand
 
 ### Repository Inbox and the portfolio
 
-`/inbox` lists every repository of the catalog with its stage (SPEC.md §3.14). The parts it is made of are shared: a page about stages takes them from `src/lib/portfolio/` and `src/components/Portfolio/`, and builds none of its own. `views.ts`, `RepositoryInbox`, `RepositoryRow` with its layout, skeletons and `row-focus.ts`, and `InboxFilterSelect` belong to this page alone.
+`/inbox` lists every repository of the catalog with its stage (SPEC.md §3.14). The parts it is made of are shared: a page about stages takes them from `src/lib/portfolio/` and `src/components/Portfolio/`, and builds none of its own. `RepositoryInbox`, `RepositoryRow` with its layout, skeletons and `row-focus.ts`, `InboxFilterSelect` and `views.ts` (but for `needsOpenWork`) belong to this page alone.
 
 `loadPortfolio` (`src/lib/portfolio/load-portfolio.ts`) joins the catalog of the picker with `repository_portfolio` and with the cards, by GitHub's id, and by name only for a card that has no id. Note, links and v1 plan come along for a repository with a card only. The counts of issues and pull requests are a promise in what it returns (`openWorkById`): hand it to the Client Component and never await it on the server, or the list waits for GitHub's GraphQL API again (11.7 s for 247 repositories, 2026-12-27). `readOpenWorkCounts` asks for 25 repositories in a request, 10 requests at once: that took 1.7 s, and 60 in a request, 3 at once, 5.6 s. A missing count is `{ status: 'unavailable' }`; a number exists in `known` alone. What a page throws ends up in Sentry, and the error of Axios holds the GitHub token, so `readCatalog` throws one of its own.
 
@@ -388,6 +389,19 @@ On a card `V1Block` draws the plan, and `Edit v1 Plan` and `Clear v1 Plan` stand
 A row that gets a stage can leave the list with the control that had the focus. `row-focus.ts` puts the focus on the same control of the row that took its place. The button "Details of …" is stretched over its row (`after:absolute after:inset-0`), under the checkbox and the stage (`z-10`): a new control in a row needs `z-10` too.
 
 An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same answer again; only `retry` asks the server.
+
+### Focus Board
+
+`/focus` (SPEC.md §3.15) gives `isOnFocusBoard` to `loadPortfolio`, which filters before it counts the open work, and asks the same function again in the browser after each change. The rules (which column a stage stands in, what a drop and the button on a card make of it) are in `src/lib/portfolio/focus-board.ts`, what dnd-kit is told in `src/components/Portfolio/focus-board-drag.ts`.
+
+- **Drag.** The sensors are those of the board. The handle carries `touch-none` and a drag starts after 6px without a delay, because the handle has nothing else a finger could want; the card around it scrolls the page. dnd-kit moves a card by 25px for each arrow key and drops it on Tab: `moveToNextColumn` and `FOCUS_KEYBOARD_CODES` replace both. `scrollBehavior: 'auto'` and the `preventDefault` of `moveToNextColumn` belong together: dnd-kit scrolls to a column out of sight smoothly and leaves the key to the browser, whose own scroll by a line cancelled that, and the card stayed where it was. `findColumnUnderCard` asks for the pointer first, and for the keyboard for the top left corner of the card: `rectIntersection` alone gave a high card to the column below a short one. A drag by keyboard listens on the whole document, so the handle ends it when it loses the focus (`cancelKeyboardDrag`): a space typed into the search dropped the card.
+- **No drop animation** (`dropAnimation={null}` in `DraggedFocusCard`). dnd-kit scrolls to where a card went before it animates, which took whoever sorted cards far down in Later to the top of the page.
+- **`DragOverlay` stands outside the `@container` element.** An element that asks for its own width can become the box its `fixed` descendants are placed in.
+- **Focus.** A card that changes its column is mounted anew, and the browser drops the focus. `useFocusFollowsCard` remembers the control (`data-card-control` in an element with `data-repository-id`) and puts the focus on it again after each change of the list. It works because React does not call `onBlur` for an element it removes itself. A new control on the card gets the attribute. `focusWithoutJump` scrolls to the element only when the keyboard was used last, so that the page does not jump under a mouse.
+- **The button of the next step** ignores the second click of a double-click and a key that is held down: the card has left, and the next one stands under the pointer.
+- **Old data.** `useRefreshWhenOutdated` calls `router.refresh()` when the page is shown a second time with the same `loadedAt` (Back), and when `state.portfolio.saves` holds a stored stage for a repository the page was not sent.
+- **`Compare`** is `useCompare`, `CompareCheckbox` and `CompareBar`, for any page over `PortfolioRepository`. The bar is `sticky`: render it as the last child of the page.
+- Focus rings and the frame of a drop are `ring-link` here: `--ring` is below 3:1 on a card in the system light theme and in Plum.
 
 ### ActionResult\<T\> Pattern
 
@@ -698,17 +712,17 @@ Compact Mode is `data-density="compact"` on `<html>`: the script in the root lay
 
 ### Shortcuts
 
-| Key             | Action                      |
-| --------------- | --------------------------- |
-| `⌘K` / `Ctrl+K` | Command Palette             |
-| `.`             | Overflow menu               |
-| `Enter`         | Open card                   |
-| `Z`             | Undo                        |
-| `G` then `B`    | Go to Boards                |
-| `G` then `S`    | Go to Settings              |
-| `N`             | New board                   |
-| `/`             | Search, on Repository Inbox |
-| `?`             | Help                        |
+| Key             | Action                                      |
+| --------------- | ------------------------------------------- |
+| `⌘K` / `Ctrl+K` | Command Palette                             |
+| `.`             | Overflow menu                               |
+| `Enter`         | Open card                                   |
+| `Z`             | Undo                                        |
+| `G` then `B`    | Go to Boards                                |
+| `G` then `S`    | Go to Settings                              |
+| `N`             | New board                                   |
+| `/`             | Search, on Repository Inbox and Focus Board |
+| `?`             | Help                                        |
 
 `useNavigationShortcuts` (called by `CommandPalette`) listens for G B, G S and N on the pages of a signed-in user. A key the palette or `ShortcutsHelp` names has to have a listener: those three were shown for a year without one. A new bare-letter shortcut asks `isTypingTarget` and `isOverlayOpen` first.
 

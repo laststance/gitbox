@@ -114,7 +114,8 @@ export function needsAttention(repository: PortfolioRepository): boolean {
  * Says how long ago the last push was, without a calendar day: "today" is a
  * different day on the server and in the browser.
  *
- * Called by {@link RepositoryRow} and {@link RepositoryDetailsPanel}.
+ * Called by {@link RepositoryRow}, {@link FocusCard}, {@link CompareTable} and
+ * {@link RepositoryDetailsPanel}.
  *
  * @param lastPush - The last push, `null` without one.
  * @returns The age in the largest unit that fits.

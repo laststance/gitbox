@@ -71,7 +71,21 @@ export type OpenWork =
   | { status: 'unavailable' }
   | { status: 'known'; issues: number; pullRequests: number }
 
-/** One repository as Repository Inbox shows it. */
+/** The card of a repository on a board. */
+export interface PortfolioCard {
+  id: string
+  boardId: string
+  boardName: string
+  /**
+   * Owner and name as the card spells them. A repository renamed on GitHub has
+   * others, until the card is refreshed. Links to a card and the draft of a
+   * note go by these.
+   */
+  owner: string
+  name: string
+}
+
+/** One repository as the pages show it. */
 export interface PortfolioRepository extends PortfolioEntry {
   /** GitHub's numeric id. It stays through a rename and is the key of the row. */
   id: number
@@ -92,7 +106,7 @@ export interface PortfolioRepository extends PortfolioEntry {
   websiteUrl: string | null
   openWork: OpenWork
   /** The card that holds the repository, `null` when it is on no board. */
-  card: { id: string; boardId: string; boardName: string } | null
+  card: PortfolioCard | null
   /** Text of the note. `''` without one, and without a card. */
   note: string
   /** Links with an address that can be opened. Empty without a card. */

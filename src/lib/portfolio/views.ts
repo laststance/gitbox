@@ -51,8 +51,8 @@ const NEEDS_OPEN_WORK: ReadonlySet<string> = new Set<
 
 /**
  * Whether a view, a filter or a sort order has to wait for the counts of
- * issues and pull requests. Called by {@link RepositoryInbox}, which shows
- * "Loading counts…" in its place.
+ * issues and pull requests. Called by {@link RepositoryInbox} and
+ * {@link FocusBoard}, which show "Loading counts…" in its place.
  *
  * @param id - Id of a view, a filter or a sort order.
  * @returns `true` for Needs attention, Open PRs and Open issues.

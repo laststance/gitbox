@@ -213,6 +213,18 @@ describe('CommandPalette', () => {
       expect(mockPush).toHaveBeenCalledExactlyOnceWith('/inbox')
     })
 
+    test('"Go to Focus Board" opens that page', () => {
+      // Arrange
+      render(<CommandPalette />)
+      openPalette()
+
+      // Act
+      fireEvent.click(screen.getByText('Go to Focus Board'))
+
+      // Assert
+      expect(mockPush).toHaveBeenCalledExactlyOnceWith('/focus')
+    })
+
     test('should display action commands', () => {
       render(<CommandPalette />)
 
@@ -443,7 +455,8 @@ describe('CommandPalette', () => {
       openPalette()
       const input = screen.getByPlaceholderText('Search commands...')
 
-      // Third, after "Go to Boards" and "Go to Repository Inbox"
+      // Fourth, after Boards, Repository Inbox and Focus Board
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'Enter' })

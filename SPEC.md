@@ -12,6 +12,7 @@
 ### Main Screens
 
 - **Repository Inbox** (`/inbox`) — Every GitHub repository of the user, with a stage for each (§3.14)
+- **Focus Board** (`/focus`) — What to work on now, in four columns, with a warning above five (§3.15)
 - **Command Palette (⌘K)**
 - **Settings** — Display/Typography
 - **Shortcuts (?)**
@@ -389,7 +390,7 @@ interface BoardSettings {
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
 - **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`
-  - Routes: `/boards`, `/board/[id]`, `/inbox`, `/settings`, `/account`
+  - Routes: `/boards`, `/board/[id]`, `/inbox`, `/focus`, `/settings`, `/account`
 
 ### 3.10 Rate Limiting
 
@@ -628,6 +629,47 @@ Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no bo
 - Stored: "… moved to Active" with "Undo" for eight seconds, which brings back the stage each repository had
 - No answer in 15 seconds: the change stays, with "Could not confirm that the change was saved" and "Reload page". A refusal that comes later still takes it back
 
+### 3.15 Focus Board
+
+`/focus` answers what to work on now. It is the second link of the sidebar, and "Go to Focus Board" in the command palette. The words, the details panel, loading and saving are those of Repository Inbox (§3.14).
+
+A repository is on Focus Board when it has a card on a board, or when its stage is not `Inbox`. Without a card it says "On no board". A card whose repository GitHub does not return is left out, because there is nothing a stage could belong to, and a line under the columns says how many those are.
+
+#### Columns
+
+| Column  | Stages in it                        | Stage after a drop |
+| ------- | ----------------------------------- | ------------------ |
+| Now     | Active, Polish                      | Active             |
+| Waiting | Waiting                             | Waiting            |
+| Later   | Inbox, Someday, Paused, Maintenance | Someday            |
+| Shipped | Done                                | Done               |
+
+- `Archived` has no column: those stand in a closed list under the columns, "Archived · 3". A row opens the details, where the stage can be changed
+- `Now` shows "3 / 5" and five marks. The number counts every repository in it, also those a search or a filter hides. The other columns count the cards they show
+- Above five a message says "Now is 1 over the limit. Move 1 repository to Waiting or Later." It warns and refuses nothing
+- Four columns beside each other from 64rem of content width, two rows of two from 36rem, one column below. The name of a column stays in sight while its cards scroll by
+
+#### A Card
+
+Owner and name, the next action or "Set next action", health, last push, priority, the stage where the column does not say it (`Polish`, `Inbox`, `Paused`, `Maintenance`), `Compare`, "Details", and one button for the next step: `Start` (to Active), `Polish` (Active to Polish), `Ship` (Polish to Done), `Reopen` (Done to Active). The whole card opens the details.
+
+#### Moving a Card
+
+- By the handle, with a mouse, a finger or the keyboard. A finger on the card itself scrolls the page
+- Keyboard: Space or Enter picks a card up, an arrow key moves it to the next column in that direction, Space or Enter drops it, Escape or Tab puts it back. A screen reader hears the repository and the column
+- A drop into the column a card stands in changes nothing and sends nothing: a card in `Polish` stays there. A drop far from every column puts the card back
+- The card stands in its new column at once. For a mouse and a finger the page stays where it is, for the keyboard it scrolls to the card. Other cards can be moved meanwhile. A refused move puts its card back with the message of the server
+- The focus goes with the card: after a button, a drop and a refusal it is on the same control. When a search hides the card there, it is on the search field
+
+#### Search, Filter, Sort and Compare
+
+- Search and sort as on Repository Inbox, sorted by priority at first, and a filter for one priority. `q`, `priority`, `sort` and `repo` stand in the address
+- `Compare` takes two or three repositories. A bar at the bottom of the window says how many are picked, opens the comparison and clears it. Side by side: stage, priority, next action, health, last push, open issues and PRs, steps of the v1 plan. What is picked survives a search, a filter and a move, and ends when the user leaves the page
+
+#### Data That Is Too Old
+
+Back shows the page with the data it had before, and a visit can begin before a stage from Repository Inbox is saved. In both cases the page asks the server again, with what it has on the screen meanwhile.
+
 ---
 
 ## 4) Interactions
@@ -658,7 +700,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - `⌘K` / `Ctrl+K` — Command Palette
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
 - `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
-- `/` — Search the repositories, on Repository Inbox. With the same exceptions
+- `/` — Search the repositories, on Repository Inbox and Focus Board. With the same exceptions
 - `Tab` — Focus navigation
 - `Escape` — Close the topmost menu, list or dialog. In the Add Repositories panel the open list of organizations closes first, and the panel with the next press
 - `?` — Shortcuts help
@@ -676,6 +718,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ [Logo] GitBox             [«]  │  ← Collapse toggle button, beside the name
 │ ───────────────────────────── │
 │ Repository Inbox               │  ← Every GitHub repository (3.14)
+│ Focus Board                    │  ← What to work on now (3.15)
 │ Boards                    [▼]  │  ← Collapsible
 │  • All Boards                  │
 │  • Favorites                   │
@@ -699,6 +742,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │  [»]   │  ← Expand toggle button, in a row of its own under the logo
 │ ────── │
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
+│  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
 │  [📋]  │  ← All Boards (Tooltip: "All Boards")
 │  [⭐]  │  ← Favorites (Tooltip: "Favorites")
 │ ────── │
@@ -1541,6 +1585,7 @@ export async function cdpBoardDragAndDrop(
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
 | Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
 | Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, search, details    |
+| Portfolio  | `focus-board.spec.ts`                      | Focus Board: drags, the limit, Compare       |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |

@@ -11,6 +11,7 @@ import {
   Search,
   Home,
   Inbox,
+  Crosshair,
   Settings,
   PlusCircle,
   HelpCircle,
@@ -118,6 +119,13 @@ export const CommandPalette = memo(function CommandPalette() {
         label: 'Go to Repository Inbox',
         icon: <Inbox className="h-4 w-4" />,
         action: (): void => router.push(ROUTES.INBOX),
+        category: 'navigation',
+      },
+      {
+        id: 'focus',
+        label: 'Go to Focus Board',
+        icon: <Crosshair className="h-4 w-4" />,
+        action: (): void => router.push(ROUTES.FOCUS),
         category: 'navigation',
       },
       {

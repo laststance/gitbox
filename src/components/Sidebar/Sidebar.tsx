@@ -1,6 +1,7 @@
 'use client'
 
 import {
+  Crosshair,
   Inbox,
   LayoutDashboard,
   Star,
@@ -39,6 +40,7 @@ import { store } from '@/lib/redux/store'
 import { cn } from '@/lib/utils'
 
 const ICON_INBOX = <Inbox className="h-4 w-4" />
+const ICON_FOCUS = <Crosshair className="h-4 w-4" />
 const ICON_LAYOUT_DASHBOARD = <LayoutDashboard className="h-4 w-4" />
 const ICON_STAR = <Star className="h-4 w-4" />
 const ICON_SETTINGS = <Settings className="h-4 w-4" />
@@ -228,7 +230,7 @@ interface SidebarProps {
  *
  * A collapsible navigation sidebar for authenticated users.
  * - GitBox logo
- * - Repository Inbox
+ * - Repository Inbox and Focus Board
  * - Boards section (All Boards, Favorites)
  * - Settings and Shortcuts links
  * - MCP Server guide, in a new tab: that page has no sidebar to come back by
@@ -421,6 +423,14 @@ export const Sidebar = memo(function Sidebar({
                 icon={ICON_INBOX}
                 label="Repository Inbox"
                 isActive={pathname === ROUTES.INBOX}
+                isCollapsed={isRail}
+                onNavigate={closeOverPage}
+              />
+              <NavItem
+                href={ROUTES.FOCUS}
+                icon={ICON_FOCUS}
+                label="Focus Board"
+                isActive={pathname === ROUTES.FOCUS}
                 isCollapsed={isRail}
                 onNavigate={closeOverPage}
               />

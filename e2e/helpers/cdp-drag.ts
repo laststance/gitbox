@@ -233,7 +233,7 @@ async function getColumnDragHandleCenter(
  * );
  * ```
  */
-async function cdpDragAndDrop(
+export async function cdpDragAndDrop(
   page: Page,
   sourceSelector: string,
   targetSelector: string,

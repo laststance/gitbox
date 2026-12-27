@@ -29,8 +29,9 @@ const HEALTH_MARKS: Record<Health, { Icon: LucideIcon; className: string }> = {
  * The state of a repository: a mark and a word.
  *
  * While the counts are on their way, a state that depends on them is not
- * guessed: a placeholder stands there. Rendered by {@link RepositoryRow} and
- * {@link RepositoryDetailsPanel}, which also lists the reasons.
+ * guessed: a placeholder stands there. Rendered by {@link RepositoryRow},
+ * {@link FocusCard}, {@link CompareTable} and {@link RepositoryDetailsPanel},
+ * which also lists the reasons.
  *
  * @example
  * <RepositoryHealth repository={repository} /> // ⚠ Review

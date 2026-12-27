@@ -238,19 +238,21 @@ describe('Sidebar', () => {
 
   describe('Navigation Links', () => {
     test.each([false, true])(
-      'Repository Inbox is the first link of the sidebar (as the icon rail: %s)',
+      'Repository Inbox and Focus Board are the first links of the sidebar (as the icon rail: %s)',
       (isCollapsed) => {
         // Arrange
         renderSidebar({}, isCollapsed)
 
         // Act
-        const [firstLink] = within(screen.getByRole('navigation')).getAllByRole(
-          'link',
-        )
+        const [firstLink, secondLink] = within(
+          screen.getByRole('navigation'),
+        ).getAllByRole('link')
 
         // Assert
         expect(firstLink).toHaveAccessibleName('Repository Inbox')
         expect(firstLink).toHaveAttribute('href', '/inbox')
+        expect(secondLink).toHaveAccessibleName('Focus Board')
+        expect(secondLink).toHaveAttribute('href', '/focus')
       },
     )
 
