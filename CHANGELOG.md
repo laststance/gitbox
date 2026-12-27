@@ -5,6 +5,38 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.31.0] - 2026-12-27
+
+### Added
+
+- **Repository Inbox** lists every GitHub repository of yours, on a board or not, and lets you give each one a stage: Inbox, Active, Polish, Waiting, Someday, Paused, Maintenance, Done or Archived. It is the first link of the sidebar.
+- Give one stage to many at once: search or pick a view, select all matching repositories, move them. One press moves the ones further down the list too, and **Undo** brings back what each had before.
+- Views show what needs you: open issues and pull requests, repositories without a push for 90 days, and those without a deployment.
+- The list comes first and the numbers of issues and pull requests follow. A number GitHub does not give says "Counts unavailable", never 0.
+- The details of a repository hold its next action, its priority and the links to GitHub, and show the note, the links and the v1 plan of its card.
+- Sort with the keyboard alone: `/` searches, and after a new stage the next repository is ready.
+
+### Changed
+
+- The privacy policy says what GitBox stores about private repositories. It named public ones only.
+
+Nothing on this page changes anything on GitHub. A stage stays in GitBox.
+
+## [0.7.30.2] - 2026-12-27
+
+For people who work on GitBox. Nothing changes in the browser.
+
+### Changed
+
+- **The E2E tests leave your local data alone.** `pnpm e2e` and `pnpm e2e:parallel` run on a Supabase stack of their own, so your sign-in, your boards and your cards on `http://localhost:3008` outlive every run, and you can use the app while the tests go on.
+- E2E runs of several worktrees wait for each other instead of emptying each other's database. A run that was killed blocks nobody.
+- A full local run took 257 seconds instead of 422.
+- `pnpm e2e:stop` removes the stack of the E2E tests.
+
+### Fixed
+
+- A new worktree is ready to work in: Claude Code, the Codex app and Cursor copy the two env files it needs, and never the production one. The README names the Supabase CLI, its version and the browser of the tests.
+
 ## [0.7.30.1] - 2026-12-27
 
 ### Added

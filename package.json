@@ -1,6 +1,6 @@
 {
   "name": "gitbox",
-  "version": "0.7.30",
+  "version": "0.7.31",
   "private": true,
   "type": "module",
   "description": "A web application for managing GitHub repositories in Kanban board format",
@@ -29,8 +29,9 @@
     "lint:actions": "actionlint",
     "lint:shell": "shellcheck scripts/*.sh",
     "test": "vitest",
-    "e2e": "bunx --bun playwright test",
+    "e2e": "bash scripts/e2e.sh",
     "e2e:parallel": "bash scripts/e2e-parallel.sh",
+    "e2e:stop": "bash scripts/e2e-stack.sh stop",
     "prepare": "husky",
     "prettier": "prettier --ignore-unknown --write .",
     "db:start": "cd supabase && . .env && supabase start",

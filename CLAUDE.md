@@ -26,17 +26,17 @@ Claude Chrome may complete GitHub OAuth on localhost as `ryota-murakami` without
 
 A local production build (`pnpm build`, then `pnpm start`) ends the GitHub sign-in on `https://localhost:3008/boards`, which does not load: outside `next dev` the callback builds its redirect with `https`. The session exists by then, so open `http://localhost:3008/boards` by hand.
 
-**🔴 A local production build talks to production Supabase unless the local values are exported first.** `pnpm build` and `pnpm start` read `.env.production` ahead of `.env`, and that file holds production's URL and keys. In the shell that builds and starts, export `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`, `SUPABASE_URL` with the same value (the server reads it ahead of the public one), `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` (both from `supabase status`), `NEXT_PUBLIC_SITE_URL=http://localhost:3008` and an empty `SENTRY_AUTH_TOKEN` (no source map upload): a variable of the shell wins over both files. After the build, `grep -rl zfcwvzazzzsefbkztsyp .next/static` lists nothing: that is what the browser was given, and the server reads the variables of the shell that started it. `pnpm dev` is not affected: `next dev` does not read `.env.production`. `pnpm e2e:parallel` passes the local URL and both local keys to its build and to its servers, and an empty `SENTRY_AUTH_TOKEN` with `NEXT_PUBLIC_SITE_URL=http://localhost:3008` to the build and to each server, so `.env.production` cannot upload source maps or set the production site URL. `pnpm e2e` passes those same values, including the local service-role key, to its build and its server.
+**🔴 A local production build talks to production Supabase unless the local values are exported first.** `pnpm build` and `pnpm start` read `.env.production` ahead of `.env`, and that file holds production's URL and keys. In the shell that builds and starts, export `NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321`, `SUPABASE_URL` with the same value (the server reads it ahead of the public one), `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` (both from `supabase status`), `NEXT_PUBLIC_SITE_URL=http://localhost:3008` and an empty `SENTRY_AUTH_TOKEN` (no source map upload): a variable of the shell wins over both files. After the build, `grep -rl zfcwvzazzzsefbkztsyp .next/static` lists nothing: that is what the browser was given, and the server reads the variables of the shell that started it. `pnpm dev` is not affected: `next dev` does not read `.env.production`. `pnpm e2e:parallel` passes the URL of the E2E stack and both local keys to its build and to its servers, and an empty `SENTRY_AUTH_TOKEN` with `NEXT_PUBLIC_SITE_URL=http://localhost:3108` to the build and to each server, so `.env.production` cannot upload source maps or set the production site URL. `pnpm e2e` passes those same values, including the local service-role key, to its build and its server.
 
 Local GitBox writes boards and cards to local Supabase. Deleting a card or removing a board does not call GitHub's delete-repository API, so the repository on GitHub stays. On production the boards and cards are the owner's real data.
 
 **🔴 A board without repositories verifies nothing. Add repositories to the board before the check.**
 
-Both E2E commands empty the local database down to the seed: `pnpm e2e:parallel` runs `pnpm db:reset` as its second step, and `pnpm e2e` resets it in `e2e/global-setup.ts`. The `ryota-murakami` user, its boards and its cards are gone afterwards, and the old session redirects to `/login`. Signing in again creates one board with no card on it.
+The E2E commands do not touch this database: they run on [a stack of their own](#the-stack-of-the-e2e-tests), so the session, the boards and the cards of `ryota-murakami` outlive every run, and a run can go on during the check. Only `pnpm db:reset` empties it. The user, its boards and its cards are gone afterwards, and the old session redirects to `/login`. Signing in again creates one board with no card on it.
 
 - On local, sign in, open the board, press **Add Repositories** and add repositories of `ryota-murakami` from the picker: cards in at least two columns, and a private or organization repository when the change reads GitHub data. Exercise the change on those cards: open one, drag one, run the flow under test.
 - On production, checks that only read use the owner's existing boards and cards. A check that changes data runs on a scratch board, and that board needs cards too. Add repositories that sit on no board: the picker lists the others under "Already placed elsewhere" and does not offer them (one repository per user). Deleting the scratch board deletes its cards.
-- Run the E2E suite before signing in for the check. Running it afterwards means signing in and adding the repositories again.
+- An E2E run builds into `.next` of its checkout. It breaks a `pnpm start` of the same checkout, not a `pnpm dev` (which builds into `.next/dev`) and not an app of another worktree.
 - Say in the report which board the check used and how many cards it held. A check on a board without cards is reported as that, not as verified.
 
 **🔴 Destructive flows on production run on scratch data only.** Remove from board, delete column, delete board, account deletion and anything else that cannot be undone from the UI:
@@ -174,7 +174,7 @@ A migration that takes `EXECUTE` on a function away from a role needs the same `
 
 **⚠️ Note:** Local and Production use **different** GitHub OAuth Apps due to different callback URLs.
 
-**Git worktrees:** a worktree has none of the ignored files. Copy `.env` and `supabase/.env` from the main checkout before `pnpm db:reset`, and never `.env.production`. Every checkout shares the one local stack (its containers, its ports and the shard names of `pnpm e2e:parallel`) and port 3008, so run one E2E run at a time and check `pgrep -fl 'playwright test|e2e-parallel|supabase db reset'` before a reset (#261).
+**Git worktrees:** a worktree has none of the ignored files. It needs `.env` and `supabase/.env` for `pnpm dev` and `pnpm db:reset`, and never `.env.production`. Claude Code and the Codex app copy the two when they make a worktree (`.worktreeinclude`), and Cursor copies them and installs the packages (`.cursor/worktrees.json`). After a plain `git worktree add`, copy them from the main checkout. The E2E tests need neither file. Every checkout shares the development stack and port 3008: one check with the real account at a time, and no `pnpm db:reset` while another checkout uses the app. The E2E runs of all checkouts share the E2E stack, and the scripts let them wait for each other.
 
 ### Local Supabase + GitHub OAuth Setup
 
@@ -526,13 +526,33 @@ pnpm e2e
 pnpm e2e --headed
 ```
 
-The Playwright test runner runs on Bun (`bunx --bun playwright test`, CI pins the version). The build, the servers, `db:reset` and `merge-reports` run on Node, as production does: `bunx --bun` puts a `node` that is Bun first on `PATH`, and `playwright.config.ts` takes it off again before it starts anything (`removeBunNodeFromPath`). A `playwright test` on Node stops with an error that names the two commands. `bunfig.toml` sets `env = false`, because Bun loads `.env*` files on its own and `.env.local` can hold production values: keep it. A Node API that Bun lacks can break a dependency in CI only, where coverage is collected, so try a dependency update of `monocart-reporter` with `CI=true` and one spec.
+The Playwright test runner runs on Bun (`bunx --bun playwright test`, CI pins the version). The build, the servers and `merge-reports` run on Node, as production does: `bunx --bun` puts a `node` that is Bun first on `PATH`, and `playwright.config.ts` takes it off again before it starts anything (`removeBunNodeFromPath`). A `playwright test` on Node, or a local one that holds no lock of the E2E stack, stops with an error that names the two commands (`refusedRunReason`). `bunfig.toml` sets `env = false`, because Bun loads `.env*` files on its own and `.env.local` can hold production values: keep it. A Node API that Bun lacks can break a dependency in CI only, where coverage is collected, so try a dependency update of `monocart-reporter` with `CI=true` and one spec.
+
+### The stack of the E2E tests
+
+`pnpm e2e` and `pnpm e2e:parallel` empty their database before every run, so they have a Supabase stack of their own: project `gitbox-e2e`, beside the development stack `gitbox`. `scripts/e2e-stack.sh` holds its names, its ports and its lock.
+
+| What                      | Development             | E2E tests                           |
+| ------------------------- | ----------------------- | ----------------------------------- |
+| Supabase API and database | 54321, 54322            | 24321, 24322                        |
+| PostgREST of each shard   |                         | 24400-24411                         |
+| The app                   | `http://localhost:3008` | 3108, with `e2e:parallel` 3108-3120 |
+| Database container        | `supabase_db_gitbox`    | `supabase_db_gitbox-e2e`            |
+| Emptied by                | `pnpm db:reset`         | every E2E run                       |
+
+- Both stacks read `supabase/config.toml`. The script overrides the project id and the ports with variables of the Supabase CLI (`SUPABASE_API_PORT` is `[api] port`), and starts only the services the tests use, as CI does. It needs no `supabase/.env`.
+- A run starts the stack when it is missing (35 seconds), and resets it otherwise (17 seconds). It starts a new one after a change of `config.toml` or of the CLI version, because a reset does not read the config again. The stack stays up after the run (about 180 MB). `pnpm e2e:stop` removes it.
+- All checkouts of the machine share it. A run takes a lock first; a second one says who holds it and waits. The kernel keeps the lock (`flock(2)` on an open file), so a killed run leaves none behind, and the next run stops the servers it left on 3108-3120. Do not start `playwright test` yourself: it is refused without the lock.
+- The scripts hold the lock on descriptor 9, not Playwright: `bunx` closes the descriptors it inherits. They start it with `run_playwright`, whose shell holds the lock until the tests end, also when the script is killed before them. A server that the scripts start gets `9>&-`, or it keeps the lock for as long as it lives.
+- The logs of a run are in `/tmp/gitbox-e2e/logs/<folder of the checkout>/`.
+- The ports are below 32768 on purpose, see the first entry of the next section. New ports of the E2E tests go there too.
+- CI uses none of this: each job has a machine, and one stack on the ports of `config.toml`.
 
 ### Random E2E failures
 
 A red shard that turns green on a rerun has a cause. These were found in the runs of 2026, and each has its fix in one place. Look there first:
 
-- **`failed to bind host port 0.0.0.0:54322/tcp: address already in use`** (Start Supabase). The ports of Supabase lie in the range Linux takes the port of an outgoing connection from (32768-60999), so a download of the same job could hold one, and trying again within the minute did not help. The first step of `.github/workflows/e2e.yml` reserves 54320-54329 (`net.ipv4.ip_local_reserved_ports`). Keep it first.
+- **`failed to bind host port 0.0.0.0:54322/tcp: address already in use`** (Start Supabase). The ports of Supabase lie in the range Linux takes the port of an outgoing connection from (32768-60999), so a download of the same job could hold one, and trying again within the minute did not help. The first step of `.github/workflows/e2e.yml` reserves 54320-54329 (`net.ipv4.ip_local_reserved_ports`). Keep it first. macOS does the same from 49152 on: on 2026-12-27 another program held 54406, the port of a shard then. The local E2E ports are below both ranges.
 - **`Can't resolve '@vercel/turbopack-next/internal/font/google/font'`** (Build application). `next/font/google` downloads the font during `next build`. The font of the landing page is a file in `src/app/(landing)/source-serif-4/`, loaded with `next/font/local`. Do not import from `next/font/google`.
 - **`strict mode violation ... resolved to 2 elements`** right after a load. React keeps the streamed copy of the page in `<div hidden id="S:1">` for up to 300 ms. `locateOnlyVisible: true` in `playwright.config.ts` leaves hidden elements out of every locator. A test about a hidden element asks for it with `.filter({ visible: false })`, and `toHaveCount(0)` after a navigation needs a visible element awaited before it. `document.querySelector` in `page.evaluate` still sees both copies.
 - **`Test timeout of 30000ms exceeded` in `waitForLoadState('networkidle')`.** A request of the page had no answer yet. No page of a test may ask a host outside this machine, whose delay would be the test's delay: the E2E build sends no CSP reports to Sentry (`report-uri` in `next.config.ts` is left out with `APP_ENV=test`), and the avatar of the test user is a `data:` address (`src/lib/supabase/server.ts`).
@@ -540,7 +560,7 @@ A red shard that turns green on a rerun has a cause. These were found in the run
 
 GitHub is asked by the server, where `page.route` does not reach. A test that needs another answer from the mock GitHub calls `useGitHubScenario` (`e2e/helpers/github-scenario.ts`) before it opens the page: it puts a suffix on the mock token in the cookie, `getGitHubToken` returns that token in E2E mode, and `mocks/handlers/github.ts` answers by it. The catalog is cached by token, so no other test sees the difference. A page whose counts are held (`counts-held`) stays open: open it with `waitUntil: 'commit'`.
 
-The E2E job downloads little on purpose. It starts only the Supabase services the tests use (`--exclude`), takes the migrations and the seed from `supabase start` instead of a `supabase db reset` after it, installs the headless shell without `--with-deps` (apt fetched fonts, once for 17 minutes; Japanese text is drawn as boxes in CI, so no test may depend on its width) and builds once: with `CI` set, `playwright.config.ts` runs `pnpm start` only, so a variable that `next build` reads belongs in the "Build application" step.
+The E2E job downloads little on purpose. It starts only the Supabase services the tests use (`--exclude`), takes the migrations and the seed from `supabase start` instead of a `supabase db reset` after it, installs the headless shell without `--with-deps` (apt fetched fonts, once for 17 minutes; Japanese text is drawn as boxes in CI, so no test may depend on its width) and builds once: with `CI` set, `playwright.config.ts` runs `next start` only, so a variable that `next build` reads belongs in the "Build application" step.
 
 To check that a page was not loaded again, listen for a `request` with `isNavigationRequest()`, not for `framenavigated`: that one also fires when Next.js writes the address again after a Server Action has answered, which on a busy machine is seconds later.
 
@@ -587,8 +607,9 @@ pnpm start
 #### 2. Generate Playwright auth state
 
 ```bash
-# E2E_PARALLEL_MODE: the app runs already, so Playwright starts none
-E2E_PARALLEL_MODE=1 pnpm e2e e2e/auth.setup.ts --project=setup --reporter=list
+# E2E_PARALLEL_MODE: the app runs already, so Playwright starts none.
+# E2E_SHARD_PORT: where it runs.
+E2E_PARALLEL_MODE=1 E2E_SHARD_PORT=3008 pnpm e2e e2e/auth.setup.ts --project=setup --reporter=list
 ```
 
 This creates `e2e/.auth/user.json` with `sb-127-auth-token` and

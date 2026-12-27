@@ -115,7 +115,7 @@ jobs:
       - name: Build application
         run: pnpm build
         env:
-          NEXT_PUBLIC_SITE_URL: http://localhost:3008
+          NEXT_PUBLIC_SITE_URL: http://localhost:3108
           SENTRY_AUTH_TOKEN: ''
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.LOCAL_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.LOCAL_SUPABASE_ANON_KEY }}
