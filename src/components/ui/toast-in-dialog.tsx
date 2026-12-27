@@ -16,7 +16,7 @@
 'use client'
 
 import { useFocusScopeBranch } from '@radix-ui/react-focus-scope'
-import { useSyncExternalStore } from 'react'
+import { memo, useSyncExternalStore } from 'react'
 
 import { TOASTER_ID } from '@/lib/constants/toast'
 
@@ -37,6 +37,8 @@ const subscribeToNothing = (): (() => void) => () => undefined
  * long as the dialog.
  *
  * @param event - An event of the page, or the one Radix makes of it.
+ * @returns `true` for a toast, also one that has left since; `false` for
+ *   everything else on the page.
  * @example
  * // A press on "Undo" of a toast, while a dialog is open
  * isFromToast(event) // => true
@@ -94,7 +96,7 @@ export function exceptOnToasts<TEvent extends Event>(
  *   <ToastFocusBranch />
  * </DialogPrimitive.Content>
  */
-export function ToastFocusBranch(): null {
+export const ToastFocusBranch = memo(function ToastFocusBranch(): null {
   // Not read once at the first render: a dialog that is open when the page
   // loads is drawn together with the toaster, before it is on the page
   const toaster = useSyncExternalStore(
@@ -104,4 +106,4 @@ export function ToastFocusBranch(): null {
   )
   useFocusScopeBranch(toaster)
   return null
-}
+})
