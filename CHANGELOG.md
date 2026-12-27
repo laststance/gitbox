@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.34.5] - 2026-12-28
+
+### Fixed
+
+- The frame around the control that has the keyboard focus can be seen in every theme. It was too pale in the system light theme, in Sunrise and in Plum, and links without a frame of their own had half of its color in all themes.
+
 ## [0.7.34.4] - 2026-12-28
 
 ### Fixed
