@@ -112,8 +112,10 @@ test.describe('Drafts of notes', () => {
   test('a tab that was open before keeps the draft another tab stored for another repository', async ({
     page,
   }) => {
-    // Arrange: the first tab has read the drafts when there were none
+    // Arrange: the first tab has read the drafts when there were none, and its
+    // dialog is open, so it reads them no more
     await openTestBoard(page)
+    await openNote(page, CARD_IDS.card2)
     const secondTab = await openSecondTab(page)
     await openNote(secondTab, CARD_IDS.card1)
     await typeNote(secondTab, 'Typed in the second tab')
@@ -121,7 +123,6 @@ test.describe('Drafts of notes', () => {
     await secondTab.close()
 
     // Act
-    await openNote(page, CARD_IDS.card2)
     await typeNote(page, 'Typed in the first tab')
     await expectStoredDraft(page, 'Typed in the first tab')
 

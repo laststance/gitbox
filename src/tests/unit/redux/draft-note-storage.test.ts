@@ -12,9 +12,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { createDraftNoteStorage } from '@/lib/redux/draft-note-storage'
 import type { DraftNotes } from '@/lib/redux/slices/draftSlice'
+import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 
 const GITBOX = 'user-1/laststance/gitbox'
 const NSX = 'user-1/laststance/nsx'
+
+/** The repository of {@link GITBOX}, and what the server has for it. */
+const GITBOX_REPOSITORY = toRepoIdentifier('laststance', 'gitbox')
+const NOTHING_SAVED = { note: '', links: [] }
 
 /** A draft typed at a time. */
 const draft = (repoKey: string, content: string, lastModified: number) => ({
@@ -51,17 +56,19 @@ function openTab(session: Storage): ReturnType<typeof createDraftNoteStorage> {
   vi.stubGlobal('sessionStorage', session)
   const storage = createDraftNoteStorage()
   storage.getItem('gitbox-state')
+  /** Each tab reads and writes its own sessionStorage. */
+  const inThisTab =
+    <Args extends unknown[], Result>(run: (...args: Args) => Result) =>
+    (...args: Args): Result => {
+      vi.stubGlobal('sessionStorage', session)
+      return run(...args)
+    }
   return {
     ...storage,
-    // Each tab reads and writes its own sessionStorage
-    getItem: (key) => {
-      vi.stubGlobal('sessionStorage', session)
-      return storage.getItem(key)
-    },
-    setItem: (key, value): void => {
-      vi.stubGlobal('sessionStorage', session)
-      storage.setItem(key, value)
-    },
+    getItem: inThisTab(storage.getItem),
+    setItem: inThisTab(storage.setItem),
+    readDrafts: inThisTab(storage.readDrafts),
+    forgetDrafts: inThisTab(storage.forgetDrafts),
   }
 }
 
@@ -148,7 +155,7 @@ describe('drafts of notes in two tabs', () => {
 
     // Assert
     expect(readSharedTexts()).toEqual({})
-    expect(second.readDrafts()).toEqual({})
+    expect(second.readDrafts(GITBOX_REPOSITORY, NOTHING_SAVED)).toEqual({})
   })
 
   test('Save in one tab leaves what another tab typed since for the same repository', () => {
@@ -234,7 +241,7 @@ describe('drafts of notes in two tabs', () => {
     first.knowState({ settings: { theme: 'system' } })
 
     // Act: the first tab opens a note, and its theme is still the old one
-    const drafts = first.readDrafts()
+    const drafts = first.readDrafts(GITBOX_REPOSITORY, NOTHING_SAVED)
     first.setItem('gitbox-state', stateWith(drafts, 'system'))
 
     // Assert
@@ -242,6 +249,59 @@ describe('drafts of notes in two tabs', () => {
     expect(readState(localStorage.getItem('gitbox-state')).settings.theme).toBe(
       'rust',
     )
+  })
+
+  test('a text another tab has saved does not hide what was typed there afterwards', () => {
+    // Arrange: typed in the first tab, saved in the second, which typed again
+    const first = openTab(createSession())
+    first.setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed first, then saved', 1) }),
+    )
+    const second = openTab(createSession())
+    second.setItem('gitbox-state', stateWith({}))
+    second.setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed after the save', 2) }),
+    )
+
+    // Act
+    const drafts = first.readDrafts(GITBOX_REPOSITORY, {
+      note: 'typed first, then saved',
+      links: [],
+    })
+
+    // Assert
+    expect(drafts[GITBOX]?.content).toBe('typed after the save')
+  })
+
+  test('Save on a page that Back brought out leaves what was typed in this tab since', () => {
+    // Arrange: the tab went on to a second page, which typed later, and
+    // another tab has the shared place
+    const session = createSession()
+    const pageBefore = openTab(session)
+    pageBefore.setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed on the page before', 1) }),
+    )
+    openTab(session).setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed on the page after', 2) }),
+    )
+    openTab(createSession()).setItem(
+      'gitbox-state',
+      stateWith({ [GITBOX]: draft(GITBOX, 'typed in another tab', 3) }),
+    )
+
+    // Act
+    pageBefore.setItem('gitbox-state', stateWith({}))
+
+    // Assert
+    expect(
+      readState(openTab(session).getItem('gitbox-state')).draft.notes[GITBOX]
+        ?.content,
+    ).toBe('typed on the page after')
+    expect(readSharedTexts()).toEqual({ [GITBOX]: 'typed in another tab' })
   })
 
   test('sign-out forgets the drafts of every tab, and keeps the theme', () => {

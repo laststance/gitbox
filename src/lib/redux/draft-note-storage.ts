@@ -13,6 +13,13 @@ import {
 } from '@laststance/redux-storage-middleware'
 import { destr } from 'destr'
 
+import type { RepoIdentifier } from '@/lib/types/domain-primitives'
+import {
+  linksAreTheSame,
+  type NoteAndLinks,
+} from '@/lib/utils/merge-note-edits'
+import { notesAreTheSame } from '@/lib/utils/slate-utils'
+
 import { PERSISTED_STATE_KEY } from './persisted-slices'
 import type { DraftNotes } from './slices/draftSlice'
 
@@ -45,7 +52,8 @@ interface StoredState {
  * @returns
  * - `getItem`, `setItem`, `removeItem`: for the middleware
  * - `knowState`: the state the page started with, so a write knows its changes
- * - `readDrafts`: the drafts as a page that is loaded now would have them
+ * - `readDrafts`: the drafts as a page that is loaded now would have them, for
+ *   the note of a repository that was just read
  * - `forgetDrafts`: empties the drafts in both storages, for sign-out
  * @example
  * createStorageMiddleware({ storage: createDraftNoteStorage(), ... })
@@ -55,7 +63,7 @@ export function createDraftNoteStorage(): {
   setItem: (key: string, value: string) => void
   removeItem: (key: string) => void
   knowState: (persistedState: StoredState['state']) => void
-  readDrafts: () => DraftNotes
+  readDrafts: (repoKey: RepoIdentifier, saved: NoteAndLinks) => DraftNotes
   forgetDrafts: () => void
 } {
   const shared = createSafeLocalStorage()
@@ -117,9 +125,13 @@ export function createDraftNoteStorage(): {
           }
           continue
         }
-        // Saved or thrown away here. What another tab typed since stays
-        Reflect.deleteProperty(typed, repoKey)
-        if (storedVersion === knownVersions[repoKey]) {
+        // Saved or thrown away here. What was typed since stays, in another
+        // tab or on a page of this one that Back has left
+        const version = knownVersions[repoKey]
+        if (typed[repoKey]?.lastModified === version) {
+          Reflect.deleteProperty(typed, repoKey)
+        }
+        if (storedVersion === version) {
           Reflect.deleteProperty(storedDrafts, repoKey)
         }
       }
@@ -135,8 +147,23 @@ export function createDraftNoteStorage(): {
       knownRest = readRest(persistedState)
     },
 
-    readDrafts: () =>
-      takeDrafts(parseStoredState(shared.getItem(PERSISTED_STATE_KEY))),
+    readDrafts: (repoKey, saved) => {
+      const typed = readTypedDrafts()
+      for (const [draftKey, { content, links }] of Object.entries(typed)) {
+        // Another tab opened this text and saved it. It would hide what was
+        // typed there afterwards
+        const isSaved =
+          draftKey.endsWith(`/${repoKey}`) &&
+          notesAreTheSame(content, saved.note) &&
+          linksAreTheSame(
+            links.filter(({ url }) => url),
+            saved.links,
+          )
+        if (isSaved) Reflect.deleteProperty(typed, draftKey)
+      }
+      ofThisTab.setItem(TYPED_DRAFTS_KEY, JSON.stringify(typed))
+      return takeDrafts(parseStoredState(shared.getItem(PERSISTED_STATE_KEY)))
+    },
 
     forgetDrafts: (): void => {
       ofThisTab.removeItem(TYPED_DRAFTS_KEY)

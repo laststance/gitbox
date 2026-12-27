@@ -16,6 +16,9 @@ import { combineReducers, configureStore } from '@reduxjs/toolkit'
 import type { TypedUseSelectorHook } from 'react-redux'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 
+import type { RepoIdentifier } from '@/lib/types/domain-primitives'
+import type { NoteAndLinks } from '@/lib/utils/merge-note-edits'
+
 import { draftNoteStorage } from './draft-note-storage'
 import {
   PERSISTED_SLICE_NAMES,
@@ -118,11 +121,17 @@ export function writeWaitingState(): void {
  * Brings the drafts other tabs stored since this page was loaded into the
  * store. A note dialog would open without such a draft, and the first key typed
  * there would write over it. Called by {@link useNoteModal} before it opens.
+ *
+ * @param repoKey - Lowercase `owner/name` of the repository.
+ * @param saved - Its note and links as the server has them now.
  */
-export function readDraftsOfOtherTabs(): void {
+export function readDraftsOfOtherTabs(
+  repoKey: RepoIdentifier,
+  saved: NoteAndLinks,
+): void {
   // First: what is typed here must be known as typed here
   writeWaitingState()
-  store.dispatch(draftNotesRead(draftNoteStorage.readDrafts()))
+  store.dispatch(draftNotesRead(draftNoteStorage.readDrafts(repoKey, saved)))
 }
 
 // TypeScript type definitions

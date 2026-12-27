@@ -244,15 +244,6 @@ export function useNoteModalDraft({
       // The saved version is only looked at: the draft is the typed one
       const content =
         conflict && isSavedShown ? conflict.otherNote : editorContent
-      // The editor's report of a draft it opened is no edit: as a newer one it
-      // would replace what another tab typed since
-      if (
-        draft?.repoKey === draftKey &&
-        notesAreTheSame(content, draft.content) &&
-        linksAreTheSame(nextLinks, draft.links)
-      ) {
-        return
-      }
       if (conflict) {
         dispatch(
           updateDraftNote({
@@ -288,7 +279,6 @@ export function useNoteModalDraft({
       cardId,
       conflict,
       dispatch,
-      draft,
       draftKey,
       initialLinks,
       initialNote,
@@ -306,9 +296,11 @@ export function useNoteModalDraft({
   const handleNoteChange = useCallback(
     (value: string) => {
       setNote(value)
-      storeTypedDraft(value, links)
+      // The editor reports the text it was given, with ids of its own. That is
+      // no edit: as a newer draft it would replace what another tab typed since
+      if (!notesAreTheSame(value, note)) storeTypedDraft(value, links)
     },
-    [links, storeTypedDraft],
+    [links, note, storeTypedDraft],
   )
 
   /**

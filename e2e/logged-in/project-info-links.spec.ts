@@ -647,6 +647,8 @@ test.describe('ProjectInfo Links (Authenticated)', () => {
       // Act
       await tabTo(page, 'url-delete-1')
       await page.keyboard.press('Enter')
+      // The link that is left takes the focus, and after it "Add URL"
+      await expect(dialog.getByTestId('url-delete-0')).toBeFocused()
       await expect(dialog.getByTestId('url-input-1')).toBeHidden()
       await dialog.getByTestId('save-button').click()
 

@@ -158,12 +158,15 @@ export function useNoteModal({
         return
       }
 
-      readDraftsOfOtherTabs()
+      const cardRepoKey = toRepoIdentifier(card.repoOwner, card.repoName)
+      const note = result.data?.note || ''
+      const links = result.data?.links || []
+      readDraftsOfOtherTabs(cardRepoKey, { note, links })
       setCardId(targetCardId)
-      setRepoKey(toRepoIdentifier(card.repoOwner, card.repoName))
+      setRepoKey(cardRepoKey)
       setCardTitle(card.title)
-      setInitialNote(result.data?.note || '')
-      setInitialLinks(result.data?.links || [])
+      setInitialNote(note)
+      setInitialLinks(links)
       setSavedAt(result.data?.updatedAt ?? null)
       setIsOpen(true)
       return result.data
