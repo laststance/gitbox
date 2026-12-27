@@ -5,9 +5,9 @@
  * link color, or the warning color above the limit, and a free one a tenth of
  * the text color: a taken one has to stand out from both. The name of a
  * column, its number and its hint are text on a column, the message about the
- * limit is text on the page. The frame of the column a card is dropped on and
- * the ring of a handle are the link color. What a card shows is covered by
- * `v1-block-contrast.test.ts` and `link-color-contrast.test.ts`.
+ * limit is text on the page. What a card shows is covered by
+ * `v1-block-contrast.test.ts` and `link-color-contrast.test.ts`, the ring of a
+ * control and the frame of a drop by `focus-ring-contrast.test.ts`.
  *
  * These tests compute the WCAG contrast from the tokens. They do not ask a
  * browser what it paints.
@@ -78,21 +78,6 @@ describe('Focus Board', () => {
           readThemeColor(themeSelector, 'background'),
         ),
       ).toBeGreaterThanOrEqual(AA_TEXT_CONTRAST)
-    },
-  )
-
-  test.each(THEME_SELECTORS)(
-    'the ring of a handle and the frame of a column can be seen: %s',
-    (themeSelector) => {
-      // Arrange
-      const ring = readThemeColor(themeSelector, 'link')
-
-      // Act + Assert
-      for (const token of ['card', 'background']) {
-        expect(
-          contrastRatio(ring, readThemeColor(themeSelector, token)),
-        ).toBeGreaterThanOrEqual(AA_ICON_CONTRAST)
-      }
     },
   )
 })

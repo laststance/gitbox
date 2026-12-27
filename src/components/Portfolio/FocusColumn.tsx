@@ -63,7 +63,7 @@ export const FocusColumn = memo(function FocusColumn({
       aria-labelledby={nameId}
       className={cn(
         'bg-column compact:p-2 contrast-more:border-border flex min-h-40 min-w-0 flex-col rounded-xl border border-transparent p-3',
-        isOver && 'ring-link ring-2',
+        isOver && 'ring-ring ring-2',
       )}
     >
       {/* sticky: Later can be many screens high. The negative margins cover
