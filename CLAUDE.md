@@ -392,7 +392,7 @@ On a card `V1Block` draws the plan, and `Edit v1 Plan` and `Clear v1 Plan` stand
 
 A row that gets a stage can leave the list with the control that had the focus. `row-focus.ts` puts the focus on the same control of the row that took its place. The button "Details of …" is stretched over its row (`after:absolute after:inset-0`), under the checkbox and the stage (`z-10`): a new control in a row needs `z-10` too.
 
-An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same answer again; only `retry` asks the server.
+An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same answer again; only `retry` asks the server, so `RouteErrorFallback` takes `retry` and no `reset`.
 
 `loadPortfolio(isOnPage)` lists what the filter accepts, and counts the open work of that alone. With a filter it also asks GitHub for the repository of a card the catalog lacks (`getCachedGitHubRepository`: an AI agent can add a public repository of somebody else), and returns the cards GitHub has no repository for as `cardsWithoutRepository`. Without one it lists the catalog, as `/inbox` does.
 

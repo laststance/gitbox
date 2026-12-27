@@ -393,7 +393,7 @@ interface BoardSettings {
 #### Specifications
 
 - **Error Boundary** (`src/app/error.tsx`): Global error boundary with Sentry integration
-  - Retry and "Go to Boards" recovery actions
+  - "Try again" asks the server for the page again; "Go to Boards" leaves it. The same on every per-route error page
 - **Global Error** (`src/app/global-error.tsx`): Root-level error boundary
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
