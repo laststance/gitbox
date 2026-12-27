@@ -102,4 +102,25 @@ describe('collectChanges', () => {
       ).size,
     ).toBe(0)
   })
+
+  test('a v1 plan marked done stays on the page when a stage that was made later is stored', () => {
+    // Arrange
+    const v1Plan = {
+      definition: 'Runs a script.',
+      steps: [],
+      proofUrl: 'https://github.com/laststance/nsx/actions/runs/1',
+      releaseUrl: null,
+      approvedAt: '2026-12-26T09:00:00+00:00',
+      doneAt: '2026-12-28T09:00:00+00:00',
+    }
+
+    // Act: the plan is on its way, the stage was read with the page
+    const changes = collectChanges(
+      [save({ v1Plan }, null), save({ stage: 'Active' }, 999)],
+      LOADED_AT,
+    )
+
+    // Assert
+    expect([...changes]).toEqual([[1, { v1Plan }]])
+  })
 })
