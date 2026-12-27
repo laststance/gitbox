@@ -19,6 +19,7 @@
 
 import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
+import type { NoteAndLinks } from '@/lib/utils/merge-note-edits'
 
 import { withAuthResult, withAuthResultRateLimit } from './auth-guard'
 import {
@@ -28,11 +29,13 @@ import {
   updateCommentColorCore,
   updateCommentVisibilityCore,
   deleteCommentCore,
+  type NoteSave,
   type ProjectInfoData,
 } from './project-info-core'
 import type { ActionResult } from './types'
 import { changeDrawnV1PlanCore, writeDrawnV1PlanCore } from './v1-plan-core'
 export type {
+  NoteSave,
   ProjectLink,
   ProjectInfoData,
   CommentData,
@@ -59,29 +62,39 @@ export async function getProjectInfo(
 }
 
 /**
- * Create or update project info for a repo card
+ * Save the note and the links of a repo card's repository. Called by the note
+ * dialog, on a board and on Project Cockpit.
  *
  * @param repoCardId - RepoCard ID
- * @param data - ProjectInfoData to save
+ * @param data - What the user made of the note and the links
+ * @param base - The note and the links the dialog started from
  * @returns
- * - On success: `{ success: true, data: { savedAt: number } }`, taken after the
- *   write by the clock of the server: a page that was read later holds the note
+ * - On success: the {@link NoteSave}, which says whether the note was written
+ *   or was changed elsewhere, and `savedAt`, taken after it by the clock of the
+ *   server: a page that was read later holds the note
  * - On error: `{ success: false, error: string }`
  *
  * @example
- * const result = await upsertProjectInfo('card-uuid-123', {
- *   note: 'Rich text content...',
- *   comment: 'Inline comment',
- *   links: [{ type: 'vercel', url: 'https://...' }]
- * })
+ * const result = await upsertProjectInfo(
+ *   'card-uuid-123',
+ *   { note: 'One, typed', links: [{ type: 'vercel', url: 'https://...' }] },
+ *   { note: 'One', links: [] },
+ * )
  */
 export async function upsertProjectInfo(
   repoCardId: string,
   data: ProjectInfoData,
-): Promise<ActionResult<{ savedAt: number }>> {
-  return withAuthResultRateLimit('projectInfo', async () => {
-    await upsertProjectInfoCore(repoCardId, data)
-    return { savedAt: Date.now() }
+  base: NoteAndLinks,
+): Promise<ActionResult<NoteSave & { savedAt: number }>> {
+  return withAuthResultRateLimit('projectInfo', async (supabase, claims) => {
+    const save = await upsertProjectInfoCore(
+      supabase,
+      claims.sub,
+      repoCardId,
+      data,
+      base,
+    )
+    return { ...save, savedAt: Date.now() }
   })
 }
 

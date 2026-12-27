@@ -21,6 +21,10 @@ interface NoteSectionProps {
   charCountClass: string
   /** Draft metadata for timestamp display (null if no draft exists) */
   draft: { lastModified: number } | null
+  /** `false` when the text was swapped by a button, which keeps the focus */
+  hasAutoFocus?: boolean
+  /** The note is only looked at, beside a text of the user */
+  isReadOnly?: boolean
 }
 
 /**
@@ -45,6 +49,8 @@ export const NoteSection = memo(function NoteSection({
   charCount,
   charCountClass,
   draft,
+  hasAutoFocus = true,
+  isReadOnly = false,
 }: NoteSectionProps) {
   const storedHeight = useAppSelector(selectNoteEditorHeight)
 
@@ -65,7 +71,8 @@ export const NoteSection = memo(function NoteSection({
           minHeight={`${heightPx}px`}
           maxHeight={`${heightPx}px`}
           data-testid="note-editor"
-          autoFocus
+          autoFocus={hasAutoFocus}
+          readOnly={isReadOnly}
         />
         <NoteEditorResizeHandle height={heightPx} />
       </div>

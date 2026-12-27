@@ -15,6 +15,7 @@ import { toast } from 'sonner'
 import {
   getProjectInfo,
   upsertProjectInfo,
+  type NoteSave,
   type ProjectLink,
 } from '@/lib/actions/project-info'
 import { ActionUserError } from '@/lib/actions/types'
@@ -54,10 +55,15 @@ interface UseNoteModalReturn {
   /** Close modal and reset state */
   close: () => void
   /**
-   * Save note and links to database. Resolves with the time of the save by the
-   * clock of the server, `null` when no card is open.
+   * Save note and links to database. Resolves with what became of them, `null`
+   * when no card is open. When the note was changed elsewhere, `initialNote`
+   * and `initialLinks` are the stored ones from then on, and the next save
+   * starts from them.
    */
-  save: (note: string, links: ProjectLink[]) => Promise<number | null>
+  save: (
+    note: string,
+    links: ProjectLink[],
+  ) => Promise<(NoteSave & { savedAt: number }) | null>
 }
 
 /**
@@ -167,26 +173,36 @@ export function useNoteModal({
   }, [])
 
   /**
-   * Save note and links to Supabase
-   * Called by NoteModal after it has closed; NoteModal reports the outcome.
+   * Save note and links to Supabase, with those the dialog started from.
+   * Called by NoteModal, which stays open until the answer and reports it.
    * @throws Error with the server's message when the save is refused
    */
   const save = useCallback(
     async (note: string, links: ProjectLink[]) => {
       if (!cardId) return null
 
-      const result = await upsertProjectInfo(cardId, {
-        note,
-        links,
-      })
+      const request = openRequestRef.current
+      const result = await upsertProjectInfo(
+        cardId,
+        { note, links },
+        { note: initialNote, links: initialLinks },
+      )
       // A refused save has to reach the caller as an error, or the draft is
       // deleted with the typed text in it
       if (!result.success) {
         throw new ActionUserError(result.error, result.errorCode)
       }
-      return result.data.savedAt
+      // Not after the dialog was closed or opened for another card
+      if (
+        result.data.outcome === 'changed' &&
+        openRequestRef.current === request
+      ) {
+        setInitialNote(result.data.note)
+        setInitialLinks(result.data.links)
+      }
+      return result.data
     },
-    [cardId],
+    [cardId, initialNote, initialLinks],
   )
 
   return {
