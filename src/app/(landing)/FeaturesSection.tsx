@@ -52,7 +52,7 @@ export const FeaturesSection = memo(function FeaturesSection() {
     <section id="features" className="bg-muted/30 relative px-6 py-24">
       <div className="mx-auto max-w-7xl">
         <div className="mb-16 text-center">
-          <h2 className="text-foreground mb-4 font-[family-name:var(--font-landing-display)] text-3xl font-bold md:text-4xl lg:text-5xl">
+          <h2 className="text-foreground mb-4 font-[family-name:var(--font-landing-display)] text-3xl font-semibold tracking-[-0.03em] md:text-4xl lg:text-5xl">
             A Kanban board for your GitHub repositories
           </h2>
           <p className="text-muted-foreground mx-auto max-w-2xl text-lg">

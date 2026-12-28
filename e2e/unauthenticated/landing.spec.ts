@@ -135,8 +135,8 @@ test.describe('Landing Page', () => {
     }
   })
 
-  test('landing section headings use Source Serif', async ({ page }) => {
-    // protects=all four landing section headings list Source Serif in computed font-family; fails_when=any of those four is only the system stack; no_claim=woff2 bytes downloaded, signed-in routes
+  test('landing section headings use Mona Sans', async ({ page }) => {
+    // protects=all four landing section headings list Mona Sans in computed font-family; fails_when=any of those four is only the system stack; no_claim=woff2 bytes downloaded, signed-in routes
     await page.goto('/')
 
     const headings = [

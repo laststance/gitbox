@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  *
  * Thin composition of section components.
  * Sections live in src/app/(landing)/. {@link landingDisplay} is applied
- * here so signed-in layouts do not download Source Serif 4.
+ * here so signed-in layouts do not download Mona Sans.
  */
 function GitBoxLandingPage() {
   return (
