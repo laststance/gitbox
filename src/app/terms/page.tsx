@@ -26,7 +26,7 @@ export default function TermsPage() {
             Terms of Use
           </h1>
           <p className="text-muted-foreground mt-2 text-sm">
-            Last updated: January 7, 2026
+            Last updated: December 28, 2026
           </p>
         </header>
 
@@ -129,9 +129,9 @@ export default function TermsPage() {
               6. Account Termination
             </h2>
             <p className="text-gray-600 dark:text-gray-300">
-              You may delete your account at any time through Settings → Account
-              → Delete Account. Upon deletion, all your data will be permanently
-              removed from our systems.
+              You may delete your account at any time on your account page (your
+              name in the sidebar) → Delete Account. Upon deletion, all your
+              data will be permanently removed from our systems.
             </p>
           </section>
 

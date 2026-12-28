@@ -1,13 +1,13 @@
 # TODOs
 
-Follow-up items surfaced during code review. Not ship-blockers — captured here so they don't get lost.
+Follow-up items surfaced during code review. Nothing here is open: new follow-ups go to [GitHub Issues](https://github.com/laststance/gitbox/issues).
 
 ## Board Read-Path Embed Optimization — P3 follow-ups
 
 From the `/review` of `perf/board-read-embed` (the `/board/[id]` single-embed read path).
 All items are **P3, non-blocking** for that PR: the refactor preserves behavior, and the
 items below are either pre-existing conditions surfaced by the adversarial review or
-explicit risk acceptances. Captured here; the P3 items below remain open. The **T5 cleanup
+explicit risk acceptances. Both items below are done. The **T5 cleanup
 is done as of v0.3.1.3** — the dead `getStatusLists` / `getRepoCards` / `getBoardData`
 (`board.ts`) and `getCommentsForCards` (`project-info.ts`) read-path functions are removed
 (static analysis proved zero callers post-embed-migration, so the prod-confirmation gate was
