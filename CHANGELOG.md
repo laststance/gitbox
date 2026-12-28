@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.48.2] - 2026-12-28
+
+### Changed
+
+- A click outside the comment editor of a card closes it and saves what you typed. The click still does what it was made for: a click on **Note** opens the note. The editor stays open while the text is over 2,000 characters, because it cannot be saved then.
+
 ## [0.7.48.1] - 2026-12-28
 
 ### Fixed
