@@ -76,7 +76,7 @@ export const HeroSection = memo(function HeroSection() {
 
       {/* Content */}
       <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center space-y-8 text-center">
-        <h1 className="text-foreground font-[family-name:var(--font-landing-display)] text-4xl leading-tight font-bold sm:text-5xl md:text-6xl lg:text-7xl">
+        <h1 className="text-foreground font-[family-name:var(--font-landing-display)] text-4xl leading-tight font-semibold tracking-[-0.03em] sm:text-5xl md:text-6xl lg:text-7xl">
           Your GitHub repositories,
           <br />
           <span className="text-primary">on a Kanban board</span>
