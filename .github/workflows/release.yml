@@ -30,7 +30,7 @@ jobs:
           git fetch --tags --force
 
           # Find the next available tag
-          if ! git tag -l "$BASE" | grep -q .; then
+          if [ -z "$(git tag -l "$BASE")" ]; then
             TAG="$BASE"
           else
             # Find highest existing suffix
