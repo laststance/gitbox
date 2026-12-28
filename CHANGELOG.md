@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.48.3] - 2026-12-28
+
+### Changed
+
+- The large headings of the landing page are set in Mona Sans, the typeface of GitHub.
+
+### Fixed
+
+- The board on the landing page shows its columns and cards again. Its frame was empty.
+- A card you drop on another column of that board no longer stays half transparent.
+
 ## [0.7.48.2] - 2026-12-28
 
 ### Changed
