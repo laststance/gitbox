@@ -2,10 +2,7 @@
 
 import {
   MoreHorizontal,
-  ExternalLink,
-  BarChart2,
   Gauge,
-  Database,
   ArrowRightLeft,
   ListX,
   MessageSquare,
@@ -47,9 +44,6 @@ interface OverflowMenuProps {
   cardId: RepoCardId
   repoOwner?: string
   repoName?: string
-  productionUrl?: string
-  trackingUrl?: string
-  supabaseUrl?: string
   onMoveToAnotherBoard?: (id: RepoCardId) => void
   /** Read this card's repository from GitHub and rewrite its snapshot. */
   onRefresh?: (id: RepoCardId) => void
@@ -83,9 +77,6 @@ interface OverflowMenuProps {
  * A dropdown menu component for the actions of a repository card on a board.
  * - Open on GitHub
  * - Open in Project Cockpit - The details of this repository there
- * - Open Production URL
- * - Open Tracking dashboard
- * - Open Supabase dashboard
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
  * - Move to Another Board - Keeps the note, links and comment
  * - Hide Comment / Show Comment - For this repository only. Keeps the text
@@ -99,9 +90,6 @@ export const OverflowMenu = memo(function OverflowMenu({
   cardId,
   repoOwner,
   repoName,
-  productionUrl,
-  trackingUrl,
-  supabaseUrl,
   onMoveToAnotherBoard,
   onRefresh,
   isCommentShown = true,
@@ -246,38 +234,8 @@ export const OverflowMenu = memo(function OverflowMenu({
             </DropdownMenuItem>
           )}
 
-          {/* Open Production URL */}
-          {productionUrl && (
-            <DropdownMenuItem asChild data-testid={`open-production-${cardId}`}>
-              <a href={productionUrl} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-4 w-4" />
-                Open Production URL
-              </a>
-            </DropdownMenuItem>
-          )}
-
-          {/* Open Tracking dashboard */}
-          {trackingUrl && (
-            <DropdownMenuItem asChild data-testid={`open-tracking-${cardId}`}>
-              <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
-                <BarChart2 className="h-4 w-4" />
-                Open Tracking dashboard
-              </a>
-            </DropdownMenuItem>
-          )}
-
-          {/* Open Supabase dashboard */}
-          {supabaseUrl && (
-            <DropdownMenuItem asChild data-testid={`open-supabase-${cardId}`}>
-              <a href={supabaseUrl} target="_blank" rel="noopener noreferrer">
-                <Database className="h-4 w-4" />
-                Open Supabase dashboard
-              </a>
-            </DropdownMenuItem>
-          )}
-
           {/* Separator before actions */}
-          {(githubUrl || productionUrl || trackingUrl || supabaseUrl) &&
+          {githubUrl &&
             (onRefresh ||
               onMoveToAnotherBoard ||
               onToggleComment ||

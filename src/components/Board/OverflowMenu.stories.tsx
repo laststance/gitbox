@@ -45,19 +45,6 @@ export const Minimal: Story = {
   },
 }
 
-export const WithAllUrls: Story = {
-  args: {
-    cardId: toRepoCardId('card-4'),
-    repoOwner: 'octocat',
-    repoName: 'example-repo',
-    productionUrl: 'https://production.example.com',
-    trackingUrl: 'https://tracking.example.com',
-    supabaseUrl: 'https://supabase.example.com',
-    onMoveToAnotherBoard: (id) => console.log('Move to another board:', id),
-    onRemove: (id) => console.log('Remove from board:', id),
-  },
-}
-
 /**
  * Demonstrates the remove from board feature with confirmation dialog.
  * This story shows the destructive action styling and AlertDialog.

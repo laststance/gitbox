@@ -237,44 +237,6 @@ describe('OverflowMenu', () => {
     })
   })
 
-  describe('Optional URLs', () => {
-    test('should render Production URL when provided', () => {
-      render(
-        <OverflowMenu
-          {...defaultProps}
-          open={true}
-          productionUrl="https://gitbox.example.com"
-        />,
-      )
-
-      expect(screen.getByText('Open Production URL')).toBeInTheDocument()
-    })
-
-    test('should render Tracking dashboard when provided', () => {
-      render(
-        <OverflowMenu
-          {...defaultProps}
-          open={true}
-          trackingUrl="https://tracking.example.com"
-        />,
-      )
-
-      expect(screen.getByText('Open Tracking dashboard')).toBeInTheDocument()
-    })
-
-    test('should render Supabase dashboard when provided', () => {
-      render(
-        <OverflowMenu
-          {...defaultProps}
-          open={true}
-          supabaseUrl="https://supabase.example.com"
-        />,
-      )
-
-      expect(screen.getByText('Open Supabase dashboard')).toBeInTheDocument()
-    })
-  })
-
   describe('URL Opening', () => {
     test('links Open on GitHub to the repository page in a new tab', () => {
       // Arrange
@@ -290,28 +252,6 @@ describe('OverflowMenu', () => {
         'href',
         'https://github.com/laststance/gitbox',
       )
-      expect(item).toHaveAttribute('target', '_blank')
-      expect(item).toHaveAttribute('rel', 'noopener noreferrer')
-    })
-
-    test('links Open Production URL to its URL in a new tab', () => {
-      // Arrange
-      render(
-        <OverflowMenu
-          {...defaultProps}
-          open={true}
-          productionUrl="https://prod.example.com"
-        />,
-      )
-
-      // Act
-      const item = screen.getByRole('menuitem', {
-        name: 'Open Production URL',
-      })
-
-      // Assert
-      expect(item.tagName).toBe('A')
-      expect(item).toHaveAttribute('href', 'https://prod.example.com')
       expect(item).toHaveAttribute('target', '_blank')
       expect(item).toHaveAttribute('rel', 'noopener noreferrer')
     })
