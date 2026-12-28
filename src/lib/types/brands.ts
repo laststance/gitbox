@@ -54,13 +54,6 @@ export type StatusListId = Brand<string, 'StatusListId'>
 export type RepoCardId = Brand<string, 'RepoCardId'>
 
 /**
- * UUID v4 identifier for a project info record (notes / links / comments)
- * (`projectinfo.id`).
- * @example 'f9e8d7c6-5b4a-4321-9876-543210fedcba'
- */
-export type ProjectInfoId = Brand<string, 'ProjectInfoId'>
-
-/**
  * UUID v4 identifier for a Supabase auth user (`auth.users.id` /
  * `board.user_id` / `user_link_presets.user_id`).
  * @example 'deadbeef-cafe-4123-8456-000000000000'
@@ -96,13 +89,6 @@ export const toStatusListId = (id: string): StatusListId => id as StatusListId
  * @example const id = toRepoCardId(row.id)
  */
 export const toRepoCardId = (id: string): RepoCardId => id as RepoCardId
-
-/**
- * Mark a raw string as a {@link ProjectInfoId}. Use at the DB→domain boundary.
- * @example const id = toProjectInfoId(row.id)
- */
-export const toProjectInfoId = (id: string): ProjectInfoId =>
-  id as ProjectInfoId
 
 /**
  * Mark a raw string as a {@link UserId}. Typically called once after fetching

@@ -14,9 +14,6 @@ import {
   THEME_INFO,
   isDarkTheme,
   isValidThemeId,
-  LIGHT_THEMES,
-  DARK_THEMES,
-  ALL_THEMES,
 } from '@/lib/constants/themes'
 
 describe('Theme Constants', () => {
@@ -109,21 +106,6 @@ describe('Theme Constants', () => {
       expect(isValidThemeId('invalid')).toBe(false)
       expect(isValidThemeId('')).toBe(false)
       expect(isValidThemeId('DARK')).toBe(false) // case sensitive
-    })
-  })
-
-  describe('Legacy Exports', () => {
-    test('LIGHT_THEMES should match LIGHT_THEME_IDS', () => {
-      expect(LIGHT_THEMES).toEqual([...LIGHT_THEME_IDS])
-    })
-
-    test('DARK_THEMES should match DARK_THEME_IDS', () => {
-      expect(DARK_THEMES).toEqual([...DARK_THEME_IDS])
-    })
-
-    test('ALL_THEMES should include system', () => {
-      expect(ALL_THEMES).toContain('system')
-      expect(ALL_THEMES).toHaveLength(15)
     })
   })
 })

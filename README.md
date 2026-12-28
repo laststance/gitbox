@@ -193,6 +193,7 @@ supabase status
 - `pnpm start` - Start production server (port 3008)
 - `pnpm lint` - ESLint (zero warnings)
 - `pnpm typecheck` - TypeScript type check
+- `pnpm fallow:dead-code` - Unused files, exports and dependencies
 - `pnpm test` - Unit tests (Vitest)
 - `pnpm e2e` - E2E tests (Playwright on Bun, sequential)
 - `pnpm e2e:parallel` - E2E tests (parallel shards, recommended)

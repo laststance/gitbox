@@ -14,7 +14,7 @@ import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import type { CommentColor } from '@/lib/supabase/types'
 import type { CommentTextSettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
-import type { Priority } from '@/lib/types/domain-primitives'
+import type { CardPriority } from '@/lib/types/domain-primitives'
 import { showCommentAfterPress } from '@/lib/utils/show-comment-after-press'
 
 import { CARD_ACTION_CLASS, CARD_ACTION_ICON_CLASS } from './card-action-class'
@@ -28,7 +28,7 @@ interface RepoCardData {
   id: RepoCardId
   title: string
   description?: string
-  priority?: Priority
+  priority?: CardPriority
   assignee?: {
     name: string
     avatar: string

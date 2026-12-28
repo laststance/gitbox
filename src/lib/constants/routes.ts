@@ -19,8 +19,6 @@ export const ROUTES = {
   OAUTH_CONSENT: '/oauth/consent',
 } as const
 
-export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES]
-
 /**
  * Where the MCP server at `/api/mcp` says who issues its tokens (RFC 9728:
  * the well-known prefix, then the path of the server). Its 401 names this

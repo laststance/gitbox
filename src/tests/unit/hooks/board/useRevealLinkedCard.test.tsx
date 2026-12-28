@@ -53,6 +53,7 @@ function makeStore() {
 
 interface HarnessProps {
   /** A new number renders the page again, as a changed address does. */
+  // fallow-ignore-next-line unused-component-prop -- memo() compares it, nothing reads it
   render?: number
 }
 

@@ -2,7 +2,7 @@
  * BoardPageClient Component Stories
  *
  * The main client component for the Kanban board page.
- * Integrates KanbanBoard, AddRepositoryCombobox, ProjectInfoModal, and StatusListDialog.
+ * Integrates KanbanBoard, AddRepositoryCombobox, NoteModal, and StatusListDialog.
  * Handles board data management, card editing, and status column CRUD operations.
  * Uses Redux for state management and server actions for data persistence.
  *

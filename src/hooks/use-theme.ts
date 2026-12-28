@@ -12,22 +12,12 @@ import { useCallback, useEffect } from 'react'
 
 import { useMounted } from '@/hooks/use-mounted'
 import { useStorageHydrated } from '@/hooks/use-storage-hydrated'
-import {
-  type ThemeType,
-  ALL_THEMES,
-  LIGHT_THEMES,
-  DARK_THEMES,
-  isDarkTheme,
-} from '@/lib/constants/themes'
+import { type ThemeType, isDarkTheme } from '@/lib/constants/themes'
 import {
   selectTheme,
   setTheme as setThemeAction,
 } from '@/lib/redux/slices/settingsSlice'
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
-
-// Re-export types and constants for backward compatibility
-export type { ThemeType }
-export { ALL_THEMES, LIGHT_THEMES, DARK_THEMES, isDarkTheme }
 
 /**
  * Theme management hook using Redux

@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Command line tools of the machine and of CI, not packages of this project.
+  "ignoreBinaries": ["actionlint", "shellcheck", "supabase"],
+  // An export that its own file uses is no dead code: only `export` is too much.
+  "ignoreExportsUsedInFile": true,
+}
