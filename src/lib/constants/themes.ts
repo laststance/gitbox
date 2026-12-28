@@ -124,16 +124,3 @@ export function isDarkTheme(theme: ThemeType): boolean {
 export function isValidThemeId(theme: string): theme is ThemeId {
   return ALL_THEME_IDS.includes(theme as ThemeId)
 }
-
-// ========================================
-// Legacy Exports (for compatibility with existing code)
-// ========================================
-
-/** @deprecated Use LIGHT_THEME_IDS instead */
-export const LIGHT_THEMES: ThemeType[] = [...LIGHT_THEME_IDS]
-
-/** @deprecated Use DARK_THEME_IDS instead */
-export const DARK_THEMES: ThemeType[] = [...DARK_THEME_IDS]
-
-/** @deprecated Use ALL_THEME_IDS instead (note: this includes 'system') */
-export const ALL_THEMES: ThemeType[] = [...ALL_THEME_IDS, 'system']

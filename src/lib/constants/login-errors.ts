@@ -16,5 +16,3 @@ export const LOGIN_ERROR = {
   tokenRefreshFailed: 'token_refresh_failed',
   unexpectedError: 'unexpected_error',
 } as const
-
-export type LoginError = (typeof LOGIN_ERROR)[keyof typeof LOGIN_ERROR]

@@ -1183,7 +1183,7 @@ interface RepoCardMeta {
 ### 7.3 Code Quality
 
 - `noUncheckedIndexedAccess` enabled in tsconfig
-- Knip for dead code detection
+- `fallow dead-code` for dead code detection, on every pull request
 - ESLint with `react-you-might-not-need-an-effect` plugin
 - Storybook for component-level testing & visual review
 - `failOnFlakyTests: true` in Playwright config (strict reliability enforcement)

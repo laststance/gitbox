@@ -12,14 +12,14 @@
  * - camelCase naming,
  * - {@link BoardId}/{@link StatusListId}/{@link RepoCardId} branding that
  *   prevents swapping IDs across entities,
- * - named unions ({@link Visibility}, {@link Priority}) instead of
+ * - named unions ({@link Visibility}, {@link CardPriority}) instead of
  *   scattered string literals.
  */
 
 import type { BoardId, RepoCardId, StatusListId } from '@/lib/types/brands'
 import type {
   ISOTimestamp,
-  Priority,
+  CardPriority,
   Visibility,
 } from '@/lib/types/domain-primitives'
 
@@ -112,7 +112,7 @@ export interface RepoCardDomain {
 
   // UI extension fields (optional, not yet persisted)
   /** Visual priority hint. UI-only; not stored in the DB. */
-  priority?: Priority
+  priority?: CardPriority
   /** Assignee avatar/name for UI — not yet persisted. */
   assignee?: {
     name: string

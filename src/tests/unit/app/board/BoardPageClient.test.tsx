@@ -100,13 +100,6 @@ vi.mock('@/hooks/board', async () => ({
     handleSubtitleChange: vi.fn(),
     handleCardDisplayChange: vi.fn(),
   }),
-  useProjectInfoModal: () => ({
-    isOpen: false,
-    projectInfo: null,
-    openModal: vi.fn(),
-    closeModal: vi.fn(),
-    saveProjectInfo: vi.fn(),
-  }),
   useStatusListDialog: () => ({
     isOpen: false,
     mode: 'create' as const,
@@ -158,12 +151,6 @@ vi.mock('@/components/Board/AddRepositoryCombobox', () => ({
 
 vi.mock('@/components/Modals/NoteModal', () => ({
   NoteModal: vi.fn(() => <div data-testid="note-modal">NoteModal</div>),
-}))
-
-vi.mock('@/components/Modals/ProjectInfoModal', () => ({
-  ProjectInfoModal: vi.fn(() => (
-    <div data-testid="project-info-modal">ProjectInfoModal</div>
-  )),
 }))
 
 vi.mock('@/components/Modals/StatusListDialog', () => ({

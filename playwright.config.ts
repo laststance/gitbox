@@ -283,7 +283,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
       },
-      testMatch: /unauthenticated\/.*[.]spec.ts/,
+      testMatch: '**/unauthenticated/**/*.spec.ts',
     },
 
     /**
@@ -297,7 +297,7 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         storageState: AUTH_FILE,
       },
-      testMatch: /logged-in\/.*[.]spec.ts/,
+      testMatch: '**/logged-in/**/*.spec.ts',
       // The run of scripts/e2e-parallel.sh beside the shards. A filter of the
       // project holds together with a `--grep` of the command line.
       grep: process.env.E2E_REAL_AUTH_ONLY ? /@real-auth/ : /.*/,

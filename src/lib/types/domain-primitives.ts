@@ -29,7 +29,7 @@ export type Visibility = 'public' | 'private' | 'internal'
  *
  * @example 'high'
  */
-export type Priority = 'low' | 'medium' | 'high'
+export type CardPriority = 'low' | 'medium' | 'high'
 
 /**
  * GitHub account discriminator returned by the `/user`, `/users/:login`, and
@@ -39,14 +39,6 @@ export type Priority = 'low' | 'medium' | 'high'
  * @example 'Organization'
  */
 export type GitHubAccountType = 'User' | 'Organization'
-
-/**
- * Repository owner / organization login — GitHub's stable lowercase handle
- * (never the display name). Used to build API URLs like `/orgs/:login/repos`.
- *
- * @example 'laststance'
- */
-export type GitHubLogin = string
 
 /**
  * ISO-8601 UTC timestamp string as returned by Supabase and GitHub.
@@ -113,12 +105,3 @@ export type LinkPresetLabel = string
  * @example 'laststance/gitbox'
  */
 export type RepoIdentifier = string
-
-/**
- * Absolute URL to a user avatar image, typically from GitHub user metadata
- * (`avatar_url`). Optional on {@link UserProfile} because legacy rows may
- * pre-date the provider metadata capture.
- *
- * @example 'https://avatars.githubusercontent.com/u/12345?v=4'
- */
-export type AvatarUrl = string

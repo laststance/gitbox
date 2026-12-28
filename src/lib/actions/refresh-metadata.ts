@@ -21,8 +21,6 @@ import {
 } from './refresh-metadata-core'
 import type { ActionResult } from './types'
 
-export type { RefreshBoardData, RefreshedCard }
-
 /**
  * Read one card's repository from GitHub and rewrite its snapshot.
  *
