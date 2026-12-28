@@ -324,6 +324,10 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
             type="button"
             size="sm"
             variant="ghost"
+            // The field keeps the focus until the editor closes. Safari gives
+            // it to the card, not to a pressed button: the field then saved in
+            // silence, and the comment did not get the keyboard back
+            onMouseDown={(event) => event.preventDefault()}
             onClick={async () => handleSave(true)}
             disabled={isOverLimit}
             data-testid="comment-save-btn"

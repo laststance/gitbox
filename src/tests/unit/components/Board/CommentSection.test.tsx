@@ -121,6 +121,23 @@ describe('CommentSection', () => {
     expect(screen.getByTestId('comment-display')).toHaveFocus()
   })
 
+  // Value: protects=in Safari too the save button leaves the keyboard on the comment and says "Comment saved"; fails_when=the press takes the focus out of the field: Safari gives it to the card and not to the button, so the field saves in silence and the comment does not get the keyboard back; why_new=the other test passes in a browser that focuses a pressed button; seam=none; no_claim=Safari itself
+  test('leaves the keyboard in the field while its save button is pressed', async () => {
+    // Arrange
+    const user = userEvent.setup()
+    render(<CommentOnACard initialComment="ship the focus" />)
+    await user.click(screen.getByTestId('comment-display'))
+
+    // Act
+    await user.pointer({
+      keys: '[MouseLeft>]',
+      target: screen.getByTestId('comment-save-btn'),
+    })
+
+    // Assert
+    expect(screen.getByTestId('comment-textarea')).toHaveFocus()
+  })
+
   // Value: protects=saving a comment down to nothing leaves the keyboard on "Add comment", which is the control that replaced the text; fails_when=the text's element is gone and the focus is on the page; why_new=an emptied comment swaps the focused control for the placeholder; seam=none; no_claim=the server
   test('puts the keyboard on Add comment when the saved comment is empty', async () => {
     // Arrange
