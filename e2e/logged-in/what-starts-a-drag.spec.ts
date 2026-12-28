@@ -469,6 +469,14 @@ test.describe('What starts a drag on the board', () => {
       // Assert
       await expect(otherCard).toHaveCSS('opacity', '1')
       await expect(editor).toBeVisible()
+
+      // A key on a button sends a click without a press. The press of the drag
+      // is over, and does not make it one with the mouse
+      await otherCard
+        .getByRole('button', { name: 'Open note', exact: true })
+        .press('Enter')
+      await expect(page.getByTestId('note-modal')).toBeVisible()
+      await expect(editor).toBeVisible()
     })
   })
 

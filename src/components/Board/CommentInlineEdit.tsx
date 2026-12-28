@@ -111,6 +111,9 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     const counterId = useId()
     const saveCountRef = useRef(0)
     const pendingSaveCountRef = useRef(0)
+    // The text of the last save when it was refused or got no answer. After
+    // no answer the card goes on showing that text, as if it were stored
+    const unstoredTextRef = useRef<string | null>(null)
     // Escape and Enter close the editor, which takes the focus from the field.
     // That blur has nothing to save, and state cannot tell: React puts off
     // the updates of a part it is hiding, so the blur still sees the draft
@@ -136,8 +139,11 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
       async (closeOnSave: boolean) => {
         if (isOverLimit) return
 
-        // Don't save if value hasn't changed
-        if (editValue === initialValue) {
+        // Don't save if value hasn't changed. Typed text that may not be stored
+        // is sent again, although the card shows it
+        const mayBeUnstored =
+          draft !== null && draft === unstoredTextRef.current
+        if (editValue === initialValue && !mayBeUnstored) {
           // The card shows a text while it is being saved. The draft has to
           // outlive that: the server may still refuse it
           if (pendingSaveCountRef.current === 0) setDraft(null)
@@ -151,18 +157,23 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
         saveCountRef.current += 1
         const save = saveCountRef.current
         pendingSaveCountRef.current += 1
+        unstoredTextRef.current = null
         const isStored = await onSave(editValue, { closeOnSave })
         pendingSaveCountRef.current -= 1
-        if (!isStored) return
+        const isLastSave = save === saveCountRef.current
+        if (!isStored) {
+          if (isLastSave) unstoredTextRef.current = editValue
+          return
+        }
         // Typed on since, or a later save is still on its way: that text is
         // the draft now
-        if (save === saveCountRef.current) {
+        if (isLastSave) {
           setDraft((current) => (current === editValue ? null : current))
         }
         // Show toast only on explicit save (Enter/button), not on blur auto-save
         if (closeOnSave) toast.success('Comment saved')
       },
-      [editValue, initialValue, isOverLimit, onSave, onCancel],
+      [draft, editValue, initialValue, isOverLimit, onSave, onCancel],
     )
 
     /**
@@ -237,8 +248,8 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     }, [])
 
     // Leaving the field has sent the text by now, so as a rule this only
-    // closes. It sends a text whose save was refused once more, and text over
-    // the limit keeps the editor open
+    // closes. It sends a text that was refused or got no answer once more, and
+    // text over the limit keeps the editor open
     useClickOutside(boxRef, () => {
       void handleSave(true)
     })

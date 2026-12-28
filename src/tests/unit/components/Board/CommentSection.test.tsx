@@ -271,9 +271,35 @@ describe('CommentSection', () => {
         { target: screen.getByText('The board') },
         { keys: '[/MouseLeft]' },
       ])
-      fireEvent.click(document.body)
+      fireEvent.click(document.body, { detail: 1 })
 
       // Assert
+      expect(screen.getByTestId('comment-textarea')).toBeVisible()
+    })
+
+    // Value: protects=a key on a button of the board leaves the editor open, also after a drag; fails_when=the press that began the drag, whose click dnd-kit stops, is paired with the click a key sends later; why_new=a press without a click was remembered until the next press; seam=the press stands in for the drag; no_claim=the drag itself (e2e/logged-in/what-starts-a-drag.spec.ts)
+    test('does not take a key on a button for one after a drag', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      const onPress = vi.fn()
+      render(
+        <>
+          <CommentOnACard initialComment="ship it" />
+          <p>The board</p>
+          <button type="button" onClick={onPress}>
+            Open note
+          </button>
+        </>,
+      )
+      await user.click(screen.getByTestId('comment-display'))
+      fireEvent.pointerDown(screen.getByText('The board'))
+
+      // Act
+      screen.getByRole('button', { name: 'Open note' }).focus()
+      await user.keyboard('{Enter}')
+
+      // Assert
+      expect(onPress).toHaveBeenCalledTimes(1)
       expect(screen.getByTestId('comment-textarea')).toBeVisible()
     })
 

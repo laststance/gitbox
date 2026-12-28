@@ -53,10 +53,13 @@ export function useClickOutside(
     }
 
     const answerClick = (event: MouseEvent): void => {
-      const isClickOutside = didPressOutside && isOutside(event)
-      // One press, one click: a key on a button sends a click without a press
-      didPressOutside = false
-      if (isClickOutside) handleClickOutside()
+      // A key on a button sends a click too, with a detail of 0. The press it
+      // would be paired with is an old one, whose own click never came: that
+      // of a drag, or of the right button
+      const isFromPointer = event.detail > 0
+      if (isFromPointer && didPressOutside && isOutside(event)) {
+        handleClickOutside()
+      }
     }
 
     // The press is caught on its way down: a menu may stop it on its way up
