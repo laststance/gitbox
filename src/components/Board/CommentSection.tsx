@@ -65,24 +65,30 @@ export const CommentSection = memo<CommentSectionProps>(
       borderColor: color,
       ...style,
     }
+    const sectionRef = useRef<HTMLDivElement>(null)
     const commentRef = useRef<HTMLElement | null>(null)
     const holdComment = useCallback((element: HTMLElement | null): void => {
       commentRef.current = element
     }, [])
     const isAsWideAsTheCard = isEditing || Boolean(comment?.trim())
     // The editor is open on the previous render. Closing it hides the
-    // element that had the keyboard, and the comment takes it back.
+    // element that had the keyboard, and the comment takes it back. After a
+    // click outside the keyboard is where the user put it, and stays there.
     const wasEditingRef = useRef(isEditing)
 
     useLayoutEffect(() => {
-      if (wasEditingRef.current && !isEditing) {
+      const isClosing = wasEditingRef.current && !isEditing
+      if (isClosing && sectionRef.current?.contains(document.activeElement)) {
         commentRef.current?.focus()
       }
       wasEditingRef.current = isEditing
     }, [isEditing])
 
     return (
-      <div className={isAsWideAsTheCard ? 'w-full' : undefined}>
+      <div
+        ref={sectionRef}
+        className={isAsWideAsTheCard ? 'w-full' : undefined}
+      >
         <Activity mode={isEditing ? 'visible' : 'hidden'}>
           <CommentInlineEdit
             initialValue={comment ?? ''}

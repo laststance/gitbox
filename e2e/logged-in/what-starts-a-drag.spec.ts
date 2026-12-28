@@ -445,6 +445,39 @@ test.describe('What starts a drag on the board', () => {
         await expect(card).toHaveCSS('opacity', '1')
       })
     })
+
+    // Value: protects=a drag of another card leaves the open editor alone; fails_when=the click a browser sends after a drag counts as a click outside, and the column gets lower while the card is dropped; why_new=a click outside closes the editor; seam=the board page in a browser with a real mouse; no_claim=where the card lands
+    test('leaves the editor open while another card is dragged', async ({
+      page,
+    }) => {
+      // Arrange
+      const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+      const otherCard = page.getByTestId(`repo-card-${CARD_IDS.card2}`)
+      await card.getByTestId('comment-text').click()
+      const editor = card.getByTestId('comment-inline-edit')
+      await expect(editor).toBeVisible()
+
+      // Act: picked up and put back in its place
+      await clickWithSlip(
+        page,
+        otherCard.getByTestId('repo-name'),
+        async () => {
+          await expect(otherCard).toHaveCSS('opacity', '0.5')
+        },
+      )
+
+      // Assert
+      await expect(otherCard).toHaveCSS('opacity', '1')
+      await expect(editor).toBeVisible()
+
+      // A key on a button sends a click without a press. The press of the drag
+      // is over, and does not make it one with the mouse
+      await otherCard
+        .getByRole('button', { name: 'Open note', exact: true })
+        .press('Enter')
+      await expect(page.getByTestId('note-modal')).toBeVisible()
+      await expect(editor).toBeVisible()
+    })
   })
 
   test.describe('on the card itself', () => {

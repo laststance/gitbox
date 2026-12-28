@@ -653,6 +653,87 @@ describe('CommentInlineEdit', () => {
       },
     )
 
+    test.each([
+      {
+        way: 'a click outside',
+        leave: (): void => {
+          fireEvent.pointerDown(document.body)
+          fireEvent.click(document.body, { detail: 1 })
+        },
+        closeOnSave: true,
+      },
+      {
+        way: 'Enter',
+        leave: () =>
+          fireEvent.keyDown(screen.getByTestId('comment-textarea'), {
+            key: 'Enter',
+          }),
+        closeOnSave: true,
+      },
+      {
+        way: 'leaving the field again',
+        leave: (): void => {
+          fireEvent.focus(screen.getByTestId('comment-textarea'))
+          fireEvent.blur(screen.getByTestId('comment-textarea'))
+        },
+        closeOnSave: false,
+      },
+    ])(
+      'text whose save got no answer is sent again by $way, and stays until it is stored',
+      async ({ leave, closeOnSave }) => {
+        // Arrange: no answer in time. The card goes on showing the text
+        mockOnSave.mockResolvedValue(false)
+        const { rerender } = render(
+          <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+        )
+        const textarea = screen.getByTestId('comment-textarea')
+        fireEvent.change(textarea, { target: { value: 'typed here' } })
+        fireEvent.blur(textarea)
+        rerender(
+          <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+        )
+        await act(async () => undefined)
+
+        // Act
+        leave()
+        await act(async () => undefined)
+        // The board is fetched: the text was never stored
+        rerender(
+          <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+        )
+
+        // Assert
+        expect(mockOnSave.mock.calls).toEqual([
+          ['typed here', { closeOnSave: false }],
+          ['typed here', { closeOnSave }],
+        ])
+        expect(textarea).toHaveValue('typed here')
+      },
+    )
+
+    test('Escape gives up text whose save got no answer: leaving the editor later does not send it', async () => {
+      // Arrange
+      mockOnSave.mockResolvedValue(false)
+      const { rerender } = render(
+        <CommentInlineEdit {...defaultProps} initialValue="old text" />,
+      )
+      const textarea = screen.getByTestId('comment-textarea')
+      fireEvent.change(textarea, { target: { value: 'typed here' } })
+      fireEvent.blur(textarea)
+      rerender(
+        <CommentInlineEdit {...defaultProps} initialValue="typed here" />,
+      )
+      await act(async () => undefined)
+
+      // Act
+      fireEvent.keyDown(textarea, { key: 'Escape' })
+      fireEvent.focus(textarea)
+      fireEvent.blur(textarea)
+
+      // Assert
+      expect(mockOnSave).toHaveBeenCalledTimes(1)
+    })
+
     test('an editor is empty when its comment is deleted before its own save was answered', async () => {
       // Arrange
       let answer = (_isStored: boolean): void => undefined

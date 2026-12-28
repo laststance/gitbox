@@ -163,28 +163,25 @@ describe('the comment of one card', () => {
     expect(updateCommentVisibility).toHaveBeenLastCalledWith('card-1', null)
   })
 
-  test('a comment hidden while it is edited is saved, and comes back in the editor it was in', async () => {
+  test('a comment hidden while it is edited is saved, and comes back with the new text', async () => {
     // Arrange: the editor is open with a change in it
     const user = userEvent.setup()
     renderCardOfABoard(true, null)
     await user.click(screen.getByTestId('comment-display'))
     await user.type(screen.getByTestId('comment-textarea'), ', after lunch')
 
-    // Act: the press on the menu button leaves the editor, which saves
+    // Act: the press on the menu button leaves the field, which saves
     await chooseFromMenu(user, 'Hide Comment')
     await chooseFromMenu(user, 'Show Comment')
 
-    // Assert
+    // Assert. That the click on the menu button closes the editor is in
+    // e2e/logged-in/comment-inline-edit.spec.ts: here React listens on an
+    // element inside the page, and the menu stops the click there
     expect(updateComment).toHaveBeenCalledWith(
       'card-1',
       'ship it on Friday, after lunch',
     )
-    await waitFor(() =>
-      expect(screen.getByTestId('comment-textarea')).toBeVisible(),
-    )
-    expect(screen.getByTestId('comment-textarea')).toHaveValue(
-      'ship it on Friday, after lunch',
-    )
+    expect(commentOfCard()).toHaveTextContent('ship it on Friday, after lunch')
   })
 
   test('Hide Comment does not lose a text that is too long to be saved', async () => {
