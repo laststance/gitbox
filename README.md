@@ -22,6 +22,9 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 ## Features
 
 - Kanban boards for GitHub repositories
+- Repository Inbox: every repository of your GitHub account with its stage, open issues and pull requests, and CI
+- Focus Board: what to work on now, in four columns
+- Project Cockpit: the next action, note and services of each repository on your boards
 - Drag-and-drop organization (cards, columns, boards)
 - Move cards between boards
 - Set repositories aside on a board of their own, notes and links kept
@@ -29,10 +32,10 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - GitHub OAuth-based access
 - Supabase-backed persistence with RLS
 - Rich text project notes (Plate.js editor)
-- Project info links (55 built-in types + custom presets)
+- Project info links (59 built-in types + custom presets)
 - Inline comments on repo cards with color customization
 - V1 plans on repo cards: write a plan, or approve the draft an AI agent wrote through the MCP server, tick its steps and mark the repository v1 done
-- MCP server for AI agents: add repositories, move cards and keep project links by asking ([guide](https://gitbox-laststance.vercel.app/docs/mcp)). It works for one account, so you need your own GitBox
+- MCP server for AI agents: add repositories, move cards and keep project links by asking ([guide](https://gitbox-laststance.vercel.app/docs/mcp)). Every user connects agents of their own and can disconnect them on the account page
 - Inline editable board title and subtitle
 - Private boards: a board opens only for the account that owns it
 - 14 themes (7 light + 7 dark) + system preference
@@ -51,7 +54,7 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - **Drag & Drop**: @dnd-kit
 - **Validation**: Zod 4
 - **Monitoring**: Sentry 11
-- **Testing**: Playwright 1.66 on Bun (E2E), Vitest 5 (Unit), Storybook 10
+- **Testing**: Playwright 1.66 on Bun (E2E), Vitest 5 (Unit), Storybook 11
 
 ## Getting Started
 
@@ -95,7 +98,7 @@ Follow the steps in this order. `pnpm db:start` reads `supabase/.env`, so the OA
    pnpm db:start
    ```
 
-5. Create the app's `.env` and replace its placeholders (the variables are described under [Environment Variables](#environment-variables)). The Supabase values come from the running local stack, the GitHub values are the ones from step 3:
+5. Create the app's `.env` and replace its placeholders (the variables are described under [Environment Variables](#environment-variables)). The Supabase values come from the running local stack:
 
    ```bash
    cp .env.local.example .env
@@ -137,19 +140,20 @@ injected into development or local E2E commands. Keep production secrets out of 
 
 ### Environment Variables
 
-| Variable                        | Required | Description                                            |
-| ------------------------------- | -------- | ------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`      | ✅       | Supabase project URL                                   |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅       | Supabase anonymous key                                 |
-| `SUPABASE_SERVICE_ROLE_KEY`     | ✅       | Supabase service role key (server-only)                |
-| `GITHUB_CLIENT_ID`              | ✅       | GitHub OAuth App client ID (in `supabase/.env`)        |
-| `GITHUB_CLIENT_SECRET`          | ✅       | GitHub OAuth App client secret (in `supabase/.env`)    |
-| `NEXT_PUBLIC_SITE_URL`          | ✅       | Site URL for OAuth callbacks                           |
-| `SENTRY_AUTH_TOKEN`             | ❌       | Sentry authentication token (optional)                 |
-| `APP_ENV`                       | ❌       | Environment mode (`development`, `test`, `production`) |
-| `NEXT_PUBLIC_ENABLE_MSW_MOCK`   | ❌       | Enable MSW mocking for tests                           |
-| `BOARD_TIMING_LOG`              | ❌       | Opt-in `/board/[id]` server-side timing logs (off)     |
-| `GITBOX_MCP_GITHUB_TOKEN`       | ❌       | MCP server: GitHub token that confirms repositories    |
+| Variable                        | Required | Description                                                |
+| ------------------------------- | -------- | ---------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | ✅       | Supabase project URL                                       |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ✅       | Supabase anonymous key                                     |
+| `SUPABASE_SERVICE_ROLE_KEY`     | ✅       | Supabase service role key (server-only)                    |
+| `GITHUB_CLIENT_ID`              | ✅       | GitHub OAuth App client ID (in `supabase/.env`)            |
+| `GITHUB_CLIENT_SECRET`          | ✅       | GitHub OAuth App client secret (in `supabase/.env`)        |
+| `NEXT_PUBLIC_SITE_URL`          | ❌       | Origin of the site, for sign-in without an `Origin` header |
+| `SUPABASE_URL`                  | ❌       | Supabase URL for the server, read ahead of the public one  |
+| `SENTRY_AUTH_TOKEN`             | ❌       | Sentry authentication token (optional)                     |
+| `APP_ENV`                       | ❌       | Environment mode (`development`, `test`, `production`)     |
+| `NEXT_PUBLIC_ENABLE_MSW_MOCK`   | ❌       | Enable MSW mocking for tests                               |
+| `BOARD_TIMING_LOG`              | ❌       | Opt-in `/board/[id]` server-side timing logs (off)         |
+| `GITBOX_MCP_GITHUB_TOKEN`       | ❌       | MCP server: GitHub token that confirms repositories        |
 
 The MCP server runs only when `GITBOX_MCP_GITHUB_TOKEN` is set. `/docs/mcp` says how to create it. AI agents sign in through the OAuth server of Supabase Auth: `supabase/config.toml` switches it on for the local stack, and a hosted project needs the same three settings in the dashboard under **Authentication > OAuth Server**.
 
@@ -192,6 +196,9 @@ supabase status
 - `pnpm build` - Production build
 - `pnpm start` - Start production server (port 3008)
 - `pnpm lint` - ESLint (zero warnings)
+- `pnpm lint:actions` - actionlint on the GitHub workflows
+- `pnpm lint:shell` - ShellCheck on `scripts/`
+- `pnpm validate:themes` - CSS variables of the 14 themes
 - `pnpm typecheck` - TypeScript type check
 - `pnpm fallow:dead-code` - Unused files, exports and dependencies
 - `pnpm test` - Unit tests (Vitest)

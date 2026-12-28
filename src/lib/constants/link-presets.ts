@@ -1,7 +1,7 @@
 /**
  * Link Type Presets for ProjectInfo
  *
- * 55 built-in service presets organized into 12 categories.
+ * 59 built-in service presets organized into 12 categories.
  * Users can also create custom presets stored in user_link_presets table.
  */
 
@@ -47,7 +47,7 @@ export interface LinkTypePreset {
 }
 
 /**
- * Built-in link type presets (55 total)
+ * Built-in link type presets (59 total)
  */
 export const LINK_TYPE_PRESETS: readonly LinkTypePreset[] = [
   // ─────────────────────────────────────────

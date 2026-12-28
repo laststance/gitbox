@@ -1,4 +1,4 @@
-# GitBox — Specification v1.5 (2026-02-27)
+# GitBox — Specification v1.5 (2026-12-28)
 
 ## 1) Product Overview
 
@@ -7,7 +7,7 @@
 
 ### Navigation Flow
 
-**Auth (GitHub OAuth)** → **Home (Boards)** → **Board (Kanban)** → **Card Detail (right panel)**
+**Auth (GitHub OAuth)** → **Home (Boards)** → **Board (Kanban)** → **Project Note (dialog)**
 
 ### Main Screens
 
@@ -15,7 +15,8 @@
 - **Focus Board** (`/focus`) — What to work on now, in four columns, with a warning above five (§3.15)
 - **Project Cockpit** (`/cockpit`) — Next action, note and services of each repository on a board (§3.16)
 - **Command Palette (⌘K, or Search in the sidebar)** — Finds a repository on any board, and a command (§4.2)
-- **Settings** — Display/Typography
+- **Favorites** (`/boards/favorites`) — The boards with a star (§3.2)
+- **Settings** (`/settings`) — Compact Mode (§5.4)
 - **Shortcuts (?)**
 - **Account** — Profile, statistics, connected AI agents, account deletion
 - **Privacy Policy** (`/privacy`) — GDPR-compliant privacy policy
@@ -35,7 +36,7 @@
 | Database   | Supabase (PostgreSQL + Auth + RLS)                   |
 | Rich Text  | Plate.js (Platejs 53)                                |
 | D&D        | @dnd-kit (core + sortable + modifiers)               |
-| Testing    | Vitest 5, Playwright 1.66 (on Bun), Storybook 10     |
+| Testing    | Vitest 5, Playwright 1.66 (on Bun), Storybook 11     |
 | Monitoring | Sentry 11                                            |
 | Analytics  | Vercel Analytics                                     |
 | Validation | Zod 4                                                |
@@ -85,13 +86,16 @@
 --secondary / --secondary-foreground
 --accent / --accent-foreground
 --destructive / --destructive-foreground
+--warning / --warning-foreground
+--favorite / --favorite-foreground
+--link                    // Text in the color of the theme
 ```
 
 #### Light Theme (Recommended OKLCH Range)
 
-- background L≈0.98, card L≈0.96, muted L≈0.92
-- foreground contrast **4.5:1+**, muted-foreground **3:1+**
-- primary/secondary/accent with saturation, **primary-foreground** always AA compliant (auto black/white switch)
+- background L≈0.94, card L≈0.97, muted L≈0.91 (the theme Default: 0.95, 0.98, 0.92). A column takes the muted fill
+- foreground contrast **4.5:1+**, muted-foreground **4.5:1+**
+- primary/secondary/accent with saturation, **primary-foreground** always AA compliant (each theme sets its own)
 
 #### Dark Theme (Recommended OKLCH Range)
 
@@ -103,6 +107,7 @@
 
 - **Light:** Default / Sunrise / Sandstone / Mint / Sky / Lavender / Rose
 - **Dark:** Dark / Midnight / Graphite / Forest / Ocean / Plum / Rust
+- **System** (the default): follows the light or dark setting of the OS
 
 ---
 
@@ -112,16 +117,16 @@
 
 #### Specifications
 
-- Combobox search (owner/repo, topics, visibility)
+- Combobox search (owner/repo, description), with a visibility filter (All, Public, Private)
 - Batch addition / duplicate detection
 - **Organization Filter**: Filter repositories by user/org (persisted to Redux/localStorage)
 - **One repository, one card per user** ([#215](https://github.com/laststance/gitbox/issues/215)): a repository can sit on at most one of a user's boards. Identity is GitHub's repository id, and `owner/name` without regard to letter case. The database enforces both.
-- **Already placed elsewhere**: the combobox lists repos held by another board (`On <board name>`) under their own heading, each with a link to that board, instead of offering them. Repos on the current board stay hidden. Placements are fetched every time the combobox opens.
+- **Already placed elsewhere**: the combobox lists repos held by another board (`On <board name>`) under their own heading, each with a link to its card there and **Move Here**, which moves the card to this board, instead of offering them. Repos on the current board stay hidden. Placements are fetched every time the combobox opens.
 - **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board), and whether its card shows the comment. Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color or a hidden comment alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
-  - The card and its memory follow their repository through a rename or a transfer on GitHub ([#347](https://github.com/laststance/gitbox/issues/347), [#368](https://github.com/laststance/gitbox/issues/368)). They are known by GitHub's repository id. The card gets the new name when its repository is added under that name, or when another repository is added that has the old name now, and its memory gets the name in the same step. A card from before 2026-10-16 can be without an id: it gets the id and the new name once GitHub redirects its name, which GitBox asks for when the combobox opens or a repository is added, at most once an hour for each card
+  - The card and its memory follow their repository through a rename or a transfer on GitHub ([#347](https://github.com/laststance/gitbox/issues/347), [#368](https://github.com/laststance/gitbox/issues/368)). They are known by GitHub's repository id. The card gets the new name when its repository is added under that name, or when another repository is added that has the old name now, and its memory gets the name in the same step. A card from before 2026-10-16 can be without an id: it gets the id and the new name once GitHub redirects its name, which GitBox asks for when the combobox opens or a repository is added, at most once an hour for each card GitHub finds a repository for
 - **Panel**: the combobox panel is 480px wide. From 640px of window width it stands below the Add Repositories button and ends at the right edge of the header, so all of it is on the page; below 640px it spans the screen. It ends above the bottom edge of the window, however far down its button stands: its two lists give up height and scroll by themselves, and the search box and Cancel / Add stay in view. Where less than 26rem would be left below the button, the panel moves up over the header instead, as far as the top edge of the window; and it follows its button when the header changes while the panel is open (the sidebar opens, the title is edited)
 - **Return to the requested page**: a visitor without a session who opens a link (a board, a card, a repository on Project Cockpit, Settings) goes to `/login?next=…` and lands on that page after GitHub. Without such a link a sign-in ends on `/boards`.
-- **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the board and its columns are written together by the `create_board_with_status_lists` database function)
+- **First Board auto-creation**: On sign-in, a user who has no board gets a board named "First Board" with the Software Release columns (`createFirstBoardIfNeeded` in the OAuth callback; the check and the write are one call of the `create_first_board_if_needed` database function, so two sign-ins at once make one board)
 - **Column presets** ([#171](https://github.com/laststance/gitbox/issues/171)): `/boards/new` offers the columns a board starts with: Software Release, Web App (chosen at first), Electron Desktop, CLI Tool, Mobile and macOS with five columns each, Tiers with `Tier 1` to `Tier 4` for ranking repositories by importance, and No Columns, whose cards stand side by side
 
 #### Acceptance Criteria
@@ -154,11 +159,11 @@
   - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A press without an answer by then gets the notice of a save without an answer (below). A save of the dialog without an answer is told in the dialog, which stays open with the text in it: **Reload page** has the focus there, and the message says to copy the text first. When the answer comes after all, the dialog says that the plan is saved
   - A plan an agent writes shows when the board is loaded the next time
   - **In Compact Mode** an approved plan is one button on the card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the block on that card, a second press closes it. It stays open after a change made in it; that it is open is not stored. A draft is always whole, because it waits for Approve, and a done plan is one line already
-- **⋯ (Overflow menu)**: external links, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
+- **⋯ (Overflow menu)**: Open on GitHub, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo, a removal or a comment edit that gets no answer from the server within 15 seconds stays on screen until the board has been fetched again, which happens at once and a second time when the answer comes late. A notice says that the change could not be confirmed and offers **Reload page**
 - **Back and Forward**: a board that the browser's Back or Forward button brings shows the cards, comments and v1 plans as they are stored. The page opens at once with what the app still has, and the board is read again behind it
 - **Notifications**: a notification lies above an open dialog and can be used there: its buttons take a press of the mouse or a finger, and Alt+T leads the keyboard to it. A press on it and Escape on it leave the dialog open; after Escape the focus is back in the dialog
-- **Favorites**: Add board to favorites (star icon, prioritized in sidebar)
+- **Favorites**: Add board to favorites (star icon on its card). **Favorites** in the sidebar opens `/boards/favorites`, which lists them
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
 - **Names without a space**: a board name, a column name, a repository name, a subtitle or the title of the boards page that is one long word (snake_case, no hyphen) breaks where its line ends: in the header of a board, in a column header, on a card, on a board's card in the boards list, in a dialog and in the lists of boards and columns of the move dialog. The controls beside it stay in reach (the buttons of the board header, "Board options" among them, "Column options", the menu of a card, "Create Board"), and a dialog and its lists stay as wide as the screen on a phone. A select shows one line of the chosen name. An ordinary word is not broken to make room: a board name of one word that fits its card stays on one line there (it may run on under the star and the menu of the card), and so does a title of the boards page that fits the line
@@ -173,7 +178,7 @@
   - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there is one without columns
   - The dialog opens on the board the last move from this board went to, when that board is still offered (remembered in this browser). Without one it opens on the newest board
   - The columns of the destination are listed in the order its board shows them, and the first one (the left-most of the first row) is selected until another is picked
-  - While the move or a board creation waits for the server the dialog stays open and its controls are disabled. After 15 seconds without an answer it says that the outcome could not be confirmed and can be closed again. After every move that was not confirmed the board is fetched again, and the same move can be sent a second time without harm. That fetch waits until the request has settled, so the dialog offers **Reload page** next to the message of a move with an unknown outcome. A move the server itself could not confirm (the database gave it no answer) is shown the same way
+  - While the move or a board creation waits for the server the dialog stays open and its controls are disabled. After 15 seconds without an answer it says that the outcome could not be confirmed and can be closed again. After every move that was not confirmed the board is fetched again, and the same move can be sent a second time without harm. That fetch does not wait for the request and can be too early to show the move, so the dialog offers **Reload page** next to the message of a move with an unknown outcome. A move the server itself could not confirm (the database gave it no answer) is shown the same way
   - A board creation that could not be confirmed is not sent a second time from the dialog, because the board may exist: **Reload boards** loads the list again and shows it. When the creation got no answer in 15 seconds its request is still running and that load would wait behind it, so **Reload page** takes the place of Reload boards
   - The keyboard focus is on the Board select once the boards are loaded, and after a request that did not go through on the control needed next (Move, the name field, Reload boards, Reload page)
 - **Remove from Board**: Deletes the card after a confirmation. Its note, links, comment and v1 plan are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
@@ -215,18 +220,18 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
   - When the note itself was changed elsewhere in another way, the typed text opens with the choice of the next point
 - **Save** ([#425](https://github.com/laststance/gitbox/issues/425)): the dialog stays open until the server has answered and closes when the note is stored. It sends the note and the links it started from, so nothing that was saved elsewhere meanwhile is lost
   - Links that were added or removed on either side stay so, and paragraphs that were added after the saved note come after the typed text. The toast says so
-  - When the note was changed in another way, nothing is written. The dialog says it and shows the typed text, with **Show the saved note** beside it; the same button brings **my text** back. The saved note is there to read and to copy from. Save stores the version on the screen. The same when the typed and the added text are too long together
+  - When the note was changed in another way, nothing is written. The dialog says it and shows the typed text, with **Show the saved note** beside it; the same button, then **Show my text**, brings it back. The saved note is there to read and to copy from. Save stores the version on the screen. The same when the typed and the added text are too long together
   - A save that fails leaves the text in the dialog, with the reason above the buttons. The same after 15 seconds without an answer. Cancel works while a save runs; its result comes as a toast then
   - A text over the limit stays in the dialog and in the draft. The counter turns red, the dialog says how many characters are too many, and Save waits
 
 #### Supported Formats
 
-| Category   | Elements                                                       |
-| ---------- | -------------------------------------------------------------- |
-| **Block**  | Heading (H1-H3), Paragraph, Blockquote, Code Block, Table      |
-| **List**   | Bullet List, Numbered List                                     |
-| **Inline** | Bold, Italic, Underline, Strikethrough, Inline Code, Highlight |
-| **Media**  | Link (URL embed)                                               |
+| Category   | Elements                                                                                             |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| **Block**  | Heading (H1-H6), Paragraph, Blockquote, Code Block, Table, Horizontal Rule                           |
+| **List**   | Bullet List, Numbered List, To-do List                                                               |
+| **Inline** | Bold, Italic, Underline, Strikethrough, Inline Code, Highlight, Subscript, Superscript, Keyboard Key |
+| **Media**  | Link (URL embed)                                                                                     |
 
 #### Data Format
 
@@ -250,20 +255,20 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
 
 1. **Comment** (inline comment, max 2,000 chars. Displayed on RepoCard. See 3.5)
 
-2. **Links** (55 built-in link types + custom presets)
-   - **Built-in Types**: 55 link types in 13 categories
-     - Hosting (Vercel, Netlify, Cloudflare Pages, etc.)
-     - Cloud (AWS, GCP, Azure, etc.)
-     - Database (Supabase, MongoDB, Firebase, etc.)
-     - Storage (S3, R2, GCS, etc.)
-     - Auth (Auth0, Clerk, NextAuth, etc.)
+2. **Links** (59 built-in link types + custom presets)
+   - **Built-in Types**: 59 link types in 12 categories, and a 13th for the user's own
+     - Hosting (Vercel, Netlify, Cloudflare, etc.)
+     - Cloud (AWS Console, Google Cloud Console, Azure Console)
+     - Database (Supabase, PlanetScale, Firebase, etc.)
+     - Storage (AWS S3, Cloudflare R2, Cloudinary, etc.)
+     - Auth (Auth0, Clerk, Kinde, etc.)
      - Email (SendGrid, Resend, Postmark, etc.)
-     - Monitoring (Sentry, DataDog, Grafana, etc.)
-     - Testing (Playwright, Cypress, BrowserStack, etc.)
-     - Project (GitHub, GitLab, Jira, Linear, etc.)
-     - Docs (Notion, Confluence, GitBook, etc.)
-     - Publishing (npm, PyPI, Docker Hub, etc.)
-     - Payment (Stripe, LemonSqueezy, Paddle, etc.)
+     - Monitoring (Sentry, Datadog, Axiom, etc.)
+     - Testing (Codecov, Chromatic, Argos CI)
+     - Project (Jira, Linear, Notion, etc.)
+     - Docs (Confluence, Figma, Storybook, Slack Channel)
+     - Publishing (npm, Chrome Web Store, App Store, etc.)
+     - Payment (Stripe, Lemon Squeezy, Paddle, etc.)
      - Custom (user-created presets)
    - **Custom Presets**: User-defined link types (Lucide icon selection, stored in `user_link_presets` table)
    - **EditableUrlItem UI**: Inline editing component
@@ -284,7 +289,7 @@ Display free-text status comments on RepoCard in Card-in-Card style.
 #### Specifications
 
 - **Inline display**: Show comment directly on RepoCard (no modal needed)
-- **Card-in-Card UI**: Left border accent + background color for visual distinction
+- **Card-in-Card UI**: Thin border and tinted background in the color of the comment
 - **Full text display**: No truncation, card height expands with content
 - **Inline editing**: Click to edit directly, 2,000 character limit
 - **Shown or hidden per card**: the board setting Inline Comment says whether cards show their comment, the button "Comment" of a card without one included. **Hide Comment** and **Show Comment** in a card's menu choose it for that repository alone, on a board that shows comments and on one that hides them. Hiding keeps the text and the color. A card put back to what the board says follows the board again
@@ -302,8 +307,8 @@ Display free-text status comments on RepoCard in Card-in-Card style.
 │ [Unmaintained] 🍵 Zero Abstraction...  │  ← GitHub desc (optional)
 │                                         │
 │ ┌─────────────────────────────────────┐ │
-│ │ 💬 npm release done, no feature     │ │  ← Comment
-│ │    additions planned for now        │ │     Card-in-Card
+│ │ npm release done, no feature        │ │  ← Comment
+│ │ additions planned for now           │ │     Card-in-Card
 │ │                            ✏️       │ │
 │ └─────────────────────────────────────┘ │
 │                                         │
@@ -352,7 +357,7 @@ interface BoardSettings {
 - **Toggle Button**: Button in the sidebar's header to expand/collapse: beside the name while the sidebar is expanded from 768px, in a row of its own under the logo as the 64px rail and as the sidebar that lies over the page
 - **Expanded State**: Width 256px (w-64), full text display
 - **Collapsed State**: Width 64px (w-16), icons only
-- **Transition Animation**: 300ms ease-out smooth width change
+- **Transition Animation**: 300ms ease-out width change below 768px; from 768px the width changes at once
 - **Tooltips**: On collapse, tooltip on hover for each nav item (side="right")
 - **State Persistence**: Persisted to localStorage via Redux Storage Middleware
 - **Hydration Safety**: `useMounted()` guard pattern to prevent SSR mismatch
@@ -360,14 +365,14 @@ interface BoardSettings {
 #### Technical Specifications
 
 - **useSidebar Hook**: Mounted state management for hydration safety
-- **CSS**: `transition-[width] duration-300 ease-out`
+- **CSS**: `transition-[width] duration-300 ease-out md:transition-none`
 - **Responsive**: Below 768px the sidebar is the 64px icon rail at the left edge, whatever state is stored, and the page lies beside it. The toggle opens the full sidebar over the page, which keeps its place; the backdrop, Escape, a link of the sidebar, Search, Shortcuts and a second press on the toggle, which stays where it was in the rail, close it again. The sidebar is as high as the part of the screen that is in view. This opened state is not stored
 - **SSR**: Renders expanded (default) state on server, applies persisted state after mount
 
 #### Acceptance Criteria
 
 - Instant state change on toggle button click
-- Smooth animation (60fps)
+- Smooth animation below 768px
 - All navigation functional when collapsed
 - State persists after page reload
 - Tooltips display correctly when collapsed
@@ -377,7 +382,7 @@ interface BoardSettings {
 
 #### Specifications
 
-- **Profile display**: GitHub avatar, username, email
+- **Profile display**: GitHub avatar, username, the day the account was linked
 - **Statistics display**: Board count, card count
 - **Connected agents**: the AI agents the user let use the MCP server (§3.13), newest first, with the day and a **Disconnect** button for each. Supabase Auth keeps the list. A disconnected agent is refused at its next call. The section says so when the list cannot be read; the rest of the page stays
 - **Sign Out**: ends the session of this browser only. Other browsers and connected agents stay signed in
@@ -408,12 +413,12 @@ interface BoardSettings {
 #### Specifications
 
 - **Error Boundary** (`src/app/error.tsx`): Global error boundary with Sentry integration
-  - "Try again" asks the server for the page again; "Go to Boards" leaves it. The same on every per-route error page
+  - "Try again" asks the server for the page again; "Go to Boards" leaves it. The same on every per-route error page, but on `/boards` the second button is "Reload page"
 - **Global Error** (`src/app/global-error.tsx`): Root-level error boundary
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
-- **Per-Route Boundaries**: All route segments have dedicated `loading.tsx` and `error.tsx`. A skeleton has the shape of its page, so nothing moves when the page is there
-  - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`
+- **Per-Route Boundaries**: These routes have a `loading.tsx` and an `error.tsx` of their own. A skeleton has the shape of its page, so nothing moves when the page is there
+  - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`. `/boards/new` has a `loading.tsx` and uses the error page of `/boards`
 - **A read that failed is not an empty list**: when the boards, the favorites or the repositories cannot be read, the page shows its error page, not "No boards yet". `/account` stays and shows `–` for a number it could not read, because signing out, disconnecting an agent and deleting the account have to work without it
 
 ### 3.10 Rate Limiting
@@ -421,33 +426,35 @@ interface BoardSettings {
 #### Specifications
 
 - **Algorithm**: Sliding window, in-memory per-process
-- **Scope of a count**: one server instance. Production runs many, so a client gets a multiple of the configured number through before it is refused
+- **Scope of a count**: one server instance. Production runs many, so a client gets a multiple of the configured number through before it is refused. The edge limits have a shared count in production
 - **Bypass**: Disabled in test mode (`APP_ENV=test`)
-- **Edge**: Fixed-window variant in `proxy.ts` for the OAuth callback and the Sentry tunnel. The tunnel limit also applies in test mode
+- **Edge**: The OAuth callback and the Sentry tunnel (`proxy.ts`) and `/api/csp-report` ask the Vercel Firewall in production. When it does not answer, and on local, a fixed window in memory counts. In test mode the OAuth callback is not counted; the other two are
 
 #### Rate Limit Configuration
 
-| Key                   | Max Requests | Window | Scope                           |
-| --------------------- | ------------ | ------ | ------------------------------- |
-| `auth/callback`       | 10           | 1 min  | OAuth callback (edge)           |
-| `signInWithGitHub`    | 10           | 1 hour | GitHub OAuth login              |
-| `deleteAccount`       | 3            | 1 hour | Account deletion                |
-| `githubApi`           | 30           | 1 min  | GitHub API proxy                |
-| `addReposToBoard`     | 10           | 1 min  | Add repository                  |
-| `batchDnD`            | 60           | 1 min  | D&D batch operations            |
-| `boardCrud`           | 20           | 1 min  | Board CRUD                      |
-| `projectInfo`         | 60           | 1 min  | Project info                    |
-| `repositoryPortfolio` | 60           | 1 min  | Stage, priority and next action |
-| `mcpCall`             | 120          | 1 min  | Every MCP tool call             |
-| `agentConnection`     | 20           | 1 min  | Allow, Deny, Disconnect         |
-| `userSettings`        | 20           | 1 min  | User settings                   |
-| `sentryTunnel`        | 120          | 1 min  | Error and CSP reports (edge)    |
+| Key                    | Max Requests | Window | Scope                           |
+| ---------------------- | ------------ | ------ | ------------------------------- |
+| `auth/callback`        | 10           | 1 min  | OAuth callback (edge)           |
+| `signInWithGitHub`     | 10           | 1 hour | GitHub OAuth login              |
+| `deleteAccount`        | 3            | 1 hour | Account deletion                |
+| `githubApi`            | 30           | 1 min  | GitHub API proxy                |
+| `addReposToBoard`      | 10           | 1 min  | Add repository                  |
+| `batchDnD`             | 60           | 1 min  | D&D batch operations            |
+| `boardCrud`            | 20           | 1 min  | Board CRUD                      |
+| `projectInfo`          | 60           | 1 min  | Project info                    |
+| `repositoryPortfolio`  | 60           | 1 min  | Stage, priority and next action |
+| `refreshRepoMetadata`  | 10           | 1 min  | Refresh from GitHub, one card   |
+| `refreshBoardMetadata` | 3            | 10 min | Refresh from GitHub, a board    |
+| `mcpCall`              | 120          | 1 min  | Every MCP tool call             |
+| `agentConnection`      | 20           | 1 min  | Allow, Deny, Disconnect         |
+| `userSettings`         | 20           | 1 min  | User settings                   |
+| `sentryTunnel`         | 120          | 1 min  | Error and CSP reports (edge)    |
 
 #### Integration
 
 - **Server Actions**: `withAuthResultRateLimit(key, action)` wrapper
-- **Edge (proxy.ts)**: `edgeRateLimit(ip, max, window)` → HTTP 429 + `Retry-After: 60`
-- **Identifier**: User ID (authenticated) or IP (unauthenticated)
+- **Edge**: `allowSharedEdgeRequest(request, key, max, window, ruleId)` → HTTP 429, with `Retry-After: 60` from `proxy.ts`
+- **Identifier**: User ID, or the client IP for a sign-in, the edge limits and the repository catalog of the combobox
 - **Error**: `"Too many {description} requests. Please try again later."`
 
 ### 3.11 Security
@@ -502,9 +509,9 @@ The level `log` is a Sentry log, found under Logs. The others are messages, whic
 
 #### XSS Prevention
 
-- **DOMPurify**: All rich text (Plate.js JSON) sanitized on render via `DOMPurify.sanitize()`
-- **Board subtitle/title**: Server-side length validation + client-side sanitization
-- **Open Redirect**: OAuth callback validates redirect URL against allowlist
+- **Escaping**: Notes (Plate.js JSON) and comments are drawn as React elements, never as HTML. A link in a note accepts http, https, mailto and tel, a project link http and https
+- **Board subtitle/title**: Server-side length validation; React escapes the text
+- **Open Redirect**: `sanitizeNextPath` lets the OAuth callback redirect to a path of this app only
 - **E2E Coverage**: `xss-smoke.spec.ts` verifies script injection is neutralized
 
 ### 3.12 Server Action Pattern
@@ -528,7 +535,7 @@ type ActionErrorCode =
   | 'PORTFOLIO_SAVE_UNCONFIRMED'
 ```
 
-`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), or the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`). `MEMORY_NAME_TAKEN` is for the MCP tools (3.13): the browser shows its sentence and does not read the code.
+`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`), or a stage, a priority or a next action may be stored, for the same reason (`PORTFOLIO_SAVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`). `MEMORY_NAME_TAKEN` is for the MCP tools (3.13): the browser shows its sentence and does not read the code.
 
 #### Auth Guard Wrappers (`src/lib/actions/auth-guard.ts`)
 
@@ -553,7 +560,7 @@ type ActionErrorCode =
 - **Identity**: all operations run as the user of the token on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). The token opens nothing else: tables, pages and Server Actions refuse it (§10, Row Level Security).
 - **GitHub**: repositories are verified with `GITBOX_MCP_GITHUB_TOKEN` (a PAT of the server, shared by all users), never the cookie token. An agent adds **public repositories only**. A private one is refused in the words of one that does not exist, unless the user has a card of it already. Private repositories are added in the app; the other tools work on their cards.
 - **Rate limiting**: `mcpCall` counts every tool call of a user over all agents. The write tools have the limits of the actions besides: `addReposToBoard` (add a repository), `projectInfo` (links, notes and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
-- **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `userId`, `clientId`, `ok`) as a Sentry log. A tool that throws also raises a Sentry issue, tagged `action: mcp.<tool>`.
+- **Audit**: every tool call logs a `mcp_tool_call` security event (`tool`, `userId`, `clientId`, `ok`, and `error` when the tool threw) as a Sentry log. A tool that throws also raises a Sentry issue, tagged `action: mcp.<tool>`.
 
 #### Connecting an Agent
 
@@ -584,7 +591,7 @@ The id of a request goes into a path at Supabase Auth, and the client library do
 | `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                            |
 | `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.              |
 
-`append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines as plain paragraphs, nothing is added (`appended: false`), so a call can be repeated when its answer got lost. A note dialog that was opened before the call does not show the text, and Save keeps it (3.4).
+`append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines as plain paragraphs, nothing is added (`appended: false`), so a call can be repeated when its answer got lost. A note dialog that was opened before the call does not show the text, and Save keeps it (3.3).
 
 `move_card` leaves a card that already is in the column where it is (`moved: false`), so a repeated call does not undo the order the owner gave the column.
 
@@ -612,7 +619,7 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 
 Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `INVALID_NOTE_TEXT`, `NOTE_TOO_LONG` (with `charactersLeft`), `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
 
-`INTERNAL` and `CONFLICT` ask for the same call again. `OPERATION_FAILED` does not: a value, a constraint or a missing right that makes the database refuse a write would do so again. The reason goes to Sentry, not to the agent. The one exception says so in its hint: a move that could not be confirmed can be sent again. Text that PostgreSQL cannot store (U+0000, half of a surrogate pair) is refused before that, with the name of the argument.
+`INTERNAL` and `CONFLICT` ask for the same call again. `OPERATION_FAILED` does not: a value, a constraint or a missing right that makes the database refuse a write would do so again. The reason goes to Sentry, not to the agent. Three exceptions say so in their hint: a move that could not be confirmed can be sent again, a repository GitHub did not confirm can be tried once more, and a name that is taken (below) can be freed by the user first. Text that PostgreSQL cannot store (U+0000, half of a surrogate pair) is refused before that, with the name of the argument.
 
 The memory of a repository that was renamed can still have the name of the repository a tool is called for. The tool moves it to the name of its card, or to the one GitHub gives a repository without a card. The token of the server is not the user's, so a repository that GitHub does not call public counts as one it does not show. The answer is `OPERATION_FAILED` then, with the hint that a save of the note in the app can free the name: the app asks with the token of the user.
 
@@ -630,14 +637,14 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 ### 3.14 Repository Inbox
 
-`/inbox` answers which of all repositories matter. It lists every repository the Add Repositories picker knows, on a board or not, and gives each one a stage. The first link of the sidebar and "Go to Repository Inbox" in the command palette lead there. Sign-in still ends on `/boards`.
+`/inbox` answers which of all repositories matter. It lists every repository the Add Repositories picker knows, on a board or not, and gives each one a stage. The first link of the sidebar and "Go to Repository Inbox" in the command palette lead there. Sign-in still ends on `/boards`, unless another page was asked for first.
 
 #### Words
 
 - **Stage**: `Inbox`, `Active`, `Polish`, `Waiting`, `Someday`, `Paused`, `Maintenance`, `Done`, `Archived`. A repository without a row in `repository_portfolio` is in `Inbox`. A stage is kept in GitBox: nothing on this page writes to GitHub, and the menu says so. What GitHub calls archived is written "Archived on GitHub"
 - **Priority**: `High`, `Normal`, `Low`. **Next action**: one sentence, 280 characters
 - **CI**: what all checks and statuses of the last commit on the default branch say together (`statusCheckRollup` of GitHub): `CI failing`, `CI pending`, `CI passing`, `No CI`, or `CI unavailable` when GitHub does not say
-- **Last human commit**: the newest commit on the default branch whose author is no bot, among the last 10. A bot has GitHub's mark `[bot]` in its name, its login or its address, or commits as `github-actions@github.com`. A person who merges the pull request of a bot with a merge commit has committed, one who squashes it has not: the bot stays the author
+- **Last human commit**: the newest commit on the default branch whose author is no bot, among the last 10. A bot has GitHub's mark `[bot]` in its name, its login or its address, or commits as `action@github.com`, `actions@github.com` or `github-actions@github.com`. A person who merges the pull request of a bot with a merge commit has committed, one who squashes it has not: the bot stays the author
 - **Signals**: archived on GitHub, no push in 90 days, CI failing, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
 - **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts or CI of a repository without a signal are missing
 - **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website given on GitHub
@@ -651,7 +658,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 - **Address**: `view`, `q`, `filter`, `sort` and `repo` (the open repository, `owner/name`). A reload and a shared link show the same
 - **Rows**: 50, then "Show 50 more", which puts the focus on the first new row. The whole row opens the details
 - **CI and last human commit in a row**: a badge "CI failing" behind the name, and nothing for the other states. Under "Pushed 2d ago" stands "Human commit 8mo ago" when it is a day or more older than the push and the two ages read differently, or "No human commit in the last 10": a push of a bot, or to another branch, makes a repository look fresher than it is. `Sleeping` and Active this month still go by the last push
-- **Selection**: a checkbox for each row, and one for every match, also those that are not shown, 5,000 at most. "Move selected to" moves them with one request. Another view, search or filter clears the selection, another order does not
+- **Selection**: a checkbox for each row, and one for every match, also those that are not shown, 5,000 at most. "Move 3 to…" moves them with one request. Another view, search or filter clears the selection, another order does not
 - **After a new stage** a row can leave the view. The focus then goes to the stage of the row that took its place, so a list can be sorted with the keyboard alone
 
 #### Details Panel
@@ -663,7 +670,7 @@ Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no bo
 - The list waits for the catalog and the database only. The counts of open issues and pull requests come from GitHub's GraphQL API, 25 repositories in a request and 10 requests at once, and stream in behind the list in the same response. They also bring the last push, which is newer than the catalog of the day
 - CI and the last human commit are a query of their own beside the counts, 15 repositories in a request and 17 requests at once. The counts do not wait for it
 - Until the counts are there, Open PRs and Open issues show "Loading counts…". Needs attention, the view and the order, waits for CI too. A count that could not be read says "Counts unavailable" and is never a 0
-- Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub did not name the author of a commit newer than any human one
+- Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub gave no answer, or did not name the author of a commit newer than any human one
 - Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/inbox`
 
 #### Saving
@@ -774,9 +781,6 @@ Three-dot menu on each RepoCard opens "Overflow menu" for quick actions ([Materi
 ```
 Open on GitHub
 Open in Project Cockpit // The details of this repository there (3.16)
-Open Production URL
-Open Tracking dashboard
-Open Supabase dashboard
 Refresh from GitHub     // Reads the repository from GitHub again
 Move to Another Board   // Dialog with board selector; keeps the note, links, comment and v1 plan
 Hide Comment            // Or Show Comment: for this repository only, whatever the board's Inline Comment says; keeps the text
@@ -848,7 +852,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │  [⚙️]  │  ← Settings (Tooltip: "Settings")
 │  [⌨️]  │  ← Shortcuts (Tooltip: "Shortcuts")
 │  [🔌]  │  ← MCP Server (Tooltip: "MCP Server")
-│  [🎨]  │  ← Theme (Tooltip: "Theme")
+│  [🎨]  │  ← Theme (Tooltip: "Theme: Sunrise")
 │ ────── │
 │  [👤]  │  ← Account (Tooltip: the user's name)
 │  [🚪]  │  ← Sign Out (Tooltip: "Sign Out")
@@ -862,7 +866,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 | Width         | 256px (w-64)                   | 64px (w-16)                  |
 | Text          | Full display                   | Hidden                       |
 | Icons         | Left of text                   | At the same place            |
-| Tooltip       | None                           | Right side on hover          |
+| Tooltip       | Toggle button only             | Right side on hover          |
 | Toggle button | Icon, named "Collapse sidebar" | Icon, named "Expand sidebar" |
 
 - **Rows**: all alike, 36px high (44px where a finger is the pointer), 14px text, 8px corners. Icons and texts each stand on one line, from the logo to Sign Out
@@ -873,56 +877,44 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 #### Animation
 
-- **Transition**: `transition-[width] duration-300 ease-out`
+- **Transition**: `transition-[width] duration-300 ease-out md:transition-none`: below 768px only, from 768px the width changes at once
 - **Icons**: stay where they are
 
 ### 5.2 Board (Kanban with Overflow Menus)
 
 ```
 ┌──────────────────────────────────────────────────────────────────────┐
-│ AI Experiments                                 ○ avatar   [?]       │  ← Click to edit title
+│ AI Experiments         [ Add Repositories ] [ Add Column ] [⋯]       │  ← Click to edit title; Board options
 │ Exploring ML workflows and tooling                                   │  ← Subtitle (click to edit, toggleable)
-│                             [ Add Repositories ] [ Add Column ] [⋯] │  ← Board options
 │                                                                      │
-│ Pending 1                       Planning 1                           │  ← Stays at the top
-│ ┌───────────────────────────┐   ┌───────────────────────────┐         │
-│ │ octocat            [⋯]    │   │ octocat            [⋯]    │         │
-│ │ repo-ml-lab               │   │ ui-research               │         │
-│ │ "On hold this week"       │   │ Comment · Note · v1 Plan  │         │
-│ │ Note · v1 Plan            │   │                           │         │
-│ └───────────────────────────┘   └───────────────────────────┘         │
-│ ↑ drag to reorder (priority)     ← drag across lists to change status │
+│ Pending 1              [⋯]       Planning 1             [⋯]          │  ← Stays at the top; Column options
+│ ┌───────────────────────────┐   ┌───────────────────────────┐        │
+│ │ octocat            [⋯]    │   │ octocat            [⋯]    │        │
+│ │ repo-ml-lab               │   │ ui-research               │        │
+│ │ "On hold this week"       │   │ Comment · Note · v1 Plan  │        │
+│ │ Note · v1 Plan            │   │                           │        │
+│ └───────────────────────────┘   └───────────────────────────┘        │
+│ + Add Repositories              + Add Repositories                   │
+│ ↑ drag to reorder (priority)     ← drag across lists to change status│
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 5.3 Project Info (Modal)
 
-```
-┌───────────────────────────────────────────────────┐
-│ Project Info – laststance/app-studio              │
-│---------------------------------------------------│
-│ Quick note                                        │
-│ [ "Heads down on auth rollout…" ]                 │
-│---------------------------------------------------│
-│ Links                                             │
-│ • Production URL(s):  https://app.example.com     │
-│ • Tracking:           https://plausible.io/...    │
-│ • Supabase:           https://supabase.com/...    │
-│---------------------------------------------------│
-│ [ Save ] [ Cancel ]                               │
-└───────────────────────────────────────────────────┘
-```
+There is no dialog of this name. The note and the links are edited in NoteModal (5.5), the comment on the card (3.5) and the v1 plan in a dialog of its own (3.2).
 
 ### 5.4 Settings
 
 ```
 ┌───────────────────────────────────────────────┐
 │ Settings                                      │
-│ Each change is saved at once, in this browser │
+│ Each change is saved at once, in this browser.│
 │                                               │
 │ Display                                       │
 │ ┌───────────────────────────────────────────┐ │
 │ │ Compact Mode                         (●  )│ │  ← Works the moment it is pressed
+│ │ Reduce spacing and card sizes for more    │ │
+│ │ content on screen                         │ │
 │ └───────────────────────────────────────────┘ │
 │ [ Back to Boards ]                            │
 └───────────────────────────────────────────────┘
@@ -938,7 +930,7 @@ Every page beside the sidebar begins like this one: the title at the place and i
 
 **Display Settings**:
 
-- **Compact Mode**: less space in and around the cards of a board and of the board list, one line of the description instead of two, and the v1 plan as one button (3.2). It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
+- **Compact Mode**: less space in and around the cards of a board, of the board list, of Focus Board and of Project Cockpit and in the rows of Repository Inbox, one line of the description instead of two, and the v1 plan as one button (3.2). It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
 
 **Persistence**: Redux + localStorage (`@laststance/redux-storage-middleware`)
 
@@ -947,12 +939,13 @@ Every page beside the sidebar begins like this one: the title at the place and i
 ````
 ┌───────────────────────────────────────────────────────────┐
 │ Project Note                                          [×] │
-│ Add notes about owner/repo-name. Use toolbar for         │
-│ formatting.                                               │
+│ Add notes and links for owner/repo-name. Your draft is    │
+│ automatically saved.                                      │
 │-----------------------------------------------------------│
 │ Note                                                      │
 │ ┌───────────────────────────────────────────────────────┐ │
-│ │ [B] [I] [U] [S] [~] [<>] | [H▾] | [•] [1.] | [🔗] [📊] │ │ ← Fixed Toolbar
+│ │ [↶][↷] [+▾][Text▾] [B][I][U][S][<>][🖌️]                │ │ ← Fixed Toolbar
+│ │ [1.][•][☐] [🔗][📊▾] [⇤][⇥]                            │ │   (wraps on a narrow screen)
 │ └───────────────────────────────────────────────────────┘ │
 │ ┌───────────────────────────────────────────────────────┐ │
 │ │                                                       │ │
@@ -975,13 +968,15 @@ Every page beside the sidebar begins like this one: the title at the place and i
 │ │  |----------|----------|----------|                   │ │
 │ │  | Cell 1   | Cell 2   | Cell 3   |                   │ │
 │ │                                                       │ │
-│ │  Type / for commands...                               │ │ ← Placeholder
+│ │  Type / for commands, or start writing...             │ │ ← Placeholder
 │ │                                                       │ │
 │ │                              ───                      │ │ ← Resize handle
 │ └───────────────────────────────────────────────────────┘ │   (drag bottom edge)
 │                                                           │
-│                                    1,234 / 20,000         │ ← Character Count
-│                                    Draft saved 10:30 AM   │ ← Auto-save Status
+│ Draft saved 10:30:00 AM                  1,234 / 20,000   │ ← Auto-save Status, Character Count
+│                                                           │
+│ Links                                         [ Add URL ] │ ← Links (3.4)
+│ [ Vercel          ▾ ] https://app.example.com     [✏️][×] │
 │                                                           │
 │                              [ Cancel ]  [ Save ]         │
 └───────────────────────────────────────────────────────────┘
@@ -994,19 +989,24 @@ Every page beside the sidebar begins like this one: the title at the place and i
 
 #### Toolbar Buttons
 
-| Icon     | Function        | Shortcut |
-| -------- | --------------- | -------- |
-| **B**    | Bold            | Cmd+B    |
-| _I_      | Italic          | Cmd+I    |
-| <u>U</u> | Underline       | Cmd+U    |
-| ~~S~~    | Strikethrough   | -        |
-| `<>`     | Inline Code     | -        |
-| 🖌️       | Highlight       | -        |
-| H▾       | Heading (H1-H3) | -        |
-| •        | Bullet List     | -        |
-| 1.       | Numbered List   | -        |
-| 🔗       | Link            | Cmd+K    |
-| 📊       | Table           | -        |
+| Icon     | Function                                    | Shortcut                           |
+| -------- | ------------------------------------------- | ---------------------------------- |
+| ↶        | Undo                                        | Cmd+Z                              |
+| ↷        | Redo                                        | Cmd+Shift+Z                        |
+| +▾       | Insert                                      | -                                  |
+| Text▾    | Turn into (Heading 1-6, lists, code, quote) | Cmd+Option+1 to 6 for the headings |
+| **B**    | Bold                                        | Cmd+B                              |
+| _I_      | Italic                                      | Cmd+I                              |
+| <u>U</u> | Underline                                   | Cmd+U                              |
+| ~~S~~    | Strikethrough                               | Cmd+Shift+X                        |
+| `<>`     | Inline Code                                 | Cmd+E                              |
+| 🖌️       | Highlight                                   | Cmd+Shift+H                        |
+| 1.       | Numbered List                               | -                                  |
+| •        | Bullet List                                 | -                                  |
+| ☐        | To-do List                                  | -                                  |
+| 🔗       | Link                                        | Cmd+K                              |
+| 📊       | Table                                       | -                                  |
+| ⇤ ⇥      | Outdent, Indent                             | Shift+Tab, Tab                     |
 
 ---
 
@@ -1017,40 +1017,42 @@ Every page beside the sidebar begins like this one: the title at the place and i
 ```sql
 -- Board: Kanban Board
 board {
-  id uuid PRIMARY KEY,
-  user_id uuid REFERENCES auth.users,
-  name text NOT NULL,
-  subtitle text,                      -- Optional description (max 100 chars)
-  is_favorite boolean DEFAULT false,  -- Favorite board
-  position integer DEFAULT 0,        -- Board order for D&D reordering on /boards
-  settings jsonb,                     -- Board-level settings (card display, showSubtitle, etc.)
-  created_at, updated_at
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users ON DELETE CASCADE,
+  name text NOT NULL,                          -- not empty (CHECK)
+  subtitle text,                               -- Optional description (max 100 chars, CHECK board_subtitle_length)
+  is_favorite boolean NOT NULL DEFAULT false,  -- Favorite board
+  position integer NOT NULL DEFAULT 0,         -- Board order for D&D reordering on /boards
+  settings jsonb DEFAULT '{}',                 -- Board-level settings (cardDisplay, showSubtitle), written through merge_board_settings only
+  created_at, updated_at,
+  UNIQUE (id, user_id)                         -- board_id_user_id_key, the target of repocard_board_owner_fkey
 }
 
 -- StatusList: Kanban Column (Grid layout support)
 statuslist {
-  id uuid PRIMARY KEY,
-  board_id uuid REFERENCES board,
-  name text NOT NULL,
-  color text,                  -- #RRGGBB or NULL (CHECK statuslist_color_hex)
-  order integer,
-  grid_row integer DEFAULT 0,  -- 2D grid row position
-  grid_col integer DEFAULT 0,  -- 2D grid column position
-  created_at, updated_at
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  board_id uuid NOT NULL REFERENCES board ON DELETE CASCADE,
+  name text NOT NULL,                  -- not empty (CHECK)
+  color text DEFAULT '#6B7280',        -- #RRGGBB or NULL (CHECK statuslist_color_hex)
+  order integer NOT NULL DEFAULT 0,
+  grid_row integer NOT NULL DEFAULT 0, -- 2D grid row position, 0 to 999 (CHECK statuslist_grid_position_bounds)
+  grid_col integer NOT NULL DEFAULT 0, -- 2D grid column position, 0 to 999 (same CHECK)
+  created_at, updated_at,
+  UNIQUE (id, board_id)                -- statuslist_id_board_id_key, the target of repocard_status_board_fkey
 }
 
 -- RepoCard: GitHub Repository Card
 repocard {
-  id uuid PRIMARY KEY,
-  board_id uuid REFERENCES board,
-  status_id uuid REFERENCES statuslist,  -- (status_id, board_id) references statuslist (id, board_id); a column that holds cards cannot change boards
-  repo_name text NOT NULL,
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  board_id uuid NOT NULL REFERENCES board ON DELETE CASCADE,  -- (board_id, user_id) references board (id, user_id) ON UPDATE CASCADE (repocard_board_owner_fkey)
+  status_id uuid NOT NULL REFERENCES statuslist ON DELETE CASCADE,  -- (status_id, board_id) references statuslist (id, board_id) (repocard_status_board_fkey); a column that holds cards cannot change boards
+  repo_name text NOT NULL,  -- neither name holds a slash (CHECK repocard_owner_name_no_slash)
   repo_owner text NOT NULL,
-  order integer,
-  meta jsonb,  -- GitHub API metadata cache (stars, language, etc.)
-  user_id uuid NOT NULL REFERENCES auth.users,  -- always the board owner (trigger set_repocard_user_id)
+  order integer NOT NULL DEFAULT 0,
+  meta jsonb DEFAULT '{}',  -- GitHub API metadata cache (stars, language, etc.), max 8,192 bytes (CHECK repocard_meta_display)
+  user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,  -- always the board owner (trigger set_repocard_user_id)
   github_repo_id bigint,  -- Id GitHub gives the repository. NULL: a card from before 2026-10-16 that is not confirmed
-  github_identity_checked_at timestamptz,  -- When GitHub was last asked about a card without an id
+  github_identity_checked_at timestamptz,  -- When GitHub last confirmed a card without an id, or a refresh of any card last brought no new data
   created_at, updated_at,
   UNIQUE (board_id, repo_owner, repo_name),                  -- unique_repo_per_board
   UNIQUE (user_id, lower(repo_owner), lower(repo_name)),     -- repocard_unique_repo_per_user (#215)
@@ -1061,7 +1063,7 @@ repocard {
 projectinfo {
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users ON DELETE CASCADE,
-  repo_owner text NOT NULL,
+  repo_owner text NOT NULL,  -- neither name holds a slash (CHECK projectinfo_owner_name_no_slash)
   repo_name text NOT NULL,
   repo_key text GENERATED ALWAYS AS (lower(repo_owner) || '/' || lower(repo_name)) STORED,
   -- one row per user and repository (projectinfo_unique_repo_per_user, #216): it stays when the card goes.
@@ -1069,16 +1071,16 @@ projectinfo {
   -- RLS: a user reads and writes their own rows, and writes one without a GitHub id only for a repository that has a card of theirs.
   github_repo_id bigint,  -- The id of its card, unique per user where it is set. The trigger keep_memory_with_card
   -- keeps it and the name equal to those of the card (#347)
-  links jsonb,  -- {type, url, icon}[] - 55 built-in types
-  note text,  -- Rich text (Plate Editor, max 20,000 chars)
+  links jsonb DEFAULT '{}',  -- {type, url}[] - 59 built-in types
+  note text,  -- Rich text (Plate Editor): text max 20,000 chars, stored document max 2,000,000 (CHECK note_length_check)
   comment text,  -- Inline comment (max 2,000 chars)
   comment_color text DEFAULT 'primary',  -- CHECK IN ('primary','blue','green','amber','purple','rose','cyan','neutral')
   show_comment boolean,  -- Whether a card shows the comment. NULL: as the board setting Inline Comment
   -- The v1 plan of the repository. The table refuses a bad plan whoever writes it (checks projectinfo_v1_*).
   v1_definition text,  -- What a user can do when the repository is v1, one sentence (max 280 chars, stored trimmed). NULL: no plan
   v1_steps jsonb NOT NULL DEFAULT '[]',  -- {text, done}[] - at most 3, text max 120 chars and stored trimmed, no two with the same text
-  v1_proof_url text,  -- https link to the CI run that built and tested the default branch (required without steps)
-  v1_release_url text,  -- https link to the closing release
+  v1_proof_url text,  -- https link to the CI run that built and tested the default branch (required without steps), max 2,048 chars
+  v1_release_url text,  -- https link to the closing release, max 2,048 chars
   v1_approved_at timestamptz,  -- NULL: the plan is a draft
   v1_done_at timestamptz,  -- Needs the approval and no step left
   created_at, updated_at
@@ -1099,12 +1101,13 @@ repository_portfolio {
 
 -- UserLinkPresets: User-defined Link Types
 user_link_presets {
-  id uuid PRIMARY KEY,
-  user_id uuid REFERENCES auth.users,
-  label text NOT NULL,  -- Display label
-  value text NOT NULL,  -- Programmatic value
-  icon text,            -- Lucide icon name
-  created_at, updated_at
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES auth.users ON DELETE CASCADE,
+  label text NOT NULL,      -- Display label, 1 to 50 chars (CHECK user_link_presets_label_length)
+  value text NOT NULL,      -- Programmatic value, kebab-case (CHECK user_link_presets_value_format)
+  icon text DEFAULT 'Link', -- Lucide icon name
+  created_at, updated_at,
+  UNIQUE (user_id, value)   -- user_link_presets_user_value_unique
 }
 
 -- UserSettings: Per-user Page Customization
@@ -1114,6 +1117,9 @@ user_settings {
   boards_page_subtitle text,  -- Custom /boards page subtitle (NULL = default)
   created_at, updated_at
 }
+
+-- View saved_repository_mark: what is saved (has_note, link_count, has_comment) for a repository of the user
+-- without a card. The Add Repositories picker reads it, with the rights of the caller.
 ```
 
 ### 6.2 Frontend State (Redux + localStorage)
@@ -1126,6 +1132,7 @@ interface SettingsState {
   organizationFilter: string // AddRepositoryCombobox filter ('all' or org login)
   sidebarCollapsed: boolean // Sidebar collapse state (default: false)
   moveDestinationByBoard?: Record<string, string> // Source board id → destination of the last move from it (Move to Another Board opens on it)
+  noteEditorHeight: number // Height of the note editor in px (default: 400)
 }
 
 // Board Slice (not persisted: the board on screen; the server sends it with every page and it is replaced when a board opens)
@@ -1134,7 +1141,14 @@ interface BoardState {
   repoCards: RepoCardForRedux[]
 }
 
-// Draft Slice (Persistence: localStorage)
+// Board Sync Slice (not persisted: pending saves and refetches of the board on screen, src/lib/redux/slices/boardSyncSlice.ts)
+
+// Portfolio Slice (not persisted: changes since the app was loaded, drawn over what the server sent)
+interface PortfolioState {
+  saves: PortfolioSave[] // Oldest first
+}
+
+// Draft Slice (Persistence: localStorage; what this tab typed is in its sessionStorage too)
 interface DraftState {
   notes: Record<string, DraftNote> // Map of <user id>/<owner>/<name> -> DraftNote
 }
@@ -1155,11 +1169,11 @@ interface DraftNote {
 interface RepoCardMeta {
   stars?: number
   updatedAt?: string
-  visibility?: 'public' | 'private'
+  visibility?: 'public' | 'private' | 'internal'
   language?: string
   topics?: string[]
   description?: string
-  githubId?: number // GitHub repo id reported by the browser; untrusted hint
+  githubId?: number // GitHub repo id from GitHub's own answer. Older cards can lack it
 }
 ```
 
@@ -1169,9 +1183,9 @@ interface RepoCardMeta {
 
 ### 7.1 Accessibility & Visual Tests (Automated)
 
-- Measure **contrast** across 14 themes × representative screens (Board/Modal)
+- Compute **contrast** from the colors of the 14 themes and the two system defaults (`src/tests/unit/styles/`)
 - Standards: small text 4.5:1, UI 3:1
-- **Build fails if not met** (aligns with axe rules)
+- **`pnpm test` fails if not met**, in CI too
 - Reference: [Deque University](https://dequeuniversity.com/rules/axe/4.8/color-contrast)
 
 ### 7.2 Performance Requirements
@@ -1187,15 +1201,15 @@ interface RepoCardMeta {
 - ESLint with `react-you-might-not-need-an-effect` plugin
 - Storybook for component-level testing & visual review
 - `failOnFlakyTests: true` in Playwright config (strict reliability enforcement)
-- E2E timeout: 30 seconds (reduced from default)
-- Zero `waitForTimeout` in E2E tests (replaced with assertion-based waits)
+- E2E timeout: 30 seconds for a test (the default of Playwright); a few slow ones ask for more
+- Assertion-based waits in E2E tests. `waitForTimeout` is left in four specs (a resting finger, a touch drag, the note editor, the link check)
 
 ### 7.4 Security
 
-- Rate limiting on all authenticated Server Actions and edge routes
-- Security headers: HSTS, CSP (report-only), X-Frame-Options, Permissions-Policy
+- Rate limiting on sign-in, the repository catalog, the MCP tools and the Server Actions that write (not `signOut`, `toggleBoardFavorite` and `updateBoardSettingsAction`), and on `/auth/callback`, the Sentry tunnel and `/api/csp-report`
+- Security headers: HSTS, CSP (report-only), X-Frame-Options, X-Content-Type-Options, Referrer-Policy (strict-origin), Permissions-Policy
 - Security event audit trail via Sentry (`logSecurityEvent()`)
-- GitHub token cookie TTL aligned with OAuth token expiry, cleared on 401
+- GitHub token cookie kept for 30 days, cleared on 401
 - Build-time guards prevent test env vars (`APP_ENV=test`, `NEXT_PUBLIC_ENABLE_MSW_MOCK=true`) in Vercel deployments
 
 ---
@@ -1253,7 +1267,7 @@ interface RepoCardMeta {
 - Component decomposition (Landing, AddRepositoryCombobox) ✅
 - Inline editable board title and subtitle ✅
 - Board subtitle edit form and visibility toggle in Board Settings ✅
-- XSS prevention (DOMPurify sanitization, open redirect protection) ✅
+- XSS prevention (http(s) links only, open redirect protection) ✅
 - Inline editable boards page header with DB persistence ✅
 - user_settings table for per-user page customization ✅
 - Move to Another Board feature (dialog with board selector) ✅
@@ -1315,11 +1329,11 @@ export const metadata: Metadata = {
 
 #### Environment Variables
 
-| Environment | Variables                                                          |
-| ----------- | ------------------------------------------------------------------ |
-| Production  | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (prod) |
-| Preview     | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (prod) |
-| Development | `.env` with the local Supabase credentials                         |
+| Environment | Variables                                                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Production  | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (prod), `NEXT_PUBLIC_SITE_URL`, `GITBOX_MCP_GITHUB_TOKEN`, `SENTRY_AUTH_TOKEN` |
+| Preview     | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (prod)                                                                                                      |
+| Development | `.env` with the local Supabase credentials                                                                                                                              |
 
 ### 10.3 Backend (Supabase)
 
@@ -1355,12 +1369,10 @@ GITHUB_CLIENT_SECRET=your_client_secret
 ```toml
 # supabase/config.toml
 [auth]
-additional_redirect_urls = [
-  "http://localhost:3008/auth/callback",
-  "https://*-laststance.vercel.app/auth/callback",
-  "https://gitbox-laststance.vercel.app/auth/callback",
-]
+additional_redirect_urls = ["http://localhost:3008/auth/callback", "http://127.0.0.1:3008/auth/callback"]
 ```
+
+Production keeps its own list in the Supabase dashboard.
 
 #### Migration Workflow
 
@@ -1373,7 +1385,7 @@ The workflow (`.github/workflows/supabase-production.yml`) installs a pinned Sup
 
 #### RLS (Row Level Security)
 
-All tables have RLS enabled. Users can only access their own data via `user_id` match.
+All tables have RLS enabled. Users can only access their own data: by `user_id`, and columns and cards by the `user_id` of their board.
 
 A token with the claim `client_id` was issued to an OAuth client (an AI agent) and not to a browser. It opens no table: each one has the restrictive policy `<table>_refuses_oauth_clients`, which is added to the other policies with AND. The web app treats such a token as no session (`isAgentSession` in `src/lib/auth/is-agent-session.ts`), in `src/proxy.ts`, in `getCachedClaims` and in `GET /api/auth/github/refresh`. The MCP server is the one place meant for it; it works with the service role, which policies do not apply to.
 
@@ -1401,7 +1413,7 @@ The board's sensors listen for mouse, touch and key events, not for pointer even
 
 #### What Starts a Drag
 
-A card and a column header are picked up by a press or a key on themselves: a mouse that moves more than 8px while it is down, a finger that rests 200ms, or Space or Enter. The keys of a column belong to the handle in its header, a button of its own. On the card itself Enter opens the note: of a card's two stops of the Tab key, Enter picks it up from the outer one only. Two things take presses and keys of their own and never pick them up:
+A card and a column header are picked up by a press or a key on themselves: a mouse that moves more than 8px while it is down, a finger that rests 200ms, or a key: Space on a card, Space or Enter on a column. The keys of a column belong to the handle in its header, a button of its own. A card is one stop of the Tab key, and Enter there opens the note. Two things take presses and keys of their own and never pick them up:
 
 - A menu or a dialog of the card or the column. It is drawn elsewhere on the page, and React hands its events up to the element that rendered it all the same.
 - A button, a link or a field inside the card or the header, such as "Open note" and "Column options". With @dnd-kit's own sensors a mouse that slipped more than 8px on "Open note", a finger that rested 200ms on it and Enter on it picked the card up, and the note did not open. The open comment editor counts as a whole (`data-no-drag`): its counter and the space around its field are neither a field nor a button.
@@ -1410,7 +1422,7 @@ The three sensors of the board ask `mayStartDrag` (`src/lib/utils/may-start-drag
 
 #### A Cancelled Drag
 
-Escape cancels a drag, and so do a window that is resized or hidden during the drag and a touch that the browser takes over. Nothing is saved, and the board leaves the state of the drag: the drop zones of a column drag (new row, empty places) go away. @dnd-kit reports a cancelled drag to `onDragCancel` and not to `onDragEnd`, so the board handles both (`handleDragCancel` of `useKanbanDnD`).
+Escape cancels a drag, and so do a window that is resized or hidden during the drag and a touch that the browser takes over. Nothing is saved, and the board leaves the state of the drag: the drop zones of a column drag (new row, empty places) go away. @dnd-kit reports a cancelled drag to `onDragCancel` and not to `onDragEnd`, so the board keeps no copy of what is dragged: `KanbanDragChrome` reads `useDndContext().active`, and the drop zones go when @dnd-kit clears it.
 
 ### 11.2 Card Drag & Drop
 
@@ -1470,7 +1482,7 @@ Row 0: [ A ] [ B ] [ C ]    →    Row 0: [ B ] [ A ] [ C ]
 | E2E Coverage  | ✅ Covered (grid position verification, drag exec) |
 | Server Action | `swapStatusListPositions()`                        |
 | CDP Helper    | `cdpColumnDragAndDrop()`                           |
-| Note          | DropZone is sensitive - must exceed target center  |
+| Note          | The column under the pointer is the target         |
 
 #### 11.3.2 NewRowDropZone (New Row Creation)
 
@@ -1478,10 +1490,11 @@ Row 0: [ A ] [ B ] [ C ]    →    Row 0: [ B ] [ A ] [ C ]
 Row 0: [ A ] [ B ] [ C ] [ D ]
                     ↓ drag down
          ┌─────────────────────────────┐
-         │ Drop column to create row   │  ← NewRowDropZone
+         │ Drop column here to         │  ← NewRowDropZone
+         │ create new row              │
          └─────────────────────────────┘
                     ↓
-Row 0: [ A ] [ B ] [ D ]
+Row 0: [ A ] [ B ] [   ] [ D ]
 Row 1: [ C ]                           ← New row created
 ```
 
@@ -1499,7 +1512,7 @@ Row 0: [ A ] [   ] [ B ] [ C ]
                ↑
          drag A → empty slot
                ↓
-Row 0: [   ] [ A ] [ B ] [ C ]    (Subsequent columns shift right)
+Row 0: [   ] [ A ] [ B ] [ C ]    (Only A changes its place)
 ```
 
 | Item          | Value                              |
@@ -1560,27 +1573,27 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
        ↓_______________↑                        (A and B swapped, position persisted)
 ```
 
-| Item          | Value                                                         |
-| ------------- | ------------------------------------------------------------- |
-| Status        | ✅ Implemented                                                |
-| E2E Coverage  | ✅ Covered (`board-dnd.spec.ts` - 4 tests)                    |
-| Server Action | `updateBoardPositions()`                                      |
-| CDP Helper    | `cdpBoardDragAndDrop()`                                       |
-| Sensors       | MouseSensor (distance: 8), TouchSensor (delay: 200), Keyboard |
-| Collision     | `closestCenter` + `restrictToWindowEdges`                     |
-| State         | `useState` + `useOptimistic` dual pattern with error revert   |
-| Note          | Disabled on `/boards/favorites` (filtered view)               |
+| Item          | Value                                                                              |
+| ------------- | ---------------------------------------------------------------------------------- |
+| Status        | ✅ Implemented                                                                     |
+| E2E Coverage  | ✅ Covered (`board-dnd.spec.ts` - 4 tests)                                         |
+| Server Action | `updateBoardPositions()`                                                           |
+| CDP Helper    | `cdpBoardDragAndDrop()`                                                            |
+| Sensors       | MouseSensor (distance: 8), TouchSensor (delay: 200), Keyboard                      |
+| Collision     | `closestCenter` + `restrictToWindowEdges`                                          |
+| State         | `useState`, put back on an error (`useOptimistic` serves rename, delete, favorite) |
+| Note          | Disabled on `/boards/favorites` (filtered view)                                    |
 
 ### 11.5 Previously Unimplemented Features
 
 #### 11.5.1 Column Auto-Height (Height Auto-Expansion)
 
-| Item         | Value                                                                      |
-| ------------ | -------------------------------------------------------------------------- |
-| Status       | ✅ Implemented (2025-12-28)                                                |
-| E2E Coverage | ✅ Covered (`e2e/kanban.spec.ts` - Column Auto-Height tests)               |
-| Files        | `KanbanBoard.tsx`, `SortableColumn.tsx`, `StatusColumn.tsx`, `cdp-drag.ts` |
-| Method       | CSS Grid `minmax(min-content, auto)` + height constraint removal           |
+| Item         | Value                                                                           |
+| ------------ | ------------------------------------------------------------------------------- |
+| Status       | ✅ Implemented (2025-12-28)                                                     |
+| E2E Coverage | ✅ Covered (`kanban-auto-height.spec.ts` - 11 tests)                            |
+| Files        | `KanbanDragChrome.tsx`, `SortableColumn.tsx`, `StatusColumn.tsx`, `cdp-drag.ts` |
+| Method       | CSS Grid `minmax(min-content, auto)` + height constraint removal                |
 
 ### 11.6 E2E Test Coverage Requirements
 
@@ -1596,8 +1609,8 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | Column: Diagonal Swap        | ✅ Added (3 tests in `board-column-swap-two-rows.spec.ts`)     |
 | Column: NewRowDropZone       | ✅ Added (7 test cases in `column-drop-zones.spec.ts`)         |
 | Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-drop-zones.spec.ts`)         |
-| Column: Auto-Height          | ✅ Added (`e2e/kanban.spec.ts` - 6 tests)                      |
-| Column: Width constraint     | ✅ Added (`e2e/kanban-column-width.spec.ts` - 4 tests)         |
+| Column: Auto-Height          | ✅ Added (`kanban-auto-height.spec.ts` - 11 tests)             |
+| Column: Width constraint     | ✅ Added (`kanban-column-width.spec.ts` - 4 tests)             |
 | Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 4 tests)                       |
 | Board: DB persistence        | ✅ Added (position verified after reload)                      |
 
@@ -1605,6 +1618,12 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 
 ```typescript
 // e2e/helpers/cdp-drag.ts
+export async function cdpDragAndDrop(
+  page,
+  sourceSelector,
+  targetSelector,
+  options?,
+)
 export async function cdpColumnDragAndDrop(page, sourceId, targetId, options?)
 export async function cdpCardDragAndDrop(page, sourceId, targetId, options?)
 export async function cdpCardToColumnDragAndDrop(
@@ -1647,14 +1666,14 @@ export async function cdpBoardDragAndDrop(
 - **D&D**: CDP-based helpers (`e2e/helpers/cdp-drag.ts`)
 - **DB Reset**: before each run, by `scripts/e2e.sh` and `scripts/e2e-parallel.sh`. Runs of several checkouts wait for each other
 - **Workers**: 1 (for database state consistency)
-- **Timeout**: 30 seconds (test + expect)
-- **Flaky Tests**: `failOnFlakyTests: true` (strict enforcement, 2 retries)
-- **No `waitForTimeout`**: All waits use assertion-based patterns (`expect().toPass()`, `waitFor`)
+- **Timeout**: 30 seconds for a test, 5 seconds for an expect (the default)
+- **Flaky Tests**: `failOnFlakyTests: true` (strict enforcement; 2 retries in CI, none locally)
+- **Waits**: assertion-based patterns (`expect().toPass()`, `waitFor`); `waitForTimeout` in four specs only
 
 ### 12.3 Storybook
 
-- **Version**: Storybook 10 (@storybook/nextjs-vite)
-- **Addons**: a11y, docs, vitest, chromatic
+- **Version**: Storybook 11 (@storybook/nextjs-vite)
+- **Addons**: a11y, docs, vitest, chromatic, mcp
 - **MSW**: msw-storybook-addon for API mocking
 
 ### 12.4 E2E Test Spec Files
@@ -1666,13 +1685,22 @@ export async function cdpBoardDragAndDrop(
 | Kanban D&D | `board-column-swap-two-rows.spec.ts`       | Column swaps between rows                    |
 | Kanban D&D | `column-drop-zones.spec.ts`                | New row and empty cells for a dragged column |
 | Kanban D&D | `what-starts-a-drag.spec.ts`               | Menus and buttons do not start a drag        |
+| Kanban D&D | `back-after-drag.spec.ts`                  | Back after a drag keeps the new column       |
+| Kanban D&D | `refused-undo.spec.ts`                     | Z again after an undo that was refused       |
 | Kanban     | `kanban-basic.spec.ts`                     | Basic kanban operations                      |
 | Kanban     | `kanban-scroll.spec.ts`                    | Scroll behavior                              |
 | Kanban     | `kanban-auto-height.spec.ts`               | Column auto-height                           |
 | Kanban     | `kanban-column-width.spec.ts`              | Column width constraint                      |
 | Kanban     | `kanban-column-edit.spec.ts`               | Column edit operations                       |
-| Kanban     | `board-card-grid.spec.ts`                  | Cards of a board without columns             |
+| Kanban     | `board-card-grid.spec.ts`                  | Cards of a board with one column             |
 | Kanban     | `cards-menus-column-header.spec.ts`        | Handle, focus ring, 44px menu items          |
+| Kanban     | `board-without-columns.spec.ts`            | The last column, and a board that lost all   |
+| Kanban     | `default-columns-once.spec.ts`             | Default columns and first board made once    |
+| Kanban     | `board-surfaces.spec.ts`                   | Edges, column names that stay, Compact Mode  |
+| Kanban     | `control-heights.spec.ts`                  | 36px icon buttons                            |
+| Kanban     | `keyboard-shortcuts.spec.ts`               | Shortcuts of the app and of a card           |
+| Kanban     | `column-color-data-access.spec.ts`         | Column colors the table refuses              |
+| Kanban     | `column-grid-position-data-access.spec.ts` | Column positions the table refuses           |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
@@ -1687,16 +1715,25 @@ export async function cdpBoardDragAndDrop(
 | Board      | `create-board.spec.ts`                     | Board creation                               |
 | Board      | `boards.spec.ts`                           | Board list                                   |
 | Board      | `favorites.spec.ts`                        | Favorites feature                            |
+| Board      | `board-bundle-db-contract.spec.ts`         | What the query of a board page returns       |
+| Board      | `board-creation-data-access.spec.ts`       | What `create_board_with_status_lists` does   |
+| Board      | `board-not-found.spec.ts`                  | Board not found                              |
 | Account    | `account-deletion.spec.ts`                 | Account deletion flow                        |
+| Account    | `account-profile.spec.ts`                  | Account page                                 |
 | MCP        | `agent-connection.spec.ts`                 | Sign-in, Allow, Deny, Disconnect of an agent |
+| MCP        | `agent-token-data-access.spec.ts`          | The token of an agent opens no table         |
+| MCP        | `append-project-note.spec.ts`              | An agent adds to a note                      |
 | Repo       | `add-repository-combobox.spec.ts`          | Add repository combobox                      |
 | Repo       | `add-repository-pagination.spec.ts`        | Repository pagination                        |
-| Repo       | `repo-card-display.spec.ts`                | Card display                                 |
+| Repo       | `repo-card-display.spec.ts`                | Board name, columns, Add Repositories        |
 | Repo       | `repo-card-description.spec.ts`            | Card description                             |
 | Repo       | `remove-from-board.spec.ts`                | Remove card from board                       |
 | Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)                     |
 | Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)             |
 | Repo       | `move-to-another-board.spec.ts`            | Move card between boards                     |
+| Repo       | `memory-follows-card.spec.ts`              | Note, links, v1 plan after a rename          |
+| Repo       | `project-info-data-access.spec.ts`         | Who reads and writes a note, and the checks  |
+| Repo       | `open-on-github.spec.ts`                   | Open on GitHub in a new tab                  |
 | Comment    | `comment-display.spec.ts`                  | Comment display                              |
 | Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                       |
 | Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |
@@ -1704,6 +1741,8 @@ export async function cdpBoardDragAndDrop(
 | Comment    | `comment-visibility.spec.ts`               | Hide and show the comment of a card          |
 | Comment    | `back-after-a-change.spec.ts`              | Comments and v1 plans after Back             |
 | Note       | `note-modal.spec.ts`                       | Note modal (rich text)                       |
+| Note       | `note-changed-elsewhere.spec.ts`           | A note saved in another tab meanwhile        |
+| Note       | `note-drafts-kept.spec.ts`                 | Drafts after a reload and in two tabs        |
 | Links      | `project-info-links.spec.ts`               | Project info links                           |
 | V1 plan    | `v1-plan.spec.ts`                          | Write, edit, approve, reopen, clear          |
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
@@ -1712,8 +1751,10 @@ export async function cdpBoardDragAndDrop(
 | Portfolio  | `focus-board.spec.ts`                      | Focus Board: drags, the limit, Compare       |
 | Portfolio  | `mark-v1-done-on-ship.spec.ts`             | Focus Board: Mark v1 Done after a move       |
 | Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |
+| Portfolio  | `ci-and-human-commits.spec.ts`             | CI and last human commit on the three pages  |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
+| Settings   | `persisted-save.spec.ts`                   | What writes the stored settings              |
 | Page       | `page-header.spec.ts`                      | One header for every page, skeletons         |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |
 | Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
@@ -1724,6 +1765,8 @@ export async function cdpBoardDragAndDrop(
 | Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |
 | Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
 | SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
+| SSR        | `board-page-hydration.spec.ts`             | Old stored board, time zones                 |
+| SSR        | `refetch-keeps-client-state.spec.ts`       | `router.refresh()` keeps dialogs and text    |
 | Page       | `page-titles.spec.ts`                      | Page titles                                  |
 | Unauth     | `landing.spec.ts`                          | Landing page                                 |
 | Unauth     | `login.spec.ts`                            | Login page                                   |
@@ -1732,6 +1775,8 @@ export async function cdpBoardDragAndDrop(
 | Unauth     | `board-data-access.spec.ts`                | Board database access                        |
 | Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                       |
 | Security   | `xss-smoke.spec.ts`                        | XSS injection prevention                     |
+| Security   | `repository-names-stay-private.spec.ts`    | No repository name in Referer and page views |
+| Auth       | `silent-token-refresh.spec.ts`             | `/api/auth/github/refresh`                   |
 | Coverage   | `shipped-todo-coverage.spec.ts`            | Playwright for shipped TODO fixes            |
 
 ---
@@ -1747,7 +1792,11 @@ export async function cdpBoardDragAndDrop(
 - **The tag is not the app version**: CalVer is tag-only (web app, not distributed). The app version lives in `VERSION` and `CHANGELOG.md` (four parts, e.g. `0.4.2.0`) and in `package.json` (its first three parts)
 - **Workflow**: `.github/workflows/release.yml` (pure `gh` CLI, zero dependencies)
 
-### 13.2 Build-Time Safety Guards
+### 13.2 Checks
+
+`build.yml`, `e2e.yml`, `fallow.yml`, `lint.yml`, `test.yml` and `typecheck.yml` run on every pull request to `main` and every push to `main`.
+
+### 13.3 Build-Time Safety Guards
 
 - `next.config.ts` throws `FATAL` error if test env vars are present in Vercel builds
   - `APP_ENV=test` → blocks (would bypass all authentication)

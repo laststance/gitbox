@@ -13,7 +13,7 @@ export const HowItWorksSection = memo(function HowItWorksSection() {
       step: '01',
       title: 'Connect GitHub',
       description:
-        'Sign in with your GitHub account. We only request read access to your public profile and repositories.',
+        'Sign in with your GitHub account. GitHub asks for the repo permission, because private repositories cannot be listed without it. GitBox only reads your repositories.',
     },
     {
       step: '02',

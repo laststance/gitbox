@@ -170,7 +170,8 @@ export default function PrivacyPage() {
               </li>
               <li>
                 <strong>Right to Erasure:</strong> Delete your account and all
-                associated data via Settings → Account → Delete Account
+                associated data on your account page (your name in the sidebar)
+                → Delete Account
               </li>
               <li>
                 <strong>Right to Data Portability:</strong> Export your data

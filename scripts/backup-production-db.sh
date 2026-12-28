@@ -2,8 +2,8 @@
 #
 # Production Database Backup (runs on the owner's Mac)
 #
-# Production runs on the Supabase Free plan, which keeps no backups. A launchd
-# job runs this once a day (see "Backup Strategy" in CLAUDE.md). It writes the
+# Production runs on the Supabase Free plan, which keeps no backups. Nothing
+# starts this on its own (see "Backup Strategy" in CLAUDE.md). It writes the
 # schema, the data (the auth schema included) and the roles of the production
 # project into one dated directory and keeps the newest 30.
 #
