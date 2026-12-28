@@ -145,7 +145,16 @@ test.describe('Landing Page', () => {
     await expect(card).toBeVisible()
 
     // Act
-    await card.dragTo(targetColumn)
+    await card.hover()
+    await page.mouse.down()
+    const target = await targetColumn.boundingBox()
+    expect(target).not.toBeNull()
+    await page.mouse.move(
+      target!.x + target!.width / 2,
+      target!.y + target!.height / 2,
+      { steps: 10 },
+    )
+    await page.mouse.up()
 
     // Assert
     const movedCard = targetColumn.getByTestId('kanban-card-ai-agent')
