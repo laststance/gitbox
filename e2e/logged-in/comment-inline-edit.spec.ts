@@ -14,6 +14,7 @@
  * - Enter key saves the comment
  * - Auto-save with debounce persists changes
  * - Cancel/Save buttons work correctly
+ * - A click outside the editor closes it, and still does what it was made for
  */
 
 import { test, expect } from '../fixtures/coverage'
@@ -443,5 +444,72 @@ test.describe('Comment Inline Edit on RepoCard (Authenticated)', () => {
 
     // Textarea should have both lines
     await expect(textarea).toHaveValue(multilineText)
+  })
+
+  test('a click on the board closes the editor and saves what was typed, once', async ({
+    page,
+  }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    const comment = card.getByTestId('comment-display')
+    const editor = card.getByTestId('comment-inline-edit')
+    await comment.click()
+    await card.getByTestId('comment-textarea').fill('Saved by a click outside')
+    let savesSent = 0
+    page.on('request', (request) => {
+      if (request.headers()['next-action'] !== undefined) savesSent += 1
+    })
+
+    // Act
+    await page.getByRole('heading', { name: 'Planning' }).click()
+
+    // Assert
+    await expect(editor).toBeHidden()
+    await expect(comment).toHaveText('Saved by a click outside')
+    await expect
+      .poll(async () => {
+        const row = await querySingle<{ comment: string }>('projectinfo', {
+          id: PROJECT_INFO_IDS.projinfo1,
+        })
+        return row?.comment
+      })
+      .toBe('Saved by a click outside')
+    expect(savesSent).toBe(1)
+  })
+
+  // Value: protects=a button under the open editor answers the first click; fails_when=the editor closes on the press, the card gets lower and the button is gone from under the mouse when it is let go; why_new=the editor closed with a key or its own button only; seam=the board page in a browser with a real mouse; no_claim=none
+  test('the click on Note that closes the editor opens the note too', async ({
+    page,
+  }) => {
+    // Arrange: Note stands below the editor
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByTestId('comment-display').click()
+    await expect(card.getByTestId('comment-inline-edit')).toBeVisible()
+
+    // Act
+    await card.getByRole('button', { name: 'Open note' }).click()
+
+    // Assert
+    await expect(page.getByTestId('note-modal')).toBeVisible()
+    await expect(card.getByTestId('comment-inline-edit')).toBeHidden()
+  })
+
+  // Value: protects=the card's own menu opens with one click while its comment is edited; fails_when=the menu stops the click before the editor hears of it, or the closing editor takes the focus and the menu closes; why_new=the menu opens on the press and stops its click at a wrapper, and in a unit test React listens elsewhere on the page than in the app; seam=the board page in a browser; no_claim=what the items do
+  test('the click that opens the menu of the card closes the editor', async ({
+    page,
+  }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByTestId('comment-display').click()
+    await expect(card.getByTestId('comment-inline-edit')).toBeVisible()
+
+    // Act
+    await card.getByTestId(`overflow-menu-trigger-${CARD_IDS.card1}`).click()
+
+    // Assert
+    await expect(card.getByTestId('comment-inline-edit')).toBeHidden()
+    await expect(
+      page.getByRole('menuitem', { name: 'Hide Comment' }),
+    ).toBeVisible()
   })
 })

@@ -10,6 +10,7 @@
  * - Save/Cancel buttons
  * - Keyboard shortcuts (Enter=save, Esc=cancel)
  * - Auto-save on blur (when focus is lost)
+ * - Closes after a click outside of it
  *
  * @see https://github.com/laststance/gitbox/issues/20
  */
@@ -31,6 +32,7 @@ import {
   type CommentStyleSettings,
   DEFAULT_COMMENT_STYLE,
 } from './CommentDisplay'
+import { useClickOutside } from './useClickOutside'
 
 /** Maximum character limit for inline comments (from shared validation) */
 const MAX_LENGTH = COMMENT_MAX_LENGTH
@@ -49,7 +51,10 @@ interface CommentInlineEditProps {
    * when it was refused or got no answer: the caller says why.
    */
   onSave: (value: string, options: CommentSaveOptions) => Promise<boolean>
-  /** Callback when editing is cancelled */
+  /**
+   * Closes the editor without a save: after Escape, or when there is nothing
+   * to send
+   */
   onCancel: () => void
   /** Maximum character limit */
   maxLength?: number
@@ -65,9 +70,9 @@ interface CommentInlineEditProps {
  * CommentInlineEdit Component
  *
  * Renders an inline editor for comments with save/cancel functionality.
- * Saves automatically on blur (when focus is lost). The field stays open for
- * typing while a save is on its way, and typed text stays when that save is
- * refused or gets no answer.
+ * Saves automatically on blur (when focus is lost), and closes after a click
+ * outside of it. The field stays open for typing while a save is on its way,
+ * and typed text stays when that save is refused or gets no answer.
  *
  * @param initialValue - The starting comment value
  * @param onSave - Sends the comment and resolves whether it was stored
@@ -100,6 +105,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
     // until the server has stored it, whatever the card shows meanwhile
     const [draft, setDraft] = useState<string | null>(null)
     const editValue = draft ?? initialValue
+    const boxRef = useRef<HTMLDivElement>(null)
     const textareaRef = useRef<HTMLTextAreaElement>(null)
     // Ties the counter to the field, so a screen reader reads it with the field
     const counterId = useId()
@@ -230,6 +236,13 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
       isClosingRef.current = false
     }, [])
 
+    // Leaving the field has sent the text by now, so as a rule this only
+    // closes. It sends a text whose save was refused once more, and text over
+    // the limit keeps the editor open
+    useClickOutside(boxRef, () => {
+      void handleSave(true)
+    })
+
     // Auto-focus on mount
     /* eslint-disable react-you-might-not-need-an-effect/no-event-handler -- focusing imperatively on mount is a valid effect, not a derived event handler */
     useEffect(() => {
@@ -244,6 +257,7 @@ export const CommentInlineEdit = memo<CommentInlineEditProps>(
 
     return (
       <div
+        ref={boxRef}
         data-testid="comment-inline-edit"
         // Read by may-start-drag.ts: no press in the editor picks the card up,
         // on its field and its button as on its counter and the space around them
