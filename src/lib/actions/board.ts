@@ -15,7 +15,6 @@ import {
   withAuthResultRateLimit,
 } from '@/lib/actions/auth-guard'
 import { toStatusListDomain } from '@/lib/actions/mappers'
-import { getCachedClaims } from '@/lib/auth/get-cached-claims'
 import { BOARD_CREATION_UNCONFIRMED_MESSAGE } from '@/lib/constants/board-creation'
 import { DEFAULT_PRESET_ID, type PresetId } from '@/lib/constants/board-presets'
 import {
@@ -25,7 +24,6 @@ import {
 } from '@/lib/constants/grid-position'
 import { LAST_COLUMN_REFUSED } from '@/lib/constants/last-column'
 import type { StatusListDomain } from '@/lib/models/domain'
-import { createClient } from '@/lib/supabase/server'
 import type { TablesUpdate } from '@/lib/supabase/types'
 import {
   type BoardSettings,
@@ -769,10 +767,14 @@ export type ToggleFavoriteState = {
 /**
  * Toggle board favorite status.
  *
+ * Called by the star of a board card on the boards page. Counts with the other
+ * changes of a board (`boardCrud`, 20 a minute).
+ *
  * @param boardId - Board ID to toggle
  * @returns
  * - On success: { success: true, isFavorite: boolean }
  * - On auth error: { success: false, error: 'Authentication required' }
+ * - Over the limit: { success: false, error: 'Too many board operation requests. ...' }
  * - On not found: { success: false, error: 'Board not found' }
  * - On update error: { success: false, error: 'Failed to update favorite' }
  *
@@ -785,36 +787,38 @@ export type ToggleFavoriteState = {
 export async function toggleBoardFavorite(
   boardId: string,
 ): Promise<ToggleFavoriteState> {
-  const authedContext = await getCachedClaims()
-  if (!authedContext) {
-    return { success: false, error: 'Authentication required' }
+  const actionResult = await withAuthResultRateLimit(
+    'boardCrud',
+    async (supabase, claims) => {
+      // Get current status
+      const { data: board, error: fetchError } = await supabase
+        .from('board')
+        .select('is_favorite')
+        .eq('id', boardId)
+        .eq('user_id', claims.sub)
+        .single()
+
+      // The guard hands on the message of an ActionUserError only
+      if (fetchError || !board) throw new ActionUserError('Board not found')
+
+      // Toggle
+      const newStatus = !board.is_favorite
+      const { error: updateError } = await supabase
+        .from('board')
+        .update({ is_favorite: newStatus })
+        .eq('id', boardId)
+
+      if (updateError) throw new ActionUserError('Failed to update favorite')
+
+      return newStatus
+    },
+  )
+
+  if (!actionResult.success) {
+    return { success: false, error: actionResult.error }
   }
-  const { supabase, claims } = authedContext
 
-  // Get current status
-  const { data: board, error: fetchError } = await supabase
-    .from('board')
-    .select('is_favorite')
-    .eq('id', boardId)
-    .eq('user_id', claims.sub)
-    .single()
-
-  if (fetchError || !board) {
-    return { success: false, error: 'Board not found' }
-  }
-
-  // Toggle
-  const newStatus = !board.is_favorite
-  const { error: updateError } = await supabase
-    .from('board')
-    .update({ is_favorite: newStatus })
-    .eq('id', boardId)
-
-  if (updateError) {
-    return { success: false, error: 'Failed to update favorite' }
-  }
-
-  return { success: true, isFavorite: newStatus }
+  return { success: true, isFavorite: actionResult.data }
 }
 
 // ============================================================================
@@ -835,7 +839,8 @@ export type UpdateBoardSettingsState =
  * Writes the settings it is given and leaves the others, in the database and
  * without a read before: a setting another tab saved since then stays
  * (`merge_board_settings`, issue #371). BoardSettingsDialog sends the ones the
- * user changed.
+ * user changed. Counts with the other changes of a board (`boardCrud`, 20 a
+ * minute).
  *
  * @param _prevState - Previous action state (unused, required by useActionState)
  * @param formData - Form data containing boardId and settings JSON
@@ -882,21 +887,29 @@ export async function updateBoardSettingsAction(
     }
   }
 
-  const supabase = await createClient()
+  const actionResult = await withAuthResultRateLimit(
+    'boardCrud',
+    async (supabase) => {
+      const { data: storedSettings, error: mergeError } = await supabase.rpc(
+        'merge_board_settings',
+        { p_board_id: idResult.data, p_patch: settingsResult.data },
+      )
 
-  const { data: storedSettings, error: mergeError } = await supabase.rpc(
-    'merge_board_settings',
-    { p_board_id: idResult.data, p_patch: settingsResult.data },
+      if (mergeError) {
+        Sentry.captureException(mergeError, {
+          extra: { context: 'Update board settings', boardId: idResult.data },
+        })
+        // Reported above: the guard hands on this message and reports nothing
+        throw new ActionUserError('Failed to update board settings')
+      }
+
+      return parseBoardSettings(storedSettings)
+    },
   )
 
-  if (mergeError) {
-    Sentry.captureException(mergeError, {
-      extra: { context: 'Update board settings', boardId: idResult.data },
-    })
-    return { error: 'Failed to update board settings' }
-  }
+  if (!actionResult.success) return { error: actionResult.error }
 
-  return { success: true, settings: parseBoardSettings(storedSettings) }
+  return { success: true, settings: actionResult.data }
 }
 
 // ============================================================================

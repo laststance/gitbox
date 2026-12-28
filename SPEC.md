@@ -1206,7 +1206,7 @@ interface RepoCardMeta {
 
 ### 7.4 Security
 
-- Rate limiting on sign-in, the repository catalog, the MCP tools and the Server Actions that write (not `signOut`, `toggleBoardFavorite` and `updateBoardSettingsAction`), and on `/auth/callback`, the Sentry tunnel and `/api/csp-report`
+- Rate limiting on sign-in, the repository catalog, the MCP tools and the Server Actions that write (not `signOut`), and on `/auth/callback`, the Sentry tunnel and `/api/csp-report`
 - Security headers: HSTS, CSP (report-only), X-Frame-Options, X-Content-Type-Options, Referrer-Policy (strict-origin), Permissions-Policy
 - Security event audit trail via Sentry (`logSecurityEvent()`)
 - GitHub token cookie kept for 30 days, cleared on 401
