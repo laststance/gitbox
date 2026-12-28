@@ -699,6 +699,59 @@ test.describe('NoteModal Formatting (Authenticated)', () => {
     const italicText = editorContent.locator('em')
     await expect(italicText).toHaveCount(1, { timeout: 15000 })
   })
+
+  // The tooltip of Strikethrough named a key that did nothing (issue #444)
+  for (const { tooltip, icon, key, element } of [
+    { tooltip: 'Bold (⌘+B)', icon: 'bold', key: 'b', element: 'strong' },
+    { tooltip: 'Italic (⌘+I)', icon: 'italic', key: 'i', element: 'em' },
+    { tooltip: 'Underline (⌘+U)', icon: 'underline', key: 'u', element: 'u' },
+    {
+      tooltip: 'Strikethrough (⌘+⇧+X)',
+      icon: 'strikethrough',
+      key: 'Shift+x',
+      element: 's',
+    },
+    { tooltip: 'Code (⌘+E)', icon: 'code-xml', key: 'e', element: 'code' },
+    {
+      tooltip: 'Highlight (⌘+⇧+H)',
+      icon: 'highlighter',
+      key: 'Shift+h',
+      element: 'mark',
+    },
+  ]) {
+    test(`the key in the tooltip "${tooltip}" formats the selected text`, async ({
+      page,
+    }) => {
+      // Arrange: a note with one selected line
+      await page.goto(BOARD_URL)
+      const card = page.locator(`[data-testid="repo-card-${CARD_IDS.card1}"]`)
+      await card.getByRole('button', { name: 'Open note' }).click()
+      const dialog = page.getByRole('dialog')
+      const editorContent = dialog.locator('[data-slate-editor="true"]')
+      await editorContent.click()
+      await page.keyboard.press(`${MOD}+a`)
+      await page.keyboard.press('Backspace')
+      await expect(
+        editorContent.locator('[data-slate-placeholder="true"]'),
+      ).toBeVisible()
+      await page.keyboard.type('Some text')
+      await page.keyboard.press(`${MOD}+a`)
+      await expect(dialog.getByRole('toolbar')).toHaveCount(2)
+      await expect(editorContent.locator(element)).toHaveCount(0)
+
+      // Act: read the tooltip in the toolbar above the text, then press the key
+      await dialog
+        .getByRole('toolbar')
+        .first()
+        .locator(`button:has(svg.lucide-${icon})`)
+        .hover()
+      await expect(page.getByRole('tooltip', { name: tooltip })).toBeAttached()
+      await page.keyboard.press(`${MOD}+${key}`)
+
+      // Assert
+      await expect(editorContent.locator(element)).toHaveText('Some text')
+    })
+  }
 })
 
 test.describe('NoteModal Editor Visibility & Resize (Authenticated)', () => {

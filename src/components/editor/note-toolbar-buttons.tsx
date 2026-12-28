@@ -94,7 +94,7 @@ export const NoteFixedToolbarButtons = memo(function NoteFixedToolbarButtons() {
 
             <MarkToolbarButton
               nodeType={KEYS.strikethrough}
-              tooltip="Strikethrough (⌘+⇧+M)"
+              tooltip="Strikethrough (⌘+⇧+X)"
             >
               <StrikethroughIcon />
             </MarkToolbarButton>
@@ -103,7 +103,10 @@ export const NoteFixedToolbarButtons = memo(function NoteFixedToolbarButtons() {
               <Code2Icon />
             </MarkToolbarButton>
 
-            <MarkToolbarButton nodeType={KEYS.highlight} tooltip="Highlight">
+            <MarkToolbarButton
+              nodeType={KEYS.highlight}
+              tooltip="Highlight (⌘+⇧+H)"
+            >
               <HighlighterIcon />
             </MarkToolbarButton>
           </ToolbarGroup>
@@ -158,14 +161,17 @@ export const NoteFloatingToolbarButtons = memo(
         </MarkToolbarButton>
         <MarkToolbarButton
           nodeType={KEYS.strikethrough}
-          tooltip="Strikethrough (⌘+⇧+M)"
+          tooltip="Strikethrough (⌘+⇧+X)"
         >
           <StrikethroughIcon />
         </MarkToolbarButton>
         <MarkToolbarButton nodeType={KEYS.code} tooltip="Code (⌘+E)">
           <Code2Icon />
         </MarkToolbarButton>
-        <MarkToolbarButton nodeType={KEYS.highlight} tooltip="Highlight">
+        <MarkToolbarButton
+          nodeType={KEYS.highlight}
+          tooltip="Highlight (⌘+⇧+H)"
+        >
           <HighlighterIcon />
         </MarkToolbarButton>
         <LinkToolbarButton />
