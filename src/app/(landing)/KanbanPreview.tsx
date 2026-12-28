@@ -268,6 +268,8 @@ export const KanbanPreview = memo(function KanbanPreview() {
       return newColumns
     })
 
+    // The dragged element left with its column, so no dragend event resets this
+    setDraggedCard(null)
     setDragOverColumn(null)
   }
 
@@ -429,8 +431,6 @@ export const KanbanPreview = memo(function KanbanPreview() {
                   'ring-primary ring-offset-background ring-2 ring-offset-2',
               )}
               style={{
-                animation: `fadeInUp 0.5s ease-out ${idx * 0.08}s forwards`,
-                opacity: 0,
                 cursor: draggedColumnId ? 'grabbing' : 'grab',
               }}
             >
@@ -461,7 +461,7 @@ export const KanbanPreview = memo(function KanbanPreview() {
               {/* Cards container - hidden for empty placeholder columns */}
               {!column.id.startsWith('empty-') && (
                 <div className="min-h-15 space-y-2">
-                  {column.cards.map((card, cardIdx) => (
+                  {column.cards.map((card) => (
                     <div
                       key={card.id}
                       data-testid={`kanban-card-${card.id}`}
@@ -477,10 +477,6 @@ export const KanbanPreview = memo(function KanbanPreview() {
                         card.color,
                         draggedCard?.id === card.id && 'opacity-50',
                       )}
-                      style={{
-                        animation: `fadeInUp 0.4s ease-out ${idx * 0.08 + cardIdx * 0.04 + 0.15}s forwards`,
-                        opacity: 0,
-                      }}
                     >
                       <span className="text-foreground text-xs font-medium">
                         {card.name}

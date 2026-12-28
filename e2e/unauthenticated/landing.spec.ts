@@ -135,6 +135,24 @@ test.describe('Landing Page', () => {
     }
   })
 
+  test('a card dropped on another column of the board preview is not left half transparent', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.goto('/')
+    const card = page.getByTestId('kanban-card-ai-agent')
+    const targetColumn = page.getByTestId('kanban-column-production-release')
+    await expect(card).toBeVisible()
+
+    // Act
+    await card.dragTo(targetColumn)
+
+    // Assert
+    const movedCard = targetColumn.getByTestId('kanban-card-ai-agent')
+    await expect(movedCard).toBeVisible()
+    await expect(movedCard).toHaveCSS('opacity', '1')
+  })
+
   test('landing section headings use Mona Sans', async ({ page }) => {
     // protects=all four landing section headings list Mona Sans in computed font-family; fails_when=any of those four is only the system stack; no_claim=woff2 bytes downloaded, signed-in routes
     await page.goto('/')

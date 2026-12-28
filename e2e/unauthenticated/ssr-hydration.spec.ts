@@ -115,16 +115,17 @@ test.describe('SSR Hydration', () => {
     await expect(heroHeading).toBeVisible()
   })
 
-  test('kanban preview should render without errors', async ({ page }) => {
+  test('kanban preview shows its columns and cards', async ({ page }) => {
     await page.goto('/')
     await page.waitForLoadState('networkidle')
 
-    // Kanban preview columns should be visible
+    // toBeVisible() passes at opacity 0, so the opacity is checked as well
     const ideaColumn = page.locator('[data-testid="kanban-column-idea"]')
     await expect(ideaColumn).toBeVisible()
+    await expect(ideaColumn).toHaveCSS('opacity', '1')
 
-    // Cards should be visible
     const aiAgentCard = page.locator('[data-testid="kanban-card-ai-agent"]')
     await expect(aiAgentCard).toBeVisible()
+    await expect(aiAgentCard).toHaveCSS('opacity', '1')
   })
 })
