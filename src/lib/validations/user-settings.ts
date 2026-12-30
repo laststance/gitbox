@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { SIDEBAR_PAGE_IDS } from '@/lib/constants/sidebar-pages'
+import { ONBOARDING_PAGE_IDS } from '@/lib/page-switches/model'
 
 /**
  * Default values for the boards page header.
@@ -61,5 +62,11 @@ export const boardsPageSubtitleSchema = z
  */
 export const pageSwitchSchema = z.object({
   pageId: z.enum(SIDEBAR_PAGE_IDS),
+  isOn: z.boolean(),
+})
+
+/** The same for the onboarding of a page: the input of `setOnboardingSwitch`. */
+export const onboardingSwitchSchema = z.object({
+  pageId: z.enum(ONBOARDING_PAGE_IDS),
   isOn: z.boolean(),
 })

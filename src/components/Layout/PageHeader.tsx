@@ -8,6 +8,8 @@
 
 import { memo, type ReactNode } from 'react'
 
+import { OnboardingBeacon } from '@/components/Onboarding/OnboardingBeacon'
+
 /**
  * The box of a page. Not centered: every title begins at the same place, also
  * on a page whose content is narrow, and where the title of a board begins.
@@ -17,6 +19,12 @@ export const PAGE_FRAME_CLASS = 'max-w-screen-2xl px-4 pt-4 pb-8 sm:px-6'
 /** The title of a page, as large as the title of a board. */
 export const PAGE_TITLE_CLASS =
   'text-foreground text-xl font-bold wrap-break-word sm:text-2xl'
+
+/**
+ * The title and the beacon beside it. min-w-0: a long title takes two lines and
+ * leaves the beacon in sight.
+ */
+export const PAGE_TITLE_ROW_CLASS = 'flex items-start gap-1.5 *:first:min-w-0'
 
 /** The line under the title. */
 export const PAGE_DESCRIPTION_CLASS =
@@ -85,7 +93,10 @@ export const PageHeader = memo(function PageHeader({
 }: PageHeaderProps) {
   return (
     <PageHeaderRow action={action}>
-      <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+      <div className={PAGE_TITLE_ROW_CLASS}>
+        <h1 className={PAGE_TITLE_CLASS}>{title}</h1>
+        <OnboardingBeacon />
+      </div>
       {description && <p className={PAGE_DESCRIPTION_CLASS}>{description}</p>}
     </PageHeaderRow>
   )

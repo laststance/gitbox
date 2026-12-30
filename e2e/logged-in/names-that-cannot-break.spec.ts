@@ -484,21 +484,20 @@ test.describe('Names without a place to break', () => {
       .getByTestId('boards-page-subtitle')
       .boundingBox()
     const buttonBox = await createBoard.boundingBox()
-    const titleBox = await title.boundingBox()
     expect({
       titleLines: (await measureTextLines(title)).lines,
       buttonBelowTheTextsPx: Math.round(
         (buttonBox?.y ?? 0) -
           ((subtitleBox?.y ?? 0) + (subtitleBox?.height ?? 0)),
       ),
-      // The title is a line as wide as the page; the button keeps its own
+      // The subtitle is a line as wide as the page; the button keeps its own
       // width under it
-      isButtonNarrowerThanTheTitleLine:
-        (buttonBox?.width ?? Infinity) < (titleBox?.width ?? 0),
+      isButtonNarrowerThanTheSubtitleLine:
+        (buttonBox?.width ?? Infinity) < (subtitleBox?.width ?? 0),
     }).toEqual({
       titleLines: 1,
       buttonBelowTheTextsPx: 16,
-      isButtonNarrowerThanTheTitleLine: true,
+      isButtonNarrowerThanTheSubtitleLine: true,
     })
   })
 

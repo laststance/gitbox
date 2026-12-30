@@ -12,6 +12,7 @@ import * as Sentry from '@sentry/nextjs'
 import { useCallback, useMemo } from 'react'
 import { toast, type ExternalToast } from 'sonner'
 
+import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
 import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import { PAGE_OUT_OF_DATE_MESSAGE } from '@/lib/constants/stale-page'
@@ -175,6 +176,7 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
   } = portfolio
   const dispatch = useAppDispatch()
   const saves = useAppSelector((state) => state.portfolio.saves)
+  const mockPage = useMockPage()
   const openWork = useArrived(openWorkById)
   const defaultBranch = useArrived(defaultBranchById)
 
@@ -218,6 +220,19 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
       const saveId = nanoid()
       const repositoryIds = targets.map(({ id }) => id)
       dispatch(portfolioSaveStarted({ saveId, repositoryIds, change }))
+
+      // In an onboarding: stored at once, behind no other save, and no toast
+      // tells of it
+      if (mockPage) {
+        const result = await mockPage.saveRepositoryPortfolio(
+          repositoryIds,
+          change,
+        )
+        if (result.success) {
+          dispatch(portfolioSaveStored({ saveId, ...result.data }))
+        }
+        return result.success
+      }
 
       const readAnswer = async (): Promise<boolean> => {
         try {
@@ -287,7 +302,7 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
       reportUnconfirmedSave(saveId)
       return false
     },
-    [dispatch],
+    [dispatch, mockPage],
   )
 
   return {

@@ -17,7 +17,7 @@
 - **Vigil** (`/vigil`) — Which repositories need a look and why, in five lanes (§3.17)
 - **Command Palette (⌘K, or Search in the sidebar)** — Finds a repository on any board, and a command (§4.2)
 - **Favorites** (`/boards/favorites`) — The boards with a star (§3.2)
-- **Settings** (`/settings`) — Compact Mode, repositories on several boards, and which pages of the sidebar are on (§5.4)
+- **Settings** (`/settings`) — Compact Mode, repositories on several boards, which pages of the sidebar are on, and which of them offer their onboarding (§5.4)
 - **Shortcuts (?)**
 - **Account** — Profile, statistics, connected AI agents, account deletion
 - **Privacy Policy** (`/privacy`) — GDPR-compliant privacy policy
@@ -37,6 +37,7 @@
 | Database   | Supabase (PostgreSQL + Auth + RLS)                   |
 | Rich Text  | Plate.js (Platejs 53)                                |
 | D&D        | @dnd-kit (core + sortable + modifiers)               |
+| Onboarding | driver.js 1                                          |
 | Testing    | Vitest 5, Playwright 1.66 (on Bun), Storybook 11     |
 | Monitoring | Sentry 11                                            |
 | Analytics  | Vercel Analytics                                     |
@@ -823,6 +824,25 @@ A repository stands in the first lane it matches. Its row names the others: "Als
 - Without an answer about a repository it stands in a lane when another answer puts it there. Else it is in no lane and not quiet, and a line says "GitHub did not answer for 5 repositories." with "Reload page". An empty lane that was read from the missing answer says "None among the repositories GitHub answered for"
 - Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/vigil`
 
+### 3.18 Onboarding
+
+Repository Inbox, Focus Board, Project Cockpit, Vigil and Boards each have an onboarding: a few steps that point at parts of the page, on mock data the user can try them with ([#464](https://github.com/laststance/gitbox/issues/464)).
+
+- **Beacon**: a blue dot with a pulse beside the title ("Play onboarding"). It is there for everyone until the onboarding is finished, also without a GitHub sign-in and without a board, and stands still when the user has asked for less motion. Nothing plays without a press
+- **While it plays**: the page is shown with eight mock repositories on three mock boards, in the theme and the density of the user. Nothing is sent, the address stays, no toast appears, and no shortcut of the page or ⌘K answers. Only what a step points at can be pressed, and only where the step says so
+- **Popover**: title, text, `1 of 5`, `Previous`, `Next` and a close button; on the last step `Again` and `Done`. A step the user can do moves on when it is done, and with `Next` as well. The arrow keys go through the steps
+- **The end**: `Done`, the close button or Escape, which closes an open list first. The page of the user is back with its view, search, selection and place. The focus is on the beacon, or on the title without one. Back ends it too
+- **Finished** means that the last step was shown. The beacon is gone then, for the account. `Again` starts over with the mock data as it was
+- **In the settings** (5.4) a switch for each page brings its beacon back, or hides it without playing
+
+| Page             | Steps | What the user can do                                             |
+| ---------------- | ----- | ---------------------------------------------------------------- |
+| Repository Inbox | 5     | Give `weather-widget` a stage                                    |
+| Focus Board      | 5     | Press `Start`                                                    |
+| Project Cockpit  | 4     | Press `Note & links`, which opens the details for the last step  |
+| Vigil            | 5     | Press a row for every reason, and open the quiet list            |
+| Boards           | 5     | Press the star. Without the page Favorites this step is left out |
+
 ---
 
 ## 4) Interactions
@@ -1000,6 +1020,16 @@ There is no dialog of this name. The note and the links are edited in NoteModal 
 │ │ there.                                    │ │
 │ │ Favorites                            (  ●)│ │
 │ │ Also hides the star on your boards.       │ │
+│ └───────────────────────────────────────────┘ │
+│ Onboarding                                    │
+│ Show the button that plays it beside the      │
+│ title of a page. Saved for your account.      │
+│ ┌───────────────────────────────────────────┐ │
+│ │ Repository Inbox                     (  ●)│ │
+│ │ Focus Board                          (  ●)│ │
+│ │ Project Cockpit                      (●  )│ │  ← Finished, or turned off
+│ │ Vigil                                (  ●)│ │
+│ │ Boards                               (  ●)│ │
 │ └───────────────────────────────────────────┘ │
 │ [ Back to Boards ]                            │
 └───────────────────────────────────────────────┘
@@ -1246,9 +1276,13 @@ interface BoardState {
 
 // Board Sync Slice (not persisted: pending saves and refetches of the board on screen, src/lib/redux/slices/boardSyncSlice.ts)
 
-// Page Switches Slice (not persisted: the pages that are off, as the server last said)
+// Page Switches Slice (not persisted: the pages that are off and those that offer their onboarding, as the server last said)
 interface PageSwitchesState {
-  latest: { offPageIds: string[]; at: number } | null // The answer with the later time counts
+  latest: {
+    offPageIds: string[]
+    onboardingPageIds: string[]
+    at: number
+  } | null // The answer with the later time counts
 }
 
 // Portfolio Slice (not persisted: changes since the app was loaded, drawn over what the server sent)
@@ -1869,6 +1903,7 @@ export async function cdpBoardDragAndDrop(
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
 | Settings   | `page-switches.spec.ts`                    | Pages turned off                             |
+| Onboarding | `onboarding.spec.ts`                       | The five onboardings and their beacon        |
 | Settings   | `persisted-save.spec.ts`                   | What writes the stored settings              |
 | Page       | `page-header.spec.ts`                      | One header for every page, skeletons         |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |

@@ -8,6 +8,7 @@
 
 import type { Metadata } from 'next'
 
+import { OnboardingHost } from '@/components/Onboarding'
 import { PageTurnedOff } from '@/components/PageSwitches'
 import { FocusBoard } from '@/components/Portfolio/FocusBoard'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
@@ -25,16 +26,20 @@ export default async function FocusPage() {
   if (await isPageOff('focus')) return <PageTurnedOff pageId="focus" />
 
   const load = await loadPortfolio(isOnFocusBoard)
-  return load.status === 'ready' ? (
-    <FocusBoard
-      portfolio={load.portfolio}
-      leftOutCount={load.cardsWithoutRepository.length}
-    />
-  ) : (
-    <PortfolioUnavailable
-      title="Focus Board"
-      route={ROUTES.FOCUS}
-      load={load}
-    />
+  return (
+    <OnboardingHost pageId="focus">
+      {load.status === 'ready' ? (
+        <FocusBoard
+          portfolio={load.portfolio}
+          leftOutCount={load.cardsWithoutRepository.length}
+        />
+      ) : (
+        <PortfolioUnavailable
+          title="Focus Board"
+          route={ROUTES.FOCUS}
+          load={load}
+        />
+      )}
+    </OnboardingHost>
   )
 }

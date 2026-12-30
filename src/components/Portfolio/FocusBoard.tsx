@@ -286,7 +286,10 @@ export const FocusBoard = memo(function FocusBoard({
             )}
           </div>
         ) : (
-          <div className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-4">
+          <div
+            data-onboarding="columns"
+            className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-4"
+          >
             {FOCUS_COLUMNS.map(({ name }) => (
               <FocusColumn
                 key={name}

@@ -3,6 +3,7 @@
 import { memo, useState } from 'react'
 
 import { Switch } from '@/components/ui/switch'
+import { useSwitchSaves } from '@/hooks/use-switch-saves'
 import { setRepositoriesOnSeveralBoards } from '@/lib/actions/user-settings'
 
 import {
@@ -10,7 +11,6 @@ import {
   SEVERAL_BOARDS_ID,
   SeveralBoardsSection,
 } from './SeveralBoardsSection'
-import { useSwitchSaves } from './useSwitchSaves'
 
 /** What is stored, and when that was so by the clock of the server. */
 export interface SeveralBoardsSetting {

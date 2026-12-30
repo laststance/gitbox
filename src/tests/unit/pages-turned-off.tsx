@@ -24,7 +24,7 @@ export function pagesTurnedOff(
   const store = configureStore({
     reducer: { pageSwitches: pageSwitchesReducer },
   })
-  const switches = { offPageIds, at: 1 }
+  const switches = { offPageIds, onboardingPageIds: [], at: 1 }
   return function PagesTurnedOff({ children }) {
     return (
       <Provider store={store}>

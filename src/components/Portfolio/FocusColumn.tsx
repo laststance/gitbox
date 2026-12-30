@@ -68,7 +68,10 @@ export const FocusColumn = memo(function FocusColumn({
     >
       {/* sticky: Later can be many screens high. The negative margins cover
           the padding, so no card shows around the name */}
-      <div className="bg-column compact:-mx-2 compact:-mt-2 compact:px-3 compact:pt-2 sticky top-0 z-20 -mx-3 -mt-3 rounded-t-xl px-4 pt-3 pb-2">
+      <div
+        data-onboarding={name === 'Now' ? 'now' : undefined}
+        className="bg-column compact:-mx-2 compact:-mt-2 compact:px-3 compact:pt-2 sticky top-0 z-20 -mx-3 -mt-3 rounded-t-xl px-4 pt-3 pb-2"
+      >
         <div className="flex items-baseline justify-between gap-2">
           <h2 id={nameId} className="font-medium">
             {name}
