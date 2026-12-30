@@ -27,8 +27,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ROUTES } from '@/lib/constants/routes'
+import {
+  SIDEBAR_PAGES,
+  type SidebarPageId,
+} from '@/lib/constants/sidebar-pages'
 import { OPEN_SHORTCUTS_HELP } from '@/lib/events'
+import { selectOffPageIds } from '@/lib/redux/slices/pageSwitchesSlice'
+import { useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
 
@@ -37,22 +42,41 @@ interface ShortcutItem {
   description: string
   icon: React.ReactNode
   category: string
-  /** Asked with the path of the page: a key is named only where it works */
-  worksOn?: (pathname: string | null) => boolean
+  /**
+   * Asked with the path of the page and the pages that are turned off: a key is
+   * named only where it works
+   */
+  worksOn?: (
+    pathname: string | null,
+    offPageIds: readonly SidebarPageId[],
+  ) => boolean
 }
 
 /** Whether the page has the field that `/` leads to ({@link RepositorySearchField}). */
-function hasRepositorySearch(pathname: string | null): boolean {
-  return (
-    pathname === ROUTES.INBOX ||
-    pathname === ROUTES.FOCUS ||
-    pathname === ROUTES.COCKPIT
+function hasRepositorySearch(
+  pathname: string | null,
+  offPageIds: readonly SidebarPageId[],
+): boolean {
+  return (['inbox', 'focus', 'cockpit'] as const).some((id) =>
+    isShown(id, pathname, offPageIds),
   )
 }
 
 /** Whether the page has the rows J and K lead through ({@link useVigilKeys}). */
-function isVigil(pathname: string | null): boolean {
-  return pathname === ROUTES.VIGIL
+function isVigil(
+  pathname: string | null,
+  offPageIds: readonly SidebarPageId[],
+): boolean {
+  return isShown('vigil', pathname, offPageIds)
+}
+
+/** Whether the user is on a page that is on: one that is off has no keys. */
+function isShown(
+  id: SidebarPageId,
+  pathname: string | null,
+  offPageIds: readonly SidebarPageId[],
+): boolean {
+  return pathname === SIDEBAR_PAGES[id].route && !offPageIds.includes(id)
 }
 
 /**
@@ -104,7 +128,7 @@ const shortcuts: ShortcutItem[] = [
     description: 'Open card',
     icon: <CornerDownLeft className="h-4 w-4" />,
     category: 'Actions',
-    worksOn: (pathname) => !isVigil(pathname),
+    worksOn: (pathname, offPageIds) => !isVigil(pathname, offPageIds),
   },
   {
     key: 'Enter',
@@ -196,8 +220,11 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
 }: ShortcutsHelpProps) {
   const [isOpen, setIsOpen] = useState(defaultOpen)
   const pathname = usePathname()
+  const offPageIds = useAppSelector(selectOffPageIds)
   const shownShortcuts = groupByCategory(
-    shortcuts.filter(({ worksOn }) => !worksOn || worksOn(pathname)),
+    shortcuts.filter(
+      ({ worksOn }) => !worksOn || worksOn(pathname, offPageIds),
+    ),
   )
 
   /**

@@ -17,6 +17,7 @@ import type React from 'react'
 import { memo, useRef, useState } from 'react'
 
 import { GithubIcon } from '@/components/icons/GithubIcon'
+import { useOffPageIds } from '@/components/PageSwitches'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -107,6 +108,7 @@ export const OverflowMenu = memo(function OverflowMenu({
   open,
   onOpenChange,
 }: OverflowMenuProps) {
+  const isCockpitOn = !useOffPageIds().includes('cockpit')
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   // The plan the confirmation asks about. Confirming sends this plan: one a
   // fetch put on the card meanwhile is refused. Kept after the dialog closes,
@@ -225,7 +227,7 @@ export const OverflowMenu = memo(function OverflowMenu({
             </DropdownMenuItem>
           )}
 
-          {repoOwner && repoName && (
+          {repoOwner && repoName && isCockpitOn && (
             <DropdownMenuItem asChild data-testid={`open-cockpit-${cardId}`}>
               <Link
                 href={toRepositoryHref(

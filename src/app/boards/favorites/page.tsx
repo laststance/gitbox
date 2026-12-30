@@ -11,9 +11,11 @@ import Link from 'next/link'
 
 import { BoardGrid } from '@/components/Boards'
 import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
+import { PageTurnedOff } from '@/components/PageSwitches'
 import { Button } from '@/components/ui/button'
 import { requireClaims } from '@/lib/auth/require-claims'
 import { ROUTES } from '@/lib/constants/routes'
+import { isPageOff } from '@/lib/page-switches/load-page-switches'
 
 import { loadBoardSummaries } from '../load-board-summaries'
 
@@ -25,6 +27,10 @@ export const metadata: Metadata = {
 }
 
 export default async function FavoritesPage() {
+  if (await isPageOff('favorites')) {
+    return <PageTurnedOff pageId="favorites" title="Favorite Boards" />
+  }
+
   const { supabase, claims } = await requireClaims()
 
   // Fetch favorite boards and what is on them

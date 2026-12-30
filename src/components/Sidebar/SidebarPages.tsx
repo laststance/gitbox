@@ -48,6 +48,7 @@ import {
   type RefObject,
 } from 'react'
 
+import { useOffPageIds } from '@/components/PageSwitches'
 import { useMounted } from '@/hooks/use-mounted'
 import { ROUTES } from '@/lib/constants/routes'
 import {
@@ -124,6 +125,8 @@ interface SidebarPagesProps {
  * the default order and are drawn by the numbers the script before the first
  * paint has set (`src/app/theme-init-script.ts`).
  *
+ * A page the user has turned off has no link here ({@link useOffPageIds}).
+ *
  * @example
  * <SidebarPages isRail={isRail} onNavigate={closeOverPage} isDraggingRef={isPageDraggedRef} />
  */
@@ -137,7 +140,19 @@ export const SidebarPages = memo(function SidebarPages({
   const dispatch = useAppDispatch()
   const storedOrder = useAppSelector(selectSidebarPageOrder)
   const order = useMemo(() => orderSidebarPages(storedOrder), [storedOrder])
-  const announcements = useMemo(() => describeDrag(order), [order])
+  const offPageIds = useOffPageIds()
+  // Until React has taken over, the order of the server
+  const shownPageIds = useMemo(
+    () =>
+      (isMounted ? order : SIDEBAR_PAGE_IDS).filter(
+        (id) => !offPageIds.includes(id),
+      ),
+    [isMounted, order, offPageIds],
+  )
+  const announcements = useMemo(
+    () => describeDrag(shownPageIds),
+    [shownPageIds],
+  )
   const sensors = useSensors(
     useSensor(OwnElementMouseSensor, MOUSE_OPTIONS),
     useSensor(OwnElementTouchSensor, TOUCH_OPTIONS),
@@ -147,6 +162,7 @@ export const SidebarPages = memo(function SidebarPages({
 
   const drop = ({ active, over }: DragEndEvent): void => {
     isDraggingRef.current = false
+    // In the whole order: a page that is off keeps its place there
     const from = findPlace(order, active.id)
     const to = over ? findPlace(order, over.id) : from
     if (from !== to) dispatch(setSidebarPageOrder(arrayMove(order, from, to)))
@@ -174,10 +190,13 @@ export const SidebarPages = memo(function SidebarPages({
         isDraggingRef.current = false
       }}
     >
-      <SortableContext items={order} strategy={verticalListSortingStrategy}>
+      <SortableContext
+        items={shownPageIds}
+        strategy={verticalListSortingStrategy}
+      >
         {/* A column of its own: a link cannot be moved above Search */}
         <div className="flex flex-col gap-0.5">
-          {(isMounted ? order : SIDEBAR_PAGE_IDS).map((id) => (
+          {shownPageIds.map((id) => (
             <SortablePageLink
               key={id}
               id={id}

@@ -9,6 +9,7 @@
  */
 
 import { requireClaims } from '@/lib/auth/require-claims'
+import { loadPageSwitches } from '@/lib/page-switches/load-page-switches'
 import { getClaimsDisplayInfo } from '@/lib/utils/get-claims-display-info'
 
 import { AccountLayoutClient } from './AccountLayoutClient'
@@ -18,11 +19,18 @@ export default async function AccountLayout({
 }: {
   children: React.ReactNode
 }) {
-  const { claims } = await requireClaims()
+  const [{ claims }, pageSwitches] = await Promise.all([
+    requireClaims(),
+    loadPageSwitches(),
+  ])
   const { userName, userAvatar } = getClaimsDisplayInfo(claims)
 
   return (
-    <AccountLayoutClient userName={userName} userAvatar={userAvatar}>
+    <AccountLayoutClient
+      userName={userName}
+      userAvatar={userAvatar}
+      pageSwitches={pageSwitches}
+    >
       {children}
     </AccountLayoutClient>
   )

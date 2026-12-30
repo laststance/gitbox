@@ -19,6 +19,7 @@ import Link from 'next/link'
 import { memo, useCallback, useMemo, useRef } from 'react'
 
 import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
+import { useOffPageIds } from '@/components/PageSwitches'
 import { Button } from '@/components/ui/button'
 import { ROUTES } from '@/lib/constants/routes'
 import {
@@ -111,6 +112,7 @@ export const FocusBoard = memo(function FocusBoard({
   )
 
   const [params, changeParams] = useAddressParams()
+  const isInboxOn = !useOffPageIds().includes('inbox')
   const searchText = params.get('q') ?? ''
   const sortId =
     REPOSITORY_SORTS.find(({ id }) => id === params.get('sort'))?.id ??
@@ -272,12 +274,16 @@ export const FocusBoard = memo(function FocusBoard({
         {repositories.length === 0 ? (
           <div className="space-y-4 rounded-xl border px-4 py-14 text-center">
             <p>
-              No repository has a stage yet or stands on a board. Give one a
-              stage first.
+              No repository has a stage yet or stands on a board.{' '}
+              {isInboxOn
+                ? 'Give one a stage first.'
+                : 'Add one to a board first.'}
             </p>
-            <Button asChild variant="outline">
-              <Link href={ROUTES.INBOX}>Open Repository Inbox</Link>
-            </Button>
+            {isInboxOn && (
+              <Button asChild variant="outline">
+                <Link href={ROUTES.INBOX}>Open Repository Inbox</Link>
+              </Button>
+            )}
           </div>
         ) : (
           <div className="grid gap-3 @xl:grid-cols-2 @5xl:grid-cols-4">

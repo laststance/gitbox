@@ -8,9 +8,11 @@
 
 import type { Metadata } from 'next'
 
+import { PageTurnedOff } from '@/components/PageSwitches'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
 import { RepositoryInbox } from '@/components/Portfolio/RepositoryInbox'
 import { ROUTES } from '@/lib/constants/routes'
+import { isPageOff } from '@/lib/page-switches/load-page-switches'
 import { loadPortfolio } from '@/lib/portfolio/load-portfolio'
 
 export const metadata: Metadata = {
@@ -19,6 +21,8 @@ export const metadata: Metadata = {
 }
 
 export default async function InboxPage() {
+  if (await isPageOff('inbox')) return <PageTurnedOff pageId="inbox" />
+
   const load = await loadPortfolio()
   return load.status === 'ready' ? (
     <RepositoryInbox portfolio={load.portfolio} />
