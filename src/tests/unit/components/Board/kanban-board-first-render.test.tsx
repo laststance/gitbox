@@ -123,7 +123,7 @@ async function renderOnTheServerAndHydrate(element: ReactNode) {
 }
 
 describe('the server HTML of a board', () => {
-  // Value: protects=a slow load shows the columns the server already had, and hydration does not throw them away (TODOS.md server render); fails_when=the HTML is the skeleton or React reports a hydration error; why_new=the first render read an empty store; seam=none; no_claim=a drag after the store has the board
+  // Value: protects=a slow load shows the columns the server already had, and hydration does not throw them away; fails_when=the HTML is the skeleton or React reports a hydration error; why_new=the first render read an empty store; seam=none; no_claim=a drag after the store has the board
   test('contains the column and the card, and hydrates without an error', async () => {
     // Arrange
     const store = makeStore()

@@ -35,7 +35,7 @@ function makeColumn(
 }
 
 describe('reconcileColumnUndo', () => {
-  // Value: protects=Z after a rename shows the new name at the old position (TODOS.md column undo); fails_when=the snapshot's name replaces the rename; why_new=column undo replayed the snapshot whole; seam=none; no_claim=the position write (useKanbanUndo.test.tsx)
+  // Value: protects=Z after a rename shows the new name at the old position; fails_when=the snapshot's name replaces the rename; why_new=column undo replayed the snapshot whole; seam=none; no_claim=the position write (useKanbanUndo.test.tsx)
   test('a renamed column goes back to its old position and keeps the new name', () => {
     // Arrange
     const snapshotBeforeDrag = [
@@ -60,7 +60,7 @@ describe('reconcileColumnUndo', () => {
     ])
   })
 
-  // Value: protects=a column deleted since the drag is not brought back, and one added since stays (TODOS.md column undo); fails_when=the deleted column returns or the added one disappears; why_new=the snapshot was replayed as it was; seam=none; no_claim=the position write (useKanbanUndo.test.tsx)
+  // Value: protects=a column deleted since the drag is not brought back, and one added since stays; fails_when=the deleted column returns or the added one disappears; why_new=the snapshot was replayed as it was; seam=none; no_claim=the position write (useKanbanUndo.test.tsx)
   test('a deleted column stays gone and a column added since stays where it is', () => {
     // Arrange: three columns, then Shipped was deleted and Later was added
     const snapshotBeforeDrag = [

@@ -466,7 +466,7 @@ describe('AddRepositoryCombobox and the Escape key', () => {
     expect(onOpenChange).not.toHaveBeenCalled()
   })
 
-  // Value: protects=Escape closes the picker from its search box, the way out for a keyboard user; fails_when=the panel ignores every Escape, not only the one a layer above it has used; why_new=no test pressed Escape in the picker; seam=none; no_claim=where the keyboard focus goes once the picker is closed (TODOS.md)
+  // Value: protects=Escape closes the picker from its search box, the way out for a keyboard user; fails_when=the panel ignores every Escape, not only the one a layer above it has used; why_new=no test pressed Escape in the picker; seam=none; no_claim=where the keyboard focus goes once the picker is closed
   test('closes the picker when Escape is pressed in the search box', async () => {
     // Arrange
     const user = userEvent.setup()

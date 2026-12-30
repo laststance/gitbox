@@ -85,7 +85,7 @@ Do not use the E2E fixture session for this. Its GitHub cookie is the literal st
 | -------- | --------- | ----------------------------------------------------------------------------------------------------- |
 | **SPEC** | `SPEC.md` | Complete specification: features, UI wireframes, data models, platform requirements (Vercel/Supabase) |
 
-**🗄️ `docs/`** holds dated designs, plans, runbooks and research. Each says what was true on its day and is not kept in sync: where one differs from SPEC.md or the code, the code is right.
+**🗄️ Plans and designs** go into the GitHub Issue they belong to, in its body or a comment, also when a skill names a file. Do not create `docs/` or `TODOS.md`. `git log -- docs TODOS.md` finds the old files.
 
 **📋 Feature Tracking:** Unimplemented features from SPEC are tracked as [GitHub Issues](https://github.com/laststance/gitbox/issues). Check open issues before implementing new features.
 
@@ -239,9 +239,9 @@ Since 3.0 the CLI works on the local stack unless a command ends with `--remote`
 - Rehearse on a local copy of production's data, with the CLI version the workflow pins.
 - Write a manifest (ids, owners, timestamps, content hashes) before and after the run, and compare the two files with `diff`.
 
-`docs/plans/2026-10-12-issue-213-rollout-runbook.md` is a worked example. Each of its blocks can be pasted and names its input, the expected result and when to stop.
+[The runbook of issue #213](https://github.com/laststance/gitbox/blob/673ef6a16e8a7cfd12a355d25d67585c77cc6af3/docs/plans/2026-10-12-issue-213-rollout-runbook.md) is a worked example. Each of its blocks can be pasted and names its input, the expected result and when to stop.
 
-**Rollback after a migration that drops columns:** a build from before the code stopped reading them fails on the new schema. After the migration that removed board sharing (2026-10), the oldest build that runs on production's schema is the first one without board sharing (its CHANGELOG entry names it); an Instant Rollback goes to that build or a later one. If an older build has to run, the header of that migration gives the statement that adds the two columns back. Its verification query is in the plan of 2026-10-16 in `docs/plans/`.
+**Rollback after a migration that drops columns:** a build from before the code stopped reading them fails on the new schema. After the migration that removed board sharing (2026-10), the oldest build that runs on production's schema is the first one without board sharing (its CHANGELOG entry names it); an Instant Rollback goes to that build or a later one. If an older build has to run, the header of that migration gives the statement that adds the two columns back.
 
 **Required Setup:**
 
@@ -384,7 +384,7 @@ The guide is `/docs/mcp`; its text is in `src/app/docs/mcp/mcp-guide-content.ts`
 
 ### V1 plan of a repository
 
-A v1 plan says when a repository is finished: a v1 definition (one sentence) and at most three steps. An agent drafts it through MCP or the owner writes it on its card, the owner approves it, an agent ticks the steps and marks the repository done with its closing release. `readV1State` (`src/lib/utils/read-v1-state.ts`) turns a plan into `none`, `draft`, `approved`, `ready` or `done`, and everything that needs the state asks it. SPEC.md §3.13 lists who may do what in which state. The owner writes, approves, ticks, marks done and clears a plan on its card in the app (below), and marks one done from the toast of a move to `Shipped` on Focus Board; the design is `docs/designs/GitBox v1完成トリアージ（Vigil統合）.md`.
+A v1 plan says when a repository is finished: a v1 definition (one sentence) and at most three steps. An agent drafts it through MCP or the owner writes it on its card, the owner approves it, an agent ticks the steps and marks the repository done with its closing release. `readV1State` (`src/lib/utils/read-v1-state.ts`) turns a plan into `none`, `draft`, `approved`, `ready` or `done`, and everything that needs the state asks it. SPEC.md §3.13 lists who may do what in which state. The owner writes, approves, ticks, marks done and clears a plan on its card in the app (below), and marks one done from the toast of a move to `Shipped` on Focus Board.
 
 `src/lib/actions/v1-plan-core.ts` holds every change. A change is a pure function from the stored plan to the plan to store, or to a refusal; `changeV1Plan` hands it to `changeRepositoryMemory` (`project-info-core.ts`), which reads the row, asks that function and updates only while `updated_at` still is what was read. A write that loses to another one reads again and asks again, `MEMORY_WRITE_MAX_ATTEMPTS` times. Write everything that depends on what is stored that way, as `add_project_links` and `append_project_note` do: it also inserts the first row, and frees a name that the memory of a renamed repository still has. Add a change as another such function; do not send v1 columns through `writeRepositoryMemory`, whose upsert has no version check. The owner's save of the dialog is one of them (`writeDrawnV1PlanCore`): it stores the text in the state the owner chose (`V1StateChoice`: `draft`, `approved` or `done`), from any state to any other, and keeps the done flag of a step whose text stays. `approved` stamps a new approval each time, because an agent names the approval it read: one that read the plan from before is refused. `done` marks every step done and keeps the dates and the release of a plan that was done. The same text in the same state writes nothing, so a save without a change keeps the approval. A `V1Draft`, which agents write, has no state. No MCP tool approves: `v1-tools.test.ts` calls every registered tool and fails when one does, or when a new tool is missing from its list.
 
