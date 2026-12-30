@@ -644,7 +644,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 ### 3.14 Repository Inbox
 
-`/inbox` answers which of all repositories matter. It lists every repository the Add Repositories picker knows, on a board or not, and gives each one a stage. The first link of the sidebar and "Go to Repository Inbox" in the command palette lead there. Sign-in still ends on `/boards`, unless another page was asked for first.
+`/inbox` answers which of all repositories matter. It lists every repository the Add Repositories picker knows, on a board or not, and gives each one a stage. The first link of the sidebar by default (5.1) and "Go to Repository Inbox" in the command palette lead there. Sign-in still ends on `/boards`, unless another page was asked for first.
 
 #### Words
 
@@ -691,7 +691,7 @@ Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no bo
 
 ### 3.15 Focus Board
 
-`/focus` answers what to work on now. It is the second link of the sidebar, and "Go to Focus Board" in the command palette. The words, the details panel, loading and saving are those of Repository Inbox (§3.14).
+`/focus` answers what to work on now. It is the second link of the sidebar by default, and "Go to Focus Board" in the command palette. The words, the details panel, loading and saving are those of Repository Inbox (§3.14).
 
 A repository is on Focus Board when it has a card on a board, or when its stage is not `Inbox`. Without a card it says "On no board". A card whose repository GitHub does not return is left out, because there is nothing a stage could belong to, and a line under the columns says how many those are.
 
@@ -744,7 +744,7 @@ Back shows the page with the data it had before, and a visit can begin before a 
 
 ### 3.16 Project Cockpit
 
-`/cockpit` answers what a repository needs: its next action, its note and the services behind it, for every repository with a card on a board. "Go to Project Cockpit" in the command palette, the third link of the sidebar and "Open in Project Cockpit" in the menu of a card (4.1) lead there; a card on a board shows nothing of the page. The words are those of Repository Inbox (3.14).
+`/cockpit` answers what a repository needs: its next action, its note and the services behind it, for every repository with a card on a board. "Go to Project Cockpit" in the command palette, the third link of the sidebar by default and "Open in Project Cockpit" in the menu of a card (4.1) lead there; a card on a board shows nothing of the page. The words are those of Repository Inbox (3.14).
 
 #### The Page
 
@@ -777,7 +777,7 @@ The same rule says what a deployment is for **Deploy** and for the view No deplo
 
 ### 3.17 Vigil
 
-`/vigil` answers which repositories need a look, and which only look maintained. It took over the screen of [laststance/vigil](https://github.com/laststance/vigil), with live data and every owner. The fourth link of the sidebar and "Go to Vigil" in the command palette lead there. GitBox stores nothing for it.
+`/vigil` answers which repositories need a look, and which only look maintained. It took over the screen of [laststance/vigil](https://github.com/laststance/vigil), with live data and every owner. The fourth link of the sidebar by default and "Go to Vigil" in the command palette lead there. GitBox stores nothing for it.
 
 #### Which Repositories
 
@@ -927,6 +927,9 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 - **Rows**: all alike, 36px high (44px where a finger is the pointer), 14px text, 8px corners. Icons and texts each stand on one line, from the logo to Sign Out
 - **Where the user is**: the row of the page is filled and carries `aria-current="page"`. A board and the page that creates one fill Boards (`aria-current="true"`), the account page fills the row with the user's name
+- **Order of the page links**: Repository Inbox to Favorites, dragged into the order the user wants. A mouse presses a row and moves 8px, a finger rests on it for 200ms. With the keyboard Space lifts the row, `↑` and `↓` move it, Space or Enter drops it, Escape or Tab puts it back. It works in the open sidebar, in the rail and in the sidebar over the page on a phone. Search stays first, and the rows below the divider stay where they are
+  - A click opens the page as before, and a press that became a drag opens none. Enter on a row at rest opens it
+  - The order is kept in this browser, stays after a sign-out, as the theme does, and is there before the first paint. A page that came later stands behind the one it follows by default
 - **Logo**: a link to the boards
 - **Search**: the first row, a button. It opens the command palette (4.2) and shows `⌘K`, except on a touch screen
 - **Colors**: those of the theme. The sidebar has the fill of a column
@@ -1187,6 +1190,7 @@ interface SettingsState {
   compactMode: boolean
   organizationFilter: string // AddRepositoryCombobox filter ('all' or org login)
   sidebarCollapsed: boolean // Sidebar collapse state (default: false)
+  sidebarPageOrder?: string[] // The page links in the order of the user, by id. Missing until one was moved
   moveDestinationByBoard?: Record<string, string> // Source board id → destination of the last move from it (Move to Another Board opens on it)
   noteEditorHeight: number // Height of the note editor in px (default: 400)
 }
@@ -1823,6 +1827,7 @@ export async function cdpBoardDragAndDrop(
 | Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
 | Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
 | Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |
+| Sidebar    | `sidebar-page-order.spec.ts`               | Page links dragged into another order        |
 | Layout     | `names-that-cannot-break.spec.ts`          | Long names and ordinary words                |
 | SSR        | `ssr-hydration-board.spec.ts`              | SSR hydration (board)                        |
 | SSR        | `board-page-hydration.spec.ts`             | Old stored board, time zones                 |
