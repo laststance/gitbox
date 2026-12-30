@@ -36,7 +36,8 @@ interface VigilLaneProps {
 
 /**
  * One lane of the page `/vigil`: its title, how many repositories stand in it,
- * and their rows. An empty one stays and says what that means.
+ * and their rows. An empty one stays and says what that means, which is no good
+ * news while a repository above matches it too.
  *
  * Rendered by {@link VigilPage}.
  *
@@ -44,10 +45,11 @@ interface VigilLaneProps {
  * <VigilLane lane={lanes[0]} onOpenDetails={openDetails} />
  */
 export const VigilLane = memo(function VigilLane({
-  lane: { id, title, emptyText, entries, isCertain },
+  lane,
   onOpenDetails,
 }: VigilLaneProps) {
   const titleId = useId()
+  const { id, title, entries } = lane
   const { Icon, color } = MARK_OF_LANE[id]
 
   return (
@@ -77,9 +79,22 @@ export const VigilLane = memo(function VigilLane({
         </ul>
       ) : (
         <p className="text-muted-foreground text-sm">
-          {isCertain ? emptyText : UNCERTAIN_TEXT}
+          {describeEmptyLane(lane)}
         </p>
       )}
     </section>
   )
 })
+
+function describeEmptyLane({
+  emptyText,
+  listedAboveCount,
+  isCertain,
+}: VigilLaneProps['lane']): string {
+  if (listedAboveCount === 1)
+    return 'The repository that matches is listed above'
+  if (listedAboveCount > 1) {
+    return `The ${listedAboveCount.toLocaleString('en-US')} repositories that match are listed above`
+  }
+  return isCertain ? emptyText : UNCERTAIN_TEXT
+}

@@ -808,7 +808,7 @@ A repository stands in the first lane it matches. Its row names the others: "Als
 - **Header**: "53 need attention · 171 quiet"
 - **A row**: a mark for CI, owner and name, the 13 weeks, the reason, and the age of the last real commit or "No real commit". On a narrow page the weeks and the reason stand under the name. The whole row opens the details
 - **13 weeks**: the oldest left, this week right. High for a week with a real commit, half as high for weeks in which only bots kept the repository alive, a thin line for weeks without work, nothing for weeks before the 100 commits that were read. A screen reader hears one sentence
-- **An empty lane** stays and says what that means: "Every build is green"
+- **An empty lane** stays and says what that means: "Every build is green". When a repository in a lane above matches it too, it says so in place of the good news: "The repository that matches is listed above"
 - **Quiet**: one button under the lanes opens the list, by name
 - **Details**: the panel of Repository Inbox with a part "Vigil", which names every lane the repository matches and why. A workflow that failed on a schedule leaves "CI passing" in the part "Health". A new stage moves the row at once. The focus then goes to the row that took its place
 - **Address**: `repo` (the open repository, `owner/name`)

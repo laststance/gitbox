@@ -147,6 +147,47 @@ export const NothingToTriage: Story = {
   },
 }
 
+// Value: protects=an empty lane is no good news while a repository above matches it too; fails_when=it says "Nobody is waiting on a reply" under a row that says "Also: Someone is waiting"; why_new=found in the review of the page; seam=as above; no_claim=none beyond protects
+/** One repository that is in two lanes, and listed in the first. */
+export const ListedAbove: Story = {
+  args: {
+    portfolio: { ...PORTFOLIO, repositories: REPOSITORIES.slice(0, 1) },
+    factsById: Promise.resolve({
+      1: buildVigilFacts({
+        checks: { ci: 'failing', failingChecks: ['lint'] },
+        openWork: { outsidePullRequestCount: 1 },
+      }),
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const waiting = await canvas.findByRole('region', {
+      name: 'Someone is waiting 0',
+    })
+    await expect(waiting).toHaveTextContent(
+      'The repository that matches is listed above',
+    )
+    await expect(canvas.queryByText('Nobody is waiting on a reply')).toBeNull()
+    await expect(canvas.getByText('No automation is failing')).toBeVisible()
+  },
+}
+
+// Value: protects=an account without a repository to look after is told so, and no lane says that all is well; fails_when=the lanes are drawn for nothing; why_new=new page; seam=as above; no_claim=none beyond protects
+/** Only forks, or nothing at all. */
+export const NoRepositories: Story = {
+  args: {
+    portfolio: { ...PORTFOLIO, repositories: [] },
+    factsById: Promise.resolve({}),
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(
+      await canvas.findByText(/There is no repository to look after\./),
+    ).toBeVisible()
+    await expect(canvas.queryByRole('region')).toBeNull()
+  },
+}
+
 // Value: protects=nothing is guessed while GitHub is asked: no lane, no 0; fails_when=the lanes are drawn empty until the answer is there; why_new=new page; seam=an answer that never comes; no_claim=none beyond protects
 /** The facts are on their way. */
 export const Loading: Story = {
