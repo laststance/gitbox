@@ -364,6 +364,7 @@ export type Database = {
     Views: {
       saved_repository_mark: {
         Row: {
+          github_repo_id: number | null
           has_comment: boolean
           has_note: boolean
           id: string
