@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.51.0] - 2026-12-30
+
+### Added
+
+- **Vigil** (`/vigil`), in the sidebar and in the command palette: the repositories that need a look, and why. Five lanes: Build red, Someone is waiting, Automation broken, CI blind, and Looks maintained — isn't. Forks and repositories archived on GitHub are left out.
+- Each row shows the last 13 weeks: where somebody worked, and where only bots did.
+- The details name every lane a repository is in. There you can give it a stage: `Someday`, `Paused`, `Done` and `Archived` take it off the lanes.
+- `J` and `K` go from row to row, `Enter` opens the details, `E` shows the quiet repositories.
+- When GitHub leaves an answer out, the page says for how many repositories, and calls none of them quiet.
+
 ## [0.7.50.0] - 2026-12-30
 
 ### Fixed
