@@ -299,6 +299,15 @@ export const ListsWithTheKeyboard: Story = {
     await waitFor(async () =>
       expect(page.getByRole('menuitem', { name: 'Square' })).toBeVisible(),
     )
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => expect(page.queryByRole('menu')).toBeNull())
+
+    canvas.getByRole('button', { name: 'Numbered list' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () =>
+      expect(within(editor).getByRole('list').tagName).toBe('OL'),
+    )
+    await waitFor(async () => expect(editor).toHaveFocus())
   },
 }
 

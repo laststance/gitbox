@@ -301,8 +301,15 @@ test.describe('Order of the page links in the sidebar', () => {
       const names = await page.getByRole('tooltip').allTextContents()
       return names.filter((name) => name !== 'Boards')
     }
-    await page.mouse.move(x, from.y + 18)
-    await expect(page.getByRole('tooltip')).toHaveText('Boards')
+    // Radix ignores a move while the pointer is on its way out of the icon
+    // before. A hand moves on, a single jump of this mouse came too early
+    await expect(async () => {
+      await page.mouse.move(x, from.y + 17)
+      await page.mouse.move(x, from.y + 18)
+      await expect(page.getByRole('tooltip')).toHaveText('Boards', {
+        timeout: 1000,
+      })
+    }).toPass()
     await page.mouse.down()
     // The press closes the name of the icon itself
     await expect(page.getByRole('tooltip')).toHaveCount(0)
