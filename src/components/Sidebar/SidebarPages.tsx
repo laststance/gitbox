@@ -211,6 +211,7 @@ const SortablePageLink = memo(function SortablePageLink({
   onNavigate,
 }: SortablePageLinkProps) {
   const {
+    active,
     attributes,
     listeners,
     setNodeRef,
@@ -233,7 +234,14 @@ const SortablePageLink = memo(function SortablePageLink({
       current={current}
       isRail={isRail}
       onNavigate={onNavigate}
-      drag={{ rowRef: setNodeRef, attributes, listeners, style, isDragging }}
+      drag={{
+        rowRef: setNodeRef,
+        attributes,
+        listeners,
+        style,
+        isDragging,
+        isOtherDragged: active !== null && !isDragging,
+      }}
     />
   )
 })

@@ -63,6 +63,8 @@ export interface NavItemDrag {
   /** Where the row stands while one is moved. */
   style: CSSProperties
   isDragging: boolean
+  /** Another row is moved: this one names itself to no pointer meanwhile. */
+  isOtherDragged: boolean
 }
 
 interface NavItemProps {
@@ -127,6 +129,7 @@ export const NavItem = memo(function NavItem({
           // iOS shows a preview of the page over a link a finger rests on
           drag && '[-webkit-touch-callout:none]',
           drag?.isDragging && DRAGGED_ROW_CLASS,
+          drag?.isOtherDragged && 'pointer-events-none',
         )}
         onClick={onNavigate}
         target={opensNewTab ? '_blank' : undefined}

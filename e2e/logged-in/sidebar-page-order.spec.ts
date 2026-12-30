@@ -235,7 +235,7 @@ test.describe('Order of the page links in the sidebar', () => {
     await expect(page).toHaveURL(/\/boards$/)
   })
 
-  // Value: protects=the icons of the rail can be ordered too; fails_when=the tooltip of the rail takes the press or the row; why_new=new drag; seam=none; no_claim=none beyond protects
+  // Value: protects=the icons of the rail can be ordered too; fails_when=the tooltip of the rail takes the press, or names another page beside the icon that is dragged; why_new=new drag; seam=none; no_claim=none beyond protects
   test('an icon of the rail is dragged like a row', async ({ page }) => {
     // Arrange
     await page.goto('/settings')
@@ -244,8 +244,22 @@ test.describe('Order of the page links in the sidebar', () => {
       page.getByRole('button', { name: 'Expand sidebar' }),
     ).toBeVisible()
 
-    // Act
-    await liftBoardsOverInbox(page)
+    // Act: a quick hand, which is on another icon before the dragged one follows
+    const from = await boxAtRest(linkTo(page, '/boards'))
+    const to = await boxAtRest(linkTo(page, '/inbox'))
+    const x = from.x + 20
+    await page.mouse.move(x, from.y + 18)
+    await page.mouse.down()
+    await page.mouse.move(x, (from.y + to.y) / 2 + 18)
+    await expect(linkTo(page, '/boards')).toHaveCSS('cursor', 'grabbing')
+    // The rows that made room stand still again
+    await page.waitForTimeout(500)
+    await page.mouse.move(x, to.y + 18)
+    await expect.poll(() => readOrder(page)).toEqual(BOARDS_FIRST)
+    // Longer than it takes a tooltip to open
+    await page.waitForTimeout(300)
+    const namesShown = await page.getByRole('tooltip').allTextContents()
+    expect(namesShown.filter((name) => name !== 'Boards')).toEqual([])
     await page.mouse.up()
 
     // Assert
