@@ -51,8 +51,9 @@ interface Run {
  * its selection: `Activity` takes its effects away and brings them back. The
  * mock page is another one, with a store of its own ({@link OnboardingRun}).
  *
- * The onboarding is finished once its last step was on the screen, however it
- * is closed then. The beacon goes, and the account has it saved.
+ * The onboarding is finished once its last step is on the screen, and saved
+ * then: the user can leave it from there with Back too. The beacon stays away
+ * when the page is there again.
  *
  * Rendered by the five pages around all they show, also around the message
  * that GitHub gave no repositories.
@@ -79,10 +80,11 @@ export const OnboardingHost = memo(function OnboardingHost({
   const [run, setRun] = useState<Run | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const isLoadingRef = useRef(false)
-  const isFinishedRef = useRef(false)
+  /** `Again` leads to the last step once more. */
+  const isSavedRef = useRef(false)
 
-  // Gone with the end, not with the answer. A refused save brings it back. Not
-  // on the hidden page either: its tooltip would stay on the screen
+  // Gone before the answer. A refused save brings it back. Not on the hidden
+  // page either: its tooltip would stay on the screen
   const isOffered = isOnInAccount && presses.length === 0 && run === null
 
   const hostValue = useMemo(() => {
@@ -92,7 +94,7 @@ export const OnboardingHost = memo(function OnboardingHost({
       isLoadingRef.current = true
       try {
         const { OnboardingRun } = await import('./OnboardingRun')
-        isFinishedRef.current = false
+        isSavedRef.current = false
         setRun({
           Component: OnboardingRun,
           settings: store.getState().settings,
@@ -114,10 +116,7 @@ export const OnboardingHost = memo(function OnboardingHost({
 
   const end = (): void => {
     const root = rootRef.current
-    flushSync(() => {
-      setRun(null)
-      if (isFinishedRef.current) void save(false)
-    })
+    flushSync(() => setRun(null))
     const scroller = findScroller(root)
     if (scroller && run) scroller.scrollTop = run.scrollTop
     // After the panel of the mock page, which gives the focus back as well
@@ -138,7 +137,9 @@ export const OnboardingHost = memo(function OnboardingHost({
           settings={run.settings}
           boardsPageTexts={boardsPageTexts}
           onLastStepShown={() => {
-            isFinishedRef.current = true
+            if (isSavedRef.current) return
+            isSavedRef.current = true
+            void save(false)
           }}
           onEnd={end}
         />

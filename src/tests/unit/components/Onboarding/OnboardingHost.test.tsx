@@ -123,13 +123,16 @@ test('saves that the onboarding is finished, and takes it back when the save is 
   )
   renderInbox('inbox')
 
-  // Act
+  // Act: `Again` leads to the last step a second time
   await click('Play onboarding')
   await click('Show the last step')
-  await click('End')
+  await click('Show the last step')
 
-  // Assert: gone before the answer, and the title has the focus
+  // Assert: saved there, because Back leaves without an end
   expect(setOnboardingSwitch).toHaveBeenCalledExactlyOnceWith('inbox', false)
+
+  // Act and assert: gone before the answer, and the title has the focus
+  await click('End')
   expect(findBeacon()).not.toBeInTheDocument()
   expect(screen.getByRole('heading')).toHaveFocus()
 

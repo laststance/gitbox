@@ -346,6 +346,38 @@ test.describe('Onboarding', () => {
     ).not.toBeChecked()
   })
 
+  // Value: protects=who leaves from the last step has finished, whichever way they leave; fails_when=only Done, the close button and Escape save it; why_new=seen on 2026-12-30: Back brought the beacon again; seam=as above; no_claim=none beyond protects
+  test('Back on the last step counts as finished', async ({ page }) => {
+    await page.goto('/settings')
+    await page
+      .getByRole('complementary')
+      .getByRole('link', { name: 'Project Cockpit' })
+      .click()
+    await beaconOf(page).click()
+    await expectStep(page, 'What a repository needs')
+    await goOnTo(
+      page,
+      'Open what is behind it',
+      'Open the details',
+      'Its services in groups',
+    )
+
+    await page.goBack()
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Settings' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('switch', { name: 'Onboarding of Project Cockpit' }),
+    ).not.toBeChecked()
+    await expect(panelOf(page)).toHaveCount(0)
+    await page.goForward()
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Project Cockpit' }),
+    ).toBeVisible()
+    await expect(beaconOf(page)).toHaveCount(0)
+  })
+
   // Value: protects=`Start` does in the onboarding what it does on the page, once for a double-click, and a control that is only shown does nothing; fails_when=two cards move, two steps go by, or a press on Polish moves the card; why_new=new; seam=as above; no_claim=dragging, which no step asks for
   test('Focus Board: Start moves one card, and Polish is only shown', async ({
     page,

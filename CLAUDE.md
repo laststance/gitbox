@@ -555,7 +555,7 @@ Five pages have an onboarding (SPEC.md §3.18). `OnboardingHost` (`src/component
 - **The details panel belongs to the steps.** One with `isInPanel` opens it through the target of the step before, and every other one closes it. The moves run one after another (`lastMove`), because `Previous` can be pressed before the panel is there. The popover stands outside of the panel, so `OnboardingFocusBranch` makes it a branch of the focus trap. That is known one frame late: `focusPopover` tries until the popover has the focus.
 - **Keys are filtered in the capture phase on `window`** (`guardKey`). driver.js stops clicks only: Space on a handle would start a drag, and ⌘K would open the palette. Escape ends the onboarding from everywhere, but in an open list of options.
 - **A Radix list lies under the dimmed page** without the `z-index` rule in `onboarding.css` and `allowedElements`.
-- **Finished** is a column of `user_settings` for each page. `setOnboardingSwitch` calls no `refresh()`: that would ask GitHub for the whole page.
+- **Finished** is a column of `user_settings` for each page, saved when the last step is on the screen, because Back unmounts the page without an end. `setOnboardingSwitch` calls no `refresh()`: that would ask GitHub for the whole page.
 - **A new page with an onboarding** needs a column `show_onboarding_<id>` in a migration that is merged first, its id in `ONBOARDING_PAGE_IDS`, its steps, its mock page in `OnboardingRun`, and `resetUserSettings`.
 - Nothing of it is loaded before the press. Import from `OnboardingRun` only with `import()`.
 
