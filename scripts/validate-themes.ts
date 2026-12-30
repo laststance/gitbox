@@ -7,9 +7,9 @@
  *
  * @example
  *   pnpm validate:themes
- *   # ✅ themes.css - default: All 20 variables defined
+ *   # ✅ themes.css - default: All 24 variables defined
  *   # ❌ themes.css - new-theme: Missing variables:
- *   #    - --theme-accent
+ *   #    - --link
  */
 
 /* eslint-disable no-console */
@@ -23,7 +23,8 @@ const PROJECT_ROOT = resolve(__dirname, '..')
 const STYLES_DIR = resolve(PROJECT_ROOT, 'src/styles')
 
 /**
- * CSS variables that every named theme (html[data-theme='xxx']) must define.
+ * CSS variables that every named theme (html[data-theme='xxx']), :root and
+ * .dark must define.
  * These map to Tailwind v4 @theme inline tokens in globals.css.
  */
 const REQUIRED_THEME_VARIABLES = [
@@ -51,44 +52,6 @@ const REQUIRED_THEME_VARIABLES = [
   '--border',
   '--input',
   '--ring',
-  '--theme-accent',
-] as const
-
-/**
- * CSS variables that :root and .dark base selectors must define.
- * These exclude --theme-accent (only for named themes) but include
- * component-specific variables (chart).
- */
-const REQUIRED_BASE_VARIABLES = [
-  '--background',
-  '--foreground',
-  '--card',
-  '--card-foreground',
-  '--popover',
-  '--popover-foreground',
-  '--primary',
-  '--primary-foreground',
-  '--secondary',
-  '--secondary-foreground',
-  '--muted',
-  '--muted-foreground',
-  '--accent',
-  '--accent-foreground',
-  '--destructive',
-  '--destructive-foreground',
-  '--warning',
-  '--warning-foreground',
-  '--favorite',
-  '--favorite-foreground',
-  '--link',
-  '--border',
-  '--input',
-  '--ring',
-  '--chart-1',
-  '--chart-2',
-  '--chart-3',
-  '--chart-4',
-  '--chart-5',
 ] as const
 
 /**
@@ -98,7 +61,7 @@ const REQUIRED_BASE_VARIABLES = [
  * checks that none does.
  */
 const REQUIRED_ROOT_VARIABLES = [
-  ...REQUIRED_BASE_VARIABLES,
+  ...REQUIRED_THEME_VARIABLES,
   '--sidebar',
   '--sidebar-foreground',
   '--sidebar-border',
@@ -212,12 +175,12 @@ function discoverThemeFiles(): string[] {
  * The variables a block has to define, by its selector.
  *
  * @example
- *   requiredVariablesOf('.dark') // REQUIRED_BASE_VARIABLES
+ *   requiredVariablesOf('.dark') // REQUIRED_THEME_VARIABLES
  */
 function requiredVariablesOf(blockName: string): readonly string[] {
   if (blockName === ':root') return REQUIRED_ROOT_VARIABLES
   return blockName === '.dark'
-    ? REQUIRED_BASE_VARIABLES
+    ? REQUIRED_THEME_VARIABLES
     : REQUIRED_THEME_VARIABLES
 }
 
