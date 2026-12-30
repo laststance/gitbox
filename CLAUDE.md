@@ -529,7 +529,7 @@ The colors are those of the theme. `:root` in `globals.css` says `--sidebar: var
 
 `user_settings.allow_repository_on_several_boards` (SPEC.md §3.1) is off at first. The database asks for it when a card is added, and at no other time. So a repository can have several cards also when it is off.
 
-- **No code asks for "the" card of a repository.** `findIndexedPlacements` returns all its cards, `PortfolioRepository.cards` too, both in the order of `board.position`. A note, a comment or a v1 plan goes through the first one: every card leads to the same row of `projectinfo`.
+- **No code asks for "the" card of a repository.** `findIndexedPlacements` returns all its cards, `PortfolioRepository.cards` too, both in the order of `board.position` (there a card without a GitHub id comes last). A note, a comment or a v1 plan goes through the first one: every card leads to the same row of `projectinfo`.
 - **Read the setting with `readIsAllowedOnSeveralBoards`.** It throws when it cannot be read: an add never guesses. `/settings` turns the switch off for pressing then.
 - **A rename is one `UPDATE` over all cards** (`renameCardsOfRepository`), so that a refusal or a failure leaves no board with the old name.
 - **A move to a board that has the repository** is refused by the index of the board (23505). `getUserBoardsWithStatusLists(cardId)` marks such a board with `holdsRepository`, and the dialog does not offer it.

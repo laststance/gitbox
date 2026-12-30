@@ -165,14 +165,14 @@ export async function setPageSwitch(
  * when a card is added, and at no other time.
  *
  * @param isAllowed - The choice. A browser can send anything, so it is checked.
- * @returns What is stored now.
+ * @returns What is stored now, with the time after the write.
  * @example
  * await setRepositoriesOnSeveralBoards(true)
- * // => { success: true, data: { isAllowed: true } }
+ * // => { success: true, data: { isAllowed: true, at: 1798628400000 } }
  */
 export async function setRepositoriesOnSeveralBoards(
   isAllowed: boolean,
-): Promise<ActionResult<{ isAllowed: boolean }>> {
+): Promise<ActionResult<{ isAllowed: boolean; at: number }>> {
   const parsed = z.boolean().safeParse(isAllowed)
   if (!parsed.success) return { success: false, error: 'Invalid setting' }
 
@@ -195,7 +195,9 @@ export async function setRepositoriesOnSeveralBoards(
       throw new ActionUserError('The change could not be saved. Try again.')
     }
 
+    // After the write: a read that began before it is older
+    const at = Date.now()
     refresh()
-    return { isAllowed: parsed.data }
+    return { isAllowed: parsed.data, at }
   })
 }

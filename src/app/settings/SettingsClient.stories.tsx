@@ -27,5 +27,5 @@ type Story = StoryObj<typeof meta>
  * Default settings page showing theme selection and display preferences
  */
 export const Default: Story = {
-  args: { isAllowedOnSeveralBoards: false },
+  args: { severalBoards: { isAllowed: false, at: 0 } },
 }

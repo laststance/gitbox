@@ -1214,6 +1214,8 @@ user_settings {
   boards_page_subtitle text,  -- Custom /boards page subtitle (NULL = default)
   show_inbox, show_focus, show_cockpit, show_vigil, show_boards, show_favorites
     boolean NOT NULL DEFAULT true,  -- Which pages of the sidebar are on. One column each, so two tabs do not undo each other
+  show_onboarding_inbox, show_onboarding_focus, show_onboarding_cockpit, show_onboarding_vigil, show_onboarding_boards
+    boolean NOT NULL DEFAULT true,  -- Whether the page offers its onboarding (#464)
   allow_repository_on_several_boards boolean NOT NULL DEFAULT false,  -- Whether a repository may have a card on several boards
   created_at, updated_at
 }

@@ -30,14 +30,17 @@ import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-pro
 
 import { PageSwitchList } from './PageSwitchList'
 import { SettingsHeader } from './SettingsHeader'
-import { SeveralBoardsSwitch } from './SeveralBoardsSwitch'
+import {
+  SeveralBoardsSwitch,
+  type SeveralBoardsSetting,
+} from './SeveralBoardsSwitch'
 
 const COMPACT_MODE_ID = 'compact-mode'
 const COMPACT_MODE_HINT_ID = 'compact-mode-hint'
 
 interface SettingsClientProps {
   /** Read by the page, `null` when it could not be. */
-  isAllowedOnSeveralBoards: boolean | null
+  severalBoards: SeveralBoardsSetting | null
 }
 
 /**
@@ -45,10 +48,10 @@ interface SettingsClientProps {
  * pressed, so the page has no button to save.
  *
  * @example
- * <SettingsClient isAllowedOnSeveralBoards={false} />
+ * <SettingsClient severalBoards={{ isAllowed: false, at: 1798628400000 }} />
  */
 export const SettingsClient = memo(function SettingsClient({
-  isAllowedOnSeveralBoards,
+  severalBoards,
 }: SettingsClientProps) {
   const dispatch = useAppDispatch()
   const isMounted = useMounted()
@@ -85,7 +88,7 @@ export const SettingsClient = memo(function SettingsClient({
           </div>
         </section>
 
-        <SeveralBoardsSwitch isAllowedOnServer={isAllowedOnSeveralBoards} />
+        <SeveralBoardsSwitch loaded={severalBoards} />
 
         <PageSwitchList />
 

@@ -12,9 +12,16 @@ import {
 } from './SeveralBoardsSection'
 import { useSwitchSaves } from './useSwitchSaves'
 
+/** What is stored, and when that was so by the clock of the server. */
+export interface SeveralBoardsSetting {
+  isAllowed: boolean
+  /** Before a read, after a write. Of two answers the later one is right. */
+  at: number
+}
+
 interface SeveralBoardsSwitchProps {
-  /** What the server has stored, `null` when it could not be read. */
-  isAllowedOnServer: boolean | null
+  /** What the page has read, `null` when it could not be. */
+  loaded: SeveralBoardsSetting | null
 }
 
 /**
@@ -25,24 +32,21 @@ interface SeveralBoardsSwitchProps {
  * has not seen.
  *
  * @example
- * <SeveralBoardsSwitch isAllowedOnServer={false} />
+ * <SeveralBoardsSwitch loaded={{ isAllowed: false, at: 1798628400000 }} />
  */
 export const SeveralBoardsSwitch = memo(function SeveralBoardsSwitch({
-  isAllowedOnServer,
+  loaded,
 }: SeveralBoardsSwitchProps) {
-  const [stored, setStored] = useState(isAllowedOnServer)
-  // The page is sent again after a save, and when the user comes back to it
-  const [adopted, setAdopted] = useState(isAllowedOnServer)
-  if (adopted !== isAllowedOnServer) {
-    setAdopted(isAllowedOnServer)
-    setStored(isAllowedOnServer)
-  }
+  const [saved, setSaved] = useState<SeveralBoardsSetting | null>(null)
   const { presses, save } = useSwitchSaves({
     action: 'setRepositoriesOnSeveralBoards',
     send: setRepositoriesOnSeveralBoards,
-    onSaved: ({ isAllowed }) => setStored(isAllowed),
+    onSaved: setSaved,
   })
-  const isUnreadable = stored === null
+  // The page is sent again after a save, and another browser may have saved
+  // since: a boolean alone would not tell which of the two is newer
+  const latest = saved && (!loaded || saved.at >= loaded.at) ? saved : loaded
+  const isUnreadable = latest === null
 
   return (
     <SeveralBoardsSection
@@ -54,7 +58,7 @@ export const SeveralBoardsSwitch = memo(function SeveralBoardsSwitch({
         id={SEVERAL_BOARDS_ID}
         aria-describedby={SEVERAL_BOARDS_HINT_ID}
         disabled={isUnreadable}
-        checked={presses.at(-1) ?? stored ?? false}
+        checked={presses.at(-1) ?? latest?.isAllowed ?? false}
         onCheckedChange={(isAllowed) => void save(isAllowed)}
       />
     </SeveralBoardsSection>

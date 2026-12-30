@@ -141,9 +141,10 @@ export interface PortfolioRepository extends PortfolioEntry {
   openWork: OpenWork
   defaultBranch: DefaultBranch
   /**
-   * Its cards, one for each board it is on, in the order of `/boards`. Empty
-   * when it is on none. All show the same note, links and v1 plan, so what the
-   * page saves of these goes through the first.
+   * Its cards, one for each board it is on, in the order of `/boards`; one whose
+   * GitHub id is not known yet comes last. Empty when it is on none. All show the
+   * same note, links and v1 plan, so what the page saves of these goes through
+   * the first.
    */
   cards: PortfolioCard[]
   /** Text of the note. `''` without one, and without a card. */

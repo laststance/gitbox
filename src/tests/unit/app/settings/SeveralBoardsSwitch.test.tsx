@@ -28,7 +28,7 @@ const theSwitch = (): HTMLElement =>
 
 // Value: protects=a choice nobody could read is not overwritten by a press on what looks like "off"; fails_when=the switch can be pressed, or does not say why it cannot; why_new=this switch starts from a read that can fail; seam=none; no_claim=the report to Sentry
 test('cannot be pressed when the setting could not be loaded, and says so', () => {
-  render(<SeveralBoardsSwitch isAllowedOnServer={null} />)
+  render(<SeveralBoardsSwitch loaded={null} />)
 
   expect(theSwitch()).toBeDisabled()
   expect(theSwitch()).toHaveAccessibleDescription(
@@ -43,10 +43,12 @@ test('shows the last of two quick presses', async () => {
   vi.mocked(setRepositoriesOnSeveralBoards).mockImplementation(
     async (isAllowed) =>
       new Promise((resolve) => {
-        answers.push(() => resolve({ success: true, data: { isAllowed } }))
+        answers.push(() =>
+          resolve({ success: true, data: { isAllowed, at: 2 } }),
+        )
       }),
   )
-  render(<SeveralBoardsSwitch isAllowedOnServer={false} />)
+  render(<SeveralBoardsSwitch loaded={{ isAllowed: false, at: 1 }} />)
 
   // Act and assert
   await act(async () => fireEvent.click(theSwitch()))
@@ -59,9 +61,24 @@ test('shows the last of two quick presses', async () => {
   expect(theSwitch()).not.toBeChecked()
 })
 
-// Value: protects=what another browser chose is shown when the page is sent again; fails_when=the switch keeps the value it started with; why_new=new control; seam=the prop stands in for the server; no_claim=when the page is sent again
-test('follows the server when the page is sent again', () => {
-  const { rerender } = render(<SeveralBoardsSwitch isAllowedOnServer={false} />)
-  rerender(<SeveralBoardsSwitch isAllowedOnServer />)
+// Value: protects=what another browser chose last is shown when the page is sent again, also when this browser has saved the opposite before; fails_when=the switch keeps its own save, or an older page takes it back; why_new=review of #475: a boolean could not tell which of the two is newer; seam=the prop and the times stand in for the server; no_claim=when the page is sent again
+test('shows the later of its own save and what the page was sent', async () => {
+  // Arrange: off when the page was loaded, and turned on here
+  vi.mocked(setRepositoriesOnSeveralBoards).mockResolvedValue({
+    success: true,
+    data: { isAllowed: true, at: 20 },
+  })
+  const { rerender } = render(
+    <SeveralBoardsSwitch loaded={{ isAllowed: false, at: 10 }} />,
+  )
+  await act(async () => fireEvent.click(theSwitch()))
   expect(theSwitch()).toBeChecked()
+
+  // Act and assert: a page from before the save changes nothing
+  rerender(<SeveralBoardsSwitch loaded={{ isAllowed: false, at: 15 }} />)
+  expect(theSwitch()).toBeChecked()
+
+  // Act and assert: another browser turned it off since
+  rerender(<SeveralBoardsSwitch loaded={{ isAllowed: false, at: 30 }} />)
+  expect(theSwitch()).not.toBeChecked()
 })
