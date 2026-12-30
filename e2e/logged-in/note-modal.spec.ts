@@ -403,8 +403,17 @@ test.describe('NoteModal (Authenticated)', () => {
     const field = page.getByPlaceholder('Paste link')
 
     // All of the line, then its last word
-    for (const selection of [`${MOD}+a`, 'Alt+Shift+ArrowLeft']) {
-      await page.keyboard.press(selection)
+    const wordKey = MOD === 'Meta' ? 'Alt' : MOD
+    for (const { keys, selected } of [
+      { keys: `${MOD}+a`, selected: 'Read the plan of this week' },
+      { keys: `${wordKey}+Shift+ArrowLeft`, selected: 'week' },
+    ]) {
+      await page.keyboard.press(keys)
+      await expect
+        .poll(async () =>
+          page.evaluate(() => getSelection()?.toString().trim()),
+        )
+        .toBe(selected)
 
       // Act
       await page.keyboard.press(`${MOD}+k`)

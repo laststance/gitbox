@@ -261,8 +261,8 @@ test.describe('A repository on several boards', () => {
     }
   })
 
-  // Value: protects=the list of boards in the details reads as one sentence on a phone; fails_when=the comma after a board name of two lines starts a line of its own; why_new=seen on 2026-12-31 with a name of 50 letters; seam=the cards and the name are written past the app; no_claim=a name of one line, where the comma always followed
-  test('the comma follows a board name that takes two lines in the details', async ({
+  // Value: protects=the list of boards in the details reads as one sentence on a phone; fails_when=the comma after a board name of several lines starts a line of its own; why_new=seen on 2026-12-31 with a name of 50 letters; seam=the cards and the name are written past the app; no_claim=a name of one line, where the comma always followed
+  test('the comma follows a board name that takes several lines in the details', async ({
     page,
   }) => {
     // Arrange: the board that is named first
@@ -287,7 +287,7 @@ test.describe('A repository on several boards', () => {
       comma.setEnd(link.nextSibling as Text, 1)
       const nameLines = [...link.getClientRects()]
       return {
-        nameLineCount: nameLines.length,
+        isNameOnSeveralLines: nameLines.length > 1,
         // From the end of the name to the comma, on both axes
         commaGapPx: Math.round(
           comma.getBoundingClientRect().left - (nameLines.at(-1)?.right ?? 0),
@@ -300,7 +300,7 @@ test.describe('A repository on several boards', () => {
       }
     })
     expect(lines).toEqual({
-      nameLineCount: 2,
+      isNameOnSeveralLines: true,
       commaGapPx: 0,
       isCommaOnLastLine: true,
     })

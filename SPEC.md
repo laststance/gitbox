@@ -1613,7 +1613,7 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | Item          | Value                                                                              |
 | ------------- | ---------------------------------------------------------------------------------- |
 | Status        | ✅ Implemented                                                                     |
-| E2E Coverage  | ✅ Covered (`board-dnd.spec.ts` - 4 tests)                                         |
+| E2E Coverage  | ✅ Covered (`board-dnd.spec.ts` - 5 tests)                                         |
 | Server Action | `updateBoardPositions()`                                                           |
 | CDP Helper    | `cdpBoardDragAndDrop()`                                                            |
 | Sensors       | MouseSensor (distance: 8), TouchSensor (delay: 200), Keyboard                      |
@@ -1646,7 +1646,7 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-drop-zones.spec.ts`)         |
 | Column: Auto-Height          | ✅ Added (`kanban-auto-height.spec.ts` - 11 tests)             |
 | Column: Width constraint     | ✅ Added (`kanban-column-width.spec.ts` - 4 tests)             |
-| Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 4 tests)                       |
+| Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 5 tests)                       |
 | Board: DB persistence        | ✅ Added (position verified after reload)                      |
 
 ### 11.7 CDP Drag Helper List
@@ -1739,6 +1739,7 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `column-color-data-access.spec.ts`         | Column colors the table refuses              |
 | Kanban     | `column-grid-position-data-access.spec.ts` | Column positions the table refuses           |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
+| Board      | `changes-that-break-off.spec.ts`           | A lost connection leaves the page as it is   |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
 | Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |
@@ -1816,6 +1817,7 @@ export async function cdpBoardDragAndDrop(
 | Unauth     | `landing.spec.ts`                          | Landing page                                 |
 | Unauth     | `login.spec.ts`                            | Login page                                   |
 | Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it           |
+| Unauth     | `text-pages.spec.ts`                       | Width of the privacy policy, terms and guide |
 | Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles                  |
 | Unauth     | `board-data-access.spec.ts`                | Board database access                        |
 | Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                       |

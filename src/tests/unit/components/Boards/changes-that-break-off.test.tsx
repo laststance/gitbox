@@ -128,10 +128,11 @@ test('Rename Board stays open with the typed name, and sends it again', async ()
     .mockRejectedValueOnce(BROKEN_OFF)
     .mockResolvedValueOnce({ success: true, newName: 'Home' })
   const onRenameSuccess = vi.fn()
+  const onClose = vi.fn()
   render(
     <RenameBoardDialog
       isOpen
-      onClose={vi.fn()}
+      onClose={onClose}
       onRenameSuccess={onRenameSuccess}
       boardId="board-1"
       currentName="Work"
@@ -145,11 +146,13 @@ test('Rename Board stays open with the typed name, and sends it again', async ()
   // Assert
   expect(screen.getByRole('textbox')).toHaveValue('Home')
   expect(onRenameSuccess).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
   expectToldOnce('Failed to rename board')
 
   // Act and assert
   await press('Rename board to Home')
   expect(onRenameSuccess).toHaveBeenCalledExactlyOnceWith('Home')
+  expect(onClose).toHaveBeenCalledTimes(1)
 })
 
 // Value: protects=a board is not shown as deleted when nobody knows it; fails_when=the board leaves the list, or the page is gone; why_new=as above; seam=as above; no_claim=as above
@@ -157,10 +160,11 @@ test('Delete Board stays open, and the board stays in the list', async () => {
   // Arrange
   vi.mocked(deleteBoardAction).mockRejectedValue(BROKEN_OFF)
   const onDeleteSuccess = vi.fn()
+  const onClose = vi.fn()
   render(
     <DeleteBoardDialog
       isOpen
-      onClose={vi.fn()}
+      onClose={onClose}
       onDeleteSuccess={onDeleteSuccess}
       boardId="board-1"
       boardName="Work"
@@ -173,6 +177,7 @@ test('Delete Board stays open, and the board stays in the list', async () => {
   // Assert
   expect(screen.getByRole('alertdialog')).toBeVisible()
   expect(onDeleteSuccess).not.toHaveBeenCalled()
+  expect(onClose).not.toHaveBeenCalled()
   expectToldOnce('Failed to delete board')
 })
 
