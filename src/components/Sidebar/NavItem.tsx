@@ -119,8 +119,6 @@ export const NavItem = memo(function NavItem({
         {...drag?.listeners}
         ref={drag?.rowRef}
         style={drag?.style}
-        // The browser's own drag of a link would take the mouse from dnd-kit
-        draggable={drag ? false : undefined}
         data-drag-link={drag && ''}
         onBlur={drag?.isDragging ? cancelKeyboardDrag : undefined}
         href={href}

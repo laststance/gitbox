@@ -154,13 +154,15 @@ test.describe('Order of the page links in the sidebar', () => {
   }) => {
     // Arrange
     await page.goto('/settings')
-    const progressBar = page.locator('#nprogress')
+    // Not by a locator, which leaves out what has no size: the box of the bar
+    const isBarThere = async (): Promise<boolean> =>
+      page.evaluate(() => document.querySelector('#nprogress') !== null)
 
     // Act and assert: dropped
     await liftBoardsOverInbox(page)
     await page.mouse.up()
     await expect.poll(() => readOrder(page)).toEqual(BOARDS_FIRST)
-    await expect(progressBar).toHaveCount(0)
+    expect(await isBarThere()).toBe(false)
 
     // Act and assert: put back with Escape while the button is down
     const from = await boxAtRest(linkTo(page, '/boards'))
@@ -176,7 +178,7 @@ test.describe('Order of the page links in the sidebar', () => {
     // A page that opened late would show by now
     await page.waitForTimeout(500)
     await expect(page).toHaveURL(/\/settings$/)
-    await expect(progressBar).toHaveCount(0)
+    expect(await isBarThere()).toBe(false)
 
     // Act and assert: with a held key it opens beside this page
     const opened = page.context().waitForEvent('page')
