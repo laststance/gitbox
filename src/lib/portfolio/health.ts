@@ -19,8 +19,11 @@ const SLEEPING_AFTER_HOURS = 90 * 24
 /** Stages in which somebody works on the repository, so a next step is due. */
 const STAGES_IN_WORK: readonly Stage[] = ['Active', 'Polish', 'Waiting']
 
-/** Stages that set a repository aside: its state asks nothing of the owner. */
-const SET_ASIDE_STAGES: readonly Stage[] = [
+/**
+ * Stages that set a repository aside: its state asks nothing of the owner.
+ * Read by {@link needsAttention} and by {@link buildVigilLanes}.
+ */
+export const SET_ASIDE_STAGES: readonly Stage[] = [
   'Someday',
   'Paused',
   'Done',
@@ -224,6 +227,23 @@ export function isPushWithoutHuman({
  */
 export function describeCi(ci: Ci): string {
   return ci === 'none' ? 'No CI' : `CI ${ci}`
+}
+
+/**
+ * Says an age that is known in full days only, in the units of the other ages.
+ *
+ * Called by {@link matchVigilLanes} and {@link VigilRow}.
+ *
+ * @param daysAgo - Full days, 0 for less than one.
+ * @returns The age in the largest unit that fits.
+ * @example
+ * describeDaysAgo(0)  // => '<1d ago'
+ * describeDaysAgo(4)  // => '4d ago'
+ * describeDaysAgo(61) // => '2mo ago'
+ */
+export function describeDaysAgo(daysAgo: number): string {
+  // Not `<1h ago`: nobody counted the hours
+  return daysAgo < 1 ? '<1d ago' : describeAge(daysAgo * 24)
 }
 
 /** `<1h ago`, `5h ago`, `2d ago`, `8mo ago`, `1y ago`. */
