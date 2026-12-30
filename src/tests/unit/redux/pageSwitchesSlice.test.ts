@@ -14,17 +14,32 @@ import reducer, {
 test('an older answer does not take the place of a later one', () => {
   const afterSave = reducer(
     undefined,
-    pageSwitchesReceived({ offPageIds: ['focus'], at: 200 }),
+    pageSwitchesReceived({
+      offPageIds: ['focus'],
+      onboardingPageIds: [],
+      at: 200,
+    }),
   )
 
   expect(
-    reducer(afterSave, pageSwitchesReceived({ offPageIds: [], at: 100 })),
-  ).toEqual({ latest: { offPageIds: ['focus'], at: 200 } })
+    reducer(
+      afterSave,
+      pageSwitchesReceived({ offPageIds: [], onboardingPageIds: [], at: 100 }),
+    ),
+  ).toEqual({
+    latest: { offPageIds: ['focus'], onboardingPageIds: [], at: 200 },
+  })
   // Of the same time the one that comes now is the last save of this tab
   expect(
     reducer(
       afterSave,
-      pageSwitchesReceived({ offPageIds: ['vigil'], at: 200 }),
+      pageSwitchesReceived({
+        offPageIds: ['vigil'],
+        onboardingPageIds: [],
+        at: 200,
+      }),
     ),
-  ).toEqual({ latest: { offPageIds: ['vigil'], at: 200 } })
+  ).toEqual({
+    latest: { offPageIds: ['vigil'], onboardingPageIds: [], at: 200 },
+  })
 })

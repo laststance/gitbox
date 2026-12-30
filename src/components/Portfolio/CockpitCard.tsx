@@ -165,23 +165,30 @@ export const CockpitCard = memo(function CockpitCard({
       </div>
 
       <div className="pointer-events-none z-10 flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-2 *:pointer-events-auto">
-        <OutsideLink href={`https://github.com/${fullName}`}>
-          <span>GitHub{ofRepository}</span>
-        </OutsideLink>
-        {deploymentUrl ? (
-          <OutsideLink href={deploymentUrl}>
-            <span>Deploy{ofRepository}</span>
+        {/* Two entries of the line in one box, which the onboarding points at.
+            pointer-events-none!: the row gives its entries the pointer */}
+        <div
+          data-onboarding="outside-links"
+          className="pointer-events-none! flex flex-wrap items-center gap-x-4 gap-y-1 *:pointer-events-auto"
+        >
+          <OutsideLink href={`https://github.com/${fullName}`}>
+            <span>GitHub{ofRepository}</span>
           </OutsideLink>
-        ) : (
-          card && (
-            <AddButton
-              className={ABOVE_BAR_CLASS}
-              onClick={(event) => onOpenNote(card.id, event.currentTarget)}
-            >
-              Add deploy{ofRepository}
-            </AddButton>
-          )
-        )}
+          {deploymentUrl ? (
+            <OutsideLink href={deploymentUrl}>
+              <span>Deploy{ofRepository}</span>
+            </OutsideLink>
+          ) : (
+            card && (
+              <AddButton
+                className={ABOVE_BAR_CLASS}
+                onClick={(event) => onOpenNote(card.id, event.currentTarget)}
+              >
+                Add deploy{ofRepository}
+              </AddButton>
+            )
+          )}
+        </div>
         <button
           type="button"
           data-row-control="note"

@@ -6,7 +6,9 @@ import { toast } from 'sonner'
 import {
   PAGE_DESCRIPTION_CLASS,
   PAGE_TITLE_CLASS,
+  PAGE_TITLE_ROW_CLASS,
 } from '@/components/Layout/PageHeader'
+import { OnboardingBeacon } from '@/components/Onboarding/OnboardingBeacon'
 import { InlineEditableText } from '@/components/ui/inline-editable-text'
 import {
   updateBoardsPageSubtitle,
@@ -41,22 +43,25 @@ export const BoardsPageHeader = memo<BoardsPageHeaderProps>(
   function BoardsPageHeader({ initialTitle, initialSubtitle }) {
     return (
       <>
-        <InlineEditableText
-          value={initialTitle || BOARDS_PAGE_DEFAULTS.title}
-          onSave={async (newTitle) => {
-            const result = await updateBoardsPageTitle(newTitle)
-            if (!result.success) {
-              toast.error(result.error)
-              throw new Error(result.error)
-            }
-          }}
-          maxLength={BOARDS_PAGE_TITLE_MAX_LENGTH}
-          as="h1"
-          className={PAGE_TITLE_CLASS}
-          inputClassName={PAGE_TITLE_CLASS}
-          ariaLabel="Boards page title"
-          data-testid="boards-page-title"
-        />
+        <div className={PAGE_TITLE_ROW_CLASS}>
+          <InlineEditableText
+            value={initialTitle || BOARDS_PAGE_DEFAULTS.title}
+            onSave={async (newTitle) => {
+              const result = await updateBoardsPageTitle(newTitle)
+              if (!result.success) {
+                toast.error(result.error)
+                throw new Error(result.error)
+              }
+            }}
+            maxLength={BOARDS_PAGE_TITLE_MAX_LENGTH}
+            as="h1"
+            className={PAGE_TITLE_CLASS}
+            inputClassName={PAGE_TITLE_CLASS}
+            ariaLabel="Boards page title"
+            data-testid="boards-page-title"
+          />
+          <OnboardingBeacon />
+        </div>
         <InlineEditableText
           value={initialSubtitle || BOARDS_PAGE_DEFAULTS.subtitle}
           onSave={async (newSubtitle) => {

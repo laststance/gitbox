@@ -36,8 +36,11 @@ import pageSwitchesReducer from './slices/pageSwitchesSlice'
 import portfolioReducer from './slices/portfolioSlice'
 import settingsReducer from './slices/settingsSlice'
 
-// Combine all reducers
-const rootReducer = combineReducers({
+/**
+ * All reducers. Exported for {@link OnboardingRun}, whose mock page has a store
+ * of its own that is never written to the browser.
+ */
+export const rootReducer = combineReducers({
   board: boardReducer,
   boardSync: boardSyncReducer,
   draft: draftReducer,

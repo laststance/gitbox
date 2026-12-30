@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { memo, useCallback, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
+import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { useOffPageIds } from '@/components/PageSwitches'
 import { Button } from '@/components/ui/button'
 import {
@@ -67,6 +68,7 @@ export const BoardCard = memo(function BoardCard({
   onToggleFavorite,
 }: BoardCardProps) {
   const isFavoritesOn = !useOffPageIds().includes('favorites')
+  const mockPage = useMockPage()
   const [isRenameOpen, setIsRenameOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -114,6 +116,11 @@ export const BoardCard = memo(function BoardCard({
       onToggleFavorite?.(board.id, newFavoriteStatus)
 
       startTransition(async () => {
+        if (mockPage) {
+          // In an onboarding: no board of the user, and nothing to tell
+          await mockPage.toggleBoardFavorite(board.id)
+          return
+        }
         const result = await toggleBoardFavorite(board.id)
         // If failed, revert optimistic update
         if (!result.success) {
@@ -137,7 +144,7 @@ export const BoardCard = memo(function BoardCard({
         }
       })
     },
-    [board.id, localIsFavorite, board.name, onToggleFavorite],
+    [board.id, localIsFavorite, board.name, onToggleFavorite, mockPage],
   )
 
   return (
@@ -151,6 +158,8 @@ export const BoardCard = memo(function BoardCard({
           href={`/board/${board.id}`}
           className="absolute inset-0 z-0"
           aria-label={`Open board ${board.name}`}
+          // The board of an onboarding does not exist
+          prefetch={mockPage ? false : undefined}
         />
 
         {/* Top-right actions: Favorite star + Menu.

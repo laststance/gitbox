@@ -41,7 +41,14 @@ const EVERY_PAGE_ON = {
   show_vigil: true,
   show_boards: true,
   show_favorites: true,
+  show_onboarding_inbox: true,
+  show_onboarding_focus: true,
+  show_onboarding_cockpit: true,
+  show_onboarding_vigil: true,
+  show_onboarding_boards: true,
 }
+
+const EVERY_ONBOARDING = ['inbox', 'focus', 'cockpit', 'vigil', 'boards']
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -52,10 +59,14 @@ beforeEach(() => {
 })
 
 // Value: protects=a user who never opened the settings has every page; fails_when=a missing row is read as "off", or as an error; why_new=new read; seam=the database is a stand-in; no_claim=the rights of the table
-test('every page is on for a user without a row', async () => {
+test('every page is on and offers its onboarding for a user without a row', async () => {
   readRow.mockResolvedValue({ data: null, error: null })
 
-  expect(await loadPageSwitches()).toEqual({ offPageIds: [], at: 1_000 })
+  expect(await loadPageSwitches()).toEqual({
+    offPageIds: [],
+    onboardingPageIds: EVERY_ONBOARDING,
+    at: 1_000,
+  })
   expect(Sentry.captureException).not.toHaveBeenCalled()
 })
 
@@ -64,24 +75,35 @@ test('names the pages of the user that are off, with the time before the read', 
   readRow.mockImplementation(async () => {
     vi.setSystemTime(2_000)
     return {
-      data: { ...EVERY_PAGE_ON, show_favorites: false, show_focus: false },
+      data: {
+        ...EVERY_PAGE_ON,
+        show_favorites: false,
+        show_focus: false,
+        show_onboarding_inbox: false,
+      },
       error: null,
     }
   })
 
   expect(await loadPageSwitches()).toEqual({
     offPageIds: ['focus', 'favorites'],
+    onboardingPageIds: ['focus', 'cockpit', 'vigil', 'boards'],
     at: 1_000,
   })
   expect(askedFor).toHaveBeenCalledExactlyOnceWith('user_id', 'user-1')
 })
 
 // Value: protects=a database that does not answer takes no page away, and we hear of it; fails_when=the page breaks with the read, or the error is lost; why_new=every page with a sidebar waits for this read; seam=as above; no_claim=none beyond protects
-test('every page is on when the settings cannot be read, and Sentry has the error', async () => {
+test('every page is on and offers no onboarding when the settings cannot be read, and Sentry has the error', async () => {
   const error = { message: 'canceling statement due to statement timeout' }
   readRow.mockResolvedValue({ data: null, error })
 
-  expect(await loadPageSwitches()).toEqual({ offPageIds: [], at: 1_000 })
+  // The user may have finished them
+  expect(await loadPageSwitches()).toEqual({
+    offPageIds: [],
+    onboardingPageIds: [],
+    at: 1_000,
+  })
   expect(Sentry.captureException).toHaveBeenCalledExactlyOnceWith(
     error,
     expect.anything(),

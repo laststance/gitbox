@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.55.0] - 2026-12-30
+
+### Added
+
+- **Onboarding** on Repository Inbox, Focus Board, Project Cockpit, Vigil and Boards: a blue dot beside the title plays a few steps on the page with mock repositories. Give one a stage, press Start, open the details, try the star. Nothing is saved, and your own page is there again afterwards with its view, search and selection.
+- Nothing starts by itself. The dot goes once you have seen the last step, in every browser of your account. It needs no GitHub sign-in and no board.
+- **Settings** has a switch for each onboarding: it brings the dot back, or hides it.
+
 ## [0.7.54.0] - 2026-12-30
 
 ### Added

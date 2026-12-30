@@ -5,3 +5,4 @@
  */
 
 export { BoardGrid } from './BoardGrid'
+export { BoardsPageContent } from './BoardsPageContent'

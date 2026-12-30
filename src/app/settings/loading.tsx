@@ -32,11 +32,15 @@ const Loading = memo(function Loading() {
         <SeveralBoardsSection>
           <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
         </SeveralBoardsSection>
-        <PageSwitchSection
-          renderSwitch={() => (
-            <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
-          )}
-        />
+        {(['page', 'onboarding'] as const).map((section) => (
+          <PageSwitchSection
+            key={section}
+            section={section}
+            renderSwitch={() => (
+              <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
+            )}
+          />
+        ))}
         <Skeleton className="h-9 w-32" />
       </div>
     </div>

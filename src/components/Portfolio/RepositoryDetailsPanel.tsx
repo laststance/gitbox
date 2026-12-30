@@ -13,6 +13,8 @@ import Link from 'next/link'
 import { Fragment, memo, useRef, useState, type ReactNode } from 'react'
 
 import { LocalDate } from '@/components/LocalDate'
+import { useMockPage } from '@/components/Onboarding/mock-page-context'
+import { OnboardingFocusBranch } from '@/components/Onboarding/OnboardingFocusBranch'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -110,6 +112,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   memory,
   vigil,
 }: RepositoryDetailsPanelProps) {
+  const isMockPage = useMockPage() !== null
   // Only the fields the user touched. The page can get newer data while the
   // panel is open, and a field that still showed the old value would be saved
   const [touched, setTouched] = useState<Partial<NextActionDraft>>({})
@@ -162,6 +165,9 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
         isCloseDisabled={isSaving}
         className="data-[state=open]:slide-in-from-right-[100%] data-[state=closed]:slide-out-to-right-[100%] data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 top-0 right-0 left-auto h-dvh max-h-none max-w-xl translate-x-0 translate-y-0 content-start gap-6 border-y-0 border-r-0 max-sm:border-l-0 sm:rounded-none"
         onOpenAutoFocus={onOpenAutoFocus}
+        // The popover of an onboarding stands outside, and opens and closes
+        // the panel itself
+        onInteractOutside={(event) => isMockPage && event.preventDefault()}
         onEscapeKeyDown={(event) => {
           // This Escape ends the conversion of an input method
           if (event.isComposing) event.preventDefault()
@@ -174,6 +180,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
           onReturnFocus()
         }}
       >
+        <OnboardingFocusBranch />
         <header className="space-y-2 pr-8">
           <DialogTitle className="leading-snug">
             {repository.fullName}
@@ -212,6 +219,8 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
                     {index > 0 && ', '}
                     <Link
                       href={linkedCardHref(card.boardId, card.id)}
+                      // The board of an onboarding does not exist
+                      prefetch={isMockPage ? false : undefined}
                       // It leaves the page, and an unsaved text would go with it
                       onClick={(event) => {
                         if (!isSaving && !hasUnsavedEdit) return

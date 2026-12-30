@@ -4,19 +4,25 @@ import { cache } from 'react'
 import { requireClaims } from '@/lib/auth/require-claims'
 import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
 
-import { PAGE_SWITCH_COLUMNS, readOffPageIds, type PageSwitches } from './model'
+import {
+  PAGE_SWITCH_COLUMNS,
+  readPageSwitches,
+  type PageSwitches,
+} from './model'
 
 /**
- * Reads which pages the user has turned off.
+ * Reads which pages the user has turned off, and which offer their onboarding.
  *
  * Called by the four layouts with a sidebar, and through {@link isPageOff} by
  * the pages that can be off: `cache()` makes one read of both. Leads to
  * `/login` without a session, as {@link requireClaims} does.
  *
- * @returns The pages that are off. None when the settings could not be read:
- *   a link too many is no harm, a page that is gone is. Sentry has the error.
+ * @returns The switches. When the settings could not be read no page is off: a
+ *   link too many is no harm, a page that is gone is. None offers its onboarding
+ *   then, because the user may have finished it. Sentry has the error.
  * @example
- * await loadPageSwitches() // => { offPageIds: ['focus'], at: 1798628400000 }
+ * await loadPageSwitches()
+ * // => { offPageIds: ['focus'], onboardingPageIds: ['inbox'], at: 1798628400000 }
  */
 export const loadPageSwitches = cache(async (): Promise<PageSwitches> => {
   const { supabase, claims } = await requireClaims()
@@ -32,8 +38,9 @@ export const loadPageSwitches = cache(async (): Promise<PageSwitches> => {
     Sentry.captureException(error, {
       extra: { context: 'Load page switches', userId: claims.sub },
     })
+    return { offPageIds: [], onboardingPageIds: [], at }
   }
-  return { offPageIds: readOffPageIds(data), at }
+  return { ...readPageSwitches(data), at }
 })
 
 /**

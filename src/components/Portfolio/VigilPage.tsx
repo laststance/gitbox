@@ -137,9 +137,15 @@ export const VigilPage = memo(function VigilPage({
             <UnansweredNotice repositoryCount={vigil.unansweredCount} />
           )}
 
-          {vigil.lanes.map((lane) => (
-            <VigilLane key={lane.id} lane={lane} onOpenDetails={openDetails} />
-          ))}
+          <div data-onboarding="lanes" className="space-y-8">
+            {vigil.lanes.map((lane) => (
+              <VigilLane
+                key={lane.id}
+                lane={lane}
+                onOpenDetails={openDetails}
+              />
+            ))}
+          </div>
 
           {vigil.quiet.length > 0 && (
             <section aria-label="Quiet repositories" className="space-y-3">

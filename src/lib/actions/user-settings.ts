@@ -7,13 +7,16 @@ import { z } from 'zod'
 import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
 import {
   PAGE_SWITCH_COLUMNS,
-  readOffPageIds,
+  readPageSwitches,
+  type OnboardingColumn,
+  type OnboardingPageId,
   type PageSwitchColumn,
   type PageSwitches,
 } from '@/lib/page-switches/model'
 import {
   boardsPageSubtitleSchema,
   boardsPageTitleSchema,
+  onboardingSwitchSchema,
   pageSwitchSchema,
 } from '@/lib/validations/user-settings'
 
@@ -120,10 +123,10 @@ export async function updateBoardsPageSubtitle(
  *
  * @param pageId - The page. A browser can send anything, so it is checked.
  * @param isOn - Whether its links are shown and its address works.
- * @returns The pages that are off now, with the time after the write.
+ * @returns The switches of all pages, with the time after the write.
  * @example
  * await setPageSwitch('focus', false)
- * // => { success: true, data: { offPageIds: ['focus'], at: 1798628400000 } }
+ * // => { success: true, data: { offPageIds: ['focus'], onboardingPageIds: [], at: 1798628400000 } }
  */
 export async function setPageSwitch(
   pageId: SidebarPageId,
@@ -132,10 +135,44 @@ export async function setPageSwitch(
   const parsed = pageSwitchSchema.safeParse({ pageId, isOn })
   if (!parsed.success) return { success: false, error: 'Unknown page' }
 
-  const change: Partial<Record<PageSwitchColumn, boolean>> = {
+  const saved = await writePageSwitch({
     [`show_${parsed.data.pageId}`]: parsed.data.isOn,
-  }
+  })
+  if (saved.success) refresh()
+  return saved
+}
 
+/**
+ * Sets whether a page offers its onboarding to the current user. Called by
+ * {@link OnboardingHost} when the user has seen the last step, and by
+ * {@link OnboardingSwitchList}.
+ *
+ * No `refresh()`: it would ask GitHub for the whole page again. The answer is
+ * all a page needs, and it goes into the slice `pageSwitches`.
+ *
+ * @param pageId - The page. A browser can send anything, so it is checked.
+ * @param isOn - Whether the button that plays it stands beside the title.
+ * @returns The switches of all pages, with the time after the write.
+ * @example
+ * await setOnboardingSwitch('inbox', false)
+ * // => { success: true, data: { offPageIds: [], onboardingPageIds: ['focus'], at: 1798628400000 } }
+ */
+export async function setOnboardingSwitch(
+  pageId: OnboardingPageId,
+  isOn: boolean,
+): Promise<ActionResult<PageSwitches>> {
+  const parsed = onboardingSwitchSchema.safeParse({ pageId, isOn })
+  if (!parsed.success) return { success: false, error: 'Unknown page' }
+
+  return writePageSwitch({
+    [`show_onboarding_${parsed.data.pageId}`]: parsed.data.isOn,
+  })
+}
+
+/** Writes one switch of the current user, and answers with all of them. */
+async function writePageSwitch(
+  change: Partial<Record<PageSwitchColumn | OnboardingColumn, boolean>>,
+): Promise<ActionResult<PageSwitches>> {
   return withAuthResultRateLimit('userSettings', async (supabase, claims) => {
     const { data, error } = await supabase
       .from('user_settings')
@@ -151,9 +188,7 @@ export async function setPageSwitch(
     }
 
     // After the write: a read that began before it is older
-    const at = Date.now()
-    refresh()
-    return { offPageIds: readOffPageIds(data), at }
+    return { ...readPageSwitches(data), at: Date.now() }
   })
 }
 

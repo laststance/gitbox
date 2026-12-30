@@ -9,7 +9,7 @@ import {
 } from 'react'
 
 import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
-import type { PageSwitches } from '@/lib/page-switches/model'
+import type { OnboardingPageId, PageSwitches } from '@/lib/page-switches/model'
 import {
   pageSwitchesReceived,
   selectPageSwitches,
@@ -32,6 +32,21 @@ export function useOffPageIds(): readonly SidebarPageId[] {
   return useContext(OffPageIdsContext)
 }
 
+/** None without a provider: a page that nobody knows about offers nothing. */
+const OnboardingPageIdsContext = createContext<readonly OnboardingPageId[]>([])
+
+/**
+ * The pages that offer their onboarding. Called by {@link OnboardingHost} and
+ * by the switches in the settings.
+ *
+ * @returns The ids, none outside of {@link PageSwitchesProvider}.
+ * @example
+ * const isOffered = useOnboardingPageIds().includes('inbox')
+ */
+export function useOnboardingPageIds(): readonly OnboardingPageId[] {
+  return useContext(OnboardingPageIdsContext)
+}
+
 interface PageSwitchesProviderProps {
   /** What the layout has read on the server. */
   switches: PageSwitches
@@ -39,8 +54,8 @@ interface PageSwitchesProviderProps {
 }
 
 /**
- * Hands down the pages that are off: what the layout brought, or the store when
- * a later answer is there. A layout the router kept from before a save knows
+ * Hands down the pages that are off and those that offer their onboarding: what
+ * the layout brought, or the store when a later answer is there. A layout the router kept from before a save knows
  * less than the store.
  *
  * Rendered by the four layouts with a sidebar, around the sidebar and the page.
@@ -49,7 +64,7 @@ interface PageSwitchesProviderProps {
  * share one store.
  *
  * @example
- * <PageSwitchesProvider switches={{ offPageIds: ['focus'], at: 1798628400000 }}>
+ * <PageSwitchesProvider switches={await loadPageSwitches()}>
  *   <Sidebar />
  *   <main>{children}</main>
  * </PageSwitchesProvider>
@@ -60,11 +75,18 @@ export const PageSwitchesProvider = memo(function PageSwitchesProvider({
 }: PageSwitchesProviderProps) {
   const dispatch = useAppDispatch()
   const latest = useAppSelector(selectPageSwitches)
-  const { offPageIds } = latest && latest.at >= switches.at ? latest : switches
+  const { offPageIds, onboardingPageIds } =
+    latest && latest.at >= switches.at ? latest : switches
 
   useLayoutEffect(() => {
     dispatch(pageSwitchesReceived(switches))
   }, [dispatch, switches])
 
-  return <OffPageIdsContext value={offPageIds}>{children}</OffPageIdsContext>
+  return (
+    <OffPageIdsContext value={offPageIds}>
+      <OnboardingPageIdsContext value={onboardingPageIds}>
+        {children}
+      </OnboardingPageIdsContext>
+    </OffPageIdsContext>
+  )
 })

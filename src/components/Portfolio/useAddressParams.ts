@@ -8,6 +8,8 @@
 import { useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { useMockPage } from '@/components/Onboarding/mock-page-context'
+
 /**
  * How long after the last key a search is written to the address. Safari
  * refuses more than 100 writes in 10 seconds, and each one draws the page.
@@ -50,7 +52,11 @@ export type ChangeAddressParams = (
  * changeParams({ view: 'all', q: '' })  // ?view=all
  */
 export function useAddressParams(): [URLSearchParams, ChangeAddressParams] {
-  const address = useSearchParams().toString()
+  // The mock page of an onboarding starts as a first visit does, and leaves
+  // the address of the user as it is
+  const isMockPage = useMockPage() !== null
+  const currentAddress = useSearchParams().toString()
+  const address = isMockPage ? '' : currentAddress
   const [shown, setShown] = useState<ShownParams>({
     query: address,
     writeDelayMs: 0,
@@ -69,6 +75,7 @@ export function useAddressParams(): [URLSearchParams, ChangeAddressParams] {
   }
 
   useEffect(() => {
+    if (isMockPage) return
     const { query, writeDelayMs } = shown
     const writeAddress = (): void => {
       const url = new URL(window.location.href)
@@ -85,7 +92,7 @@ export function useAddressParams(): [URLSearchParams, ChangeAddressParams] {
     }
     const timer = setTimeout(writeAddress, writeDelayMs)
     return (): void => clearTimeout(timer)
-  }, [shown])
+  }, [shown, isMockPage])
 
   const changeParams = useCallback<ChangeAddressParams>(
     (fields, { isTyping = false } = {}) =>
