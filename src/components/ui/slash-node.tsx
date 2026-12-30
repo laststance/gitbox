@@ -1,32 +1,23 @@
 'use client'
 
 import {
-  CalendarIcon,
-  ChevronRightIcon,
   Code2,
-  Columns3Icon,
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
-  LightbulbIcon,
   ListIcon,
   ListOrdered,
   PilcrowIcon,
   Quote,
-  RadicalIcon,
   Square,
   Table,
-  TableOfContentsIcon,
 } from 'lucide-react'
 import { type TComboboxInputElement, KEYS } from 'platejs'
 import type { PlateEditor, PlateElementProps } from 'platejs/react'
 import { PlateElement } from 'platejs/react'
 import type * as React from 'react'
 
-import {
-  insertBlock,
-  insertInlineElement,
-} from '@/components/editor/transforms'
+import { insertBlock } from '@/components/editor/transforms'
 
 import {
   InlineCombobox,
@@ -45,7 +36,6 @@ type Group = {
     value: string
     onSelect: (editor: PlateEditor, value: string) => void
     className?: string
-    focusEditor?: boolean
     keywords?: string[]
     label?: string
   }[]
@@ -98,12 +88,6 @@ const groups: Group[] = [
         value: KEYS.listTodo,
       },
       {
-        icon: <ChevronRightIcon />,
-        keywords: ['collapsible', 'expandable'],
-        label: 'Toggle',
-        value: KEYS.toggle,
-      },
-      {
         icon: <Code2 />,
         keywords: ['```'],
         label: 'Code Block',
@@ -120,67 +104,10 @@ const groups: Group[] = [
         label: 'Blockquote',
         value: KEYS.blockquote,
       },
-      {
-        description: 'Insert a highlighted block.',
-        icon: <LightbulbIcon />,
-        keywords: ['note'],
-        label: 'Callout',
-        value: KEYS.callout,
-      },
     ].map((item) => ({
       ...item,
       onSelect: (editor, value): void => {
         insertBlock(editor, value, { upsert: true })
-      },
-    })),
-  },
-  {
-    group: 'Advanced blocks',
-    items: [
-      {
-        icon: <TableOfContentsIcon />,
-        keywords: ['toc'],
-        label: 'Table of contents',
-        value: KEYS.toc,
-      },
-      {
-        icon: <Columns3Icon />,
-        label: '3 columns',
-        value: 'action_three_columns',
-      },
-      {
-        focusEditor: false,
-        icon: <RadicalIcon />,
-        label: 'Equation',
-        value: KEYS.equation,
-      },
-    ].map((item) => ({
-      ...item,
-      onSelect: (editor, value): void => {
-        insertBlock(editor, value, { upsert: true })
-      },
-    })),
-  },
-  {
-    group: 'Inline',
-    items: [
-      {
-        focusEditor: true,
-        icon: <CalendarIcon />,
-        keywords: ['time'],
-        label: 'Date',
-        value: KEYS.date,
-      },
-      {
-        focusEditor: false,
-        icon: <RadicalIcon />,
-        label: 'Inline Equation',
-        value: KEYS.inlineEquation,
-      },
-    ].map((item) => ({
-      ...item,
-      onSelect: (editor, value): void => {
-        insertInlineElement(editor, value)
       },
     })),
   },
@@ -203,22 +130,19 @@ export function SlashInputElement(
             <InlineComboboxGroup key={group}>
               <InlineComboboxGroupLabel>{group}</InlineComboboxGroupLabel>
 
-              {items.map(
-                ({ focusEditor, icon, keywords, label, value, onSelect }) => (
-                  <InlineComboboxItem
-                    key={value}
-                    value={value}
-                    onClick={() => onSelect(editor, value)}
-                    label={label}
-                    focusEditor={focusEditor}
-                    group={group}
-                    keywords={keywords}
-                  >
-                    <div className="text-muted-foreground mr-2">{icon}</div>
-                    {label ?? value}
-                  </InlineComboboxItem>
-                ),
-              )}
+              {items.map(({ icon, keywords, label, value, onSelect }) => (
+                <InlineComboboxItem
+                  key={value}
+                  value={value}
+                  onClick={() => onSelect(editor, value)}
+                  label={label}
+                  group={group}
+                  keywords={keywords}
+                >
+                  <div className="text-muted-foreground mr-2">{icon}</div>
+                  {label ?? value}
+                </InlineComboboxItem>
+              ))}
             </InlineComboboxGroup>
           ))}
         </InlineComboboxContent>

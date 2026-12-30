@@ -27,3 +27,31 @@ export function formatSavedMemoryLabel(memory: SavedRepositoryMemory): string {
   if (memory.hasComment) savedParts.push('comment')
   return `Saved: ${savedParts.join(', ')}`
 }
+
+/**
+ * Prepares the marks of the picker, to ask for the one of a repository.
+ *
+ * What is saved belongs to the repository with its GitHub id. The name can be
+ * out of date, or belong to another repository by now, so it is asked for only
+ * when no id is saved. Called by {@link AddRepositoryCombobox}.
+ *
+ * @param memories - What is saved for repositories without a card.
+ * @returns A function from a repository to its mark, `undefined` without one.
+ * @example
+ * const findLabel = indexSavedMemoryLabels([{ identifier: 'a/old', githubRepoId: 7, hasNote: true, linkCount: 0, hasComment: false }])
+ * findLabel({ id: 7, full_name: 'a/new' }) // => 'Saved: note'
+ * findLabel({ id: 9, full_name: 'a/old' }) // => undefined
+ */
+export function indexSavedMemoryLabels(
+  memories: readonly SavedRepositoryMemory[],
+): (repository: { id: number; full_name: string }) => string | undefined {
+  const labels = new Map<number | string, string>()
+  for (const memory of memories) {
+    labels.set(
+      memory.githubRepoId ?? memory.identifier,
+      formatSavedMemoryLabel(memory),
+    )
+  }
+  return ({ id, full_name }) =>
+    labels.get(id) ?? labels.get(full_name.toLowerCase())
+}

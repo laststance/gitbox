@@ -12,7 +12,12 @@
  */
 
 import { expect, test, type Page } from '../fixtures/coverage'
-import { BOARD_IDS, STATUS_IDS } from '../helpers/db-query'
+import {
+  BOARD_IDS,
+  createServiceRoleSupabaseClient,
+  resetBoardSettings,
+  STATUS_IDS,
+} from '../helpers/db-query'
 
 /** Every page with the header, by the title it shows. */
 const PAGES = [
@@ -52,6 +57,10 @@ async function measureTitle(
 }
 
 test.describe('Page header', () => {
+  test.afterEach(async () => {
+    await resetBoardSettings()
+  })
+
   test.use({ storageState: 'e2e/.auth/user.json' })
 
   // Value: protects=the title stays where it is from page to page, a board included; fails_when=a page centers its content, or gets a title size or a padding of its own: they began at five x positions and three y positions; why_new=no test measured a title; seam=none; no_claim=what stands beside the title
@@ -109,6 +118,60 @@ test.describe('Page header', () => {
       }
     })
   })
+
+  // Value: protects=the columns do not jump when a board replaces its skeleton; fails_when=the skeleton has a header or a frame of its own: its header was 24px lower than that of a board, and on a phone it had no second row, or a board that hides its subtitle has a lower header; why_new=issue #480, only the list of the boards was measured; seam=the answer of the server is held; no_claim=the width of the columns, which depends on their number
+  for (const { width, showSubtitle, board } of [
+    { width: 1280, showSubtitle: true, board: 'a board' },
+    { width: 390, showSubtitle: true, board: 'a board' },
+    { width: 1280, showSubtitle: false, board: 'a board without subtitle' },
+    { width: 390, showSubtitle: false, board: 'a board without subtitle' },
+  ])
+    test(`the first column of ${board} stands where its skeleton stood at ${width}px`, async ({
+      page,
+    }) => {
+      // Arrange: only the answer to the click is held
+      const { error } = await createServiceRoleSupabaseClient()
+        .from('board')
+        .update({ settings: { showSubtitle } })
+        .eq('id', BOARD_IDS.testBoard)
+      expect(error).toBeNull()
+      await page.setViewportSize({ width, height: 800 })
+      const address = new RegExp(`/board/${BOARD_IDS.testBoard}\\?_rsc=`)
+      const skeletonLoaded = page.waitForResponse((response) => {
+        const headers = response.request().headers()
+        return (
+          address.test(response.url()) &&
+          headers['next-router-prefetch'] !== undefined &&
+          headers['next-router-segment-prefetch'] === undefined
+        )
+      })
+      await page.goto('/boards')
+      const card = page.getByTestId(`board-card-${BOARD_IDS.testBoard}`)
+      await expect(card).toBeVisible()
+      await (await skeletonLoaded).finished()
+      const { promise: boardReleased, resolve: releaseBoard } =
+        Promise.withResolvers<void>()
+      await page.context().route(address, async (route) => {
+        if (route.request().headers()['next-router-prefetch'] === undefined) {
+          await boardReleased
+        }
+        await route.continue()
+      })
+
+      // Act
+      await card.getByRole('link').first().click()
+      const skeleton = page.getByTestId('column-skeleton').first()
+      await expect(skeleton).toBeVisible()
+      const before = (await skeleton.boundingBox())!
+      releaseBoard()
+      const column = page.getByTestId(`sortable-column-${STATUS_IDS.pending}`)
+      await expect(column).toBeVisible()
+      await expect(page.getByTestId('column-skeleton')).toHaveCount(0)
+
+      // Assert
+      const { x, y } = (await column.boundingBox())!
+      expect({ x, y }).toEqual({ x: before.x, y: before.y })
+    })
 
   // Value: protects=the boards do not jump when they replace their skeleton; fails_when=the skeleton has a grid, a padding or a header of its own, as it had (gaps of 16px for 24px); why_new=no test looked at the skeleton; seam=the answer of the server is held; no_claim=the height of a card, which depends on its columns
   test('the first board stands where its skeleton stood', async ({ page }) => {

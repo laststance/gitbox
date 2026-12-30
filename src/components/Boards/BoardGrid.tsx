@@ -27,17 +27,27 @@ import {
 } from '@dnd-kit/sortable'
 import { Plus } from 'lucide-react'
 import Link from 'next/link'
-import { memo, useCallback, useMemo, useOptimistic, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+} from 'react'
 import { toast } from 'sonner'
 import { match } from 'ts-pattern'
 
 import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { Button } from '@/components/ui/button'
 import { updateBoardPositions } from '@/lib/actions/board'
+import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
 import type { Tables } from '@/lib/supabase/types'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
+import { reloadPage } from '@/lib/utils/reload-page'
 
 import { BoardCard } from './BoardCard'
+import { restoreBoardOrder } from './restore-board-order'
 import { SortableBoardCard } from './SortableBoardCard'
 import type { BoardSummary } from './summarize-boards'
 
@@ -90,6 +100,10 @@ export const BoardGrid = memo(function BoardGrid({
   // and this project doesn't use revalidatePath for Supabase operations.
   const [localBoards, setLocalBoards] = useState(initialBoards)
   const mockPage = useMockPage()
+  /** The last drag. An earlier one whose save fails puts nothing back. */
+  const lastReorderRef = useRef<symbol>(null)
+  /** The order the server has, as far as this page knows. */
+  const storedOrderRef = useRef(initialBoards)
 
   const [optimisticBoards, updateOptimisticBoards] = useOptimistic(
     localBoards,
@@ -185,23 +199,38 @@ export const BoardGrid = memo(function BoardGrid({
       }))
 
       // Persist in local state (persists across renders unlike useOptimistic)
-      const previousBoards = localBoards
       setLocalBoards(reorderedWithPositions)
+      const reorder = Symbol('reorder')
+      lastReorderRef.current = reorder
 
       // Sync to Supabase
-      const result = await (
-        mockPage?.updateBoardPositions ?? updateBoardPositions
-      )(
-        reorderedWithPositions.map((b) => ({
-          id: b.id,
-          position: b.position,
-        })),
-      )
-      if (!result.success) {
-        // Revert local state on error
-        setLocalBoards(previousBoards)
+      try {
+        const result = await (
+          mockPage?.updateBoardPositions ?? updateBoardPositions
+        )(
+          reorderedWithPositions.map((b) => ({
+            id: b.id,
+            position: b.position,
+          })),
+        )
+        if (result.success) {
+          storedOrderRef.current = reorderedWithPositions
+          return
+        }
         toast.error('Failed to update board order')
+      } catch {
+        // The request broke off, and the order may be stored all the same
+        toast.error('Could not confirm the order of your boards', {
+          description: 'Check your connection and reload the page.',
+          duration: TOAST_WITH_ACTION_DURATION_MS,
+          action: { label: 'Reload page', onClick: reloadPage },
+        })
       }
+      // A later reorder has sent the order of all boards
+      if (lastReorderRef.current !== reorder) return
+      setLocalBoards((current) =>
+        restoreBoardOrder(storedOrderRef.current, current),
+      )
     },
     [localBoards, mockPage],
   )

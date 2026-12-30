@@ -41,7 +41,7 @@ import {
   findIndexedPlacements,
   indexBoardPlacements,
 } from '@/lib/utils/find-board-placement'
-import { formatSavedMemoryLabel } from '@/lib/utils/saved-memory-label'
+import { indexSavedMemoryLabels } from '@/lib/utils/saved-memory-label'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 
 import { HeldRepositoryList, type HeldRepository } from './HeldRepositoryList'
@@ -258,16 +258,10 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
     refreshPlacements,
   } = useRepoPlacements(isOpen)
 
-  // Repository (lowercase owner/name) → what comes back when it is added
-  // again: "Saved: note, 3 links, comment" (issue #216)
-  const savedMemoryLabels = useMemo(
-    () =>
-      new Map(
-        (savedMemories ?? []).map((memory) => [
-          memory.identifier,
-          formatSavedMemoryLabel(memory),
-        ]),
-      ),
+  // What comes back when a repository is added again: "Saved: note, 3 links,
+  // comment" (issue #216)
+  const findSavedLabel = useMemo(
+    () => indexSavedMemoryLabels(savedMemories ?? []),
     [savedMemories],
   )
 
@@ -825,9 +819,7 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
                           repository={repo}
                           isSelected={isSelected}
                           boardsLabel={boardsLabelById.get(repo.id)}
-                          savedLabel={savedMemoryLabels.get(
-                            repo.full_name.toLowerCase(),
-                          )}
+                          savedLabel={findSavedLabel(repo)}
                         />
                       </div>
                     )
@@ -856,9 +848,7 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
                         repository={repo}
                         isSelected={isSelected}
                         boardsLabel={boardsLabelById.get(repo.id)}
-                        savedLabel={savedMemoryLabels.get(
-                          repo.full_name.toLowerCase(),
-                        )}
+                        savedLabel={findSavedLabel(repo)}
                       />
                     </div>
                   )

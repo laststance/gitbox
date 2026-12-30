@@ -102,6 +102,10 @@ const cardsIn = (name: string): (string | null)[] =>
 const press = async (user: UserEvent, name: string): Promise<void> =>
   user.click(screen.getByRole('button', { name }))
 
+// Compiles the page while this file is loaded, which has no time limit. The
+// first `beforeEach` did it, and ran out of its ten seconds on a busy machine
+await import('@/components/Portfolio/FocusBoard')
+
 describe('Focus Board', () => {
   // A module of its own for each test: the queue of the saves and the answers
   // that were on the screen live in modules

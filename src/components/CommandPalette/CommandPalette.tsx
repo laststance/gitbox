@@ -467,7 +467,10 @@ export const CommandPalette = memo(function CommandPalette() {
 
   // ⌘K opens and closes it, Escape closes it
   const handleKeyDown = useEffectEvent((e: KeyboardEvent): void => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+    // In a note ⌘K is Link, a key of the editor
+    const isForEditor =
+      e.target instanceof HTMLElement && e.target.isContentEditable
+    if ((e.metaKey || e.ctrlKey) && e.key === 'k' && !isForEditor) {
       e.preventDefault()
       if (isOpen) {
         dismiss()

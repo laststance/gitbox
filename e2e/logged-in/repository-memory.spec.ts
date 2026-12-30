@@ -310,6 +310,38 @@ test.describe('Repository memory', () => {
     )
   })
 
+  // Value: protects=the picker says what comes back for a repository that was renamed on GitHub while it was on no board: an add finds it by its id; fails_when=the mark is looked up by name, or the view leaves the id out; why_new=issue #480, the mark was found by name only; seam=MSW GitHub catalog; no_claim=another repository that took the old name (saved-memory-label.test.ts)
+  test('a repository that was renamed on GitHub since keeps its mark', async ({
+    page,
+  }) => {
+    // Arrange: the memory still has the name from before
+    const memory = createServiceRoleSupabaseClient().from('projectinfo')
+    await deleteCard(CARD_IDS.card4)
+    const { github_repo_id } = await querySingle<{
+      github_repo_id: number | null
+    }>('projectinfo', { id: PROJECT_INFO_IDS.projinfo4 })
+    await memory
+      .update({ repo_name: 'nsx-before', github_repo_id: 5 })
+      .eq('id', PROJECT_INFO_IDS.projinfo4)
+      .throwOnError()
+    try {
+      // Act
+      await openBoard(page, TEST_BOARD_URL)
+      await openPicker(page)
+
+      // Assert
+      await expect(
+        pickerOption(page, 'laststance/nsx').getByTestId('saved-memory-label'),
+      ).toHaveText('Saved: note, 1 link, comment')
+    } finally {
+      await createServiceRoleSupabaseClient()
+        .from('projectinfo')
+        .update({ repo_name: 'nsx', github_repo_id })
+        .eq('id', PROJECT_INFO_IDS.projinfo4)
+        .throwOnError()
+    }
+  })
+
   // Value: protects=the picker marks only memories that bring something back (eng review R4); fails_when=an empty row or a repository without a row gets a mark; why_new=new mark; seam=MSW GitHub catalog; no_claim=the counting rules for whitespace and legacy links (saved-repository-memories.test.ts)
   test('the picker marks no repository whose saved note, links and comment are empty', async ({
     page,

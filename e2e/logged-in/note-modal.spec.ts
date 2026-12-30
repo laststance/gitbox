@@ -350,6 +350,137 @@ test.describe('NoteModal (Authenticated)', () => {
     }).toPass({ timeout: 15000 })
   })
 
+  // Value: protects=a question can be written in a note, and Link has its key there: the shortcuts of the page leave the editor alone; fails_when=the listener of ? or ⌘K takes a contenteditable for the page; why_new=seen on 2026-12-30, ? opened the shortcuts and was not in the note (issue #479); seam=none; no_claim=other fields, which the shortcuts left alone before
+  test('? stays in the note, and ⌘K asks for a link', async ({ page }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+
+    // Act and assert
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.type('Is it ready?')
+    await expect(editor).toHaveText('Is it ready?')
+    await expect(
+      page.getByRole('dialog', { name: 'Keyboard Shortcuts' }),
+    ).toHaveCount(0)
+
+    // Act and assert
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.press(`${MOD}+k`)
+    await expect(page.getByPlaceholder('Paste link')).toBeFocused()
+    await expect(page.locator('[data-overlay]')).toHaveCount(0)
+    // Escape belongs to the field on top, and gives the note its focus back
+    await page.keyboard.press('Escape')
+    await expect(page.getByPlaceholder('Paste link')).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText('Is it ready?')
+
+    // Act and assert: outside of the note both answer as before
+    await page.goto(BOARD_URL)
+    await expect(card).toBeVisible()
+    await page.keyboard.press('?')
+    await expect(
+      page.getByRole('dialog', { name: 'Keyboard Shortcuts' }),
+    ).toBeVisible()
+  })
+
+  // Value: protects=Escape closes the menu a / opened and leaves the note with what was typed; fails_when=the dialog takes the key first and closes with the menu, as it did; why_new=seen on 2026-12-31 (issue #479); seam=none; no_claim=the menus of the toolbar, which are layers of Radix
+  test('Escape closes the slash menu, not the note, and the note keeps the focus', async ({
+    page,
+  }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.type('Before ')
+    await page.keyboard.type('/')
+    await expect(page.getByRole('option')).toHaveCount(10)
+
+    // A slow page: the dialog took the focus while the field was removed
+    const devtools = await page.context().newCDPSession(page)
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 10 })
+
+    // Act
+    await page.keyboard.press('Escape')
+
+    // Assert
+    await expect(page.getByRole('option')).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText('Before /')
+
+    // Act and assert: the same for a block that is chosen
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.press('Backspace')
+    await expect(
+      editor.locator('[data-slate-placeholder="true"]'),
+    ).toBeVisible()
+    await page.keyboard.type(' /')
+    await expect(page.getByRole('option')).toHaveCount(10)
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 10 })
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(editor.locator('h1')).toBeVisible()
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('A heading')
+    await expect(editor.locator('h1')).toHaveText('A heading')
+  })
+
+  // Value: protects=every block the slash menu offers can be made, and the empty line it was asked for in is gone; fails_when=the menu names a block without a plugin (a plain paragraph came), or insertBlock asks a plugin that is not loaded and throws; why_new=seen on 2026-12-30 with seven of the entries (issue #479); seam=none; no_claim=the menus Insert and Turn into, which call the same functions
+  test('each block of the slash menu is made, without an error', async ({
+    page,
+  }) => {
+    // Arrange
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+
+    for (const [name, block] of [
+      ['Heading 1', 'h1.slate-h1'],
+      ['Heading 2', 'h2.slate-h2'],
+      ['Heading 3', 'h3.slate-h3'],
+      ['Bulleted list', 'ul'],
+      ['Numbered list', 'ol'],
+      ['To-do list', '[role="checkbox"]'],
+      ['Code Block', '.slate-code_block'],
+      ['Blockquote', 'blockquote'],
+      ['Table', 'table'],
+    ] as const) {
+      // Act: in an empty note. Tried again, as a / that follows the deletion
+      // at once is text
+      const options = page.getByRole('option')
+      await expect(async () => {
+        await editor.click()
+        await page.keyboard.press(`${MOD}+a`)
+        await page.keyboard.press('Backspace')
+        await expect(
+          editor.locator('[data-slate-placeholder="true"]'),
+        ).toBeVisible({ timeout: 500 })
+        await page.keyboard.type('/')
+        await expect(options).toHaveCount(10, { timeout: 1000 })
+      }).toPass()
+      await page.keyboard.type(name)
+      await expect(options).toHaveText([name])
+      await page.keyboard.press('Enter')
+
+      // Assert
+      await expect(editor.locator(block).first(), name).toBeVisible()
+      await expect(editor.locator(':scope > *'), name).toHaveCount(1)
+    }
+    expect(errors).toEqual([])
+  })
+
   test('should apply bold formatting via keyboard shortcut', async ({
     page,
   }) => {

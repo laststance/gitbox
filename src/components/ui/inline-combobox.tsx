@@ -131,12 +131,28 @@ const InlineCombobox = ({
     }
   }, [editor, element])
 
+  /** The user has left the field, and the note has the focus. */
+  const isLeftRef = React.useRef(false)
+  /**
+   * Gives the note the focus while the field is still there. The library does
+   * it a moment after the field is gone, and by then the dialog around the note
+   * has taken the focus from the page.
+   */
+  const leaveField = React.useCallback((): void => {
+    isLeftRef.current = true
+    inputRef.current
+      ?.closest<HTMLElement>('[data-slate-editor="true"]')
+      ?.focus()
+  }, [])
+
   const { props: inputProps, removeInput } = useComboboxInput({
     cancelInputOnBlur: true,
     cursorState,
     autoFocus: isCreator,
     ref: inputRef,
     onCancelInput: (cause) => {
+      // The blur that leaveField causes is no second reason
+      if (isLeftRef.current) return
       if (cause !== 'backspace') {
         editor.tf.insertText(trigger + value, {
           at: insertPoint?.current ?? undefined,
@@ -148,6 +164,7 @@ const InlineCombobox = ({
           reverse: cause === 'arrowLeft',
         })
       }
+      if (cause !== 'blur' && cause !== 'deselect') leaveField()
     },
   })
 
@@ -158,7 +175,10 @@ const InlineCombobox = ({
       filter,
       inputProps,
       inputRef,
-      removeInput,
+      removeInput: (shouldFocusEditor): void => {
+        if (shouldFocusEditor) leaveField()
+        removeInput(shouldFocusEditor)
+      },
       setHasEmpty,
       showTrigger,
       trigger,
@@ -169,6 +189,7 @@ const InlineCombobox = ({
       filter,
       inputRef,
       inputProps,
+      leaveField,
       removeInput,
       setHasEmpty,
     ],

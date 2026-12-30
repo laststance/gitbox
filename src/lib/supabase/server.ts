@@ -10,6 +10,7 @@ import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { destr } from 'destr'
 import { cookies } from 'next/headers'
 
+import { fetchDespiteEarlyToken } from './fetch-despite-early-token'
 import type { Database } from './types'
 
 /**
@@ -77,6 +78,7 @@ export async function createClient() {
     getSupabaseUrl(),
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      global: { fetch: fetchDespiteEarlyToken },
       cookies: {
         /**
          * Get all cookies for PKCE flow support.

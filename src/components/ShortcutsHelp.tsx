@@ -36,6 +36,7 @@ import { selectOffPageIds } from '@/lib/redux/slices/pageSwitchesSlice'
 import { useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
+import { isTypingTarget } from '@/lib/utils/is-typing-target'
 
 interface ShortcutItem {
   key: string
@@ -244,18 +245,16 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
    */
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent): void => {
-      // ? key to toggle (disabled in input/textarea)
+      // ? key to toggle, where it is no text the user types
       if (
         event.key === '?' &&
         !event.metaKey &&
         !event.ctrlKey &&
-        !event.altKey
+        !event.altKey &&
+        !isTypingTarget(event.target)
       ) {
-        const target = event.target as HTMLElement
-        if (target.tagName !== 'INPUT' && target.tagName !== 'TEXTAREA') {
-          event.preventDefault()
-          setIsOpen((prev) => !prev)
-        }
+        event.preventDefault()
+        setIsOpen((prev) => !prev)
       }
 
       // ESC key to close

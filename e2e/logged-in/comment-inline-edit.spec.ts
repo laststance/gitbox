@@ -159,7 +159,7 @@ test.describe('Comment Inline Edit on RepoCard (Authenticated)', () => {
 
     // New comment should be displayed
     await expect(card1CommentDisplay).toContainText(newComment)
-    await expect(page.getByText('Comment saved')).toBeVisible()
+    await expect(page.getByText('Comment saved', { exact: true })).toBeVisible()
     expect(savesSent).toBe(1)
   })
 
