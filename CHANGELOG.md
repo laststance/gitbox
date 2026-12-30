@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.52.0] - 2026-12-30
+
+### Added
+
+- The page links of the sidebar, Repository Inbox to Favorites, can be put into an order of your own. Drag one with the mouse, or rest a finger on it for a moment. With the keyboard, `Space` picks a link up, the arrow keys move it, and `Space` drops it.
+- It works in the open sidebar, in the icon rail and on a phone. A click opens the page as before.
+- The order is kept in this browser. A page that is added later stands behind the one it follows by default.
+
 ## [0.7.51.0] - 2026-12-30
 
 ### Added
