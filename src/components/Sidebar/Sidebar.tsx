@@ -43,6 +43,55 @@ const ICON_KEYBOARD = <Keyboard className="h-4 w-4 shrink-0" />
 const ICON_PLUG = <Plug className="h-4 w-4 shrink-0" />
 const ICON_SIGN_OUT = <LogOut className="h-4 w-4 shrink-0" />
 
+interface SidebarToggleButtonProps {
+  isCollapsed: boolean
+  onToggle: () => void
+  /** The button element, so the keyboard focus can be put on it. */
+  ref?: React.Ref<HTMLButtonElement>
+}
+
+/**
+ * Toggle button for sidebar collapse/expand
+ *
+ * The first component of this file on purpose. In development
+ * `code-inspector-plugin` puts an element of its own into the first JSX of the
+ * file: `Tooltip` takes one more child, and {@link RailTooltip} does not. With
+ * {@link NavButton} first, the page broke when the sidebar was collapsed.
+ */
+const SidebarToggleButton = memo(function SidebarToggleButton({
+  isCollapsed,
+  onToggle,
+  ref,
+}: SidebarToggleButtonProps) {
+  return (
+    <Tooltip delayDuration={0}>
+      <TooltipTrigger asChild>
+        <Button
+          ref={ref}
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          // pointer-coarse: on a touch screen this button is the way to the
+          // labels, so it gets a finger-sized target. Under the pointer it
+          // has the fill of a row: the accent of the ghost button is the
+          // sidebar's own color in the system light theme
+          className="hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {isCollapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        {isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      </TooltipContent>
+    </Tooltip>
+  )
+})
+
 interface NavButtonProps {
   icon: React.ReactNode
   label: string
@@ -90,50 +139,6 @@ const NavButton = memo(function NavButton({
         )}
       </button>
     </RailTooltip>
-  )
-})
-
-interface SidebarToggleButtonProps {
-  isCollapsed: boolean
-  onToggle: () => void
-  /** The button element, so the keyboard focus can be put on it. */
-  ref?: React.Ref<HTMLButtonElement>
-}
-
-/**
- * Toggle button for sidebar collapse/expand
- */
-const SidebarToggleButton = memo(function SidebarToggleButton({
-  isCollapsed,
-  onToggle,
-  ref,
-}: SidebarToggleButtonProps) {
-  return (
-    <Tooltip delayDuration={0}>
-      <TooltipTrigger asChild>
-        <Button
-          ref={ref}
-          variant="ghost"
-          size="icon"
-          onClick={onToggle}
-          // pointer-coarse: on a touch screen this button is the way to the
-          // labels, so it gets a finger-sized target. Under the pointer it
-          // has the fill of a row: the accent of the ghost button is the
-          // sidebar's own color in the system light theme
-          className="hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
-          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {isCollapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="right">
-        {isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      </TooltipContent>
-    </Tooltip>
   )
 })
 
