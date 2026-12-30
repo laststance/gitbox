@@ -22,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { deleteBoardAction, type DeleteBoardState } from '@/lib/actions/board'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
+import { readSaveAnswer } from '@/lib/utils/report-broken-save'
 
 interface DeleteBoardDialogProps {
   /** Whether the dialog is open */
@@ -34,6 +35,8 @@ interface DeleteBoardDialogProps {
   boardId: string
   /** Board name for display */
   boardName: string
+  /** Where the keyboard focus goes when the dialog has closed */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 const initialState: DeleteBoardState = {}
@@ -59,9 +62,15 @@ export const DeleteBoardDialog = memo(function DeleteBoardDialog({
   onDeleteSuccess,
   boardId,
   boardName,
+  onCloseAutoFocus,
 }: DeleteBoardDialogProps) {
   const [state, formAction, isPending] = useActionState(
-    deleteBoardAction,
+    async (previousState: DeleteBoardState, formData: FormData) =>
+      (await readSaveAnswer(
+        deleteBoardAction(previousState, formData),
+        'Failed to delete board',
+        'deleteBoardAction',
+      )) ?? initialState,
     initialState,
   )
 
@@ -82,7 +91,7 @@ export const DeleteBoardDialog = memo(function DeleteBoardDialog({
 
   return (
     <AlertDialog open={isOpen} onOpenChange={onClose}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete Board</AlertDialogTitle>
           <AlertDialogDescription>

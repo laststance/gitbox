@@ -1,7 +1,6 @@
 'use client'
 
 import { memo } from 'react'
-import { toast } from 'sonner'
 
 import {
   PAGE_DESCRIPTION_CLASS,
@@ -15,6 +14,7 @@ import {
   updateBoardsPageTitle,
 } from '@/lib/actions/user-settings'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
+import { requireSaved } from '@/lib/utils/report-broken-save'
 import {
   BOARDS_PAGE_DEFAULTS,
   BOARDS_PAGE_SUBTITLE_MAX_LENGTH,
@@ -47,11 +47,10 @@ export const BoardsPageHeader = memo<BoardsPageHeaderProps>(
           <InlineEditableText
             value={initialTitle || BOARDS_PAGE_DEFAULTS.title}
             onSave={async (newTitle) => {
-              const result = await updateBoardsPageTitle(newTitle)
-              if (!result.success) {
-                toast.error(result.error)
-                throw new Error(result.error)
-              }
+              await requireSaved(
+                updateBoardsPageTitle(newTitle),
+                'updateBoardsPageTitle',
+              )
             }}
             maxLength={BOARDS_PAGE_TITLE_MAX_LENGTH}
             as="h1"
@@ -65,11 +64,10 @@ export const BoardsPageHeader = memo<BoardsPageHeaderProps>(
         <InlineEditableText
           value={initialSubtitle || BOARDS_PAGE_DEFAULTS.subtitle}
           onSave={async (newSubtitle) => {
-            const result = await updateBoardsPageSubtitle(newSubtitle)
-            if (!result.success) {
-              toast.error(result.error)
-              throw new Error(result.error)
-            }
+            await requireSaved(
+              updateBoardsPageSubtitle(newSubtitle),
+              'updateBoardsPageSubtitle',
+            )
           }}
           maxLength={BOARDS_PAGE_SUBTITLE_MAX_LENGTH}
           placeholder="Add a description..."

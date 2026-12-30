@@ -24,6 +24,19 @@ import type { ReactElement } from 'react'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { CommandPalette } from '@/components/CommandPalette/CommandPalette'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import { signOut } from '@/lib/actions/auth'
 import { getUserRepoPlacements } from '@/lib/actions/board-data'
 import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
 import { openCommandPalette } from '@/lib/events'
@@ -117,6 +130,49 @@ describe('CommandPalette', () => {
       expect(
         screen.queryByPlaceholderText('Find a repository or command'),
       ).not.toBeInTheDocument()
+    })
+
+    // Value: protects=what is typed into a dialog is not lost to a palette that takes no key; fails_when=⌘K opens it over a dialog or a menu of Radix, or stays dead once that is closed; why_new=seen on 2026-12-31 over Rename Board (issue #492); seam=none; no_claim=the focus, which only a browser has
+    test('⌘K opens nothing over a dialog or a menu, and answers again after it', () => {
+      // Arrange
+      const layers = (openLayer: 'dialog' | 'menu' | null): ReactElement => (
+        <>
+          <CommandPalette />
+          <Dialog open={openLayer === 'dialog'}>
+            <DialogContent>
+              <DialogTitle>Rename Board</DialogTitle>
+              <DialogDescription>Enter a new name.</DialogDescription>
+            </DialogContent>
+          </Dialog>
+          <DropdownMenu open={openLayer === 'menu'}>
+            <DropdownMenuTrigger>Options</DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem>Rename</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </>
+      )
+      const { rerender } = render(layers('dialog'))
+      expect(screen.getByRole('dialog', { name: 'Rename Board' })).toBeVisible()
+
+      // Act and assert
+      openPalette()
+      expect(
+        screen.queryByPlaceholderText('Find a repository or command'),
+      ).not.toBeInTheDocument()
+
+      rerender(layers('menu'))
+      expect(screen.getByRole('menu')).toBeVisible()
+      openPalette()
+      expect(
+        screen.queryByPlaceholderText('Find a repository or command'),
+      ).not.toBeInTheDocument()
+
+      rerender(layers(null))
+      openPalette()
+      expect(
+        screen.getByPlaceholderText('Find a repository or command'),
+      ).toBeVisible()
     })
 
     test('should open when ⌘K is pressed', () => {
@@ -540,6 +596,18 @@ describe('CommandPalette', () => {
       // "Sign Out" should be the only result and selected
       const signOutButton = screen.getByText('Sign Out').closest('button')!
       expect(signOutButton.className).toContain('bg-primary')
+    })
+
+    // Value: protects=Sign Out of the palette signs out; fails_when=the command closes the palette and does nothing; why_new=it goes through the function all three share now (issue #491); seam=the action is a stand-in; no_claim=what is said when it fails (sign-out-of-this-browser.test.ts)
+    test('Sign Out signs the user out', async () => {
+      render(<CommandPalette />)
+      openPalette()
+      const input = screen.getByPlaceholderText('Find a repository or command')
+      fireEvent.change(input, { target: { value: 'sign' } })
+
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
     })
 
     test('should execute filtered command on Enter', () => {

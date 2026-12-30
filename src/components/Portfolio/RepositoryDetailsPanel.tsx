@@ -54,6 +54,12 @@ import { describeV1Plan, V1PlanSteps } from './V1PlanSteps'
 /** Text that leads somewhere, in the panel. */
 const PANEL_LINK_CLASS = `${LINK_TEXT_CLASS} focus-visible:ring-ring inline-flex min-h-6 items-center gap-1 rounded-sm underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11`
 
+/**
+ * A link in the sentence about the boards. Inline: a long name takes two lines,
+ * and the comma follows its last word. For a finger the padding fills the line.
+ */
+const BOARD_LINK_CLASS = `${LINK_TEXT_CLASS} focus-visible:ring-ring rounded-sm underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:py-3`
+
 interface RepositoryDetailsPanelProps {
   repository: PortfolioRepository
   saveChange: SaveChange
@@ -212,7 +218,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
               onStageChange={onStageChange}
             />
             {repository.cards.length > 0 ? (
-              <span className="wrap-anywhere">
+              <span className="leading-6 wrap-anywhere pointer-coarse:leading-11">
                 {repository.cards.length === 1 ? 'On board' : 'On boards'}{' '}
                 {repository.cards.map((card, index) => (
                   <Fragment key={card.id}>
@@ -227,8 +233,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
                         event.preventDefault()
                         requestClose()
                       }}
-                      // Underlined: it stands in a sentence, without an arrow
-                      className={`${PANEL_LINK_CLASS} underline`}
+                      className={BOARD_LINK_CLASS}
                     >
                       {card.boardName}
                     </Link>

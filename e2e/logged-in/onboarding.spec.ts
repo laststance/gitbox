@@ -95,17 +95,20 @@ async function recordRequestsFromRest(page: Page): Promise<string[]> {
     requests.push(`${request.method()} ${pathname}`)
   })
   await expect(beaconOf(page)).toBeVisible()
+  // A second without a request: on a busy machine the links are half a second
+  // behind the page
   let countBefore = -1
+  let quietRounds = 0
   await expect
     .poll(
       () => {
-        const isAtRest = countBefore === requests.length
+        quietRounds = countBefore === requests.length ? quietRounds + 1 : 0
         countBefore = requests.length
-        return isAtRest
+        return quietRounds
       },
-      { intervals: [500] },
+      { intervals: [500], timeout: 10_000 },
     )
-    .toBe(true)
+    .toBe(2)
   requests.length = 0
   return requests
 }

@@ -333,7 +333,7 @@ interface BoardSettings {
 - **Profile display**: GitHub avatar, username, the day the account was linked
 - **Statistics display**: Board count, card count
 - **Connected agents**: the AI agents the user let use the MCP server (§3.13), newest first, with the day and a **Disconnect** button for each. Supabase Auth keeps the list. A disconnected agent is refused at its next call. The section says so when the list cannot be read; the rest of the page stays
-- **Sign Out**: ends the session of this browser only. Other browsers and connected agents stay signed in
+- **Sign Out**: ends the session of this browser only. Other browsers and connected agents stay signed in. One that failed says "You may still be signed in"
 - **Account deletion**: Confirmation flow with "DELETE" input for complete account deletion
 
 #### Acceptance Criteria
@@ -368,6 +368,7 @@ interface BoardSettings {
 - **Per-Route Boundaries**: These routes have a `loading.tsx` and an `error.tsx` of their own. A skeleton has the shape of its page, so nothing moves when the page is there
   - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/vigil`, `/settings`, `/account`. `/boards/new` has a `loading.tsx` and uses the error page of `/boards`
 - **A read that failed is not an empty list**: when the boards, the favorites or the repositories cannot be read, the page shows its error page, not "No boards yet". `/account` stays and shows `–` for a number it could not read, because signing out, disconnecting an agent and deleting the account have to work without it
+- **A save that broke off is not a broken page**: without an answer from the server the page stays, and a dialog keeps what was typed. A message says that the change was not confirmed and offers "Reload page"; offline it says so
 
 ### 3.10 Rate Limiting
 
@@ -808,7 +809,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 - `.` — Focused card's Overflow menu
 - `Enter` — Open card
-- `⌘K` / `Ctrl+K` — Command Palette: search repositories and commands. The row Search of the sidebar opens it too, which is the way on a phone
+- `⌘K` / `Ctrl+K` — Command Palette: search repositories and commands. Not while a dialog or a menu is open, and in a note the key is Link. The row Search of the sidebar opens it too, which is the way on a phone
   - A repository is found by owner, name or the board that holds it, and opens that board at its card, also a second time from the board itself. The exact name comes first, then names that begin with the search. Eight are listed, and a line says how many there are. The board is named beside the repository, below 640px under it, so the name of the repository has the row to itself
   - While the repositories load, and when they could not be loaded, a line says so; the commands work all the same
   - Escape, `⌘K`, the page behind it and, on a touch screen or below 640px, a close button dismiss it. What opened it has the focus again
@@ -1612,7 +1613,7 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | Item          | Value                                                                              |
 | ------------- | ---------------------------------------------------------------------------------- |
 | Status        | ✅ Implemented                                                                     |
-| E2E Coverage  | ✅ Covered (`board-dnd.spec.ts` - 4 tests)                                         |
+| E2E Coverage  | ✅ Covered (`board-dnd.spec.ts` - 5 tests)                                         |
 | Server Action | `updateBoardPositions()`                                                           |
 | CDP Helper    | `cdpBoardDragAndDrop()`                                                            |
 | Sensors       | MouseSensor (distance: 8), TouchSensor (delay: 200), Keyboard                      |
@@ -1645,7 +1646,7 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | Column: ColumnInsertZone     | ✅ Added (5 test cases in `column-drop-zones.spec.ts`)         |
 | Column: Auto-Height          | ✅ Added (`kanban-auto-height.spec.ts` - 11 tests)             |
 | Column: Width constraint     | ✅ Added (`kanban-column-width.spec.ts` - 4 tests)             |
-| Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 4 tests)                       |
+| Board: D&D reorder           | ✅ Added (`board-dnd.spec.ts` - 5 tests)                       |
 | Board: DB persistence        | ✅ Added (position verified after reload)                      |
 
 ### 11.7 CDP Drag Helper List
@@ -1738,6 +1739,8 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `column-color-data-access.spec.ts`         | Column colors the table refuses              |
 | Kanban     | `column-grid-position-data-access.spec.ts` | Column positions the table refuses           |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
+| Board      | `changes-that-break-off.spec.ts`           | A lost connection leaves the page as it is   |
+| Board      | `board-dialog-focus.spec.ts`               | The focus after Rename and Delete of a board |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
 | Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |
@@ -1815,6 +1818,7 @@ export async function cdpBoardDragAndDrop(
 | Unauth     | `landing.spec.ts`                          | Landing page                                 |
 | Unauth     | `login.spec.ts`                            | Login page                                   |
 | Unauth     | `mcp-guide.spec.ts`                        | MCP Server guide and the way to it           |
+| Unauth     | `text-pages.spec.ts`                       | Width of the privacy policy, terms and guide |
 | Unauth     | `page-titles.spec.ts`                      | Unauthenticated page titles                  |
 | Unauth     | `board-data-access.spec.ts`                | Board database access                        |
 | Unauth     | `ssr-hydration.spec.ts`                    | SSR hydration (unauth)                       |

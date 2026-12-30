@@ -22,13 +22,10 @@ import {
 } from '@/lib/redux/slices/portfolioSlice'
 import { useAppDispatch } from '@/lib/redux/store'
 import { readV1State } from '@/lib/utils/read-v1-state'
+import { reportBrokenSave } from '@/lib/utils/report-broken-save'
 import { toSavedV1Plan } from '@/lib/utils/to-saved-v1-plan'
 
-import {
-  reportBrokenSave,
-  warnWhenOverdue,
-  type SaveOffer,
-} from './usePortfolio'
+import { warnWhenOverdue, type SaveOffer } from './usePortfolio'
 
 /** First line of the toast when the plan was not marked done, as on a card. */
 const FAILURE_TITLE = 'Failed to mark v1 done'

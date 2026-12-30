@@ -13,7 +13,14 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, userEvent, waitFor, within } from 'storybook/test'
+import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test'
+
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog'
 
 import { PlateEditor } from './PlateEditor'
 
@@ -215,6 +222,46 @@ export const HeadingFromTheSlashMenu: Story = {
     )
 
     await userEvent.click(page.getByRole('option', { name: 'Heading 1' }))
+
+    await waitFor(async () =>
+      expect(within(editor).getByRole('heading', { level: 1 })).toBeVisible(),
+    )
+    await expect(editor).toHaveFocus()
+  },
+}
+
+/**
+ * The note stands in a dialog, which takes the presses, the wheel and a finger
+ * from everything outside of it. The menu is drawn outside. A press on what
+ * takes none is an error of `userEvent`.
+ */
+export const SlashMenuInADialog: Story = {
+  args: { minHeight: '200px' },
+  render: (args) => (
+    <Dialog open>
+      <DialogContent>
+        <DialogTitle>Project Note</DialogTitle>
+        <DialogDescription>A note in its dialog</DialogDescription>
+        <PlateEditor {...args} />
+      </DialogContent>
+    </Dialog>
+  ),
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement.ownerDocument.body)
+    const editor = await enterNote(
+      await page.findByRole('dialog', { name: 'Project Note' }),
+    )
+    await userEvent.keyboard('/')
+    const option = await page.findByRole('option', { name: 'Heading 1' })
+
+    // Not stopped: the menu scrolls
+    await expect(fireEvent.wheel(option, { deltaY: 100 })).toBe(true)
+    await expect(
+      fireEvent.touchMove(option, {
+        touches: [new Touch({ identifier: 0, target: option })],
+      }),
+    ).toBe(true)
+    await userEvent.click(option)
 
     await waitFor(async () =>
       expect(within(editor).getByRole('heading', { level: 1 })).toBeVisible(),

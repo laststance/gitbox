@@ -43,9 +43,15 @@ async function measureTitle(
   url: string,
 ): Promise<{ text: string; x: number; y: number; fontSize: string }> {
   await page.goto(url)
-  const title = page.getByRole('main').getByRole('heading', { level: 1 })
-  await expect(title).toBeVisible()
-  return title.evaluate((heading) => {
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { level: 1 })).toBeVisible()
+  // Found and measured in one go: the page can take the place of its skeleton
+  // at any moment, and a title that has left measures 0
+  return main.evaluate((region) => {
+    const heading = [...region.querySelectorAll('h1')].find((title) =>
+      title.checkVisibility(),
+    )
+    if (!heading) throw new Error('The page has no visible title')
     const box = heading.getBoundingClientRect()
     return {
       text: heading.textContent ?? '',

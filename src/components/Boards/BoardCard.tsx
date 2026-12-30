@@ -25,11 +25,13 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { toggleBoardFavorite } from '@/lib/actions/board'
 import type { Tables } from '@/lib/supabase/types'
+import { readSaveAnswer } from '@/lib/utils/report-broken-save'
 
 import { BoardSummaryLine } from './BoardSummaryLine'
 import { DeleteBoardDialog } from './DeleteBoardDialog'
 import { RenameBoardDialog } from './RenameBoardDialog'
 import type { BoardSummary } from './summarize-boards'
+import { useBoardDialogFocusReturn } from './useBoardDialogFocusReturn'
 
 type Board = Tables<'board'>
 
@@ -83,9 +85,13 @@ export const BoardCard = memo(function BoardCard({
     [board.id, onRename],
   )
 
+  const { menuButtonRef, rememberSuccessor, handleCloseAutoFocus } =
+    useBoardDialogFocusReturn(board.id)
+
   const handleDeleteSuccess = useCallback(() => {
+    rememberSuccessor()
     onDelete(board.id)
-  }, [board.id, onDelete])
+  }, [board.id, onDelete, rememberSuccessor])
 
   const handleOpenRename = useCallback(() => {
     setIsRenameOpen(true)
@@ -121,11 +127,17 @@ export const BoardCard = memo(function BoardCard({
           await mockPage.toggleBoardFavorite(board.id)
           return
         }
-        const result = await toggleBoardFavorite(board.id)
+        const result = await readSaveAnswer(
+          toggleBoardFavorite(board.id),
+          'Failed to update favorite',
+          'toggleBoardFavorite',
+        )
         // If failed, revert optimistic update
-        if (!result.success) {
+        if (!result?.success) {
           setLocalIsFavorite(!newFavoriteStatus)
           onToggleFavorite?.(board.id, !newFavoriteStatus)
+          // Without an answer the user knows already
+          if (!result) return
           Sentry.captureMessage('Failed to toggle favorite', {
             level: 'error',
             tags: { action: 'toggleFavorite', boardId: board.id },
@@ -135,10 +147,15 @@ export const BoardCard = memo(function BoardCard({
             description: result.error,
           })
         } else {
+          // The action turns over what is stored. That can be another value
+          // than the star showed: a request before was saved without an answer
+          const isFavorite = result.isFavorite ?? newFavoriteStatus
+          setLocalIsFavorite(isFavorite)
+          onToggleFavorite?.(board.id, isFavorite)
           toast.success(
-            newFavoriteStatus ? 'Added to favorites' : 'Removed from favorites',
+            isFavorite ? 'Added to favorites' : 'Removed from favorites',
             {
-              description: `"${board.name}" has been ${newFavoriteStatus ? 'added to' : 'removed from'} favorites.`,
+              description: `"${board.name}" has been ${isFavorite ? 'added to' : 'removed from'} favorites.`,
             },
           )
         }
@@ -156,6 +173,7 @@ export const BoardCard = memo(function BoardCard({
         {/* Board link - covers the card but not the menu */}
         <Link
           href={`/board/${board.id}`}
+          data-board-link={board.id}
           className="absolute inset-0 z-0"
           aria-label={`Open board ${board.name}`}
           // The board of an onboarding does not exist
@@ -200,6 +218,7 @@ export const BoardCard = memo(function BoardCard({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                ref={menuButtonRef}
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 opacity-70 transition-opacity focus-visible:opacity-100 md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100"
@@ -251,6 +270,7 @@ export const BoardCard = memo(function BoardCard({
         onRenameSuccess={handleRenameSuccess}
         boardId={board.id}
         currentName={board.name}
+        onCloseAutoFocus={handleCloseAutoFocus}
       />
 
       <DeleteBoardDialog
@@ -259,6 +279,7 @@ export const BoardCard = memo(function BoardCard({
         onDeleteSuccess={handleDeleteSuccess}
         boardId={board.id}
         boardName={board.name}
+        onCloseAutoFocus={handleCloseAutoFocus}
       />
     </>
   )

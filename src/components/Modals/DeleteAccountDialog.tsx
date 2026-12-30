@@ -10,6 +10,7 @@
 'use client'
 
 import { AlertTriangle } from 'lucide-react'
+import { unstable_rethrow } from 'next/navigation'
 import { memo, useCallback, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
@@ -63,6 +64,8 @@ export const DeleteAccountDialog = memo(function DeleteAccountDialog({
         await deleteAccount()
         // Note: deleteAccount redirects to '/', so this won't be reached on success
       } catch (error) {
+        // An action that redirects rejects its promise too, when it worked
+        unstable_rethrow(error)
         toast.error('Failed to delete account', {
           description:
             error instanceof Error ? error.message : 'Please try again later.',

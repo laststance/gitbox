@@ -12,17 +12,21 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { toast } from 'sonner'
 import { describe, expect, test, vi } from 'vitest'
 
 import { AccountClient } from '@/app/account/AccountClient'
 import AccountLoading from '@/app/account/loading'
+import { signOut } from '@/lib/actions/auth'
 import { toUserId } from '@/lib/types/brands'
 
 vi.mock('@/lib/actions/auth', () => ({
   signOut: vi.fn(),
   deleteAccount: vi.fn(),
 }))
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 const userProfile = {
   id: toUserId('user-1'),
@@ -138,4 +142,31 @@ describe('AccountClient data summary', () => {
     expect(client).not.toContain('@/components/ui/card')
     expect(loading).not.toContain('@/components/ui/card')
   })
+})
+
+// Value: protects=the account page stays, and says why the user is still here; fails_when=what Sign Out throws in its transition reaches error.tsx, as it did; why_new=issue #491; seam=the action is a stand-in; no_claim=the two other places with Sign Out
+test('a sign-out that breaks off leaves the account page and says so', async () => {
+  // Arrange
+  vi.mocked(signOut).mockRejectedValue(new TypeError('Failed to fetch'))
+  render(
+    <AccountClient
+      userProfile={userProfile}
+      accountData={{ boardsCount: 1, cardsCount: 1 }}
+      connectedAgents={[]}
+    />,
+  )
+
+  // Act
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Sign Out' }))
+    // The drafts of this browser are forgotten first, which takes 300 ms
+    await vi.waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
+  })
+
+  // Assert
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith('Failed to sign out', {
+    description: 'You may still be signed in. Try again.',
+  })
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Sign Out' })).toBeEnabled()
 })

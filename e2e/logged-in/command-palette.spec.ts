@@ -50,6 +50,39 @@ test.describe('Command Palette (Authenticated)', () => {
     await expect(backdrop).not.toBeVisible({ timeout: 5000 })
   })
 
+  // Value: protects=a dialog keeps what is typed into it, whatever the hand on ⌘K does; fails_when=the palette opens over the dialog, which keeps the focus: the keys go into the field behind it, and Escape closes both; why_new=seen on 2026-12-31 over Rename Board (issue #492); seam=none; no_claim=a note, where ⌘K is Link (note-modal.spec.ts)
+  test('⌘K leaves an open dialog alone, and answers once it is closed', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.getByRole('button', { name: 'Board options' }).click()
+    await page.getByRole('menuitem', { name: 'Board Settings' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Board Settings' })
+    const name = dialog.getByRole('textbox').first()
+    // The menu takes the focus once more as it leaves, and the dialog takes it
+    // back with the text selected
+    await expect(page.locator('[role="menu"]')).toHaveCount(0)
+    await name.fill('Home')
+    const palette = page.getByTestId('command-palette-backdrop')
+
+    // Act
+    await page.keyboard.press(`${MOD}+k`)
+    await page.keyboard.type(' board')
+
+    // Assert
+    await expect(name).toHaveValue('Home board')
+    await expect(palette).toHaveCount(0)
+
+    // Act and assert
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await page.keyboard.press(`${MOD}+k`)
+    await expect(palette).toBeVisible()
+    await expect(
+      page.getByPlaceholder('Find a repository or command'),
+    ).toBeFocused()
+  })
+
   test('should filter commands by search text', async ({ page }) => {
     // Open command palette
     await page.keyboard.press(`${MOD}+k`)

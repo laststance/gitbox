@@ -163,9 +163,7 @@ test.describe('Board DnD Reordering', () => {
     )
 
     // Assert
-    await expect(
-      page.getByText('Could not confirm the order of your boards'),
-    ).toBeVisible()
+    await expect(page.getByText('Failed to update board order')).toBeVisible()
     await expect(
       page.getByRole('button', { name: 'Reload page' }),
     ).toBeVisible()

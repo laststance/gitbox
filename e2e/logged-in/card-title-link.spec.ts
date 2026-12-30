@@ -251,7 +251,9 @@ test.describe('Title of a card', () => {
     await openTestBoard(page)
     const title = titleOf(page, CARD_IDS.card1)
     const from = await boxAtRest(title)
-    const target = page.getByTestId(`sortable-column-${STATUS_IDS.mvpRelease}`)
+    // The first column: the board scrolls while a card is held near its right
+    // edge, and how far depends on how busy the machine is
+    const target = page.getByTestId(`sortable-column-${STATUS_IDS.pending}`)
     const to = (await target.boundingBox())!
 
     // Act

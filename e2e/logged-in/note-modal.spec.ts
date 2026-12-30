@@ -387,6 +387,64 @@ test.describe('NoteModal (Authenticated)', () => {
     ).toBeVisible()
   })
 
+  // Value: protects=the text stays in sight while its address is typed on a phone; fails_when=the field for a link is wider than the note, which then scrolls sideways and cuts off the first letter; why_new=seen on 2026-12-31 at 375px; seam=none; no_claim=the bar of a link that is there, which is narrower
+  test('the field for a link fits into the note on a 375px phone, at the start and at the end of a line', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.setViewportSize({ width: 375, height: 740 })
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.type('Read the plan of this week')
+    const field = page.getByPlaceholder('Paste link')
+
+    // All of the line, then its last word
+    const wordKey = MOD === 'Meta' ? 'Alt' : MOD
+    for (const { keys, selected } of [
+      { keys: `${MOD}+a`, selected: 'Read the plan of this week' },
+      { keys: `${wordKey}+Shift+ArrowLeft`, selected: 'week' },
+    ]) {
+      await page.keyboard.press(keys)
+      await expect
+        .poll(async () =>
+          page.evaluate(() => getSelection()?.toString().trim()),
+        )
+        .toBe(selected)
+
+      // Act
+      await page.keyboard.press(`${MOD}+k`)
+      await expect(field).toBeFocused()
+
+      // Assert
+      await expect
+        .poll(async () =>
+          editor.evaluate((note) => {
+            const frame = note.getBoundingClientRect()
+            const popover = note.ownerDocument
+              .querySelector('input[data-plate-focus]')
+              ?.closest('.bg-popover')
+              ?.getBoundingClientRect()
+            return {
+              scrolledPx: note.scrollLeft,
+              isInside:
+                popover !== undefined &&
+                popover.left >= frame.left &&
+                popover.right <= frame.right,
+            }
+          }),
+        )
+        .toEqual({ scrolledPx: 0, isInside: true })
+      await page.keyboard.press('Escape')
+      await expect(field).toHaveCount(0)
+      await expect(editor).toBeFocused()
+      await page.keyboard.press('ArrowRight')
+    }
+  })
+
   // Value: protects=Escape closes the menu a / opened and leaves the note with what was typed; fails_when=the dialog takes the key first and closes with the menu, as it did; why_new=seen on 2026-12-31 (issue #479); seam=none; no_claim=the menus of the toolbar, which are layers of Radix
   test('Escape closes the slash menu, not the note, and the note keeps the focus', async ({
     page,
@@ -431,6 +489,48 @@ test.describe('NoteModal (Authenticated)', () => {
     await expect(editor).toBeFocused()
     await page.keyboard.type('A heading')
     await expect(editor.locator('h1')).toHaveText('A heading')
+  })
+
+  // Value: protects=who opened the slash menu can choose with the mouse, also below the edge of the menu; fails_when=a press or the wheel goes through the menu to the note behind it, because the dialog takes the presses from the rest of the page; why_new=seen on 2026-12-31: the test below uses the keys, and the story has no dialog; seam=none; no_claim=a finger, whose press is the same event
+  test('a block of the slash menu is chosen with the mouse, the last one too', async ({
+    page,
+  }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.type('Plan of the week')
+    await page.keyboard.press('Enter')
+
+    // Act: one that is in sight
+    await page.keyboard.type('/')
+    await page.getByRole('option', { name: 'Heading 1' }).click()
+
+    // Assert
+    await expect(editor.locator('h1')).toBeVisible()
+    await expect(editor).toBeFocused()
+    await expect(dialog).toBeVisible()
+
+    // Act: one below the edge, with the wheel
+    await page.keyboard.type('Today')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('/')
+    const menu = page.getByRole('listbox')
+    await page.getByRole('option', { name: 'Text' }).hover()
+    await page.mouse.wheel(0, 300)
+    await expect
+      .poll(async () => menu.evaluate((list) => list.scrollTop))
+      .toBeGreaterThan(0)
+    await page.getByRole('option', { name: 'Blockquote' }).click()
+
+    // Assert
+    await page.keyboard.type('A quote')
+    await expect(editor.locator('blockquote')).toHaveText('A quote')
+    await expect(editor).toContainText('Plan of the week')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
   })
 
   // Value: protects=every block the slash menu offers can be made, and the empty line it was asked for in is gone; fails_when=the menu names a block without a plugin (a plain paragraph came), or insertBlock asks a plugin that is not loaded and throws; why_new=seen on 2026-12-30 with seven of the entries (issue #479); seam=none; no_claim=the menus Insert and Turn into, which call the same functions

@@ -21,6 +21,7 @@ import {
   createServiceRoleSupabaseClient,
   querySingle,
   TEST_USER_ID,
+  resetBoardNames,
   resetProjectInfoComments,
   resetRepoCards,
   resetUserSettings,
@@ -131,6 +132,7 @@ test.describe('A repository on several boards', () => {
       .from('board')
       .delete()
       .eq('id', THIRD_BOARD_ID)
+    await resetBoardNames()
     await resetRepoCards()
     await resetProjectInfoComments()
     await resetUserSettings()
@@ -257,5 +259,50 @@ test.describe('A repository on several boards', () => {
       await expect(row).toHaveCount(1)
       await expect(row).toContainText('On Work Projects')
     }
+  })
+
+  // Value: protects=the list of boards in the details reads as one sentence on a phone; fails_when=the comma after a board name of several lines starts a line of its own; why_new=seen on 2026-12-31 with a name of 50 letters; seam=the cards and the name are written past the app; no_claim=a name of one line, where the comma always followed
+  test('the comma follows a board name that takes several lines in the details', async ({
+    page,
+  }) => {
+    // Arrange: the board that is named first
+    await allowSeveralBoards()
+    await placeBothOnWorkProjects()
+    const { error } = await createServiceRoleSupabaseClient()
+      .from('board')
+      .update({ name: 'W'.repeat(50) })
+      .eq('id', BOARD_IDS.workProjects)
+    expect(error).toBeNull()
+    await page.setViewportSize({ width: 375, height: 740 })
+
+    // Act
+    await page.goto('/cockpit?repo=testuser%2Ftest-repo')
+    const name = page.getByRole('dialog').getByRole('link', { name: /^W+$/ })
+    await expect(name).toBeVisible()
+
+    // Assert
+    const lines = await name.evaluate((link) => {
+      const comma = document.createRange()
+      comma.setStart(link.nextSibling as Text, 0)
+      comma.setEnd(link.nextSibling as Text, 1)
+      const nameLines = [...link.getClientRects()]
+      return {
+        isNameOnSeveralLines: nameLines.length > 1,
+        // From the end of the name to the comma, on both axes
+        commaGapPx: Math.round(
+          comma.getBoundingClientRect().left - (nameLines.at(-1)?.right ?? 0),
+        ),
+        isCommaOnLastLine:
+          Math.abs(
+            comma.getBoundingClientRect().bottom -
+              (nameLines.at(-1)?.bottom ?? 0),
+          ) < 5,
+      }
+    })
+    expect(lines).toEqual({
+      isNameOnSeveralLines: true,
+      commaGapPx: 0,
+      isCommaOnLastLine: true,
+    })
   })
 })

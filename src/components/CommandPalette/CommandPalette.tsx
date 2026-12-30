@@ -34,7 +34,6 @@ import {
   memo,
 } from 'react'
 
-import { signOut } from '@/lib/actions/auth'
 import { getUserRepoPlacements } from '@/lib/actions/board-data'
 import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
 import { ROUTES } from '@/lib/constants/routes'
@@ -43,11 +42,12 @@ import {
   openShortcutsHelp,
   type OpenCommandPaletteDetail,
 } from '@/lib/events'
-import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
+import { signOutOfThisBrowser } from '@/lib/redux/sign-out-of-this-browser'
 import { selectOffPageIds } from '@/lib/redux/slices/pageSwitchesSlice'
 import { store, useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
+import { isModalLayerOpen } from '@/lib/utils/is-overlay-open'
 import { linkedCardHref } from '@/lib/utils/linked-card'
 
 import { useNavigationShortcuts } from './useNavigationShortcuts'
@@ -273,12 +273,7 @@ export const CommandPalette = memo(function CommandPalette() {
         id: 'logout',
         label: 'Sign Out',
         icon: <LogOut className="h-4 w-4" />,
-        action: async (): Promise<void> => {
-          // The write lands before the redirect, which would cancel a save still waiting
-          await forgetAccountOnThisBrowser(store)
-          await signOut()
-          router.push('/login')
-        },
+        action: () => void signOutOfThisBrowser(store),
         category: 'settings',
       },
     ],
@@ -476,6 +471,8 @@ export const CommandPalette = memo(function CommandPalette() {
         dismiss()
         return
       }
+      // Over a dialog it could take neither a key nor a press
+      if (isModalLayerOpen()) return
       const focused = document.activeElement
       open(() => (focused instanceof HTMLElement ? focused : null))
     }
