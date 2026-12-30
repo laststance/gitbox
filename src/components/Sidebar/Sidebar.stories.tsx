@@ -13,9 +13,13 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, userEvent, waitFor } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 
-import { setSidebarCollapsed } from '@/lib/redux/slices/settingsSlice'
+import {
+  selectSidebarPageOrder,
+  setSidebarCollapsed,
+  setSidebarPageOrder,
+} from '@/lib/redux/slices/settingsSlice'
 import { store } from '@/lib/redux/store'
 
 import { Sidebar } from './Sidebar'
@@ -213,5 +217,79 @@ export const UserMenuOpens: Story = {
       },
       { timeout: 2000 },
     )
+  },
+}
+
+const DEFAULT_ORDER = [
+  'inbox',
+  'focus',
+  'cockpit',
+  'vigil',
+  'boards',
+  'favorites',
+]
+
+// Value: protects=who uses the keyboard hears where a page link is while it moves, and a drag that is not finished changes nothing; fails_when=a place is counted wrong or named for another page, the link loses its focus and stays lifted, or a cancelled drag is stored; why_new=new drag; seam=the keys are made by the test, in a browser; no_claim=a mouse, a finger and the reload, see sidebar-page-order.spec.ts
+/** Space lifts a page link, the arrow keys move it and Space drops it. */
+export const PageLinkMovedByKeyboard: Story = {
+  args: { userName: 'Test User' },
+  // The store outlives the story
+  beforeEach: () => {
+    store.dispatch(setSidebarCollapsed(false))
+    store.dispatch(setSidebarPageOrder(DEFAULT_ORDER))
+    return (): void => {
+      store.dispatch(setSidebarPageOrder(DEFAULT_ORDER))
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const vigil = await within(canvasElement).findByRole('link', {
+      name: 'Vigil',
+    })
+    const said = (): string =>
+      [...document.querySelectorAll('[id^="DndLiveRegion"]')]
+        .map((region) => region.textContent)
+        .join('')
+    const lift = async (): Promise<void> => {
+      vigil.focus()
+      await userEvent.keyboard(' ')
+      await waitFor(async () => expect(said()).toBe('Vigil is at place 4 of 6.'))
+      // dnd-kit listens for the other keys from its next task on
+      await new Promise((resolve) => setTimeout(resolve))
+    }
+
+    // Put back with Escape
+    await lift()
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(async () => expect(said()).toBe('Vigil is at place 3 of 6.'))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => expect(said()).toBe('Vigil is back at place 4 of 6.'))
+    await expect(selectSidebarPageOrder(store.getState())).toEqual(
+      DEFAULT_ORDER,
+    )
+
+    // Put back when the focus leaves
+    await lift()
+    vigil.blur()
+    await waitFor(async () => expect(said()).toBe('Vigil is back at place 4 of 6.'))
+
+    // Dropped
+    await lift()
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(async () => expect(said()).toBe('Vigil is at place 3 of 6.'))
+    await userEvent.keyboard('{ArrowUp}')
+    await waitFor(async () => expect(said()).toBe('Vigil is at place 2 of 6.'))
+    await userEvent.keyboard(' ')
+    await waitFor(async () =>
+      expect(said()).toBe('Vigil was dropped at place 2 of 6.'),
+    )
+    await expect(selectSidebarPageOrder(store.getState())).toEqual([
+      'inbox',
+      'vigil',
+      'focus',
+      'cockpit',
+      'boards',
+      'favorites',
+    ])
+    await expect(vigil).toHaveFocus()
   },
 }
