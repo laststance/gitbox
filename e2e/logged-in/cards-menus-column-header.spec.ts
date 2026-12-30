@@ -72,6 +72,17 @@ test.describe('Cards, menus and the column header', () => {
     await resetStatusListPositions()
   })
 
+  // Value: protects=a screen reader offers what stands on a card: the title, the menu, Comment, Note; fails_when=the card has the role of a button, which dnd-kit gives it, because what stands inside a button may be left out; why_new=issue #486, found with axe; seam=none; no_claim=what a screen reader says
+  test('a card holds its controls as a group, not as a button', async ({
+    page,
+  }) => {
+    await openTestBoard(page)
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+
+    await expect(card).toHaveRole('group')
+    await expect(card.getByRole('button', { name: 'Open note' })).toBeVisible()
+  })
+
   test('the gap between a control and its focus ring has the color of the page in the theme Dark, not white', async ({
     page,
   }) => {

@@ -442,7 +442,8 @@ export const Sidebar = memo(function Sidebar({
                 {userAvatar ? (
                   <Image
                     src={userAvatar}
-                    alt={userName}
+                    // The name stands beside it, or names the link
+                    alt=""
                     width={24}
                     height={24}
                     className="h-6 w-6 shrink-0 rounded-full"

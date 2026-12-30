@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <main className="bg-background min-h-screen px-4 py-12">
-      <article className="bg-card mx-auto max-w-3xl rounded-xl p-8 shadow-lg">
+      <article className="bg-card mx-auto max-w-xl rounded-xl p-8 shadow-lg">
         <header className="mb-8">
           <Link
             href="/login"

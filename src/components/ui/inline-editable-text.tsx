@@ -181,7 +181,9 @@ export const InlineEditableText = memo<InlineEditableTextProps>(
             setIsEditing(true)
           }
         }}
-        aria-label={ariaLabel ? `Edit ${ariaLabel}` : 'Click to edit'}
+        // The text too: it is the title of the page, and what can be said to
+        // press it
+        aria-label={`${ariaLabel ? `Edit ${ariaLabel}` : 'Click to edit'}: ${displayText}`}
         data-testid={testId}
         className={cn(
           'cursor-pointer rounded-sm transition-colors',

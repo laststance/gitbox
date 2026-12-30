@@ -308,7 +308,9 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
                 <table className="w-full">
                   <thead className="sr-only">
                     <tr>
-                      <th scope="col">Icon</th>
+                      <th scope="col" className="max-sm:hidden">
+                        Icon
+                      </th>
                       <th scope="col">Shortcut Key</th>
                       <th scope="col">Description</th>
                     </tr>
@@ -319,17 +321,18 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
                         key={shortcut.key}
                         className="hover:bg-muted/50 transition-colors"
                       >
-                        <td className="w-12 px-4 py-3">
+                        {/* A phone has no room for a third column */}
+                        <td className="w-12 px-4 py-3 max-sm:hidden">
                           <div className="text-muted-foreground flex items-center justify-center">
                             {shortcut.icon}
                           </div>
                         </td>
-                        <td className="w-32 px-4 py-3">
+                        <td className="w-px px-4 py-3 whitespace-nowrap sm:w-32">
                           <kbd className="bg-muted border-border inline-flex min-w-12 items-center justify-center rounded-md border px-3 py-1.5 text-sm font-semibold shadow-sm">
                             {shortcut.key}
                           </kbd>
                         </td>
-                        <td className="px-4 py-3 text-sm">
+                        <td className="px-4 py-3 text-sm max-sm:pl-0">
                           {shortcut.description}
                         </td>
                       </tr>

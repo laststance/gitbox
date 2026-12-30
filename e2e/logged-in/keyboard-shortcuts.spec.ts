@@ -46,6 +46,30 @@ test.describe('Keyboard Shortcuts (Authenticated)', () => {
     await expect(heading).toBeVisible()
   })
 
+  // Value: protects=what a key does can be read on a phone; fails_when=the icons and the keys take the room of the words again, which then run over three lines; why_new=issue #487; seam=none; no_claim=a phone narrower than 375px
+  test('no shortcut takes more than two lines at 375px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 740 })
+    await page.keyboard.press('?')
+    const modal = page.getByTestId('shortcuts-help-modal')
+    await expect(modal).toBeVisible()
+
+    const linesOfWords = await modal
+      .locator('td:last-child')
+      .evaluateAll((cells) =>
+        cells.map((cell) => {
+          const words = document.createRange()
+          words.selectNodeContents(cell)
+          return new Set(
+            [...words.getClientRects()].map(({ top }) => Math.round(top)),
+          ).size
+        }),
+      )
+
+    expect(linesOfWords.length).toBeGreaterThan(5)
+    expect(Math.min(...linesOfWords)).toBeGreaterThanOrEqual(1)
+    expect(Math.max(...linesOfWords)).toBeLessThanOrEqual(2)
+  })
+
   test('should close shortcuts help dialog with ? or Escape', async ({
     page,
   }) => {

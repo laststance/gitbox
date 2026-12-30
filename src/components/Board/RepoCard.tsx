@@ -297,7 +297,7 @@ const RepoCardView = memo(function RepoCardView({
       data-testid={`repo-card-${card.id}`}
       {...sortable?.attributes}
       {...sortable?.listeners}
-      // dnd-kit puts this handle in the tab order (tabIndex 0, role button).
+      // dnd-kit puts this handle in the tab order (tabIndex 0).
       // The card inside is already a stop: Enter opens the note, "." opens
       // the menu, and the focus ring is drawn there. A second stop made Tab
       // land twice on every card. Space still lifts the card, because that
@@ -470,7 +470,12 @@ RepoCardView.displayName = 'RepoCardView'
  * dnd-kit's description id would not match the server's.
  */
 export const RepoCard = memo(function RepoCard(props: RepoCardProps) {
-  const sortable = useSortable({ id: props.card.id })
+  const sortable = useSortable({
+    id: props.card.id,
+    // dnd-kit makes it a button, and a screen reader may not offer what stands
+    // in one: the title, the menu, Comment, Note
+    attributes: { role: 'group' },
+  })
   return <RepoCardView {...props} sortable={sortable} />
 })
 

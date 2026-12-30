@@ -11,7 +11,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, screen, userEvent, waitFor } from 'storybook/test'
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test'
 
 import { PlateEditor } from './PlateEditor'
 
@@ -269,6 +269,45 @@ export const ToolbarButtonsHaveNames: Story = {
     ]) {
       await expect(button).toHaveAccessibleName()
     }
+  },
+}
+
+/**
+ * Test: Lists with the keyboard
+ *
+ * The part that made the list was a span inside of the button: Enter did
+ * nothing, and the arrow beside it could not take the focus.
+ */
+export const ListsWithTheKeyboard: Story = {
+  args: { initialValue: 'Milk', minHeight: '200px' },
+  play: async ({ canvas, canvasElement }) => {
+    const editor = canvasElement.querySelector<HTMLElement>(
+      '[data-slate-editor="true"]',
+    )!
+    await userEvent.click(editor)
+
+    canvas.getByRole('button', { name: 'Bulleted list' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () =>
+      expect(within(editor).getByRole('list')).toBeVisible(),
+    )
+    await expect(editor).toHaveFocus()
+
+    canvas.getByRole('button', { name: 'Bulleted list styles' }).focus()
+    await userEvent.keyboard('{Enter}')
+    const page = within(canvasElement.ownerDocument.body)
+    await waitFor(async () =>
+      expect(page.getByRole('menuitem', { name: 'Square' })).toBeVisible(),
+    )
+    await userEvent.keyboard('{Escape}')
+    await waitFor(async () => expect(page.queryByRole('menu')).toBeNull())
+
+    canvas.getByRole('button', { name: 'Numbered list' }).focus()
+    await userEvent.keyboard('{Enter}')
+    await waitFor(async () =>
+      expect(within(editor).getByRole('list').tagName).toBe('OL'),
+    )
+    await waitFor(async () => expect(editor).toHaveFocus())
   },
 }
 
