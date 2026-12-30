@@ -13,12 +13,16 @@ import { Provider } from 'react-redux'
 import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
 
+import { OnboardingSwitchList } from '@/app/settings/OnboardingSwitchList'
 import { PageSwitchList } from '@/app/settings/PageSwitchList'
 import { PageSwitchesProvider } from '@/components/PageSwitches'
-import { setPageSwitch } from '@/lib/actions/user-settings'
+import { setOnboardingSwitch, setPageSwitch } from '@/lib/actions/user-settings'
 import pageSwitchesReducer from '@/lib/redux/slices/pageSwitchesSlice'
 
-vi.mock('@/lib/actions/user-settings', () => ({ setPageSwitch: vi.fn() }))
+vi.mock('@/lib/actions/user-settings', () => ({
+  setOnboardingSwitch: vi.fn(),
+  setPageSwitch: vi.fn(),
+}))
 vi.mock('@sentry/nextjs', () => ({ captureMessage: vi.fn() }))
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), warning: vi.fn() },
@@ -44,6 +48,7 @@ function renderSwitches(): void {
     <Provider store={store}>
       <PageSwitchesProvider switches={EVERY_PAGE_ON}>
         <PageSwitchList />
+        <OnboardingSwitchList />
       </PageSwitchesProvider>
     </Provider>,
   )
@@ -146,4 +151,33 @@ test('a second press holds while the first save is answered', async () => {
   expect(switchOf('Focus Board')).not.toBeChecked()
   expect(switchOf('Vigil')).not.toBeChecked()
   expect(switchOf('Boards')).toBeChecked()
+})
+
+// Value: protects=the switch of an onboarding brings back that one, and is not taken for the switch of the page: both rows have its name; fails_when=it saves the page, another onboarding is turned on, or a refusal leaves it on; why_new=new section; seam=as above; no_claim=the beacon, see onboarding.spec.ts
+test('the switch of an onboarding saves that one, and goes back when it is refused', async () => {
+  // Arrange: every onboarding is finished
+  vi.mocked(setOnboardingSwitch)
+    .mockResolvedValueOnce({
+      success: true,
+      data: { offPageIds: [], onboardingPageIds: ['vigil'], at: 2_000 },
+    })
+    .mockResolvedValueOnce({ success: false, error: 'Too many requests.' })
+  renderSwitches()
+
+  // Act
+  await act(async () => fireEvent.click(switchOf('Onboarding of Vigil')))
+
+  // Assert
+  expect(setOnboardingSwitch).toHaveBeenCalledExactlyOnceWith('vigil', true)
+  expect(setPageSwitch).not.toHaveBeenCalled()
+  expect(switchOf('Onboarding of Vigil')).toBeChecked()
+  expect(switchOf('Onboarding of Focus Board')).not.toBeChecked()
+
+  // Act and assert: refused
+  await act(async () => fireEvent.click(switchOf('Onboarding of Focus Board')))
+  expect(switchOf('Onboarding of Focus Board')).not.toBeChecked()
+  expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+    'The switch was not saved',
+    { description: 'Too many requests.' },
+  )
 })
