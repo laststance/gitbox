@@ -440,6 +440,7 @@ test.describe('NoteModal (Authenticated)', () => {
         .toEqual({ scrolledPx: 0, isInside: true })
       await page.keyboard.press('Escape')
       await expect(field).toHaveCount(0)
+      await expect(editor).toBeFocused()
       await page.keyboard.press('ArrowRight')
     }
   })
