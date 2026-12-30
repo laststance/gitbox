@@ -230,9 +230,54 @@ test.describe('Order of the page links in the sidebar', () => {
     await expect(boards).toBeFocused()
     await expect(page).toHaveURL(/\/settings$/)
 
+    // Act and assert: down again. The row itself is moved in the document
+    await lift()
+    for (const place of [2, 3, 4]) {
+      await page.keyboard.press('ArrowDown')
+      await expect(said).toHaveText(`Boards is at place ${place} of 6.`)
+    }
+    await page.keyboard.press('Space')
+    await expect
+      .poll(() => readOrder(page))
+      .toEqual([
+        '/inbox',
+        '/focus',
+        '/cockpit',
+        '/boards',
+        '/vigil',
+        '/boards/favorites',
+      ])
+    await expect(boards).toBeFocused()
+
     // Act and assert: at rest
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/boards$/)
+  })
+
+  // Value: protects=who goes on with something else while a link is lifted stays there, and what they type is typed; fails_when=the drag goes on and a space drops the link, or the focus is taken back to it; why_new=dnd-kit takes the focus back after a drag by keyboard; seam=none; no_claim=none beyond protects
+  test('a click into a field ends a drag by keyboard and keeps the focus there', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.goto('/inbox')
+    const field = page.getByRole('searchbox').first()
+    await expect(field).toBeVisible()
+    const boards = linkTo(page, '/boards')
+    await boards.focus()
+    await page.keyboard.press('Space')
+    await expect(boards).toHaveCSS('cursor', 'grabbing')
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve)))
+    await page.keyboard.press('ArrowUp')
+
+    // Act
+    await field.click()
+    await expect(boards).toHaveCSS('cursor', 'pointer')
+    await page.keyboard.type('git box', { delay: 30 })
+
+    // Assert
+    await expect(field).toHaveValue('git box')
+    await expect(field).toBeFocused()
+    expect(await readOrder(page)).toEqual(DEFAULT_ORDER)
   })
 
   // Value: protects=the icons of the rail can be ordered too; fails_when=the tooltip of the rail takes the press, or names another page beside the icon that is dragged; why_new=new drag; seam=none; no_claim=none beyond protects

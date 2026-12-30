@@ -188,6 +188,9 @@ export const selectSidebarCollapsed = (state: { settings?: SettingsState }) =>
  *
  * @param state - Redux state with settings slice
  * @returns The stored value, `undefined` when no link was ever moved.
+ * @example
+ * selectSidebarPageOrder({ settings: { ...settings, sidebarPageOrder: ['boards', 'inbox'] } })
+ * // => ['boards', 'inbox']
  */
 export const selectSidebarPageOrder = (state: {
   settings?: SettingsState
