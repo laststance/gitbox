@@ -162,6 +162,9 @@ export const SidebarPages = memo(function SidebarPages({
       accessibility={{
         announcements,
         screenReaderInstructions: DRAG_INSTRUCTIONS,
+        // dnd-kit would take the focus back from a field that ended the drag.
+        // On a drop the link keeps it: React puts it back on a row it moved
+        restoreFocus: false,
         // Its texts are no part of the navigation. They are drawn after mount
         container: isMounted ? document.body : undefined,
       }}
