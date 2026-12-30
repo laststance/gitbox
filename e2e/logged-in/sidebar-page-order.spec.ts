@@ -200,7 +200,7 @@ test.describe('Order of the page links in the sidebar', () => {
     // Arrange
     await page.goto('/settings')
     const boards = linkTo(page, '/boards')
-    const said = page.locator('[id^="DndLiveRegion"]').first()
+    const said = page.locator('body > [id^="DndLiveRegion"]')
     /** dnd-kit listens for the keys of a drag in a task of its own. */
     const lift = async (): Promise<void> => {
       await boards.focus()
