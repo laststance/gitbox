@@ -136,20 +136,44 @@ const setBlockMap: Record<
   [KEYS.codeBlock]: (editor) => toggleCodeBlock(editor),
 }
 
+/**
+ * Puts a quote around the chosen blocks: one around all of them, or one around
+ * each when there is a quote among them, which stays as it is. Around, because
+ * a block that is only given the type loses the cursor, as in
+ * {@link createEmptyBlock}.
+ */
+const quoteBlocks = (editor: PlateEditor, at?: Path): void => {
+  const target = at ?? editor.selection
+  if (!target) return
+  const quote = { type: KEYS.blockquote, children: [] }
+  const blocks = editor.api.blocks<TElement>({ at: target, mode: 'lowest' })
+  const unquoted = blocks.filter(
+    ([, path]) =>
+      !editor.api.above({ at: path, match: { type: KEYS.blockquote } }),
+  )
+
+  for (const [node, path] of unquoted) {
+    // A list item is a paragraph with a mark, which the quote takes away
+    if (node[KEYS.listType]) {
+      editor.tf.unsetNodes([KEYS.listType, 'indent'], { at: path })
+    }
+    if (unquoted.length < blocks.length) {
+      editor.tf.wrapNodes(quote, { at: path })
+    }
+  }
+  if (unquoted.length === blocks.length) {
+    editor.tf.wrapNodes(quote, { at: target })
+  }
+}
+
 export const setBlockType = (
   editor: PlateEditor,
   type: string,
   { at }: { at?: Path } = {},
 ): void => {
   editor.tf.withoutNormalizing(() => {
-    // A quote goes around the blocks, for the reason createEmptyBlock has
     if (type === KEYS.blockquote) {
-      const target = at ?? editor.selection
-      const isInQuote =
-        target !== null && editor.api.some({ at: target, match: { type } })
-      if (!isInQuote) {
-        editor.tf.toggleBlock(type, { ...(at && { at }), wrap: true })
-      }
+      quoteBlocks(editor, at)
       return
     }
 

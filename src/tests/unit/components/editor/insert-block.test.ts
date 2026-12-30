@@ -117,3 +117,51 @@ test('a quote that is turned into a quote stays one', () => {
     },
   ])
 })
+
+// Value: protects=Quote quotes what is not quoted yet, and nothing twice; fails_when=one quote in the selection keeps the rest from being quoted, or a quote goes around it; why_new=found by the review of issue #494; seam=none; no_claim=as above
+test('a selection with a quote in it is quoted around that quote', () => {
+  const editor = buildEditor('First', 'Quoted', 'Last')
+  setBlockType(editor, 'blockquote', { at: [1] })
+  editor.tf.select([])
+
+  setBlockType(editor, 'blockquote')
+
+  expect(editor.children).toMatchObject(
+    ['First', 'Quoted', 'Last'].map((text) => ({
+      type: 'blockquote',
+      children: [{ type: 'p', children: [{ text }] }],
+    })),
+  )
+})
+
+// Value: protects=several lines become one quote; fails_when=each line gets one of its own; why_new=as above; seam=none; no_claim=as above
+test('the lines of a selection are one quote', () => {
+  const editor = buildEditor('First', 'Last')
+  editor.tf.select([])
+
+  setBlockType(editor, 'blockquote')
+
+  expect(editor.children).toMatchObject([
+    {
+      type: 'blockquote',
+      children: [
+        { type: 'p', children: [{ text: 'First' }] },
+        { type: 'p', children: [{ text: 'Last' }] },
+      ],
+    },
+  ])
+})
+
+// Value: protects=a list item that is quoted is a line of the quote; fails_when=it keeps its mark and its indent in the quote; why_new=as above, the quote did take them away before; seam=none; no_claim=a list that is made inside of a quote
+test('a list item that is turned into a quote loses its mark', () => {
+  const editor = buildEditor('Before', 'Item')
+  setBlockType(editor, 'disc')
+
+  setBlockType(editor, 'blockquote')
+
+  expect(editor.children).toHaveLength(2)
+  const [item] = editor.children[1]?.children ?? []
+  expect(item).toMatchObject({ type: 'p', children: [{ text: 'Item' }] })
+  expect(item).not.toHaveProperty('listStyleType')
+  expect(item).not.toHaveProperty('indent')
+})

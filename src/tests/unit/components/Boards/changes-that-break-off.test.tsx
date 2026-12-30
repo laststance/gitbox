@@ -121,6 +121,47 @@ test('the star of a board goes back', async () => {
   expectToldOnce('Failed to update favorite')
 })
 
+// Value: protects=the star shows what is stored: the first press was saved and only its answer was lost, so the second one took the favorite away; fails_when=the star follows the press and not the answer; why_new=found by the review of issue #490; seam=as above; no_claim=none beyond protects
+test('the star follows the answer of the server on a second press', async () => {
+  // Arrange
+  vi.mocked(toggleBoardFavorite)
+    .mockRejectedValueOnce(BROKEN_OFF)
+    .mockResolvedValueOnce({ success: true, isFavorite: false })
+  const onToggleFavorite = vi.fn()
+  render(
+    <BoardCard
+      board={{
+        id: 'board-1',
+        name: 'Work',
+        subtitle: null,
+        user_id: 'user-1',
+        is_favorite: false,
+        settings: null,
+        position: 0,
+        created_at: '2026-12-01T00:00:00Z',
+        updated_at: '2026-12-01T00:00:00Z',
+      }}
+      onRename={vi.fn()}
+      onDelete={vi.fn()}
+      onToggleFavorite={onToggleFavorite}
+    />,
+  )
+  await press('Add Work to favorites')
+
+  // Act
+  await press('Add Work to favorites')
+
+  // Assert
+  expect(
+    screen.getByRole('button', { name: 'Add Work to favorites' }),
+  ).toBeVisible()
+  expect(onToggleFavorite).toHaveBeenLastCalledWith('board-1', false)
+  expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+    'Removed from favorites',
+    { description: '"Work" has been removed from favorites.' },
+  )
+})
+
 // Value: protects=the typed name is not lost with the connection, and can be sent again; fails_when=the dialog or its text is gone, or a second press sends nothing; why_new=as above; seam=as above; no_claim=as above
 test('Rename Board stays open with the typed name, and sends it again', async () => {
   // Arrange

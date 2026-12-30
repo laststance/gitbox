@@ -147,10 +147,15 @@ export const BoardCard = memo(function BoardCard({
             description: result.error,
           })
         } else {
+          // The action turns over what is stored. That can be another value
+          // than the star showed: a request before was saved without an answer
+          const isFavorite = result.isFavorite ?? newFavoriteStatus
+          setLocalIsFavorite(isFavorite)
+          onToggleFavorite?.(board.id, isFavorite)
           toast.success(
-            newFavoriteStatus ? 'Added to favorites' : 'Removed from favorites',
+            isFavorite ? 'Added to favorites' : 'Removed from favorites',
             {
-              description: `"${board.name}" has been ${newFavoriteStatus ? 'added to' : 'removed from'} favorites.`,
+              description: `"${board.name}" has been ${isFavorite ? 'added to' : 'removed from'} favorites.`,
             },
           )
         }
