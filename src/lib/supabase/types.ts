@@ -305,6 +305,12 @@ export type Database = {
           user_id: string
           boards_page_title: string | null
           boards_page_subtitle: string | null
+          show_inbox: boolean
+          show_focus: boolean
+          show_cockpit: boolean
+          show_vigil: boolean
+          show_boards: boolean
+          show_favorites: boolean
           created_at: string | null
           updated_at: string | null
         }
@@ -312,6 +318,12 @@ export type Database = {
           user_id: string
           boards_page_title?: string | null
           boards_page_subtitle?: string | null
+          show_inbox?: boolean
+          show_focus?: boolean
+          show_cockpit?: boolean
+          show_vigil?: boolean
+          show_boards?: boolean
+          show_favorites?: boolean
           created_at?: string | null
           updated_at?: string | null
         }
@@ -319,6 +331,12 @@ export type Database = {
           user_id?: string
           boards_page_title?: string | null
           boards_page_subtitle?: string | null
+          show_inbox?: boolean
+          show_focus?: boolean
+          show_cockpit?: boolean
+          show_vigil?: boolean
+          show_boards?: boolean
+          show_favorites?: boolean
           created_at?: string | null
           updated_at?: string | null
         }
