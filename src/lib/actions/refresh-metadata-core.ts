@@ -42,8 +42,13 @@ type CardRefreshOutcome =
   | { kind: 'failed'; reason: RefreshFailureReason }
   | { kind: 'skipped' }
 
-/** Why a card was not given a new snapshot. A skip is tried again next time. */
-export type RefreshFailureReason = 'gone' | 'unavailable' | 'name-taken'
+/**
+ * Why a card was not given a new snapshot. A skip is tried again next time.
+ * `sign-in-needed` is about the user and not the card: GitHub refuses the token,
+ * so no card can be read before the next sign-in.
+ */
+export type RefreshFailureReason =
+  'gone' | 'unavailable' | 'name-taken' | 'sign-in-needed'
 
 /**
  * The snapshot written onto one card, in the shape the board stores.
@@ -105,7 +110,8 @@ export function cardsForThisRefresh<Card>(cards: readonly Card[]): {
  * @returns The snapshot now stored on the card.
  * @throws {@link ActionUserError} when the card is missing, GitHub has no
  *   such repository, the name now belongs to a different repository, or
- *   GitHub did not answer.
+ *   GitHub did not answer. It carries the code `GITHUB_SIGN_IN_NEEDED` when
+ *   GitHub refuses the user's token.
  * @example
  * await refreshCardMetadataCore(supabase, claims.sub, cardId)
  */
@@ -123,6 +129,12 @@ export async function refreshCardMetadataCore(
       'Could not read this repository from GitHub. Try again.',
     )
   }
+  if (outcome.reason === 'sign-in-needed') {
+    throw new ActionUserError(
+      'Your GitHub sign-in has expired. Sign in again.',
+      'GITHUB_SIGN_IN_NEEDED',
+    )
+  }
   throw new ActionUserError(failureSentence(outcome.reason))
 }
 
@@ -134,7 +146,9 @@ export async function refreshCardMetadataCore(
  * whose name now belongs to a different repository, is marked checked and
  * left otherwise, so the next refresh moves on. A card GitHub did not answer
  * is marked checked and counted as unread, so the next refresh moves on too.
- * A later refresh tries that card again.
+ * A later refresh tries that card again. The first answer that the user's
+ * token is refused ends the reading: the cards that are left count as
+ * `sign-in-needed` and are not marked, so the next refresh starts with them.
  *
  * @param supabase - Server client of the signed-in user.
  * @param userId - The signed-in user (`claims.sub`).
@@ -170,8 +184,16 @@ export async function refreshBoardMetadataCore(
   const { batch, remaining } = cardsForThisRefresh(cards)
   const updated: RefreshedCard[] = []
   const failed: RefreshBoardData['failed'] = []
+  const isSignInNeeded = (): boolean =>
+    failed.some(({ reason }) => reason === 'sign-in-needed')
 
   await mapWithConcurrency(batch, REFRESH_CONCURRENCY, async (card) => {
+    // GitHub answers a series of requests with a dead token by refusing every
+    // sign-in of that user for a while, so the rest of the board is not asked
+    if (isSignInNeeded()) {
+      failed.push({ id: card.id, reason: 'sign-in-needed' })
+      return
+    }
     const outcome = await refreshOneCard(supabase, card, read)
     if (outcome.kind === 'updated') {
       updated.push(outcome.card)
@@ -208,6 +230,10 @@ async function refreshOneCard(
   if (readResult.outcome === 'unavailable') {
     await rememberRefreshAttempt(supabase, card.id)
     return { kind: 'skipped' }
+  }
+  // Not an answer about this card, so it keeps its place in the next refresh
+  if (readResult.outcome === 'sign-in-needed') {
+    return { kind: 'failed', reason: 'sign-in-needed' }
   }
   if (readResult.outcome === 'gone') {
     await rememberRefreshAttempt(supabase, card.id)
@@ -376,7 +402,9 @@ function metaFromRepository(repository: GitHubRepository): RepoCardMeta {
  * @param reason - Why the card was left as it is.
  * @returns The sentence {@link ActionUserError} carries to the toast.
  */
-function failureSentence(reason: RefreshFailureReason): string {
+function failureSentence(
+  reason: Exclude<RefreshFailureReason, 'sign-in-needed'>,
+): string {
   if (reason === 'gone') return 'GitHub no longer has this repository.'
   if (reason === 'name-taken') {
     return 'This name now belongs to a different repository, so the card was left as it is.'

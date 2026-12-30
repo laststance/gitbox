@@ -72,7 +72,18 @@ vi.mock('sonner', () => ({
   toast: {
     error: vi.fn(),
     success: vi.fn(),
+    loading: vi.fn(() => 'loading-toast'),
+    dismiss: vi.fn(),
   },
+}))
+
+const { mockRefreshBoard, mockRefreshCard } = vi.hoisted(() => ({
+  mockRefreshBoard: vi.fn(),
+  mockRefreshCard: vi.fn(),
+}))
+vi.mock('@/lib/actions/refresh-metadata', () => ({
+  refreshBoardMetadata: mockRefreshBoard,
+  refreshCardMetadata: mockRefreshCard,
 }))
 
 // Mock server actions
@@ -138,9 +149,20 @@ vi.mock('@/hooks/board', async () => ({
 
 // Mock child components
 vi.mock('@/components/Board/KanbanBoard', () => ({
-  KanbanBoard: vi.fn(({ boardId }: { boardId: string }) => (
-    <div data-testid="kanban-board">KanbanBoard: {boardId}</div>
-  )),
+  KanbanBoard: vi.fn(
+    ({
+      boardId,
+      onRefresh,
+    }: {
+      boardId: string
+      onRefresh: (cardId: string) => void
+    }) => (
+      <div data-testid="kanban-board">
+        KanbanBoard: {boardId}
+        <button onClick={() => onRefresh('card-1')}>Refresh card-1</button>
+      </div>
+    ),
+  ),
 }))
 
 vi.mock('@/components/Board/AddRepositoryCombobox', () => ({
@@ -646,5 +668,138 @@ describe('BoardPageClient Copy Link', () => {
     expect(writeToClipboard).toHaveBeenCalledWith(
       'https://gitbox.example/board/board-1',
     )
+  })
+})
+
+describe('BoardPageClient, when GitHub refuses the token during a refresh', () => {
+  const NEXT_STEP = 'Sign in again, then choose Refresh from GitHub once more.'
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  /** Shows the board and chooses Refresh from GitHub under Board options. */
+  async function refreshTheBoard(): Promise<void> {
+    render(
+      <Provider store={createMockStore()}>
+        <BoardPageClient
+          board={createMockBoard()}
+          initialData={createMockInitialData()}
+        />
+      </Provider>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Board options' }))
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Refresh from GitHub' }),
+    )
+  }
+
+  test('says that the sign-in has expired and offers to sign in again', async () => {
+    // Arrange
+    mockRefreshBoard.mockResolvedValue({
+      success: true,
+      data: {
+        updated: [],
+        failed: [{ id: 'card-1', reason: 'sign-in-needed' }],
+        remaining: 0,
+      },
+    })
+
+    // Act
+    await refreshTheBoard()
+
+    // Assert
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'Your GitHub sign-in has expired',
+        expect.objectContaining({
+          description: NEXT_STEP,
+          action: expect.objectContaining({ label: 'Sign in again' }),
+        }),
+      )
+    })
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  test('says how many cards were read before the token was refused', async () => {
+    // Arrange
+    mockRefreshBoard.mockResolvedValue({
+      success: true,
+      data: {
+        updated: [{ id: 'card-1', description: 'New text', meta: {} }],
+        failed: [
+          { id: 'card-2', reason: 'sign-in-needed' },
+          { id: 'card-3', reason: 'sign-in-needed' },
+        ],
+        remaining: 0,
+      },
+    })
+
+    // Act
+    await refreshTheBoard()
+
+    // Assert
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'Your GitHub sign-in has expired',
+        expect.objectContaining({
+          description: `Refreshed 1 card from GitHub. 2 could not be read. ${NEXT_STEP}`,
+        }),
+      )
+    })
+  })
+
+  test('keeps the text for a board GitHub did not answer about', async () => {
+    // Arrange
+    mockRefreshBoard.mockResolvedValue({
+      success: true,
+      data: {
+        updated: [],
+        failed: [{ id: 'card-1', reason: 'unavailable' }],
+        remaining: 0,
+      },
+    })
+
+    // Act
+    await refreshTheBoard()
+
+    // Assert
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'No card could be read from GitHub.',
+      )
+    })
+  })
+
+  test('says it for one card too, in place of the notice that it is refreshing', async () => {
+    // Arrange
+    mockRefreshCard.mockResolvedValue({
+      success: false,
+      error: 'Your GitHub sign-in has expired. Sign in again.',
+      errorCode: 'GITHUB_SIGN_IN_NEEDED',
+    })
+    render(
+      <Provider store={createMockStore()}>
+        <BoardPageClient
+          board={createMockBoard()}
+          initialData={createMockInitialData()}
+        />
+      </Provider>,
+    )
+
+    // Act
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Refresh card-1' }),
+    )
+
+    // Assert
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'Your GitHub sign-in has expired',
+        expect.objectContaining({ description: NEXT_STEP }),
+      )
+    })
+    expect(toast.dismiss).toHaveBeenCalledWith('loading-toast')
   })
 })

@@ -87,6 +87,7 @@ import {
 } from '@/lib/validations/board'
 
 import { BoardOptionsMenu } from './BoardOptionsMenu'
+import { notifyGitHubSignInNeeded } from './notify-github-sign-in-needed'
 
 interface BoardPageClientProps {
   /** Full board object from Supabase */
@@ -256,6 +257,11 @@ export const BoardPageClient = memo(function BoardPageClient({
       const toastId = toast.loading('Refreshing from GitHub…')
       try {
         const result = await refreshCardMetadata(cardId)
+        if (!result.success && result.errorCode === 'GITHUB_SIGN_IN_NEEDED') {
+          toast.dismiss(toastId)
+          notifyGitHubSignInNeeded(`/board/${boardId}`)
+          return
+        }
         if (!result.success) {
           toast.error(result.error, { id: toastId })
           return
@@ -267,7 +273,7 @@ export const BoardPageClient = memo(function BoardPageClient({
         setCardRefreshCount((count) => count - 1)
       }
     },
-    [dispatch],
+    [boardId, dispatch],
   )
 
   const handleRefreshBoard = useCallback(async (): Promise<void> => {
@@ -290,6 +296,16 @@ export const BoardPageClient = memo(function BoardPageClient({
         failed: result.data.failed.length,
         remaining: result.data.remaining,
       })
+      // The token was refused, at the start or on the way
+      if (
+        result.data.failed.some(({ reason }) => reason === 'sign-in-needed')
+      ) {
+        notifyGitHubSignInNeeded(
+          `/board/${boardId}`,
+          result.data.updated.length > 0 ? sentence : undefined,
+        )
+        return
+      }
       // Nothing was written and GitHub refused the cards that were asked
       if (result.data.updated.length === 0 && result.data.failed.length > 0) {
         toast.error(sentence)

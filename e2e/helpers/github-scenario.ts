@@ -4,7 +4,8 @@ import type { Page } from '@playwright/test'
  * What the mock GitHub does differently for one test
  * (`mocks/handlers/github.ts`).
  *
- * - `token-rejected`: it does not know the token any more
+ * - `token-rejected`: it does not know the token any more. The user and each
+ *   repository answer 401
  * - `many-repositories`: the account has 60 repositories
  * - `long-name`: one repository more, with a name of 100 letters
  * - `counts-held`: the counts of issues and pull requests do not arrive

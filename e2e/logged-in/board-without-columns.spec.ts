@@ -87,6 +87,76 @@ test.describe('Board without columns', () => {
     expect(storedColumns.data).toEqual([{ name: 'Second column' }])
   })
 
+  test('keeps one of two columns that two tabs delete at the same moment, and tells the tab that came second', async ({
+    page,
+    context,
+  }) => {
+    // Arrange: each tab asks to delete another column of the same board
+    const created = await createTestUserSupabaseClient().rpc(
+      'create_board_with_status_lists',
+      {
+        p_name: BOARD_NAME,
+        p_columns: [
+          { name: 'First column', color: '#111111' },
+          { name: 'Second column', color: '#222222' },
+        ],
+      },
+    )
+    expect(created.error).toBeNull()
+    const boardId: string = created.data.id
+    const otherTab = await context.newPage()
+    const deletions = [
+      { tab: page, column: 'First column' },
+      { tab: otherTab, column: 'Second column' },
+    ]
+    for (const { tab, column } of deletions) {
+      await tab.goto(`/board/${boardId}`)
+      await tab
+        .locator('[data-testid^="status-column-"]')
+        .filter({ hasText: column })
+        .getByRole('button', { name: 'Column options' })
+        .click()
+      await tab.getByRole('menuitem', { name: 'Delete Column' }).click()
+    }
+    // Neither request leaves before the other one is there too
+    let requestsHeld = 0
+    let sendBoth = (): void => undefined
+    const bothArrived = new Promise<void>((resolve) => {
+      sendBoth = resolve
+    })
+    await context.route(`**/board/${boardId}`, async (route) => {
+      if (route.request().method() === 'POST' && requestsHeld < 2) {
+        requestsHeld += 1
+        if (requestsHeld === 2) sendBoth()
+        await bothArrived
+      }
+      await route.continue()
+    })
+
+    // Act
+    await Promise.all(
+      deletions.map(async ({ tab, column }) =>
+        tab.getByRole('button', { name: `Delete column ${column}` }).click(),
+      ),
+    )
+
+    // Assert: both tabs end on the board with the one column that is left
+    for (const { tab } of deletions) {
+      await expect(tab.getByTestId('card-grid')).toBeVisible()
+    }
+    const storedColumns = await createServiceRoleSupabaseClient()
+      .from('statuslist')
+      .select('name')
+      .eq('board_id', boardId)
+    expect(storedColumns.data).toHaveLength(1)
+    const refusals = await Promise.all(
+      deletions.map(async ({ tab }) =>
+        tab.getByText('A board keeps its last column.').count(),
+      ),
+    )
+    expect(refusals.toSorted()).toEqual([0, 1])
+  })
+
   test('a board whose columns are all gone gets the five default columns when it is opened', async ({
     page,
   }) => {

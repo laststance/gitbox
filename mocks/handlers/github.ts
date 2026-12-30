@@ -142,6 +142,9 @@ export const githubApiHandlers: HttpHandler[] = [
   http.get(`${GITHUB_API_URL}/repos/:owner/:repo`, ({ params, request }) => {
     const unauthorized = requireBearerAuth(request)
     if (unauthorized) return unauthorized
+    if (hasScenario(request, 'token-rejected')) {
+      return HttpResponse.json({ message: 'Bad credentials' }, { status: 401 })
+    }
 
     const { owner, repo } = params
     const askedName = `${owner}/${repo}`

@@ -19,6 +19,9 @@
  *     `provider_token` cookie via `setGitHubTokenCookie`, and redirects to
  *     `<next>`.
  *
+ * A user also gets here by the button "Sign in again" (`signInToGitHubAgain`),
+ * with a cookie whose token GitHub has revoked.
+ *
  * Defenses:
  *  - Open-redirect prevention on `next` (mirrors `/auth/callback`)
  *  - Attempt cap to break infinite redirect loops if OAuth keeps failing.

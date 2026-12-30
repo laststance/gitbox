@@ -93,7 +93,7 @@ describe('readRepositorySnapshot', () => {
     const read = await readRepositorySnapshot('laststance', 'gitbox')
 
     // Assert
-    expect(read).toEqual({ outcome: 'unavailable' })
+    expect(read).toEqual({ outcome: 'sign-in-needed' })
     expect(createGitHubAxios).not.toHaveBeenCalled()
   })
 
@@ -113,4 +113,34 @@ describe('readRepositorySnapshot', () => {
     // Assert
     expect(read).toEqual({ outcome: 'gone' })
   })
+
+  // Only a refused token is the user's to repair. A rate limit is over by itself
+  test.each([
+    { status: 401, outcome: 'sign-in-needed' },
+    { status: 403, outcome: 'unavailable' },
+    { status: 429, outcome: 'unavailable' },
+    { status: 500, outcome: 'unavailable' },
+    { status: undefined, outcome: 'unavailable' },
+    { status: 451, outcome: 'gone' },
+  ])(
+    'reads an answer with the status $status as $outcome',
+    async ({ status, outcome }) => {
+      // Arrange
+      vi.mocked(getGitHubToken).mockResolvedValue('gho_user')
+      vi.mocked(createGitHubAxios).mockReturnValue({
+        get: vi.fn(async () => {
+          throw {
+            isAxiosError: true,
+            response: status ? { status } : undefined,
+          }
+        }),
+      } as never)
+
+      // Act
+      const read = await readRepositorySnapshot('laststance', 'gitbox')
+
+      // Assert
+      expect(read).toEqual({ outcome })
+    },
+  )
 })

@@ -146,7 +146,7 @@
 - **Column Width Constraint**: CSS variable `--column-width: 320px`, `minmax(280px, var(--column-width))`
 - **Column header**: the color, the name and the number of cards. It stays at the top while the board scrolls, for a column without cards too. The mouse and a finger drag the column by the whole header, the keyboard by a handle beside the color, which shows on hover and on focus and always on a touch screen
 - **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repositories and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
-- **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
+- **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the database refuses to delete it for a page that is out of date, also when two tabs delete at the same moment (`delete_status_list`, [#451](https://github.com/laststance/gitbox/issues/451)). The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
 - **Title of a card**: the owner and the name are one link, which opens in a new tab. It leads to the first saved link of the type `website`, else to the website given on GitHub, else to the GitHub page. A tooltip names the address. The website on GitHub is read when the card is added and with Refresh from GitHub
   - A card is dragged by its title too: a mouse that moves more than 8px or a finger that rests 200ms lifts the card, and the link stays closed then, also when Escape ends the drag. A press with Ctrl, Cmd, Shift, Alt or another button belongs to the link
@@ -171,7 +171,7 @@
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
 - **Names without a space**: a board name, a column name, a repository name, a subtitle or the title of the boards page that is one long word (snake_case, no hyphen) breaks where its line ends: in the header of a board, in a column header, on a card, on a board's card in the boards list, in a dialog and in the lists of boards and columns of the move dialog. The controls beside it stay in reach (the buttons of the board header, "Board options" among them, "Column options", the menu of a card, "Create Board"), and a dialog and its lists stay as wide as the screen on a phone. A select shows one line of the chosen name. An ordinary word is not broken to make room: a board name of one word that fits its card stays on one line there (it may run on under the star and the menu of the card), and so does a title of the boards page that fits the line
 - **Boards page header**: the title and the subtitle are click-to-edit. From 640px on "Create Board" stands at the right end of their row; below 640px it stands under them, as the buttons of a board's header do
-- **Board header**: **Add Repositories**, the main action, is the only filled button. **Add Column** stands beside it, and **Board options** (⋯) holds Board Settings, Copy Link and Refresh from GitHub. While GitHub is asked, the button turns into a spinner. On a phone it stands beside the title
+- **Board header**: **Add Repositories**, the main action, is the only filled button. **Add Column** stands beside it, and **Board options** (⋯) holds Board Settings, Copy Link and Refresh from GitHub. While GitHub is asked, the button turns into a spinner. When GitHub refuses the token of the user, the refresh of a board or of a card stops at that answer, says "Your GitHub sign-in has expired" and offers **Sign in again**, which leads back to the board ([#452](https://github.com/laststance/gitbox/issues/452)). On a phone it stands beside the title
 - **Board Settings**: 3-tab dialog (General, Cards, Danger Zone), opened from Board options, which has the keyboard focus again when it closes. On a phone, where the dialog is as wide as the screen, tabs that do not fit in one row take a second row, so the dialog does not scroll sideways. The row of tabs is one stop for the Tab key; Left, Right, Home and End go through the tabs in the order of the page, and the panel follows. A tab is 44px high for a finger. The dialog opens with the focus in the board name
   - **General**: Rename board, subtitle edit form, "Show Subtitle" visibility toggle
   - **Cards**: Card display settings (description, comment, font size/weight)
@@ -531,15 +531,17 @@ type ActionResult<T> =
 
 type ActionErrorCode =
   | 'GITHUB_TOKEN_MISSING'
+  | 'GITHUB_SIGN_IN_NEEDED'
   | 'BOARD_CREATION_UNCONFIRMED'
   | 'MOVE_UNCONFIRMED'
   | 'CARD_NOT_FOUND'
   | 'MEMORY_NAME_TAKEN'
   | 'V1_PLAN_CHANGED'
+  | 'WEBSITE_CHANGED'
   | 'PORTFOLIO_SAVE_UNCONFIRMED'
 ```
 
-`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`), or a stage, a priority or a next action may be stored, for the same reason (`PORTFOLIO_SAVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`). `MEMORY_NAME_TAKEN` is for the MCP tools (3.13): the browser shows its sentence and does not read the code.
+`error` is the sentence the user reads. `errorCode` is set only where the browser has to tell one failure from another, and the browser branches on the code, never on the sentence. It signs in again without asking (`GITHUB_TOKEN_MISSING`), or says that the sign-in with GitHub has expired and offers to sign in again (`GITHUB_SIGN_IN_NEEDED`, the refresh of a card). Or it treats the outcome as unknown: the board may exist, because the database gave the server no answer or one the server could not read (`BOARD_CREATION_UNCONFIRMED`), the card may have moved, because the database gave no answer (`MOVE_UNCONFIRMED`), or a stage, a priority or a next action may be stored, for the same reason (`PORTFOLIO_SAVE_UNCONFIRMED`). When the card the browser sent is gone, the Note dialog keeps the typed text and says to add the repository again (`CARD_NOT_FOUND`). When the v1 plan a card drew is not the stored one, nothing was written, and the browser says so and fetches the board again (`V1_PLAN_CHANGED`). The Set Website dialog says it when the websites it knew are not the stored ones (`WEBSITE_CHANGED`). `MEMORY_NAME_TAKEN` is for the MCP tools (3.13): the browser shows its sentence and does not read the code.
 
 #### Auth Guard Wrappers (`src/lib/actions/auth-guard.ts`)
 
@@ -1214,7 +1216,7 @@ interface RepoCardMeta {
 - Rate limiting on sign-in, the repository catalog, the MCP tools and the Server Actions that write (not `signOut`), and on `/auth/callback`, the Sentry tunnel and `/api/csp-report`
 - Security headers: HSTS, CSP (report-only), X-Frame-Options, X-Content-Type-Options, Referrer-Policy (strict-origin), Permissions-Policy
 - Security event audit trail via Sentry (`logSecurityEvent()`)
-- GitHub token cookie kept for 30 days, cleared on 401
+- GitHub token cookie kept for 30 days, cleared when the Add Repositories picker gets a 401. A sign-in replaces it
 - Build-time guards prevent test env vars (`APP_ENV=test`, `NEXT_PUBLIC_ENABLE_MSW_MOCK=true`) in Vercel deployments
 
 ---
@@ -1701,6 +1703,8 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `cards-menus-column-header.spec.ts`        | Handle, focus ring, 44px menu items          |
 | Kanban     | `board-without-columns.spec.ts`            | The last column, and a board that lost all   |
 | Kanban     | `default-columns-once.spec.ts`             | Default columns and first board made once    |
+| Kanban     | `delete-column-data-access.spec.ts`        | What `delete_status_list` does by itself     |
+| Kanban     | `refresh-from-github.spec.ts`              | A refresh with a token GitHub refuses        |
 | Kanban     | `board-surfaces.spec.ts`                   | Edges, column names that stay, Compact Mode  |
 | Kanban     | `control-heights.spec.ts`                  | 36px icon buttons                            |
 | Kanban     | `keyboard-shortcuts.spec.ts`               | Shortcuts of the app and of a card           |

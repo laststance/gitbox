@@ -52,6 +52,12 @@ import {
   type BoardOption,
 } from './types'
 
+/**
+ * SQLSTATE `no_data_found`: what `delete_status_list` raises for a board that
+ * is gone or not the caller's.
+ */
+const BOARD_NOT_FOUND_CODE = 'P0002'
+
 // ========================================
 // StatusList Operations
 // ========================================
@@ -184,58 +190,39 @@ export async function updateStatusList(
  * (issue #169). The page offers no Delete Column for the last one, but two
  * tabs can each delete one of two.
  *
- * A column that is left alone moves to the first cell of the grid. Its board
- * shows no column then, so nobody sees where it stands, and the next column
- * is made beside it instead of screens to the right.
+ * The database function `delete_status_list` checks and deletes in one
+ * transaction, so of two deletions at the same moment the second one is
+ * refused (issue #451). It also moves a column that is left alone to the
+ * first cell of the grid. Its board shows no column then, so nobody sees
+ * where it stands, and the next column is made beside it instead of screens
+ * to the right.
  *
  * @param statusId - The column.
  * @param boardId - Its board.
  * @returns Nothing on success, or a failure whose `error` is
- *   {@link LAST_COLUMN_REFUSED} when it is the only column.
+ *   {@link LAST_COLUMN_REFUSED} when it is the only column, and "Board not
+ *   found" when the board is gone or not the user's.
  */
 export async function deleteStatusList(
   statusId: string,
   boardId: string,
 ): Promise<ActionResult<void>> {
   return withAuthResultRateLimit('boardCrud', async (supabase) => {
-    const { data: columns, error: readError } = await supabase
-      .from('statuslist')
-      .select('id, grid_row, grid_col')
-      .eq('board_id', boardId)
-    if (readError) {
-      Sentry.captureException(readError, {
-        extra: { context: 'Read columns for deleteStatusList', boardId },
-      })
-      throw new Error('Failed to delete status list')
+    const { data: isDeleted, error } = await supabase.rpc(
+      'delete_status_list',
+      { p_status_list_id: statusId, p_board_id: boardId },
+    )
+    // Another tab deleted the board: nothing went wrong here
+    if (error?.code === BOARD_NOT_FOUND_CODE) {
+      throw new ActionUserError('Board not found')
     }
-    const columnsLeft = columns.filter((column) => column.id !== statusId)
-    if (columnsLeft.length === 0) throw new ActionUserError(LAST_COLUMN_REFUSED)
-
-    const { error } = await supabase
-      .from('statuslist')
-      .delete()
-      .eq('id', statusId)
-
     if (error) {
       Sentry.captureException(error, {
         extra: { context: 'Delete status list', statusId, boardId },
       })
       throw new Error('Failed to delete status list')
     }
-
-    const [onlyColumn, ...otherColumns] = columnsLeft
-    const isFirstCell = onlyColumn?.grid_row === 0 && onlyColumn.grid_col === 0
-    if (!onlyColumn || otherColumns.length > 0 || isFirstCell) return
-    const { error: moveError } = await supabase
-      .from('statuslist')
-      .update({ order: 0, grid_row: 0, grid_col: 0 })
-      .eq('id', onlyColumn.id)
-    // The column is deleted all the same: only the place of the other is off
-    if (moveError) {
-      Sentry.captureException(moveError, {
-        extra: { context: 'Move the only column to the first cell', boardId },
-      })
-    }
+    if (!isDeleted) throw new ActionUserError(LAST_COLUMN_REFUSED)
   })
 }
 

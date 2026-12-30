@@ -2,9 +2,11 @@
  * Unit Tests: deleteStatusList()
  *
  * A board keeps its last column: a card needs one to stand in, and a board
- * without any showed its loading skeleton for good (issue #169). A column
- * that is left alone moves to the first cell, so that the next one is made
- * beside it.
+ * without any showed its loading skeleton for good (issue #169). Whether it is
+ * the last one is decided by the database function `delete_status_list`, in
+ * the transaction that deletes (issue #451): what that function does is
+ * tested in e2e/logged-in/delete-column-data-access.spec.ts. Here it is a
+ * stub, and the test is what the browser is told.
  *
  * @see src/lib/actions/board.ts
  */
@@ -28,36 +30,17 @@ vi.mock('@/lib/auth/get-cached-claims', () => ({
   getCachedClaims: vi.fn(),
 }))
 
-interface StoredColumn {
-  id: string
-  grid_row: number
-  grid_col: number
-}
-
-/** A `statuslist` table that holds these columns, and what was written to it. */
-function makeTable(columns: StoredColumn[], moveError: Error | null = null) {
-  const deletedIds: string[] = []
-  const moves: { id: string; values: unknown }[] = []
-  const table = {
-    select: () => ({ eq: async () => ({ data: columns, error: null }) }),
-    delete: () => ({
-      eq: async (_field: string, id: string) => {
-        deletedIds.push(id)
-        return { error: null }
-      },
-    }),
-    update: (values: unknown) => ({
-      eq: async (_field: string, id: string) => {
-        moves.push({ id, values })
-        return { error: moveError }
-      },
-    }),
-  }
+/** Signs a user in whose database answers the function like this. */
+function answerWith(answer: {
+  data: boolean | null
+  error: { code: string; message: string } | null
+}) {
+  const rpc = vi.fn(async () => answer)
   vi.mocked(getCachedClaims).mockResolvedValue({
-    supabase: { from: () => table },
+    supabase: { rpc },
     claims: { sub: 'user-1' },
   } as unknown as Awaited<ReturnType<typeof getCachedClaims>>)
-  return { deletedIds, moves }
+  return rpc
 }
 
 describe('deleteStatusList()', () => {
@@ -65,9 +48,24 @@ describe('deleteStatusList()', () => {
     vi.clearAllMocks()
   })
 
-  test('refuses the last column of a board and deletes nothing', async () => {
+  test('deletes the column of the board it was asked for', async () => {
     // Arrange
-    const { deletedIds } = makeTable([{ id: 'only', grid_row: 0, grid_col: 0 }])
+    const rpc = answerWith({ data: true, error: null })
+
+    // Act
+    const result = await deleteStatusList('column-1', 'board-1')
+
+    // Assert
+    expect(result).toEqual({ success: true, data: undefined })
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('delete_status_list', {
+      p_status_list_id: 'column-1',
+      p_board_id: 'board-1',
+    })
+  })
+
+  test('says that a board keeps its last column, and reports nothing', async () => {
+    // Arrange
+    answerWith({ data: false, error: null })
 
     // Act
     const result = await deleteStatusList('only', 'board-1')
@@ -77,64 +75,38 @@ describe('deleteStatusList()', () => {
       success: false,
       error: 'A board keeps its last column.',
     })
-    expect(deletedIds).toEqual([])
     // Nothing went wrong, so Sentry hears nothing
     expect(Sentry.captureException).not.toHaveBeenCalled()
   })
 
-  test('moves the column that is left alone to the first cell', async () => {
-    // Arrange: the fifth column of the first row stays
-    const { deletedIds, moves } = makeTable([
-      { id: 'gone', grid_row: 0, grid_col: 0 },
-      { id: 'left', grid_row: 0, grid_col: 4 },
-    ])
+  test('says that the board is gone when another tab deleted it, and reports nothing', async () => {
+    // Arrange
+    answerWith({
+      data: null,
+      error: { code: 'P0002', message: 'no board of the caller has this id' },
+    })
 
     // Act
-    const result = await deleteStatusList('gone', 'board-1')
+    const result = await deleteStatusList('column-1', 'board-1')
 
     // Assert
-    expect(result).toEqual({ success: true, data: undefined })
-    expect(deletedIds).toEqual(['gone'])
-    expect(moves).toEqual([
-      { id: 'left', values: { order: 0, grid_row: 0, grid_col: 0 } },
-    ])
+    expect(result).toEqual({ success: false, error: 'Board not found' })
+    expect(Sentry.captureException).not.toHaveBeenCalled()
   })
 
-  test('leaves the columns where they are while two or more are left', async () => {
+  test('reports any other error, and does not show its text', async () => {
     // Arrange
-    const { deletedIds, moves } = makeTable([
-      { id: 'gone', grid_row: 0, grid_col: 0 },
-      { id: 'second', grid_row: 0, grid_col: 1 },
-      { id: 'third', grid_row: 1, grid_col: 2 },
-    ])
+    const failure = { code: '40P01', message: 'deadlock detected' }
+    answerWith({ data: null, error: failure })
 
     // Act
-    const result = await deleteStatusList('gone', 'board-1')
+    const result = await deleteStatusList('column-1', 'board-1')
 
     // Assert
-    expect(result).toEqual({ success: true, data: undefined })
-    expect(deletedIds).toEqual(['gone'])
-    expect(moves).toEqual([])
-  })
-
-  test('says that the column is deleted when only the other one could not be moved', async () => {
-    // Arrange
-    const refused = new Error('no answer')
-    makeTable(
-      [
-        { id: 'gone', grid_row: 0, grid_col: 0 },
-        { id: 'left', grid_row: 2, grid_col: 1 },
-      ],
-      refused,
-    )
-
-    // Act
-    const result = await deleteStatusList('gone', 'board-1')
-
-    // Assert
-    expect(result).toEqual({ success: true, data: undefined })
+    expect(result.success).toBe(false)
+    expect(result).not.toMatchObject({ error: 'deadlock detected' })
     expect(Sentry.captureException).toHaveBeenCalledWith(
-      refused,
+      failure,
       expect.anything(),
     )
   })
