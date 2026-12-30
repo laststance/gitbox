@@ -27,7 +27,14 @@ import {
 } from '@dnd-kit/sortable'
 import { Plus } from 'lucide-react'
 import Link from 'next/link'
-import { memo, useCallback, useMemo, useOptimistic, useState } from 'react'
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useOptimistic,
+  useRef,
+  useState,
+} from 'react'
 import { toast } from 'sonner'
 import { match } from 'ts-pattern'
 
@@ -40,6 +47,7 @@ import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-pro
 import { reloadPage } from '@/lib/utils/reload-page'
 
 import { BoardCard } from './BoardCard'
+import { restoreBoardOrder } from './restore-board-order'
 import { SortableBoardCard } from './SortableBoardCard'
 import type { BoardSummary } from './summarize-boards'
 
@@ -92,6 +100,8 @@ export const BoardGrid = memo(function BoardGrid({
   // and this project doesn't use revalidatePath for Supabase operations.
   const [localBoards, setLocalBoards] = useState(initialBoards)
   const mockPage = useMockPage()
+  /** The last drag. An earlier one whose save fails puts nothing back. */
+  const lastReorderRef = useRef<symbol>(null)
 
   const [optimisticBoards, updateOptimisticBoards] = useOptimistic(
     localBoards,
@@ -187,8 +197,9 @@ export const BoardGrid = memo(function BoardGrid({
       }))
 
       // Persist in local state (persists across renders unlike useOptimistic)
-      const previousBoards = localBoards
       setLocalBoards(reorderedWithPositions)
+      const reorder = Symbol('reorder')
+      lastReorderRef.current = reorder
 
       // Sync to Supabase
       try {
@@ -210,7 +221,9 @@ export const BoardGrid = memo(function BoardGrid({
           action: { label: 'Reload page', onClick: reloadPage },
         })
       }
-      setLocalBoards(previousBoards)
+      // A later reorder has sent the order of all boards
+      if (lastReorderRef.current !== reorder) return
+      setLocalBoards((current) => restoreBoardOrder(localBoards, current))
     },
     [localBoards, mockPage],
   )

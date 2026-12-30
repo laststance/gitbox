@@ -142,9 +142,10 @@ test.describe('Board DnD Reordering', () => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.goto('/boards')
-    const handle = page.getByTestId(`drag-handle-${BOARD_IDS.workProjects}`)
-    await expect(handle).toBeAttached()
-    await page.waitForLoadState('networkidle')
+    // Shown once the page has hydrated
+    await expect(
+      page.getByTestId(`board-card-${BOARD_IDS.workProjects}`),
+    ).toBeVisible()
     const names = page.locator('[data-testid^="board-card-"] h2')
     const before = await names.allTextContents()
     await page
