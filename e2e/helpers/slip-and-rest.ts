@@ -23,6 +23,8 @@ type Box = NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>
  * during those 200ms is one the card has left when the press arrives.
  * @param target - The element to measure.
  * @returns The box of the element on the page.
+ * @example
+ * const { x, y } = await boxAtRest(page.getByTestId('repo-name'))
  */
 export async function boxAtRest(target: Locator): Promise<Box> {
   // A trial hover runs Playwright's checks, one of which is that the element no longer moves
@@ -38,6 +40,9 @@ export async function boxAtRest(target: Locator): Promise<Box> {
  * @param page - The page of the test.
  * @param target - The element to click. It has to be wider than 16px plus the slip.
  * @param whileDown - Runs after the slip and before the mouse is released.
+ * @example
+ * await clickWithSlip(page, openNote)
+ * await expect(page.getByTestId('note-modal')).toBeVisible()
  */
 export async function clickWithSlip(
   page: Page,
@@ -58,6 +63,10 @@ export async function clickWithSlip(
  * @param page - The page of the test. Its context needs `hasTouch`.
  * @param target - The element to touch.
  * @param whileResting - Runs after the rest and before the finger lifts.
+ * @example
+ * await restFingerOn(page, card, async () => {
+ *   await expect(card).toHaveCSS('opacity', '0.5')
+ * })
  */
 export async function restFingerOn(
   page: Page,

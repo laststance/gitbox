@@ -97,6 +97,38 @@ export const SavesAnAddress: Story = {
   },
 }
 
+/** The save of {@link Saving}, which the story answers when it is done. */
+const heldSave = { answer: (_outcome: WebsiteSaveOutcome): void => undefined }
+
+/** A save is on its way: nothing can be pressed, and the dialog stays open. */
+export const Saving: Story = {
+  args: {
+    onSave: fn(
+      async () =>
+        new Promise<WebsiteSaveOutcome>((resolve) => {
+          heldSave.answer = resolve
+        }),
+    ),
+  },
+  play: async ({ args }) => {
+    const field = await findField()
+    await userEvent.type(field, 'https://new.test{Enter}')
+
+    await expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled()
+    await expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+    await expect(screen.getByRole('button', { name: 'Close' })).toBeDisabled()
+    await expect(field).toBeDisabled()
+    await userEvent.keyboard('{Escape}')
+    await expect(args.onClose).not.toHaveBeenCalled()
+
+    // Act
+    heldSave.answer({ status: 'stored' })
+
+    // Assert
+    await waitFor(async () => expect(args.onClose).toHaveBeenCalledOnce())
+  },
+}
+
 /** The same address in another form is no change: nothing is sent. */
 export const NothingChanged: Story = {
   args: { websites: ['https://old.test/'] },
