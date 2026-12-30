@@ -40,8 +40,8 @@ export type ChangeAddressParams = (
  * did not write (Back, a link to the same page) is taken over.
  *
  * The entry in the history is replaced, so Back leaves the page.
- * Called by {@link RepositoryInbox}, {@link FocusBoard} and
- * {@link ProjectCockpit}.
+ * Called by {@link RepositoryInbox}, {@link FocusBoard},
+ * {@link ProjectCockpit} and {@link VigilPage}.
  *
  * @returns The parameters, and the function that changes them.
  * @example

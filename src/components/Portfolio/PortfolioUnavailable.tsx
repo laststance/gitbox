@@ -17,7 +17,7 @@ interface PortfolioUnavailableProps {
 
 /**
  * Stands in for a page whose repositories could not be read, and says what to
- * do. Rendered by the pages `/inbox`, `/focus` and `/cockpit`.
+ * do. Rendered by the pages `/inbox`, `/focus`, `/cockpit` and `/vigil`.
  *
  * @example
  * <PortfolioUnavailable title="Focus Board" route="/focus" load={{ status: 'sign-in-needed' }} />

@@ -14,6 +14,7 @@
 - **Repository Inbox** (`/inbox`) — Every GitHub repository of the user, with a stage for each (§3.14)
 - **Focus Board** (`/focus`) — What to work on now, in four columns, with a warning above five (§3.15)
 - **Project Cockpit** (`/cockpit`) — Next action, note and services of each repository on a board (§3.16)
+- **Vigil** (`/vigil`) — Which repositories need a look and why, in five lanes (§3.17)
 - **Command Palette (⌘K, or Search in the sidebar)** — Finds a repository on any board, and a command (§4.2)
 - **Favorites** (`/boards/favorites`) — The boards with a star (§3.2)
 - **Settings** (`/settings`) — Compact Mode (§5.4)
@@ -422,7 +423,7 @@ interface BoardSettings {
 - **Board Loading** (`src/app/board/[id]/loading.tsx`): Skeleton UI matching KanbanBoard layout
   - CardSkeleton, ColumnSkeleton components
 - **Per-Route Boundaries**: These routes have a `loading.tsx` and an `error.tsx` of their own. A skeleton has the shape of its page, so nothing moves when the page is there
-  - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/settings`, `/account`. `/boards/new` has a `loading.tsx` and uses the error page of `/boards`
+  - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/vigil`, `/settings`, `/account`. `/boards/new` has a `loading.tsx` and uses the error page of `/boards`
 - **A read that failed is not an empty list**: when the boards, the favorites or the repositories cannot be read, the page shows its error page, not "No boards yet". `/account` stays and shows `–` for a number it could not read, because signing out, disconnecting an agent and deleting the account have to work without it
 
 ### 3.10 Rate Limiting
@@ -489,7 +490,7 @@ upgrade-insecure-requests; report-uri /api/csp-report
 
 #### Names of Repositories in Reports
 
-`/inbox`, `/focus` and `/cockpit` keep the search text and the open repository in the address (§3.14 to §3.16), and the repository can be a private one. What GitBox reports about itself holds no such name:
+`/inbox`, `/focus` and `/cockpit` keep the search text and the open repository in the address, `/vigil` the open repository (§3.14 to §3.17), and the repository can be a private one. What GitBox reports about itself holds no such name:
 
 - **Sentry** (errors, spans, logs, replays, CSP reports): addresses without query and hash, `/repos/[owner]/[repo]` for a request to GitHub, no label of a pressed element, no body of a request.
 - **Vercel Web Analytics**: a page view counts the path only.
@@ -774,6 +775,51 @@ The same rule says what a deployment is for **Deploy** and for the view No deplo
 - A save shows the new note, links and number at once, and then what the server stored. When it is refused or breaks off, the old ones are back, the dialog says so and the typed text stays. When the note was changed elsewhere, that note is shown until the user has chosen in the dialog. Without an answer in 15 seconds the new ones stay, with "Reload page"
 - Closing the dialog gives the focus back to the control that opened it, with the details still open. When that control is gone, because the link it added stands in its place, "Edit Note & Links" or "Note & links" of the card has it
 
+### 3.17 Vigil
+
+`/vigil` answers which repositories need a look, and which only look maintained. It took over the screen of [laststance/vigil](https://github.com/laststance/vigil), with live data and every owner. The fourth link of the sidebar and "Go to Vigil" in the command palette lead there. GitBox stores nothing for it.
+
+#### Which Repositories
+
+The catalog of Repository Inbox (3.14) without forks and without those archived on GitHub. A repository in the stage `Someday`, `Paused`, `Done` or `Archived` was set aside: it is quiet whatever its state is, also when GitHub does not answer for it.
+
+#### Lanes
+
+A repository stands in the first lane it matches. Its row names the others: "Also: CI blind".
+
+| Lane                     | A repository matches when                                                                                           | Reason in the row                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Build red                | The checks of the last commit failed, or the newest completed run of a workflow that is no automation did           | "1 of 4 checks failing: lint", "E2E failing (schedule)"                                |
+| Someone is waiting       | An open issue of an outsider has no comment of a maintainer, or an outsider has an open pull request                | "@somebody waiting 857d, 2 more", "1 outside pull request open"                        |
+| Automation broken        | The newest completed run of a workflow GitHub starts itself (the event `dynamic`: Dependabot, for one) failed       | "Dependabot Updates failing 14d"                                                       |
+| CI blind                 | Pushed to less than 90 days ago, and nothing checks the last commit, or a check has been pending for 2 days or more | "No CI", "Chromatic pending 284d"                                                      |
+| Looks maintained — isn't | Pushed to less than 21 days ago, and the last real commit is 21 days old or older, or there is none in 13 weeks     | "Pushed 4d ago, last real commit 2mo ago", "Pushed 4d ago, no real commit in 13 weeks" |
+
+- **Days** are full 24 hours before the page began to load
+- **Failed**: the conclusion `FAILURE`, `TIMED_OUT` or `STARTUP_FAILURE`. When GitHub calls the checks failed and none of the first 100 has, the reason is "CI failing"
+- **Runs of a workflow** are told apart by its name. Of the last 20 check suites of the last commit the newest completed one counts, whatever started it, so a run that failed says nothing once a later one has passed
+- **Outsider**: a person who is no owner, member or collaborator of the repository. A bot and a deleted account wait for nothing. **Maintainer**: one of those three
+- **Real commit**: not by a bot, no dependency update and no release (by its first line), and no part of a sweep, which is one first line in three or more repositories within 10 minutes. It is stricter than the last human commit of the other pages (3.14)
+- **A repository without a commit** is quiet. GitHub gives the day it was made as its last push
+- **Order**: what is most urgent over all lanes a repository matches comes first (`countPoints` in `src/lib/portfolio/vigil.ts`), then the name
+
+#### The Page
+
+- **Header**: "53 need attention · 171 quiet"
+- **A row**: a mark for CI, owner and name, the 13 weeks, the reason, and the age of the last real commit or "No real commit". On a narrow page the weeks and the reason stand under the name. The whole row opens the details
+- **13 weeks**: the oldest left, this week right. High for a week with a real commit, half as high for weeks in which only bots kept the repository alive, a thin line for weeks without work, nothing for weeks before the 100 commits that were read. A screen reader hears one sentence
+- **An empty lane** stays and says what that means: "Every build is green"
+- **Quiet**: one button under the lanes opens the list, by name
+- **Details**: the panel of Repository Inbox with a part "Vigil", which names every lane the repository matches and why. A workflow that failed on a schedule leaves "CI passing" in the part "Health". A new stage moves the row at once. The focus then goes to the row that took its place
+- **Address**: `repo` (the open repository, `owner/name`)
+- **Keys**: `J` and `K` go to the next and the previous row, `Enter` opens its details, `E` opens and closes the quiet list (4.2)
+
+#### Loading
+
+- The list of repositories comes first. The answers about them are three queries side by side, 25 repositories in a request and 9 requests at once for each, and a fourth for the comments of the issues of outsiders. They stream in behind the page. Until then it says "Loading GitHub's answers…", and no lane is guessed
+- Without an answer about a repository it stands in a lane when another answer puts it there. Else it is in no lane and not quiet, and a line says "GitHub did not answer for 5 repositories." with "Reload page". An empty lane that was read from the missing answer says "None among the repositories GitHub answered for"
+- Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/vigil`
+
 ---
 
 ## 4) Interactions
@@ -808,6 +854,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - `Z` — Undo last operation (not while a dialog, a menu, a list of options, the command palette or the Add Repositories panel is open, and not while the sidebar lies over the page on a phone)
 - `G` then `B` — Go to Boards; `G` then `S` — Go to Settings; `N` — Create a new board. On the pages of a signed-in user, with the same exceptions as `Z`, and not while typing in a field
 - `/` — Search the repositories, on Repository Inbox, Focus Board and Project Cockpit. With the same exceptions
+- `J` and `K` — The next and the previous repository, `E` — The quiet repositories, on Vigil (3.17). With the same exceptions
 - `Tab` — Focus navigation
 - `Escape` — Close the topmost menu, list or dialog. In the Add Repositories panel the open list of organizations closes first, and the panel with the next press
 - `?` — Shortcuts help
@@ -828,6 +875,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │ [📥] Repository Inbox          │  ← Every GitHub repository (3.14)
 │ [🎯] Focus Board               │  ← What to work on now (3.15)
 │ [🧭] Project Cockpit           │  ← Every repository on a board (3.16)
+│ [👁] Vigil                     │  ← Repositories that need a look (3.17)
 │ [📋] Boards                    │  ← Marked on a board too
 │ [⭐] Favorites                 │
 │ ───────────────────────────── │
@@ -853,6 +901,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 │  [📥]  │  ← Repository Inbox (Tooltip: "Repository Inbox")
 │  [🎯]  │  ← Focus Board (Tooltip: "Focus Board")
 │  [🧭]  │  ← Project Cockpit (Tooltip: "Project Cockpit")
+│  [👁]  │  ← Vigil (Tooltip: "Vigil")
 │  [📋]  │  ← Boards (Tooltip: "Boards")
 │  [⭐]  │  ← Favorites (Tooltip: "Favorites")
 │ ────── │
@@ -937,7 +986,7 @@ Every page beside the sidebar begins like this one: the title at the place and i
 
 **Display Settings**:
 
-- **Compact Mode**: less space in and around the cards of a board, of the board list, of Focus Board and of Project Cockpit and in the rows of Repository Inbox, one line of the description instead of two, and the v1 plan as one button (3.2). It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
+- **Compact Mode**: less space in and around the cards of a board, of the board list, of Focus Board and of Project Cockpit and in the rows of Repository Inbox and of Vigil, one line of the description instead of two, and the v1 plan as one button (3.2). It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
 
 **Persistence**: Redux + localStorage (`@laststance/redux-storage-middleware`)
 
@@ -1761,7 +1810,8 @@ export async function cdpBoardDragAndDrop(
 | Portfolio  | `focus-board.spec.ts`                      | Focus Board: drags, the limit, Compare       |
 | Portfolio  | `mark-v1-done-on-ship.spec.ts`             | Focus Board: Mark v1 Done after a move       |
 | Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |
-| Portfolio  | `ci-and-human-commits.spec.ts`             | CI and last human commit on the three pages  |
+| Portfolio  | `ci-and-human-commits.spec.ts`             | CI and last human commit on three pages      |
+| Portfolio  | `vigil.spec.ts`                            | Vigil: lanes, a new stage, keys, no answer   |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
 | Settings   | `persisted-save.spec.ts`                   | What writes the stored settings              |
