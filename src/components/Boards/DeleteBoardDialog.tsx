@@ -35,6 +35,8 @@ interface DeleteBoardDialogProps {
   boardId: string
   /** Board name for display */
   boardName: string
+  /** Where the keyboard focus goes when the dialog has closed */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 const initialState: DeleteBoardState = {}
@@ -60,6 +62,7 @@ export const DeleteBoardDialog = memo(function DeleteBoardDialog({
   onDeleteSuccess,
   boardId,
   boardName,
+  onCloseAutoFocus,
 }: DeleteBoardDialogProps) {
   const [state, formAction, isPending] = useActionState(
     async (previousState: DeleteBoardState, formData: FormData) =>
@@ -88,7 +91,7 @@ export const DeleteBoardDialog = memo(function DeleteBoardDialog({
 
   return (
     <AlertDialog open={isOpen} onOpenChange={onClose}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete Board</AlertDialogTitle>
           <AlertDialogDescription>

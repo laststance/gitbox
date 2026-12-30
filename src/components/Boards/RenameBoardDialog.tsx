@@ -38,6 +38,8 @@ interface RenameBoardDialogProps {
   boardId: string
   /** Current board name */
   currentName: string
+  /** Where the keyboard focus goes when the dialog has closed */
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 const initialState: RenameBoardState = {}
@@ -63,6 +65,7 @@ export const RenameBoardDialog = memo(function RenameBoardDialog({
   onRenameSuccess,
   boardId,
   currentName,
+  onCloseAutoFocus,
 }: RenameBoardDialogProps) {
   const [state, formAction, isPending] = useActionState(
     async (previousState: RenameBoardState, formData: FormData) => {
@@ -107,7 +110,10 @@ export const RenameBoardDialog = memo(function RenameBoardDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-100">
+      <DialogContent
+        className="sm:max-w-100"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <DialogHeader>
           <DialogTitle>Rename Board</DialogTitle>
           <DialogDescription>

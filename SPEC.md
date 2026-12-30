@@ -1740,6 +1740,7 @@ export async function cdpBoardDragAndDrop(
 | Kanban     | `column-grid-position-data-access.spec.ts` | Column positions the table refuses           |
 | Board      | `board-dnd.spec.ts`                        | Board card D&D reorder                       |
 | Board      | `changes-that-break-off.spec.ts`           | A lost connection leaves the page as it is   |
+| Board      | `board-dialog-focus.spec.ts`               | The focus after Rename and Delete of a board |
 | Board      | `board-settings.spec.ts`                   | Board settings dialog                        |
 | Board      | `board-settings-card-display.spec.ts`      | Card display settings                        |
 | Board      | `board-settings-subtitle.spec.ts`          | Subtitle edit & visibility                   |

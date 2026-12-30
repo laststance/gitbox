@@ -31,6 +31,7 @@ import { BoardSummaryLine } from './BoardSummaryLine'
 import { DeleteBoardDialog } from './DeleteBoardDialog'
 import { RenameBoardDialog } from './RenameBoardDialog'
 import type { BoardSummary } from './summarize-boards'
+import { useBoardDialogFocusReturn } from './useBoardDialogFocusReturn'
 
 type Board = Tables<'board'>
 
@@ -84,9 +85,13 @@ export const BoardCard = memo(function BoardCard({
     [board.id, onRename],
   )
 
+  const { menuButtonRef, rememberSuccessor, handleCloseAutoFocus } =
+    useBoardDialogFocusReturn(board.id)
+
   const handleDeleteSuccess = useCallback(() => {
+    rememberSuccessor()
     onDelete(board.id)
-  }, [board.id, onDelete])
+  }, [board.id, onDelete, rememberSuccessor])
 
   const handleOpenRename = useCallback(() => {
     setIsRenameOpen(true)
@@ -163,6 +168,7 @@ export const BoardCard = memo(function BoardCard({
         {/* Board link - covers the card but not the menu */}
         <Link
           href={`/board/${board.id}`}
+          data-board-link={board.id}
           className="absolute inset-0 z-0"
           aria-label={`Open board ${board.name}`}
           // The board of an onboarding does not exist
@@ -207,6 +213,7 @@ export const BoardCard = memo(function BoardCard({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
+                ref={menuButtonRef}
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8 opacity-70 transition-opacity focus-visible:opacity-100 md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100"
@@ -258,6 +265,7 @@ export const BoardCard = memo(function BoardCard({
         onRenameSuccess={handleRenameSuccess}
         boardId={board.id}
         currentName={board.name}
+        onCloseAutoFocus={handleCloseAutoFocus}
       />
 
       <DeleteBoardDialog
@@ -266,6 +274,7 @@ export const BoardCard = memo(function BoardCard({
         onDeleteSuccess={handleDeleteSuccess}
         boardId={board.id}
         boardName={board.name}
+        onCloseAutoFocus={handleCloseAutoFocus}
       />
     </>
   )
