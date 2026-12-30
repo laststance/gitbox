@@ -41,14 +41,16 @@ const SCRATCH_CARD_ID = '00000000-0000-0000-0000-0000000003d1'
 /** The link nsx keeps, in the form the Note dialog writes and shows. */
 const NSX_LINK = { type: 'npm', url: 'https://www.npmjs.com/package/nsx' }
 
-/** Give nsx's saved memory {@link NSX_LINK} in place of its seeded link. */
-async function giveNsxAnNpmLink(): Promise<void> {
+/** Give nsx's saved memory these links in place of its seeded link. */
+async function saveNsxLinks(
+  links: { type: string; url: string }[],
+): Promise<void> {
   const { error } = await createServiceRoleSupabaseClient()
     .from('projectinfo')
-    .update({ links: [NSX_LINK] })
+    .update({ links })
     .eq('id', PROJECT_INFO_IDS.projinfo4)
   if (error) {
-    throw new Error(`giveNsxAnNpmLink failed: ${error.message}`)
+    throw new Error(`saveNsxLinks failed: ${error.message}`)
   }
 }
 
@@ -168,7 +170,7 @@ test.describe('Repository memory', () => {
   test.beforeEach(async () => {
     await removeBoardsOfThisSpec()
     await resetRepoCards()
-    await giveNsxAnNpmLink()
+    await saveNsxLinks([NSX_LINK])
   })
 
   test.afterEach(async () => {
@@ -181,7 +183,12 @@ test.describe('Repository memory', () => {
   test('a repository removed from the board and added again shows its comment, note and link again', async ({
     page,
   }) => {
-    // Arrange: remove card 4 (laststance/nsx) through its menu
+    // Arrange: a second link, which the title of the card opens, and card 4
+    // (laststance/nsx) removed through its menu
+    await saveNsxLinks([
+      NSX_LINK,
+      { type: 'website', url: 'https://nsx.example.com' },
+    ])
     await openBoard(page, TEST_BOARD_URL)
     await page
       .locator(`[data-testid="overflow-menu-trigger-${CARD_IDS.card4}"]`)
@@ -204,7 +211,7 @@ test.describe('Repository memory', () => {
     await openPicker(page)
     await expect(
       pickerOption(page, 'laststance/nsx').getByTestId('saved-memory-label'),
-    ).toHaveText('Saved: note, 1 link, comment')
+    ).toHaveText('Saved: note, 2 links, comment')
     await addNsxFromPicker(page)
 
     // Assert: the comment is on the new card at once ...
@@ -212,6 +219,10 @@ test.describe('Repository memory', () => {
       'v2.0リリース準備中',
       { timeout: 10000 },
     )
+    // ... its title opens the website again ...
+    await expect(
+      nsxCard(page).getByTestId('repo-name').getByRole('link'),
+    ).toHaveAttribute('href', 'https://nsx.example.com/')
     // ... and the note and the link are in its Note dialog
     await nsxCard(page).getByRole('button', { name: 'Open note' }).click()
     const noteDialog = page.getByRole('dialog')

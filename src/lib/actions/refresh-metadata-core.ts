@@ -13,6 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
 import type { RepositorySnapshotRead } from '@/lib/github/repository-snapshot'
 import { readRepositorySnapshot } from '@/lib/github/repository-snapshot'
+import { toStoredHomepage } from '@/lib/github/to-stored-homepage'
 import type { RepoCardMeta } from '@/lib/models/domain'
 import type { Json, Database } from '@/lib/supabase/types'
 import type { GitHubRepository } from '@/lib/types/github'
@@ -350,13 +351,14 @@ async function rememberRefreshAttempt(
  * @returns The `meta` object to store, including `githubId`.
  */
 function metaFromRepository(repository: GitHubRepository): RepoCardMeta {
+  const homepage = toStoredHomepage(repository.homepage)
   return {
     stars: repository.stargazers_count,
     topics: repository.topics,
     visibility: repository.visibility,
     updatedAt: repository.updated_at,
     githubId: repository.id,
-    // A missing language or description is left off, so the stored object
+    // A missing language, description or website is left off, so the stored object
     // replaces the previous one instead of keeping the old text
     ...(typeof repository.language === 'string'
       ? { language: repository.language }
@@ -364,6 +366,7 @@ function metaFromRepository(repository: GitHubRepository): RepoCardMeta {
     ...(typeof repository.description === 'string'
       ? { description: repository.description }
       : {}),
+    ...(homepage ? { homepage } : {}),
   }
 }
 

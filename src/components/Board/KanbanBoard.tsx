@@ -8,6 +8,7 @@ import { memo, useCallback, useMemo, useState } from 'react'
 
 import { CardGrid } from '@/components/Board/CardGrid'
 import { KanbanSkeleton } from '@/components/Board/KanbanSkeleton'
+import { SetWebsiteDialog } from '@/components/Modals/SetWebsiteDialog'
 import { V1PlanDialog } from '@/components/Modals/V1PlanDialog'
 import { Button } from '@/components/ui/button'
 import { useCommentState } from '@/hooks/board/useCommentState'
@@ -18,6 +19,7 @@ import {
 } from '@/hooks/board/useKanbanDnD'
 import { useKanbanUndo } from '@/hooks/board/useKanbanUndo'
 import { useV1PlanState } from '@/hooks/board/useV1PlanState'
+import { useWebsiteLinks } from '@/hooks/board/useWebsiteLinks'
 import { useMounted } from '@/hooks/use-mounted'
 import type { CommentData } from '@/lib/actions/project-info'
 import type {
@@ -36,8 +38,10 @@ import {
   boardContentForRender,
   selectHydratedBoardIdIfPresent,
 } from '@/lib/utils/board-content-for-render'
+import { ignoreClickAfterLift } from '@/lib/utils/ignore-click-after-lift'
 import { measureDraggable } from '@/lib/utils/measure-draggable'
 
+import { readStoredHomepage } from './find-title-url'
 import { KanbanDragChrome } from './KanbanDragChrome'
 import { RestingColumn, SortableColumn } from './SortableColumn'
 
@@ -50,6 +54,12 @@ const NO_COMMENTS: Record<string, CommentData> = {}
 
 /** The v1 plans of a board rendered without any, one object as above. */
 const NO_V1_PLANS: Record<string, V1Plan | null> = {}
+
+/** The saved websites of a board rendered without any, one object as above. */
+const NO_WEBSITE_LINKS: Record<string, string[]> = {}
+
+/** The saved websites of a card without any. */
+const NO_WEBSITES: string[] = []
 
 /**
  * The element around the board. Columns make it as wide as they need, and the
@@ -84,6 +94,14 @@ interface KanbanBoardProps {
   initialV1Plans?: Record<string, V1Plan | null>
   /** V1 plans of a refetch that was applied, as {@link fetchedComments}. */
   fetchedV1Plans?: Record<string, V1Plan | null> | null
+  /**
+   * Saved websites fetched by the Server Component, plus those of
+   * repositories added again. Keep the object stable, as
+   * {@link initialComments}.
+   */
+  initialWebsiteLinks?: Record<string, string[]>
+  /** Saved websites of a refetch that was applied, as {@link fetchedComments}. */
+  fetchedWebsiteLinks?: Record<string, string[]> | null
   /**
    * Columns fetched by the Server Component. Shown until the store holds
    * this board, including on the server and the first client render.
@@ -126,6 +144,8 @@ export const KanbanBoard = memo<KanbanBoardProps>(
     fetchedComments = null,
     initialV1Plans,
     fetchedV1Plans = null,
+    initialWebsiteLinks,
+    fetchedWebsiteLinks = null,
     initialStatusLists,
     initialRepoCards,
     cardDisplaySettings,
@@ -193,6 +213,26 @@ export const KanbanBoard = memo<KanbanBoardProps>(
       initialV1Plans: initialV1Plans ?? NO_V1_PLANS,
       fetchedV1Plans,
     })
+
+    // Saved websites: the title of a card opens the first one
+    const { websiteLinks, saveWebsite } = useWebsiteLinks({
+      initialWebsiteLinks: initialWebsiteLinks ?? NO_WEBSITE_LINKS,
+      fetchedWebsiteLinks,
+    })
+
+    // Card whose website is being set in the dialog, `null` while closed
+    const [websiteDialogCardId, setWebsiteDialogCardId] =
+      useState<RepoCardId | null>(null)
+    const openWebsiteDialog = useCallback((cardId: RepoCardId) => {
+      setWebsiteDialogCardId(cardId)
+    }, [])
+    const closeWebsiteDialog = useCallback(() => {
+      setWebsiteDialogCardId(null)
+    }, [])
+    // Gone when a fetch took the card off this board while the dialog was open
+    const websiteDialogCard = cards.find(
+      (card) => card.id === websiteDialogCardId,
+    )
 
     // Card whose v1 plan is being written in the dialog, `null` while closed
     const [v1PlanDialogCardId, setV1PlanDialogCardId] =
@@ -267,6 +307,8 @@ export const KanbanBoard = memo<KanbanBoardProps>(
         pendingV1PlanCardIds,
         onV1PlanAction: handleV1PlanAction,
         onEditV1Plan: openV1PlanDialog,
+        websiteLinks,
+        onSetWebsite: openWebsiteDialog,
         onAddCard,
       }
       if (isCardGrid) {
@@ -334,6 +376,8 @@ export const KanbanBoard = memo<KanbanBoardProps>(
                 : forgivingCollisionDetection
             }
             measuring={DRAG_MEASURING}
+            // The title of a card is a link, and a card is dragged by it
+            onDragStart={ignoreClickAfterLift}
             onDragEnd={handleDragEnd}
             modifiers={[restrictToWindowEdges]}
           >
@@ -361,6 +405,20 @@ export const KanbanBoard = memo<KanbanBoardProps>(
               isPending={pendingV1PlanCardIds.has(v1PlanDialogCardId)}
               onSave={async (edit) => saveV1PlanEdit(v1PlanDialogCardId, edit)}
               onClose={closeV1PlanDialog}
+            />
+          )}
+          {websiteDialogCardId && (
+            <SetWebsiteDialog
+              key={websiteDialogCardId}
+              cardId={websiteDialogCardId}
+              repository={websiteDialogCard?.title ?? ''}
+              isCardOnBoard={websiteDialogCard !== undefined}
+              websites={websiteLinks[websiteDialogCardId] ?? NO_WEBSITES}
+              homepage={readStoredHomepage(websiteDialogCard?.meta)}
+              onSave={async (shownWebsites, website) =>
+                saveWebsite(websiteDialogCardId, shownWebsites, website)
+              }
+              onClose={closeWebsiteDialog}
             />
           )}
         </div>

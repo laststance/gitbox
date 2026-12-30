@@ -22,7 +22,8 @@ export const V1_PLAN_COLUMNS =
 
 /**
  * What a card shows of its repository's memory, as a PostgREST embed: the
- * comment, whether it is shown, and the v1 plan.
+ * comment, whether it is shown, the v1 plan, and the links, of which the
+ * browser gets the addresses of the type Website only ({@link toWebsiteLinks}).
  *
  * The computed relationship `projectinfo(repocard)` answers the repository's
  * row or `null`. {@link getBoardBundle} and {@link addRepositoriesToBoard}
@@ -32,7 +33,7 @@ export const V1_PLAN_COLUMNS =
  * supabase.from('repocard').select(`${REPO_CARD_COLUMNS}, ${PROJECT_INFO_EMBED}`)
  */
 export const PROJECT_INFO_EMBED =
-  `projectinfo(comment, comment_color, show_comment, ${V1_PLAN_COLUMNS})` as const
+  `projectinfo(comment, comment_color, show_comment, links, ${V1_PLAN_COLUMNS})` as const
 
 /**
  * The cards embedded on a board, pinned to `repocard_board_id_fkey`.
@@ -62,7 +63,7 @@ export const COLUMN_OF_CARD_RELATION = 'statuslist!repocard_status_id_fkey'
 /**
  * The one PostgREST select {@link getBoardBundle} sends for a board.
  *
- * Columns, cards and each card's comment and v1 plan come back together. The card list
+ * Columns, cards and each card's comment, links and v1 plan come back together. The card list
  * stops at the API row cap, so a board with more cards than that is cut off.
  * The database contract test imports this same value.
  *

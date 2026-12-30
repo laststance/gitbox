@@ -50,8 +50,8 @@ describe('link-presets', () => {
   })
 
   describe('LINK_TYPE_PRESETS', () => {
-    test('should have 59 presets', () => {
-      expect(LINK_TYPE_PRESETS).toHaveLength(59)
+    test('should have 60 presets', () => {
+      expect(LINK_TYPE_PRESETS).toHaveLength(60)
     })
 
     test('should have valid preset structure', () => {
@@ -75,9 +75,9 @@ describe('link-presets', () => {
   })
 
   describe('LINK_TYPE_PRESETS_MAP', () => {
-    test('should be a Map with 59 entries', () => {
+    test('should be a Map with 60 entries', () => {
       expect(LINK_TYPE_PRESETS_MAP).toBeInstanceOf(Map)
-      expect(LINK_TYPE_PRESETS_MAP.size).toBe(59)
+      expect(LINK_TYPE_PRESETS_MAP.size).toBe(60)
     })
 
     test('should allow O(1) lookup by value', () => {
@@ -115,13 +115,13 @@ describe('link-presets', () => {
       expect(grouped.Custom).toHaveLength(0)
     })
 
-    test('should have total presets equal to 59', () => {
+    test('should have total presets equal to 60', () => {
       const grouped = getPresetsByCategory()
       let total = 0
       for (const category of LINK_TYPE_CATEGORIES) {
         total += grouped[category].length
       }
-      expect(total).toBe(59)
+      expect(total).toBe(60)
     })
   })
 

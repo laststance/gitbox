@@ -26,6 +26,7 @@ const repositoryBody = {
   topics: ['kanban'],
   visibility: 'public',
   updated_at: '2026-10-16T00:00:00Z',
+  homepage: 'https://gitbox.test',
 }
 
 describe('repositoryFromGitHubPayload', () => {
@@ -49,6 +50,7 @@ describe('repositoryFromGitHubPayload', () => {
       topics: ['kanban'],
       visibility: 'public',
       updated_at: '2026-10-16T00:00:00Z',
+      homepage: 'https://gitbox.test',
     })
   })
 

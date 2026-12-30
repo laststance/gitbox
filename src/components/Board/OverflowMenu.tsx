@@ -3,6 +3,7 @@
 import {
   MoreHorizontal,
   Gauge,
+  Globe,
   ArrowRightLeft,
   ListX,
   MessageSquare,
@@ -47,6 +48,8 @@ interface OverflowMenuProps {
   onMoveToAnotherBoard?: (id: RepoCardId) => void
   /** Read this card's repository from GitHub and rewrite its snapshot. */
   onRefresh?: (id: RepoCardId) => void
+  /** Callback when "Set Website" is chosen: where the card's title leads */
+  onSetWebsite?: (id: RepoCardId) => void
   /**
    * Whether the card shows its comment section now: the item then says Hide
    * Comment, and Show Comment otherwise
@@ -78,6 +81,7 @@ interface OverflowMenuProps {
  * - Open on GitHub
  * - Open in Project Cockpit - The details of this repository there
  * - Refresh from GitHub - Rewrites the stored snapshot. The note stays.
+ * - Set Website - Opens the dialog for the address the title of the card opens
  * - Move to Another Board - Keeps the note, links and comment
  * - Hide Comment / Show Comment - For this repository only. Keeps the text
  * - Edit v1 Plan - Only with a plan, in any state: a done plan has no other way to its text
@@ -92,6 +96,7 @@ export const OverflowMenu = memo(function OverflowMenu({
   repoName,
   onMoveToAnotherBoard,
   onRefresh,
+  onSetWebsite,
   isCommentShown = true,
   onToggleComment,
   onRemove,
@@ -237,6 +242,7 @@ export const OverflowMenu = memo(function OverflowMenu({
           {/* Separator before actions */}
           {githubUrl &&
             (onRefresh ||
+              onSetWebsite ||
               onMoveToAnotherBoard ||
               onToggleComment ||
               onRemove) && <DropdownMenuSeparator />}
@@ -248,6 +254,20 @@ export const OverflowMenu = memo(function OverflowMenu({
             >
               <RefreshCw className="h-4 w-4" />
               Refresh from GitHub
+            </DropdownMenuItem>
+          )}
+
+          {/* Beside the refresh, which reads the website given on GitHub */}
+          {onSetWebsite && (
+            <DropdownMenuItem
+              onClick={() => {
+                isDialogOpeningRef.current = true
+                onSetWebsite(cardId)
+              }}
+              data-testid={`set-website-${cardId}`}
+            >
+              <Globe className="h-4 w-4" />
+              Set Website
             </DropdownMenuItem>
           )}
 

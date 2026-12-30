@@ -2,7 +2,8 @@
  * Project Info CRUD Operations
  *
  * Thin wrappers around the core functions of project-info-core.ts and, for
- * the v1 plan of a repository, v1-plan-core.ts.
+ * the v1 plan of a repository, v1-plan-core.ts, and for its website,
+ * website-link-core.ts.
  * All logic is centralized in the core modules; this file only provides
  * the 'use server' boundary. The read goes through {@link withAuthResult}.
  * Each write goes through {@link withAuthResultRateLimit} on the
@@ -13,6 +14,7 @@
  *
  * @see project-info-core.ts for core implementation
  * @see v1-plan-core.ts for the rules of a v1 plan
+ * @see website-link-core.ts for the website a card's title opens
  */
 
 'use server'
@@ -34,6 +36,7 @@ import {
 } from './project-info-core'
 import type { ActionResult } from './types'
 import { changeDrawnV1PlanCore, writeDrawnV1PlanCore } from './v1-plan-core'
+import { setWebsiteCore } from './website-link-core'
 export type {
   NoteSave,
   ProjectLink,
@@ -307,5 +310,32 @@ export async function clearV1Plan(
     changeDrawnV1PlanCore(supabase, claims.sub, repoCardId, drawnPlan, {
       type: 'clear',
     }),
+  )
+}
+
+/**
+ * Set which address the title of a repository's card opens. Called by the
+ * button Save of the Set Website dialog.
+ *
+ * @param repoCardId - RepoCard ID
+ * @param shownWebsites - The saved websites the dialog knew, the first one first
+ * @param website - What was typed. Empty removes the first of them
+ * @returns
+ * - On success: `{ success: true, data: string[] }`, the saved addresses of
+ *   the type Website: the title opens the first one
+ * - When other websites are saved than the dialog knew:
+ *   `{ success: false, error: string, errorCode: 'WEBSITE_CHANGED' }`
+ * - On any other error: `{ success: false, error: string }`
+ *
+ * @example
+ * const result = await setWebsite('card-1', [], 'https://pandabrew.laststance.io')
+ */
+export async function setWebsite(
+  repoCardId: string,
+  shownWebsites: string[],
+  website: string,
+): Promise<ActionResult<string[]>> {
+  return withAuthResultRateLimit('projectInfo', async (supabase, claims) =>
+    setWebsiteCore(supabase, claims.sub, repoCardId, shownWebsites, website),
   )
 }

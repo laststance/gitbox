@@ -148,6 +148,9 @@
 - **Board without columns** ([#214](https://github.com/laststance/gitbox/issues/214)): a board with one column shows its cards side by side over its whole width, as many in a row as fit with 280px each (one on a phone), and no name, color or menu of the column. The cards are in the order of the column. A drag, an undo, Add Repositories and Compact Mode work as in a column; a card that is dropped between cards or below a short one goes to the card nearest to the pointer. **Add Column** turns the board into columns again, and the first one shows its name. Move to Another Board and Move Here ask for no column of such a board, and the list of boards names none. An AI agent still sees the one column
 - **The last column stays** ([#169](https://github.com/laststance/gitbox/issues/169)): it has no menu, and the server refuses to delete it for a page that is out of date. The confirmation of Delete Column says when one column will be left
 - **Card**: the owner on a line of its own, the repository name, the description from GitHub, the v1 plan, the comment, and at the foot the buttons **Comment** (while there is none), **Note** and **v1 Plan** (while there is none)
+- **Title of a card**: the owner and the name are one link, which opens in a new tab. It leads to the first saved link of the type `website`, else to the website given on GitHub, else to the GitHub page. A tooltip names the address. The website on GitHub is read when the card is added and with Refresh from GitHub
+  - A card is dragged by its title too: a mouse that moves more than 8px or a finger that rests 200ms lifts the card, and the link stays closed then, also when Escape ends the drag. A press with Ctrl, Cmd, Shift, Alt or another button belongs to the link
+  - **Set Website** in the card's menu opens a dialog with one field. Save stores the address as the first link of the type `website`, so the note dialog lists the same one. The line above the field says where an empty field leads: to the next such link, to the website on GitHub or to the GitHub page. An address needs `http://` or `https://` and may not hold a user name or a password. When another tab or an agent has saved another website since the dialog showed it, nothing is written: the dialog names that website, and the next Save replaces it. A save without an answer in 15 seconds is told in the dialog, with **Reload page**; the dialog cannot save again then
 - **V1 plan**: a card whose repository has a v1 plan (3.13) shows what is left until v1, between the description and the comment. A card without one shows no block, and offers **v1 Plan** beside its Note button, which opens the dialog Add v1 Plan
   - **Draft**: `v1` with the badge `Draft`, the definition, the steps as plain lines, and **Approve**. A plan without steps says "No steps left". A step that is done already, kept when an approved plan was saved as a draft, is struck through
   - **Approved**: `v1 · 2 left`, the steps with tick boxes. A done step stays, struck through
@@ -159,7 +162,7 @@
   - One change at a time: the controls of the block, of the dialog, Edit v1 Plan and Clear v1 Plan wait for the answer, for 15 seconds at most. Then the control that was pressed has the keyboard focus again, or the card when that control is gone. A press without an answer by then gets the notice of a save without an answer (below). A save of the dialog without an answer is told in the dialog, which stays open with the text in it: **Reload page** has the focus there, and the message says to copy the text first. When the answer comes after all, the dialog says that the plan is saved
   - A plan an agent writes shows when the board is loaded the next time
   - **In Compact Mode** an approved plan is one button on the card, `v1 · 2 left` or `v1 · Ready to release`. A press opens the rest of the block on that card, a second press closes it. It stays open after a change made in it; that it is open is not stored. A draft is always whole, because it waits for Approve, and a done plan is one line already
-- **⋯ (Overflow menu)**: Open on GitHub, Open in Project Cockpit, Refresh from GitHub, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
+- **⋯ (Overflow menu)**: Open on GitHub, Open in Project Cockpit, Refresh from GitHub, Set Website, Move to Another Board, Hide Comment or Show Comment, Edit v1 Plan, Clear v1 Plan and Remove from Board (see 4.1). Notes and links open from the card's Note button
 - **A save without an answer**: a drag, an undo, a removal or a comment edit that gets no answer from the server within 15 seconds stays on screen until the board has been fetched again, which happens at once and a second time when the answer comes late. A notice says that the change could not be confirmed and offers **Reload page**
 - **Back and Forward**: a board that the browser's Back or Forward button brings shows the cards, comments and v1 plans as they are stored. The page opens at once with what the app still has, and the board is read again behind it
 - **Notifications**: a notification lies above an open dialog and can be used there: its buttons take a press of the mouse or a finger, and Alt+T leads the keyboard to it. A press on it and Escape on it leave the dialog open; after Escape the focus is back in the dialog
@@ -255,8 +258,8 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
 
 1. **Comment** (inline comment, max 2,000 chars. Displayed on RepoCard. See 3.5)
 
-2. **Links** (59 built-in link types + custom presets)
-   - **Built-in Types**: 59 link types in 12 categories, and a 13th for the user's own
+2. **Links** (60 built-in link types + custom presets)
+   - **Built-in Types**: 60 link types in 12 categories, and a 13th for the user's own
      - Hosting (Vercel, Netlify, Cloudflare, etc.)
      - Cloud (AWS Console, Google Cloud Console, Azure Console)
      - Database (Supabase, PlanetScale, Firebase, etc.)
@@ -267,7 +270,7 @@ Accessible from all RepoCards. What it holds belongs to the repository, not to t
      - Testing (Codecov, Chromatic, Argos CI)
      - Project (Jira, Linear, Notion, etc.)
      - Docs (Confluence, Figma, Storybook, Slack Channel)
-     - Publishing (npm, Chrome Web Store, App Store, etc.)
+     - Publishing (Website, npm, Chrome Web Store, App Store, etc.). The title of the card opens the first link of the type Website (3.2)
      - Payment (Stripe, Lemon Squeezy, Paddle, etc.)
      - Custom (user-created presets)
    - **Custom Presets**: User-defined link types (Lucide icon selection, stored in `user_link_presets` table)
@@ -576,21 +579,21 @@ The id of a request goes into a path at Supabase Auth, and the client library do
 
 #### Tools
 
-| Tool                      | Purpose                                                                                  |
-| ------------------------- | ---------------------------------------------------------------------------------------- |
-| `list_boards`             | Every board of the user, in display order.                                               |
-| `list_columns`            | Status columns of one board (`board` = name or id).                                      |
-| `list_repo_placements`    | Which board holds each repository card.                                                  |
-| `list_link_presets`       | Built-in link types + user-defined presets.                                              |
-| `add_repository_to_board` | Verify a public repository via GitHub, then insert through `addRepositoriesToBoardCore`. |
-| `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved).            |
-| `append_project_note`     | Add plain paragraphs to the end of a repository's note.                                  |
-| `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.                   |
-| `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.             |
-| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.              |
-| `set_v1_definition`       | Write or clear the draft of a v1 plan.                                                   |
-| `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                            |
-| `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.              |
+| Tool                      | Purpose                                                                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_boards`             | Every board of the user, in display order.                                                                                                          |
+| `list_columns`            | Status columns of one board (`board` = name or id).                                                                                                 |
+| `list_repo_placements`    | Which board holds each repository card.                                                                                                             |
+| `list_link_presets`       | Built-in link types + user-defined presets.                                                                                                         |
+| `add_repository_to_board` | Verify a public repository via GitHub, then insert through `addRepositoriesToBoardCore`.                                                            |
+| `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved). The first of the type `website` is where the title of the card leads. |
+| `append_project_note`     | Add plain paragraphs to the end of a repository's note.                                                                                             |
+| `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.                                                                              |
+| `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.                                                                        |
+| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.                                                                         |
+| `set_v1_definition`       | Write or clear the draft of a v1 plan.                                                                                                              |
+| `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                                                                                       |
+| `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.                                                                         |
 
 `append_project_note` ([#345](https://github.com/laststance/gitbox/issues/345)) takes plain text: one paragraph for each line, Markdown stays as typed. No tool replaces or deletes text of a note. The answer says how many characters are left of the 20,000, and a text that does not fit is refused with `NOTE_TOO_LONG`. When the note ends with the same lines as plain paragraphs, nothing is added (`appended: false`), so a call can be repeated when its answer got lost. A note dialog that was opened before the call does not show the text, and Save keeps it (3.3).
 
@@ -648,7 +651,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 - **Last human commit**: the newest commit on the default branch whose author is no bot, among the last 10. A bot has GitHub's mark `[bot]` in its name, its login or its address, or commits as `action@github.com`, `actions@github.com` or `github-actions@github.com`. A person who merges the pull request of a bot with a merge commit has committed, one who squashes it has not: the bot stays the author
 - **Signals**: archived on GitHub, no push in 90 days, CI failing, open pull requests, open issues, and no next action in `Active`, `Polish` or `Waiting`
 - **Health**: `Sleeping` (archived on GitHub or no push in 90 days), `Review` (another signal), `Clear`, and `Unknown` while the counts or CI of a repository without a signal are missing
-- **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website given on GitHub
+- **Deployment**: a link of a hosting or cloud service, a link of the type `production` or `deployment`, else the website: the first link of the type `website`, else the one given on GitHub
 
 #### The Page
 
@@ -664,7 +667,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 #### Details Panel
 
-Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, CI in every state, last push, last human commit, links to GitHub, README, Issues, Pull requests and the website, a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
+Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, CI in every state, last push, last human commit, links to GitHub, README, Issues, Pull requests and the website (its first link of the type `website`, else the one given on GitHub), a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
 
 #### Loading
 
@@ -761,7 +764,7 @@ The details panel of Repository Inbox shows the links in groups, and the note, u
 | Product    | Project, Docs, Publishing, Payment                                         |
 | Other      | Auth, Email, and the types the user made, each with the label it was given |
 
-The same rule says what a deployment is for **Deploy** and for the view No deployment of Repository Inbox: the first link of the group Deployment, else the website given on GitHub. A group without a link offers "Add link".
+The same rule says what a deployment is for **Deploy** and for the view No deployment of Repository Inbox: the first link of the group Deployment, else the website (3.14). A group without a link offers "Add link".
 
 #### Note and Links
 
@@ -783,6 +786,7 @@ Three-dot menu on each RepoCard opens "Overflow menu" for quick actions ([Materi
 Open on GitHub
 Open in Project Cockpit // The details of this repository there (3.16)
 Refresh from GitHub     // Reads the repository from GitHub again
+Set Website             // Dialog with one field: the address the title of the card opens (3.2)
 Move to Another Board   // Dialog with board selector; keeps the note, links, comment and v1 plan
 Hide Comment            // Or Show Comment: for this repository only, whatever the board's Inline Comment says; keeps the text
 Edit v1 Plan            // Only when the repository has a v1 plan, in every state; opens the v1 plan dialog
@@ -1735,6 +1739,7 @@ export async function cdpBoardDragAndDrop(
 | Repo       | `memory-follows-card.spec.ts`              | Note, links, v1 plan after a rename          |
 | Repo       | `project-info-data-access.spec.ts`         | Who reads and writes a note, and the checks  |
 | Repo       | `open-on-github.spec.ts`                   | Open on GitHub in a new tab                  |
+| Repo       | `card-title-link.spec.ts`                  | The title opens the website, Set Website     |
 | Comment    | `comment-display.spec.ts`                  | Comment display                              |
 | Comment    | `comment-inline-edit.spec.ts`              | Comment inline editing                       |
 | Comment    | `comment-color-theme-independence.spec.ts` | Color theme independence                     |

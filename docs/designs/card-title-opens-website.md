@@ -29,9 +29,9 @@ So every title is a link. Each address passes `toWebsiteUrl` (`src/lib/portfolio
 
 ## The title
 
-- One `<a target="_blank" rel="noopener noreferrer">` in the `h3`, around both lines, as wide as its text (`block w-fit max-w-full`). The rest of the row belongs to the card.
+- One `<a target="_blank" rel="noopener noreferrer">` in the `h3`, around both lines, as wide as its text (`w-fit`). The rest of the row belongs to the card.
 - It looks as today. Under the pointer the name is underlined. With the focus it has the ring `ring-ring`.
-- A tooltip (`max-w-lg`, `break-all`) names the address: without `https://`, without the slash when nothing follows it, `http://` stays. `pandabrew.laststance.io`, `github.com/laststance/gitbox`, `http://a.test/docs`. A touch screen shows no tooltip.
+- A tooltip (32rem wide at most, `break-all`) names the address: without `https://`, without the slash when nothing follows it, `http://` stays. `pandabrew.laststance.io`, `github.com/laststance/gitbox`, `http://a.test/docs`. A touch screen shows no tooltip.
 - Enter on the card opens the note, as today. Enter on the title opens the address. The title is one more Tab stop.
 - The copy of the card during a drag and the Move dialog show the title without a link.
 
@@ -44,39 +44,40 @@ The title stays a place a card is dragged by. `what-starts-a-drag.spec.ts` lifts
 - The click that follows a lift opens nothing. `onDragStart` of the `DndContext` adds a `click` listener to `window` in the capture phase. It prevents the default of a click on `[data-lifts-card]` whose `detail` is above 0. The next `pointerdown` removes it. It does not end with the drag: after Escape the button can still go up over the title.
 - `-webkit-touch-callout: none`, so iOS shows no preview over a lifted card.
 
-Measured on 2026-12-30 with React, dnd-kit and the settings of the board's sensors:
+Measured on 2026-12-30 in Chromium, on the board and on a small page with React, dnd-kit and the settings of the board's sensors:
 
-| Action on the title                        | Without the listener    | With it         |
-| ------------------------------------------ | ----------------------- | --------------- |
-| Finger rests 400 ms and lifts (Chromium)   | card lifts, a tab opens | card lifts only |
-| Lift, Escape, release over the title       | a tab opens             | nothing opens   |
-| The click after that                       | a tab opens             | a tab opens     |
-| Drag and drop back in place with a mouse   | nothing opens           | nothing opens   |
-| Drag, then Enter on the title (`detail` 0) | a tab opens             | a tab opens     |
+| Action on the title                        | Without the listener    | With it       |
+| ------------------------------------------ | ----------------------- | ------------- |
+| Lift, Escape, release over the title       | a tab opens             | nothing opens |
+| The click after that                       | a tab opens             | a tab opens   |
+| Drag and drop back in place with a mouse   | nothing opens           | nothing opens |
+| Drag, then Enter on the title (`detail` 0) | a tab opens             | a tab opens   |
+| Finger rests on the title and lifts, board | nothing opens           | nothing opens |
+| The same on the small page                 | card lifts, a tab opens | card lifts    |
 
-The mouse and key rows are the same in Chromium and WebKit. Firefox and a finger on iOS Safari were not measured.
+On the board the copy of the card lies over the title and takes the click of the finger; on the small page the copy was smaller. The rows with the mouse and the key were the same in WebKit on the small page. Firefox and a finger on iOS Safari were not measured.
 
 ## Set Website
 
 In the menu of a card, between Refresh from GitHub and Move to Another Board, with the icon `Globe`. It opens a dialog with one field, **Website**.
 
-- The field holds the first website link, else it is empty. The line below names where an empty field leads:
+- The field holds the first website link, else it is empty. The line above it names where an empty field leads:
   - "Leave empty to use the next Website link: …", when the repository has a second one
   - "Leave empty to use the website on GitHub: …"
-  - "Leave empty to open the GitHub page. No website from GitHub is stored for this card."
+  - "Leave empty to open the GitHub page. Refresh from GitHub looks for a website there."
 - **Save** with an address replaces that link in its place, or adds one at the end. With an empty field it removes that link. It touches no other link, so nothing the user did not see is deleted.
 - What is typed is trimmed and stored as `toWebsiteUrl` writes it. The field, the comparison and the store hold the same form. Save without a change in that form sends nothing and closes the dialog.
 - What is wrong stands under the field, which takes the focus: the messages of `projectLinkUrlSchema`, "The address must not contain a user name or password.", and "URL too long (max 2083 characters)" (`MAX_URL_LENGTH`, counted on the stored form). The server checks the same.
 - Like the v1 plan dialog (`V1PlanDialog`): Escape and a press outside leave it open while the field differs or a save runs; Cancel and Close close it, but not during a save; password managers stay out of the field; the focus goes back to the card, or to its neighbor when the card is gone; it says so when the card left the board or the website link changed while it was open.
-- Every message about a save stands in the dialog, not in a toast. A refusal keeps the text and gives the focus to the field. After 15 seconds without an answer it says that the save could not be confirmed, with **Reload page** in focus. When the board shows the sent address later, it says that the website is saved.
+- Every message about a save stands in the dialog, not in a toast. A refusal keeps the text and gives the focus to the field. After 15 seconds without an answer it says that the save could not be confirmed, with **Reload page** in focus. It cannot save again then: nobody knows which website a second Save would replace or remove. When the board shows the sent address later, it says that the website is saved.
 
 ### The save
 
-`setWebsite(cardId, shownWebsite, website)` in `project-info.ts`, limited as `projectInfo`. The rule is a pure function that `changeRepositoryMemory` calls with the stored row, so a note, a link or a v1 plan that is saved meanwhile stays:
+`setWebsite(cardId, shownWebsites, website)` in `project-info.ts`, limited as `projectInfo`. The rule is a pure function that `changeRepositoryMemory` calls with the stored row, so a note, a link or a v1 plan that is saved meanwhile stays:
 
-1. The first website link is already the wanted one: write nothing, answer as stored. A second try after a save without an answer ends here.
-2. It is not the one the dialog showed: refuse with `WEBSITE_CHANGED`. The dialog keeps the text and names the new address, the board is fetched again, and the next Save replaces the new one.
-3. Else write the links. `normalizeLinks` reads them first: 12 rows on production still have the form from before the link types.
+1. The website links are already what the save would make them: write nothing, answer as stored. A second try after a save without an answer ends here.
+2. They are not the ones the dialog knew: refuse with `WEBSITE_CHANGED`. The dialog keeps the text and names the new address, the board is fetched again, and the next Save replaces the new one.
+3. Else write the links. `normalizeLinks` reads them first: 12 rows on production still have the form from before the link types. All website links are compared, not only the first: after a removal the next one is the first, and a second try of a removal whose answer was lost would take that one too.
 
 The answer is the list of website links as stored. A `conflict` of `changeRepositoryMemory` is "The website was not saved. Try again."
 
@@ -88,7 +89,7 @@ The answer is the list of website links as stored. A `conflict` of `changeReposi
 - `toRepoCardDomain` lists the keys of `meta` it hands on and has to name `homepage`, and only when it is a string: `toWebsiteUrl` throws for a number.
 - The bundle of a board has `websiteLinks`, card id → addresses, one entry for each card. `PROJECT_INFO_EMBED` selects `links`; the links themselves stay on the server.
 - The browser holds the website links by card (`useServerValuesByCard`) and `meta` in the store. The title joins the two where it is drawn, so Refresh from GitHub, a fetch and Set Website each show at once.
-- A save of the note dialog on the board that was sent with other website links than it started from asks for a fetch of the board when it has settled, whatever its answer was.
+- A save of the note dialog asks for a fetch of the board when the website links are others after it. It compares the ones the server answers with, which hold what another tab saved meanwhile, and the ones that were sent when no answer came.
 
 ## The link type Website
 
@@ -124,7 +125,7 @@ The answer is the list of website links as stored. A `conflict` of `changeReposi
 
 **Stories, in a browser**
 
-- `SetWebsiteDialog`: each of the three lines below the field; an error under the field and the focus on it; Escape with and without a change; no answer in time; the website link changed; the card left the board.
+- `SetWebsiteDialog`: each of the three lines above the field; an error under the field and the focus on it; Escape with and without a change; no answer in time; the website link changed; the card left the board.
 - `RepoCard`: the title is one link with the name `owner/name`; without `href` it is text.
 
 **E2E** (`e2e/logged-in/card-title-link.spec.ts`; every address is answered by `context.route`, no test asks a host outside)

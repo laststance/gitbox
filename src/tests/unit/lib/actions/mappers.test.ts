@@ -72,6 +72,7 @@ function makeProjectInfoRow(
     comment: null,
     comment_color: null,
     show_comment: null,
+    links: null,
     v1_definition: null,
     v1_steps: [],
     v1_proof_url: null,
@@ -320,6 +321,87 @@ describe('remapBoardEmbed', () => {
       'card-commented': null,
       'card-empty': null,
     })
+  })
+
+  test('hands each card the addresses of its Website links, in any form the links were saved in, and no other link', () => {
+    // Arrange
+    const row = makeBundleRow({
+      repocard: [
+        makeRepoCardRow({
+          id: 'card-with-website',
+          projectinfo: makeProjectInfoRow({
+            links: [
+              { type: 'vercel', url: 'https://vercel.com/laststance/gitbox' },
+              { type: 'website', url: 'https://pandabrew.laststance.io' },
+              { type: 'website', url: 'https://docs.laststance.io/start' },
+            ],
+          }),
+        }),
+        makeRepoCardRow({
+          id: 'card-with-links-from-before-the-types',
+          projectinfo: makeProjectInfoRow({
+            links: { production: ['https://old.laststance.io'], tracking: [] },
+          }),
+        }),
+        makeRepoCardRow({ id: 'card-without-memory' }),
+      ],
+    })
+
+    // Act
+    const { websiteLinks } = remapBoardEmbed(row)
+
+    // Assert
+    expect(websiteLinks).toEqual({
+      'card-with-website': [
+        'https://pandabrew.laststance.io/',
+        'https://docs.laststance.io/start',
+      ],
+      'card-with-links-from-before-the-types': [],
+      'card-without-memory': [],
+    })
+  })
+
+  test('opens the board although the links of one repository hold something that is no list', () => {
+    // Arrange: the column takes any JSON
+    const row = makeBundleRow({
+      repocard: [
+        makeRepoCardRow({
+          id: 'card-with-odd-links',
+          projectinfo: makeProjectInfoRow({
+            links: { production: true, tracking: [42] },
+          }),
+        }),
+        makeRepoCardRow({ id: 'card-2' }),
+      ],
+    })
+
+    // Act
+    const { repoCards, websiteLinks } = remapBoardEmbed(row)
+
+    // Assert
+    expect(repoCards).toHaveLength(2)
+    expect(websiteLinks).toEqual({ 'card-with-odd-links': [], 'card-2': [] })
+  })
+
+  test('keeps the website given on GitHub on the card, and drops a value that is no text', () => {
+    // Arrange
+    const row = makeBundleRow({
+      repocard: [
+        makeRepoCardRow({
+          id: 'card-1',
+          order: 0,
+          meta: { homepage: 'https://pandabrew.laststance.io/' },
+        }),
+        makeRepoCardRow({ id: 'card-2', order: 1, meta: { homepage: 42 } }),
+      ],
+    })
+
+    // Act
+    const { repoCards } = remapBoardEmbed(row)
+
+    // Assert
+    expect(repoCards[0]?.meta.homepage).toBe('https://pandabrew.laststance.io/')
+    expect(repoCards[1]?.meta).not.toHaveProperty('homepage')
   })
 
   test('gives every card the default comment when no card has project info', () => {

@@ -1,10 +1,11 @@
 /**
  * Link Type Presets for ProjectInfo
  *
- * 59 built-in service presets organized into 12 categories.
+ * Built-in service presets organized into 12 categories.
  * Users can also create custom presets stored in user_link_presets table.
  */
 
+import { WEBSITE_LINK_TYPE } from '@/lib/portfolio/find-website-url'
 import type {
   LinkPresetLabel,
   LinkPresetValue,
@@ -47,7 +48,7 @@ export interface LinkTypePreset {
 }
 
 /**
- * Built-in link type presets (59 total)
+ * Built-in link type presets
  */
 export const LINK_TYPE_PRESETS: readonly LinkTypePreset[] = [
   // ─────────────────────────────────────────
@@ -244,8 +245,15 @@ export const LINK_TYPE_PRESETS: readonly LinkTypePreset[] = [
   },
 
   // ─────────────────────────────────────────
-  // Publishing & Distribution (6)
+  // Publishing & Distribution (7)
   // ─────────────────────────────────────────
+  // The title of a card opens the first link of this type (findWebsiteLinks)
+  {
+    value: WEBSITE_LINK_TYPE,
+    label: 'Website',
+    icon: 'Globe',
+    category: 'Publishing',
+  },
   {
     value: 'production',
     label: 'Production URL',

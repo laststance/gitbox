@@ -12,7 +12,12 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react'
-import { memo, type KeyboardEvent, type MouseEvent } from 'react'
+import {
+  memo,
+  type KeyboardEvent,
+  type MouseEvent,
+  type TouchEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { describe, expect, test } from 'vitest'
 
@@ -21,6 +26,7 @@ import { mayStartDrag } from '@/lib/utils/may-start-drag'
 interface CardProps {
   onMouseDown?: (event: MouseEvent) => void
   onKeyDown?: (event: KeyboardEvent) => void
+  onTouchStart?: (event: TouchEvent) => void
 }
 
 /**
@@ -30,10 +36,21 @@ interface CardProps {
  * carries `data-no-drag` around its counter, and an item of its menu drawn
  * elsewhere on the page.
  */
-const Card = memo(function Card({ onMouseDown, onKeyDown }: CardProps) {
+const Card = memo(function Card({
+  onMouseDown,
+  onKeyDown,
+  onTouchStart,
+}: CardProps) {
   return (
-    <div onMouseDown={onMouseDown} onKeyDown={onKeyDown}>
+    <div
+      onMouseDown={onMouseDown}
+      onKeyDown={onKeyDown}
+      onTouchStart={onTouchStart}
+    >
       <h3>Title of the card</h3>
+      <a href="https://example.com/website" data-lifts-card>
+        Linked title of the card
+      </a>
       <div role="button" tabIndex={0}>
         Comment of the card
       </div>
@@ -97,6 +114,60 @@ describe('mayStartDrag', () => {
 
     // Assert
     expect(answers).toEqual([true])
+  })
+
+  // Value: protects=a card is dragged by its title although the title is a link; fails_when=the question refuses the title along with every other link; why_new=the title became a link; seam=React events on a rendered element; no_claim=that the link stays closed after the drag, see card-title-link.spec.ts
+  test('lets a mouse and a finger on the linked title pick the card up', () => {
+    // Arrange
+    const answers: boolean[] = []
+    render(
+      <Card
+        onMouseDown={(event) => answers.push(mayStartDrag(event))}
+        onTouchStart={(event) => answers.push(mayStartDrag(event))}
+      />,
+    )
+    const title = screen.getByText('Linked title of the card')
+
+    // Act
+    fireEvent.mouseDown(title, { button: 0 })
+    fireEvent.touchStart(title)
+
+    // Assert
+    expect(answers).toEqual([true, true])
+  })
+
+  // Value: protects=the browser's own commands on a link work on the title: a new tab, a window, the menu of Ctrl+click on a Mac; fails_when=any press on the title may start a drag; why_new=the title became a link; seam=React events on a rendered element; no_claim=what the browser does with them
+  test.each([
+    ['the middle button', { button: 1 }],
+    ['Ctrl', { button: 0, ctrlKey: true }],
+    ['Cmd', { button: 0, metaKey: true }],
+    ['Shift', { button: 0, shiftKey: true }],
+    ['Alt', { button: 0, altKey: true }],
+  ])('leaves a press with %s to the linked title', (_name, press) => {
+    // Arrange
+    const answers: boolean[] = []
+    render(<Card onMouseDown={(event) => answers.push(mayStartDrag(event))} />)
+
+    // Act
+    fireEvent.mouseDown(screen.getByText('Linked title of the card'), press)
+
+    // Assert
+    expect(answers).toEqual([false])
+  })
+
+  // Value: protects=Enter on the title opens it; fails_when=the exception for the title covers keys, and Enter picks the card up; why_new=the title became a link; seam=React events on a rendered element; no_claim=none beyond protects
+  test('leaves the keys to the linked title', () => {
+    // Arrange
+    const answers: boolean[] = []
+    render(<Card onKeyDown={(event) => answers.push(mayStartDrag(event))} />)
+
+    // Act
+    fireEvent.keyDown(screen.getByText('Linked title of the card'), {
+      key: 'Enter',
+    })
+
+    // Assert
+    expect(answers).toEqual([false])
   })
 
   // Value: protects=a card can be picked up at its comment, which is most of its surface; fails_when=the list of controls grows to everything with the role of a button; why_new=the question is new; seam=React events on a rendered element; no_claim=that a click on the comment opens its editor

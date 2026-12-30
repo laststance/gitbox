@@ -12,6 +12,12 @@ const NO_DRAG_SELECTOR =
   'button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"]), [data-no-drag]'
 
 /**
+ * Marks a link that is a place the card is dragged by all the same: the title
+ * of a card. {@link ignoreClickAfterLift} keeps it from opening after a drag.
+ */
+export const LIFTS_CARD_SELECTOR = '[data-lifts-card]'
+
+/**
  * Tells whether a press or a key may pick up the element that listens for it.
  *
  * A card and a column header are dragged by a press or a key on themselves.
@@ -29,26 +35,51 @@ const NO_DRAG_SELECTOR =
  * card is picked up there as anywhere else. Its keys stay its own because it
  * prevents their default, which dnd-kit takes for "handled".
  *
+ * The title of a card is a link and a place the card is dragged by
+ * ({@link LIFTS_CARD_SELECTOR}). A plain press on it may start a drag; a key
+ * and a press that is a command to the link do not.
+ *
  * @param event - The press or the key as React hands it to the element that has the drag listeners.
  * @returns
- * - `true`: it started on the listening element, on a plain part of it, or on a handle that is a button itself
+ * - `true`: it started on the listening element, on a plain part of it, on a handle that is a button itself, or as a plain press on the title
  * - `false`: it started in a menu or a dialog drawn elsewhere, or on a button, a link, a field or a `data-no-drag` element inside the element
  * @example
  * mayStartDrag(pressOnTheTitleOfTheCard) // => true
  * mayStartDrag(pressOnTheOpenNoteButtonOfTheCard) // => false
  * mayStartDrag(pressOnAMenuItemOfTheCard) // => false
  * mayStartDrag(pressOnTheCounterOfTheCommentEditor) // => false
+ * mayStartDrag(pressOnTheTitleWithCtrlHeldDown) // => false
  */
 export function mayStartDrag(event: SyntheticEvent): boolean {
   if (!startedOnOwnElement(event)) return false
   const { target, currentTarget } = event
   const noDragElement =
     target instanceof Element ? target.closest(NO_DRAG_SELECTOR) : null
+  if (noDragElement?.matches(LIFTS_CARD_SELECTOR)) {
+    return isPlainPress(event.nativeEvent)
+  }
   // A button that has the drag listeners is the handle itself, and a control
   // around the listening element is not one of its own
   return (
     noDragElement === null ||
     noDragElement === currentTarget ||
     !currentTarget.contains(noDragElement)
+  )
+}
+
+/**
+ * Whether an event is a finger, or the main mouse button without a key.
+ *
+ * Another button and a held key are commands to a link: a new tab, a new
+ * window, a download, and with Ctrl on a Mac its context menu, which dnd-kit
+ * prevents from the press on. Called by {@link mayStartDrag} for the title.
+ */
+function isPlainPress(event: Event): boolean {
+  if (event.type === 'touchstart') return true
+  return (
+    event.type === 'mousedown' &&
+    event instanceof MouseEvent &&
+    event.button === 0 &&
+    !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
   )
 }

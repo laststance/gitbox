@@ -32,6 +32,7 @@ import {
 import { findPresetByValue } from '@/lib/constants/link-presets'
 import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
 import type { V1Plan } from '@/lib/models/domain'
+import { findWebsiteUrl } from '@/lib/portfolio/find-website-url'
 import { describeLastPush, listSignals } from '@/lib/portfolio/health'
 import type {
   PortfolioChange,
@@ -147,6 +148,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   const isCiFailing =
     defaultBranch.status === 'known' && defaultBranch.ci === 'failing'
   const gitHubUrl = `https://github.com/${repository.fullName}`
+  const websiteUrl = findWebsiteUrl(repository)
 
   return (
     <Dialog
@@ -187,9 +189,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
             <OutsideLink href={`${gitHubUrl}#readme`}>README</OutsideLink>
             <OutsideLink href={`${gitHubUrl}/issues`}>Issues</OutsideLink>
             <OutsideLink href={`${gitHubUrl}/pulls`}>Pull requests</OutsideLink>
-            {repository.websiteUrl && (
-              <OutsideLink href={repository.websiteUrl}>Website</OutsideLink>
-            )}
+            {websiteUrl && <OutsideLink href={websiteUrl}>Website</OutsideLink>}
           </nav>
         </header>
 

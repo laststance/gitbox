@@ -298,6 +298,7 @@ describe('useBoardSettings', () => {
           },
           comments: {},
           v1Plans: {},
+          websiteLinks: {},
         },
       })
 
@@ -324,6 +325,7 @@ describe('useBoardSettings', () => {
           },
           comments: {},
           v1Plans: {},
+          websiteLinks: {},
         },
       })
 
@@ -355,6 +357,7 @@ describe('useBoardSettings', () => {
           settings: defaultBoardSettings,
           comments: {},
           v1Plans: {},
+          websiteLinks: {},
         },
       })
       expect(result.current.displayName).toBe('Renamed elsewhere')
@@ -372,6 +375,7 @@ describe('useBoardSettings', () => {
           settings: defaultBoardSettings,
           comments: {},
           v1Plans: {},
+          websiteLinks: {},
         },
       })
 

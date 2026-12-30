@@ -679,15 +679,17 @@ function validateUrl(url: string): boolean {
 // Utility
 // ========================================
 
+/** The lists of links from before the link types, in the order they are read. */
+const LEGACY_LINK_TYPES = ['production', 'tracking', 'supabase'] as const
+
 /**
- * Old links format (for backward compatibility)
- * Used before the 55-preset system was implemented
+ * Old links format (for backward compatibility): one list of addresses for
+ * each of {@link LEGACY_LINK_TYPES}. The column takes any JSON, so a list is
+ * known only once it is checked.
  */
-interface LegacyLinksJson {
-  production?: string[]
-  tracking?: string[]
-  supabase?: string[]
-}
+type LegacyLinksJson = Partial<
+  Record<(typeof LEGACY_LINK_TYPES)[number], unknown>
+>
 
 /**
  * Normalize links from DB to array format
@@ -727,26 +729,17 @@ export function normalizeLinks(links: unknown): ProjectLink[] {
 
   // Old format: categorized object { production: [...], tracking: [...], supabase: [...] }
   if (typeof links === 'object' && links !== null) {
-    const oldFormat = links as LegacyLinksJson
-    const result: ProjectLink[] = []
-
-    if (oldFormat.production) {
-      for (const url of oldFormat.production) {
-        result.push({ type: 'production', url })
-      }
-    }
-    if (oldFormat.tracking) {
-      for (const url of oldFormat.tracking) {
-        result.push({ type: 'tracking', url })
-      }
-    }
-    if (oldFormat.supabase) {
-      for (const url of oldFormat.supabase) {
-        result.push({ type: 'supabase', url })
-      }
-    }
-
-    return result
+    const oldFormat: LegacyLinksJson = links
+    // Checked: the board reads this for each card, and one row that holds
+    // something else would keep the whole board from opening
+    return LEGACY_LINK_TYPES.flatMap((type) => {
+      const urls = oldFormat[type]
+      return Array.isArray(urls)
+        ? urls
+            .filter((url: unknown) => typeof url === 'string')
+            .map((url) => ({ type, url }))
+        : []
+    })
   }
 
   return []

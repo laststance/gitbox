@@ -103,13 +103,18 @@ interface RepoCardProps {
    * in its menu. Without it the card offers neither
    */
   onEditV1Plan?: (id: RepoCardId) => void
+  /** Where the title leads. Without it the title is no link */
+  titleUrl?: string
+  /** Callback when "Set Website" is chosen. Without it the menu offers none */
+  onSetWebsite?: (id: RepoCardId) => void
 }
 
 /**
  * Repository Card Component
  *
  * A draggable card representing a GitHub repository in the Kanban board.
- * - Displays repository info (title, description, tags, assignee, metadata)
+ * - Displays repository info (title, description, tags, assignee, metadata).
+ *   The title leads to the website of the repository
  * - Shows what is left until v1 when the repository has a v1 plan, and offers
  *   "Add v1 Plan" when it has none
  * - Drag-and-drop support via @dnd-kit/sortable
@@ -146,6 +151,8 @@ const RepoCardView = memo(function RepoCardView({
   isV1PlanPending = false,
   onV1PlanAction,
   onEditV1Plan,
+  titleUrl,
+  onSetWebsite,
   sortable,
 }: RepoCardProps & { sortable?: CardDrag }) {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -311,6 +318,7 @@ const RepoCardView = memo(function RepoCardView({
               title={card.title}
               repoOwner={card.repoOwner}
               repoName={card.repoName}
+              href={titleUrl}
               className="flex-1"
             />
             {/* The button is 36px and its three dots are 16px in the middle
@@ -326,6 +334,7 @@ const RepoCardView = memo(function RepoCardView({
                   onMoveToBoard ? (): void => onMoveToBoard(card.id) : undefined
                 }
                 onRefresh={onRefresh}
+                onSetWebsite={onSetWebsite}
                 isCommentShown={isCommentShown}
                 onToggleComment={
                   onCommentVisibilityChange && handleToggleComment

@@ -381,7 +381,7 @@ async function applyFetchedBoard(request: {
   dispatch(setRepoCards(bundle.repoCards))
   dispatch(serverSnapshotApplied(boardId))
   // The columns and cards are in the store. The name, the settings, the
-  // comments and the v1 plans stay in the hooks.
+  // comments, the v1 plans and the website links stay in the hooks.
   onAppliedDetails?.({
     boardId,
     name: bundle.board.name,
@@ -389,6 +389,7 @@ async function applyFetchedBoard(request: {
     settings: bundle.board.settings,
     comments: bundle.comments,
     v1Plans: bundle.v1Plans,
+    websiteLinks: bundle.websiteLinks,
   })
 }
 

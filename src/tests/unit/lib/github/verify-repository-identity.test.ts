@@ -26,7 +26,12 @@ describe('verifyRepositoryIdentity', () => {
   test('returns the id GitHub answered with, including after a rename', async () => {
     // Arrange
     const get = vi.fn().mockResolvedValue({
-      data: { id: 42, name: 'gitbox-renamed', owner: { login: 'laststance' } },
+      data: {
+        id: 42,
+        name: 'gitbox-renamed',
+        owner: { login: 'laststance' },
+        homepage: 'https://gitbox.test',
+      },
     })
     vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
     vi.mocked(createGitHubAxios).mockReturnValue({ get } as never)
@@ -42,6 +47,7 @@ describe('verifyRepositoryIdentity', () => {
         id: 42,
         owner: 'laststance',
         name: 'gitbox-renamed',
+        homepage: 'https://gitbox.test',
       },
     })
   })

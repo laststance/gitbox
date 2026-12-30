@@ -17,8 +17,11 @@
 export function toWebsiteUrl(
   address: string | null | undefined,
 ): string | null {
-  if (!address) return null
-  const url = URL.parse(address.trim())
-  if (!url || !['http:', 'https:'].includes(url.protocol)) return null
+  const text = address?.trim()
+  // Not URL.parse: the board calls this while it renders, and Safari has it
+  // since 18 only. Next.js brings URL.canParse to older browsers
+  if (!text || !URL.canParse(text)) return null
+  const url = new URL(text)
+  if (!['http:', 'https:'].includes(url.protocol)) return null
   return url.username || url.password ? null : url.href
 }

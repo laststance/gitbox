@@ -32,6 +32,7 @@ interface GitHubRepositoryPayload {
   visibility?: unknown
   private?: unknown
   updated_at?: unknown
+  homepage?: unknown
 }
 
 /**
@@ -112,6 +113,8 @@ export function repositoryFromGitHubPayload(
     topics,
     visibility,
     updated_at: payload.updated_at,
+    // A body without a usable one is a repository without a website
+    homepage: typeof payload.homepage === 'string' ? payload.homepage : null,
   }
 }
 

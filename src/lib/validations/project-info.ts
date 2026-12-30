@@ -11,7 +11,10 @@
 import { z } from 'zod'
 
 import type { V1StateChoice } from '@/lib/models/domain'
+import { toWebsiteUrl } from '@/lib/portfolio/to-website-url'
 import { getSlateTextLength, parseSlateValue } from '@/lib/utils/slate-utils'
+
+import { MAX_URL_LENGTH } from './url'
 
 // ========================================
 // Constants
@@ -247,6 +250,43 @@ export const projectLinkSchema = z.object({
 })
 
 export type ProjectLinkInput = z.infer<typeof projectLinkSchema>
+
+/**
+ * Schema for what is typed into the Set Website dialog: a trimmed address in
+ * the form {@link toWebsiteUrl} writes, or `null` for an empty field.
+ *
+ * Stricter than {@link projectLinkUrlSchema}: the title of a card may not link
+ * to an address with a user name or a password, so it would be saved and then
+ * skipped. The dialog and the server ask this same schema.
+ *
+ * @example
+ * websiteSchema.safeParse(' https://a.test ')        // => { success: true, data: 'https://a.test/' }
+ * websiteSchema.safeParse('')                        // => { success: true, data: null }
+ * websiteSchema.safeParse('https://me:pw@a.test')    // => { success: false }
+ */
+export const websiteSchema = z
+  .string()
+  .trim()
+  .pipe(projectLinkUrlSchema)
+  .transform((typedAddress, ctx) => {
+    if (typedAddress === '') return null
+    const website = toWebsiteUrl(typedAddress)
+    if (website === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'The address must not contain a user name or password.',
+      })
+      return z.NEVER
+    }
+    if (website.length > MAX_URL_LENGTH) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `URL too long (max ${MAX_URL_LENGTH} characters)`,
+      })
+      return z.NEVER
+    }
+    return website
+  })
 
 /**
  * Schema for an array of project links.

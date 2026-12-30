@@ -247,6 +247,7 @@ function createMockInitialData(
     ],
     comments: {},
     v1Plans: {},
+    websiteLinks: {},
     ...overrides,
   }
 }
@@ -382,6 +383,7 @@ describe('BoardPageClient Component', () => {
         repoCards: refreshedInitialData.repoCards,
         comments: {},
         v1Plans: {},
+        websiteLinks: {},
       })
       render(
         <Provider store={store}>
@@ -452,6 +454,7 @@ describe('BoardPageClient Component', () => {
           repoCards: firstInitialData.repoCards,
           comments: {},
           v1Plans: {},
+          websiteLinks: {},
         })
       })
 

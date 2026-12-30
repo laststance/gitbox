@@ -4,7 +4,7 @@
  * Link Type Combobox Component
  *
  * A searchable dropdown for selecting link types from:
- * - 55 built-in presets (grouped by category)
+ * - Built-in presets (grouped by category)
  * - User-defined custom presets
  *
  * Uses shadcn/ui Combobox pattern (Popover + Command).

@@ -20,6 +20,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
 import { MOVE_UNCONFIRMED_MESSAGE } from '@/lib/constants/card-move'
 import { REPOSITORY_UNCONFIRMED_MESSAGE } from '@/lib/constants/repository-identity'
+import { toStoredHomepage } from '@/lib/github/to-stored-homepage'
 import {
   backfillVerifiedRepositoryIds,
   lookupRepositoryByGitHubId,
@@ -49,6 +50,7 @@ import {
   REPO_CARD_COLUMNS,
   toCommentData,
   toV1Plan,
+  toWebsiteLinks,
 } from './mappers'
 import type { CommentData } from './project-info-core'
 import {
@@ -214,9 +216,11 @@ async function followRenamesOfPlacedCards(
  *   updatedAt: '2026-04-21T12:00:00Z',
  *   comment: { comment: 'v2 soon', color: 'blue' },
  *   v1Plan: null,
+ *   websiteLinks: [],
  * }
- * // `comment` and `v1Plan` are not fields of the card in Redux. The board
- * // page puts them in maps of their own and leaves them off the card.
+ * // `comment`, `v1Plan` and `websiteLinks` are not fields of the card in
+ * // Redux. The board page puts them in maps of their own and leaves them off
+ * // the card.
  */
 export interface CreatedRepoCard {
   /** Newly-inserted {@link RepoCardId}. */
@@ -240,6 +244,7 @@ export interface CreatedRepoCard {
     description?: string | null
     updatedAt?: ISOTimestamp
     githubId?: number
+    homepage?: string
   }
   /** Creation timestamp (ISO-8601 UTC). */
   createdAt: ISOTimestamp
@@ -253,6 +258,11 @@ export interface CreatedRepoCard {
   comment: CommentData
   /** V1 plan the repository kept from an earlier card, `null` without one. */
   v1Plan: V1Plan | null
+  /**
+   * Addresses of the links of the type Website the repository kept: the title
+   * of the new card opens the first one.
+   */
+  websiteLinks: string[]
 }
 
 /**
@@ -490,7 +500,9 @@ export async function addRepositoriesToBoardCore(params: {
     })),
     githubToken,
   )
-  const confirmed: typeof requested = []
+  // `homepage` is not a field of the request: a browser cannot choose it
+  const confirmed: Array<(typeof requested)[number] & { homepage?: string }> =
+    []
   const alreadyPlaced: SkippedRepository[] = []
   for (const [index, repository] of namedAddable.entries()) {
     const confirmation = confirmations[index]
@@ -541,6 +553,7 @@ export async function addRepositoriesToBoardCore(params: {
       description: verified.description,
       visibility: verified.visibility,
       updated_at: verified.updated_at,
+      homepage: toStoredHomepage(verified.homepage),
     })
   }
 
@@ -600,6 +613,8 @@ export async function addRepositoriesToBoardCore(params: {
       // The id GitHub just confirmed for this owner and name, not the
       // number the caller sent
       githubId: repo.id,
+      // Left off without a website a card may link to
+      ...(repo.homepage ? { homepage: repo.homepage } : {}),
     },
   }))
 
@@ -646,6 +661,7 @@ export async function addRepositoriesToBoardCore(params: {
     updatedAt: card.updated_at ?? new Date().toISOString(),
     comment: toCommentData(card.projectinfo),
     v1Plan: toV1Plan(card.projectinfo),
+    websiteLinks: toWebsiteLinks(card.projectinfo),
   }))
 
   return {

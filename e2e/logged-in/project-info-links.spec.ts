@@ -2,7 +2,7 @@
  * ProjectInfo Links E2E Tests
  *
  * Tests for the ProjectInfo Links feature including:
- * - LinkTypeCombobox with 55 built-in presets in 12 categories
+ * - LinkTypeCombobox with built-in presets in 12 categories
  * - URL validation and management
  * - CreateLinkTypeDialog for custom link types
  * - Persistence of links data

@@ -32,7 +32,8 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - GitHub OAuth-based access
 - Supabase-backed persistence with RLS
 - Rich text project notes (Plate.js editor)
-- Project info links (59 built-in types + custom presets)
+- Project info links (60 built-in types + custom presets)
+- The title of a card opens the website of its repository: the one given on GitHub, or the one you set
 - Inline comments on repo cards with color customization
 - V1 plans on repo cards: write a plan, or approve the draft an AI agent wrote through the MCP server, tick its steps and mark the repository v1 done
 - MCP server for AI agents: add repositories, move cards and keep project links by asking ([guide](https://gitbox-laststance.vercel.app/docs/mcp)). Every user connects agents of their own and can disconnect them on the account page

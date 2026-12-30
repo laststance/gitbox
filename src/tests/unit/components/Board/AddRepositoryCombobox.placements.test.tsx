@@ -124,6 +124,7 @@ function makeCreatedFreeRepoCard(): CreatedRepoCard {
     updatedAt: '2026-01-01T00:00:00Z',
     comment: { comment: '', color: 'primary', showComment: null },
     v1Plan: null,
+    websiteLinks: [],
   }
 }
 

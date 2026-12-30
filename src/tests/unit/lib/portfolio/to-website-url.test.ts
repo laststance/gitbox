@@ -7,7 +7,7 @@
  * @see src/lib/portfolio/to-website-url.ts
  */
 
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { toWebsiteUrl } from '@/lib/portfolio/to-website-url'
 
@@ -34,4 +34,19 @@ test.each([
   'https://user@example.com',
 ])('%s is not linked', (address) => {
   expect(toWebsiteUrl(address)).toBeNull()
+})
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+test('reads an address in a browser without URL.parse: the board calls this while it renders, and iOS 17 has none', () => {
+  // Arrange
+  class UrlOfOlderSafari extends URL {}
+  Object.defineProperty(UrlOfOlderSafari, 'parse', { value: undefined })
+  vi.stubGlobal('URL', UrlOfOlderSafari)
+
+  // Act and assert
+  expect(toWebsiteUrl('https://example.com')).toBe('https://example.com/')
+  expect(toWebsiteUrl('example.com')).toBeNull()
 })

@@ -38,7 +38,10 @@ import {
   COLUMN_OF_CARD_RELATION,
   V1_PLAN_COLUMNS,
 } from '@/lib/constants/board-bundle'
-import { LINK_TYPE_PRESETS } from '@/lib/constants/link-presets'
+import {
+  isBuiltInPreset,
+  LINK_TYPE_PRESETS,
+} from '@/lib/constants/link-presets'
 import { GITHUB_NAME_SEGMENT } from '@/lib/constants/regex'
 import { REPOSITORY_UNCONFIRMED_MESSAGE } from '@/lib/constants/repository-identity'
 import type { V1Plan } from '@/lib/models/domain'
@@ -404,7 +407,9 @@ export async function listRepoPlacements(
 }
 
 /**
- * `list_link_presets` — the 55 built-in link types plus the user's presets.
+ * `list_link_presets` — the built-in link types plus the user's presets. A
+ * preset whose value became a built-in type later is left out, so no type is
+ * listed twice.
  *
  * @param ctx - Per-request MCP context.
  * @returns `{ ok: true, presets, userPresets }`.
@@ -425,7 +430,9 @@ export async function listLinkPresets(
   return {
     ok: true,
     presets: LINK_TYPE_PRESETS,
-    userPresets: userPresets ?? [],
+    userPresets: (userPresets ?? []).filter(
+      ({ value }) => !isBuiltInPreset(value),
+    ),
   }
 }
 
@@ -1075,7 +1082,7 @@ export function registerGitboxTools(
     {
       title: 'Add project links',
       description:
-        "Merge project links (dashboard URLs, docs, monitoring…) into a repository's project memory. Existing links are kept; duplicates by url are skipped. type is any preset value or a custom one — see list_link_presets.",
+        "Merge project links (dashboard URLs, docs, monitoring…) into a repository's project memory. Existing links are kept; an address that is saved already, under any type, is not added again. type is any preset value or a custom one — see list_link_presets. The first link of the type website is where the title of the repository's card leads.",
       inputSchema: z.object({
         repo: repoInput,
         links: z.array(z.object({ type: z.string(), url: z.string() })).min(1),

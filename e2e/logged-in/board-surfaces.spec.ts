@@ -87,7 +87,7 @@ test.describe('Board surfaces', () => {
         const rectOf = (selector: string): DOMRect =>
           element.querySelector(selector)!.getBoundingClientRect()
         const dots = rectOf('[data-testid^="overflow-menu-trigger-"] svg')
-        const owner = rectOf('[data-testid="repo-name"] > span')
+        const owner = rectOf('[data-testid="repo-name"] > a > span')
         const paddedBox = element.querySelector('[data-repo-card-id] > div')!
         return {
           dotsEndPx: Math.round(dots.right),

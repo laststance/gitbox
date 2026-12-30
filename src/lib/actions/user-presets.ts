@@ -13,7 +13,7 @@ import {
   withAuthResult,
   withAuthResultRateLimit,
 } from '@/lib/actions/auth-guard'
-import { labelToValue } from '@/lib/constants/link-presets'
+import { isBuiltInPreset, labelToValue } from '@/lib/constants/link-presets'
 import type { TablesInsert } from '@/lib/supabase/types'
 import { toUserLinkPresetId, type UserLinkPresetId } from '@/lib/types/brands'
 import type {
@@ -44,6 +44,9 @@ export interface UserPreset {
 /**
  * Get all custom presets for the current user
  *
+ * One whose value became a built-in type later (`website`) is left out: the
+ * list of link types would name it twice.
+ *
  * @returns Array of user presets sorted by label
  *
  * @example
@@ -65,7 +68,8 @@ export async function getUserPresets(): Promise<ActionResult<UserPreset[]>> {
       throw new Error('Failed to fetch custom presets')
     }
 
-    return (data || []).map((row) => ({
+    const customRows = (data || []).filter((row) => !isBuiltInPreset(row.value))
+    return customRows.map((row) => ({
       id: toUserLinkPresetId(row.id),
       value: row.value,
       label: row.label,
