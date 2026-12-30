@@ -191,9 +191,14 @@ export async function loadPortfolio(
   ])
   if (!catalog) return { status: 'sign-in-needed' }
 
-  // In the order of /boards. The read needs that of a unique column
+  // In the order of /boards; the read needs that of a unique column. One
+  // without an id last: what a page saves goes through the first card, and
+  // after a rename such a card leads to no row or to another one
   const cards = cardRows.toSorted(
-    (first, second) => first.board.position - second.board.position,
+    (first, second) =>
+      Number(first.github_repo_id === null) -
+        Number(second.github_repo_id === null) ||
+      first.board.position - second.board.position,
   )
   const findCards = toCardLookup(cards)
   const listed = catalog.repositories.map((repository) => ({

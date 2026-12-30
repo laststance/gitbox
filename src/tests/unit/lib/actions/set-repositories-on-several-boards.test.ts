@@ -39,7 +39,7 @@ beforeEach(() => {
 test('writes this one column for the caller', async () => {
   expect(await setRepositoriesOnSeveralBoards(true)).toEqual({
     success: true,
-    data: { isAllowed: true },
+    data: { isAllowed: true, at: expect.any(Number) },
   })
   expect(upsert).toHaveBeenCalledExactlyOnceWith(
     { user_id: 'user-1', allow_repository_on_several_boards: true },

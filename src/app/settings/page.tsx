@@ -20,18 +20,21 @@ export const metadata: Metadata = {
 
 export default async function SettingsPage() {
   const { supabase, claims } = await requireClaims()
-  return (
-    <SettingsClient
-      isAllowedOnSeveralBoards={await readIsAllowedOnSeveralBoards(
-        supabase,
-        claims.sub,
-      ).catch((error: unknown) => {
-        // The rest of the page works without it
-        Sentry.captureException(error, {
-          extra: { context: 'Load settings', userId: claims.sub },
-        })
-        return null
-      })}
-    />
+  // Before the read: a save that ends while it runs is later, and right
+  const at = Date.now()
+  const severalBoards = await readIsAllowedOnSeveralBoards(
+    supabase,
+    claims.sub,
+  ).then(
+    (isAllowed) => ({ isAllowed, at }),
+    (error: unknown) => {
+      // The rest of the page works without it
+      Sentry.captureException(error, {
+        extra: { context: 'Load settings', userId: claims.sub },
+      })
+      return null
+    },
   )
+
+  return <SettingsClient severalBoards={severalBoards} />
 }

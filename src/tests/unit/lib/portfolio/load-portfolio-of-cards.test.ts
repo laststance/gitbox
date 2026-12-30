@@ -279,7 +279,7 @@ describe('loadPortfolio for the repositories on a board', () => {
   })
 
   // Value: protects=a repository on several boards is one entry that knows every card, in the order of /boards; fails_when=it is listed twice, a card is lost, or the order is that of the read; why_new=a repository can be on several boards; seam=the database is a stand-in; no_claim=what the pages show of it
-  test('the cards of one repository show it once, in the order of the boards', async () => {
+  test('the cards of one repository show it once, in the order of the boards, and one without an id last', async () => {
     // Arrange: read by id. The last one is from before a rename, and finds the
     // note of the repository that has its name now
     const onBoard = (
@@ -317,8 +317,8 @@ describe('loadPortfolio for the repositories on a board', () => {
     expect(portfolio.repositories).toHaveLength(1)
     expect(portfolio.repositories[0]?.cards.map(({ id }) => id)).toEqual([
       'card-b',
-      'card-c',
       'card-a',
+      'card-c',
     ])
     expect(portfolio.repositories[0]?.note).toBe('The one note')
     expect(cardsWithoutRepository).toEqual([])
