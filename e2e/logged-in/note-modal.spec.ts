@@ -370,11 +370,13 @@ test.describe('NoteModal (Authenticated)', () => {
     // Act and assert
     await page.keyboard.press(`${MOD}+a`)
     await page.keyboard.press(`${MOD}+k`)
-    await expect(page.getByPlaceholder('Paste link')).toBeVisible()
-    await expect(page.getByRole('combobox', { name: /command/i })).toHaveCount(
-      0,
-    )
+    await expect(page.getByPlaceholder('Paste link')).toBeFocused()
+    await expect(page.locator('[data-overlay]')).toHaveCount(0)
+    // Escape belongs to the field on top, and gives the note its focus back
     await page.keyboard.press('Escape')
+    await expect(page.getByPlaceholder('Paste link')).toHaveCount(0)
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText('Is it ready?')
 
     // Act and assert: outside of the note both answer as before
     await page.goto(BOARD_URL)

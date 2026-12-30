@@ -5,6 +5,7 @@ import { getLinkAttributes } from '@platejs/link'
 import {
   type LinkFloatingToolbarState,
   FloatingLinkUrlInput,
+  LinkPlugin,
   useFloatingLinkEdit,
   useFloatingLinkEditState,
   useFloatingLinkInsert,
@@ -15,6 +16,7 @@ import { ExternalLink, Link, Text, Unlink } from 'lucide-react'
 import type { TLinkElement } from 'platejs'
 import { KEYS } from 'platejs'
 import {
+  useEditorPlugin,
   useEditorRef,
   useEditorSelection,
   useFormInputProps,
@@ -89,6 +91,14 @@ export function LinkFloatingToolbar({
   const inputProps = useFormInputProps({
     preventDefaultOnEnterKeydown: true,
   })
+  const { api, editor } = useEditorPlugin(LinkPlugin)
+  // The library listens on the document, where the key does not arrive from a
+  // field in a dialog. The dialog leaves it to these fields (NoteModal)
+  const closeOnEscape = (event: React.KeyboardEvent): void => {
+    if (event.key !== 'Escape') return
+    api.floatingLink.hide()
+    editor.tf.focus({ at: editor.selection ?? undefined })
+  }
 
   if (hidden) return null
 
@@ -153,11 +163,21 @@ export function LinkFloatingToolbar({
 
   return (
     <>
-      <div ref={insertRef} className={popoverVariants()} {...insertProps}>
+      <div
+        ref={insertRef}
+        className={popoverVariants()}
+        {...insertProps}
+        onKeyDown={closeOnEscape}
+      >
         {input}
       </div>
 
-      <div ref={editRef} className={popoverVariants()} {...editProps}>
+      <div
+        ref={editRef}
+        className={popoverVariants()}
+        {...editProps}
+        onKeyDown={closeOnEscape}
+      >
         {editContent}
       </div>
     </>
