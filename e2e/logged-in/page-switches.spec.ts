@@ -245,6 +245,49 @@ test.describe('Pages turned off in the settings', () => {
     await expect(switchOf(page, 'Vigil')).toBeChecked()
   })
 
+  // Value: protects=a page keeps its place in the order of the user while it is off, also when others are dragged past it; fails_when=a drop stores the links on the screen only, and the page comes back behind the one it follows by default; why_new=the order and the switches meet here; seam=as above, dragged with the keyboard; no_claim=none beyond protects
+  test('a page that is on again stands where the user had put it', async ({
+    page,
+  }) => {
+    // Arrange: Vigil is the first of all, and off
+    const moveUp = async (name: string, steps: number): Promise<void> => {
+      await linkTo(page, name).focus()
+      await page.keyboard.press('Space')
+      await expect(linkTo(page, name)).toHaveCSS('cursor', 'grabbing')
+      // dnd-kit listens for the other keys from its next task on
+      await page.evaluate(
+        async () => new Promise((resolve) => setTimeout(resolve)),
+      )
+      const said = page.locator('body > [id^="DndLiveRegion"]')
+      for (let step = 0; step < steps; step += 1) {
+        const before = await said.textContent()
+        await page.keyboard.press('ArrowUp')
+        await expect(said).not.toHaveText(before ?? '')
+      }
+      await page.keyboard.press('Space')
+      await expect(linkTo(page, name)).toHaveCSS('cursor', 'pointer')
+    }
+    await page.goto('/settings')
+    await moveUp('Vigil', 3)
+    await press(page, 'Vigil', false)
+
+    // Act
+    await moveUp('Boards', 3)
+    await press(page, 'Vigil', true)
+
+    // Assert
+    await expect(page.locator('aside nav a')).toHaveText([
+      'Vigil',
+      'Boards',
+      'Repository Inbox',
+      'Focus Board',
+      'Project Cockpit',
+      'Favorites',
+      'Settings',
+      /MCP Server/,
+    ])
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
