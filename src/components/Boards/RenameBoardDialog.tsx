@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input'
 import { renameBoardAction, type RenameBoardState } from '@/lib/actions/board'
 import { NEAR_LIMIT_COUNTER_TEXT_CLASS } from '@/lib/constants/character-counter'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
+import { readSaveAnswer } from '@/lib/utils/report-broken-save'
 import { BOARD_NAME_MAX_LENGTH } from '@/lib/validations/board'
 
 interface RenameBoardDialogProps {
@@ -65,7 +66,13 @@ export const RenameBoardDialog = memo(function RenameBoardDialog({
 }: RenameBoardDialogProps) {
   const [state, formAction, isPending] = useActionState(
     async (previousState: RenameBoardState, formData: FormData) => {
-      const result = await renameBoardAction(previousState, formData)
+      const result = await readSaveAnswer(
+        renameBoardAction(previousState, formData),
+        'Failed to rename board',
+        'renameBoardAction',
+      )
+      // The dialog stays open with the name that was typed
+      if (!result) return initialState
       // Notify the parent from the completed user action, once per successful submission.
       if (result.success && result.newName) {
         toast.success('Board renamed', {

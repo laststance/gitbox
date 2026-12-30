@@ -25,6 +25,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { toggleBoardFavorite } from '@/lib/actions/board'
 import type { Tables } from '@/lib/supabase/types'
+import { readSaveAnswer } from '@/lib/utils/report-broken-save'
 
 import { BoardSummaryLine } from './BoardSummaryLine'
 import { DeleteBoardDialog } from './DeleteBoardDialog'
@@ -121,11 +122,17 @@ export const BoardCard = memo(function BoardCard({
           await mockPage.toggleBoardFavorite(board.id)
           return
         }
-        const result = await toggleBoardFavorite(board.id)
+        const result = await readSaveAnswer(
+          toggleBoardFavorite(board.id),
+          'Failed to update favorite',
+          'toggleBoardFavorite',
+        )
         // If failed, revert optimistic update
-        if (!result.success) {
+        if (!result?.success) {
           setLocalIsFavorite(!newFavoriteStatus)
           onToggleFavorite?.(board.id, !newFavoriteStatus)
+          // Without an answer the user knows already
+          if (!result) return
           Sentry.captureMessage('Failed to toggle favorite', {
             level: 'error',
             tags: { action: 'toggleFavorite', boardId: board.id },

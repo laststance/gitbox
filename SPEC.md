@@ -333,7 +333,7 @@ interface BoardSettings {
 - **Profile display**: GitHub avatar, username, the day the account was linked
 - **Statistics display**: Board count, card count
 - **Connected agents**: the AI agents the user let use the MCP server (§3.13), newest first, with the day and a **Disconnect** button for each. Supabase Auth keeps the list. A disconnected agent is refused at its next call. The section says so when the list cannot be read; the rest of the page stays
-- **Sign Out**: ends the session of this browser only. Other browsers and connected agents stay signed in
+- **Sign Out**: ends the session of this browser only. Other browsers and connected agents stay signed in. One that failed says "You may still be signed in"
 - **Account deletion**: Confirmation flow with "DELETE" input for complete account deletion
 
 #### Acceptance Criteria
@@ -368,6 +368,7 @@ interface BoardSettings {
 - **Per-Route Boundaries**: These routes have a `loading.tsx` and an `error.tsx` of their own. A skeleton has the shape of its page, so nothing moves when the page is there
   - Routes: `/boards`, `/boards/favorites`, `/board/[id]`, `/inbox`, `/focus`, `/cockpit`, `/vigil`, `/settings`, `/account`. `/boards/new` has a `loading.tsx` and uses the error page of `/boards`
 - **A read that failed is not an empty list**: when the boards, the favorites or the repositories cannot be read, the page shows its error page, not "No boards yet". `/account` stays and shows `–` for a number it could not read, because signing out, disconnecting an agent and deleting the account have to work without it
+- **A save that broke off is not a broken page**: without an answer from the server the page stays, and a dialog keeps what was typed. A message says that the change was not confirmed and offers "Reload page"; offline it says so
 
 ### 3.10 Rate Limiting
 

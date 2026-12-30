@@ -33,6 +33,7 @@ import {
 } from '@/components/ui/select'
 import { createUserPreset, type UserPreset } from '@/lib/actions/user-presets'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
+import { readSaveAnswer } from '@/lib/utils/report-broken-save'
 
 /** Common icon options for link types */
 const ICON_OPTIONS = [
@@ -117,7 +118,12 @@ export const CreateLinkTypeDialog = memo(function CreateLinkTypeDialog({
     }
 
     startTransition(async () => {
-      const result = await createUserPreset(trimmedLabel, icon)
+      const result = await readSaveAnswer(
+        createUserPreset(trimmedLabel, icon),
+        'Failed to create the link type',
+        'createUserPreset',
+      )
+      if (!result) return
       if (result.success) {
         onCreated?.(result.data)
         handleClose()

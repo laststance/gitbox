@@ -15,7 +15,6 @@ import { toast, type ExternalToast } from 'sonner'
 import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
 import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
-import { PAGE_OUT_OF_DATE_MESSAGE } from '@/lib/constants/stale-page'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
 import type {
@@ -30,8 +29,10 @@ import {
   portfolioSaveStored,
 } from '@/lib/redux/slices/portfolioSlice'
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
-import { isStalePageAction } from '@/lib/utils/is-stale-page-action'
-import { reloadPage } from '@/lib/utils/reload-page'
+import {
+  RELOAD_PAGE_ACTION,
+  reportBrokenSave,
+} from '@/lib/utils/report-broken-save'
 import { settleWithin } from '@/lib/utils/settle-within'
 
 import { useArrived } from './useArrived'
@@ -101,8 +102,6 @@ const TWO_BUTTON_TOAST_CLASSES = {
 
 /** One toast for the saves without an answer, however many wait behind the first. */
 const UNCONFIRMED_TOAST_ID = 'portfolio-save-unconfirmed'
-
-const RELOAD_PAGE_ACTION = { label: 'Reload page', onClick: reloadPage }
 
 /**
  * What a save is about: its id is sent, its name is told to the user, and its
@@ -343,38 +342,6 @@ function describeSavedChange(
   return change.stage
     ? `${subject} moved to ${change.stage}`
     : `${subject} saved`
-}
-
-/**
- * Tells the user that a save had no answer: the request broke off, or this
- * page is older than the server. Called by {@link usePortfolio} and
- * {@link useV1DoneOffer}, once the old value is back on the page.
- *
- * @param error - What the Server Action threw.
- * @param title - First line of the toast.
- * @param action - Name of the Server Action, for Sentry.
- * @example
- * reportBrokenSave(error, 'Failed to mark v1 done', 'writeV1Plan')
- */
-export function reportBrokenSave(
-  error: unknown,
-  title = 'Failed to save the change',
-  action = 'saveRepositoryPortfolio',
-): void {
-  Sentry.captureException(error, { tags: { action } })
-  if (!navigator.onLine) {
-    toast.error(title, {
-      description: "You're offline. Try again when the connection is back.",
-    })
-    return
-  }
-  toast.error(title, {
-    description: isStalePageAction(error)
-      ? PAGE_OUT_OF_DATE_MESSAGE
-      : 'The connection broke off. Reload the page to see what was saved.',
-    duration: TOAST_WITH_ACTION_DURATION_MS,
-    action: RELOAD_PAGE_ACTION,
-  })
 }
 
 /**

@@ -71,6 +71,7 @@ import {
   parseBoardSettings,
 } from '@/lib/types/board-settings'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
+import { readSaveAnswer } from '@/lib/utils/report-broken-save'
 import {
   BOARD_NAME_MAX_LENGTH,
   BOARD_SUBTITLE_MAX_LENGTH,
@@ -190,7 +191,12 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
 
   // Rename form state
   const [renameState, renameFormAction, isRenamePending] = useActionState(
-    renameBoardAction,
+    async (previousState: RenameBoardState, formData: FormData) =>
+      (await readSaveAnswer(
+        renameBoardAction(previousState, formData),
+        'Failed to rename board',
+        'renameBoardAction',
+      )) ?? initialRenameState,
     initialRenameState,
   )
   const [name, setName] = useState(boardName)
@@ -204,7 +210,12 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
 
   // Card display settings state
   const [settingsState, settingsFormAction, isSettingsPending] = useActionState(
-    updateBoardSettingsAction,
+    async (previousState: UpdateBoardSettingsState, formData: FormData) =>
+      (await readSaveAnswer(
+        updateBoardSettingsAction(previousState, formData),
+        'Failed to update settings',
+        'updateBoardSettingsAction',
+      )) ?? initialSettingsState,
     initialSettingsState,
   )
   const savedCardDisplay =
@@ -261,7 +272,12 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   async function handleSaveSubtitle(): Promise<void> {
     setIsSavingSubtitle(true)
     try {
-      const result = await updateBoardSubtitle(boardId, subtitle)
+      const result = await readSaveAnswer(
+        updateBoardSubtitle(boardId, subtitle),
+        'Failed to update subtitle',
+        'updateBoardSubtitle',
+      )
+      if (!result) return
       if (result.success) {
         onSubtitleSuccess?.(result.data.subtitle)
         toast.success('Subtitle updated')
@@ -283,7 +299,12 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
   ): Promise<void> {
     setIsTogglingSubtitle(true)
     try {
-      const result = await toggleBoardSubtitleVisibility(boardId, checked)
+      const result = await readSaveAnswer(
+        toggleBoardSubtitleVisibility(boardId, checked),
+        'Failed to update visibility',
+        'toggleBoardSubtitleVisibility',
+      )
+      if (!result) return
       if (result.success) {
         setSubtitleVisible(result.data.showSubtitle)
         onShowSubtitleChange?.(result.data.showSubtitle)
@@ -302,7 +323,12 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
 
   // Delete form state
   const [deleteState, deleteFormAction, isDeletePending] = useActionState(
-    deleteBoardAction,
+    async (previousState: DeleteBoardState, formData: FormData) =>
+      (await readSaveAnswer(
+        deleteBoardAction(previousState, formData),
+        'Failed to delete board',
+        'deleteBoardAction',
+      )) ?? initialDeleteState,
     initialDeleteState,
   )
 

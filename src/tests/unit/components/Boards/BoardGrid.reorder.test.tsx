@@ -92,7 +92,7 @@ test('an order whose request breaks off goes back, with a way to look', async ()
 
   expect(shownOrder()).toEqual(['A', 'B', 'C'])
   expect(toast.error).toHaveBeenCalledExactlyOnceWith(
-    'Could not confirm the order of your boards',
+    'Failed to update board order',
     expect.objectContaining({
       action: { label: 'Reload page', onClick: expect.any(Function) },
     }),

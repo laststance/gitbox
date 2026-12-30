@@ -22,6 +22,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { deleteBoardAction, type DeleteBoardState } from '@/lib/actions/board'
 import { pendingButtonLabel } from '@/lib/utils/pending-button-label'
+import { readSaveAnswer } from '@/lib/utils/report-broken-save'
 
 interface DeleteBoardDialogProps {
   /** Whether the dialog is open */
@@ -61,7 +62,12 @@ export const DeleteBoardDialog = memo(function DeleteBoardDialog({
   boardName,
 }: DeleteBoardDialogProps) {
   const [state, formAction, isPending] = useActionState(
-    deleteBoardAction,
+    async (previousState: DeleteBoardState, formData: FormData) =>
+      (await readSaveAnswer(
+        deleteBoardAction(previousState, formData),
+        'Failed to delete board',
+        'deleteBoardAction',
+      )) ?? initialState,
     initialState,
   )
 

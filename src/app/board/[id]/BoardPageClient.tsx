@@ -81,6 +81,7 @@ import {
   holdColumnDeletionDescription,
 } from '@/lib/utils/describe-column-deletion'
 import { mergeRestoredValues } from '@/lib/utils/merge-restored-values'
+import { requireSaved } from '@/lib/utils/report-broken-save'
 import {
   BOARD_NAME_MAX_LENGTH,
   BOARD_SUBTITLE_MAX_LENGTH,
@@ -445,12 +446,11 @@ export const BoardPageClient = memo(function BoardPageClient({
               <InlineEditableText
                 value={boardSettings.displayName}
                 onSave={async (newName) => {
-                  const result = await renameBoardDirect(boardId, newName)
-                  if (!result.success) {
-                    toast.error(result.error)
-                    throw new Error(result.error)
-                  }
-                  boardSettings.handleRenameSuccess(result.data.name)
+                  const stored = await requireSaved(
+                    renameBoardDirect(boardId, newName),
+                    'renameBoardDirect',
+                  )
+                  boardSettings.handleRenameSuccess(stored.name)
                 }}
                 maxLength={BOARD_NAME_MAX_LENGTH}
                 as="h1"
@@ -464,15 +464,11 @@ export const BoardPageClient = memo(function BoardPageClient({
                 <InlineEditableText
                   value={boardSettings.displaySubtitle}
                   onSave={async (newSubtitle) => {
-                    const result = await updateBoardSubtitle(
-                      boardId,
-                      newSubtitle,
+                    const stored = await requireSaved(
+                      updateBoardSubtitle(boardId, newSubtitle),
+                      'updateBoardSubtitle',
                     )
-                    if (!result.success) {
-                      toast.error(result.error)
-                      throw new Error(result.error)
-                    }
-                    boardSettings.handleSubtitleChange(result.data.subtitle)
+                    boardSettings.handleSubtitleChange(stored.subtitle)
                   }}
                   maxLength={BOARD_SUBTITLE_MAX_LENGTH}
                   placeholder="Add a subtitle..."

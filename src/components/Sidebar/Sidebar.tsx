@@ -26,10 +26,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { useSidebar } from '@/hooks/use-sidebar'
-import { signOut } from '@/lib/actions/auth'
 import { ROUTES } from '@/lib/constants/routes'
 import { openCommandPalette, openShortcutsHelp } from '@/lib/events'
-import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
+import { signOutOfThisBrowser } from '@/lib/redux/sign-out-of-this-browser'
 import { store } from '@/lib/redux/store'
 import { cn } from '@/lib/utils'
 
@@ -227,12 +226,6 @@ export const Sidebar = memo(function Sidebar({
       document.removeEventListener('keydown', handleKeyDown)
     }
   }, [isOverPage, closeOverPage])
-
-  const handleSignOut = async (): Promise<void> => {
-    // The write lands before the redirect, which would cancel a save still waiting
-    await forgetAccountOnThisBrowser(store)
-    await signOut()
-  }
 
   const handleOpenSearch = (): void => {
     closeOverPage()
@@ -459,7 +452,7 @@ export const Sidebar = memo(function Sidebar({
             <NavButton
               icon={ICON_SIGN_OUT}
               label="Sign Out"
-              onClick={() => void handleSignOut()}
+              onClick={() => void signOutOfThisBrowser(store)}
               isRail={isRail}
             />
           </div>

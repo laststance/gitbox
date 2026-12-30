@@ -41,10 +41,9 @@ import { match } from 'ts-pattern'
 import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { Button } from '@/components/ui/button'
 import { updateBoardPositions } from '@/lib/actions/board'
-import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
 import type { Tables } from '@/lib/supabase/types'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
-import { reloadPage } from '@/lib/utils/reload-page'
+import { reportBrokenSave } from '@/lib/utils/report-broken-save'
 
 import { BoardCard } from './BoardCard'
 import { restoreBoardOrder } from './restore-board-order'
@@ -218,13 +217,13 @@ export const BoardGrid = memo(function BoardGrid({
           return
         }
         toast.error('Failed to update board order')
-      } catch {
+      } catch (error) {
         // The request broke off, and the order may be stored all the same
-        toast.error('Could not confirm the order of your boards', {
-          description: 'Check your connection and reload the page.',
-          duration: TOAST_WITH_ACTION_DURATION_MS,
-          action: { label: 'Reload page', onClick: reloadPage },
-        })
+        reportBrokenSave(
+          error,
+          'Failed to update board order',
+          'updateBoardPositions',
+        )
       }
       // A later reorder has sent the order of all boards
       if (lastReorderRef.current !== reorder) return

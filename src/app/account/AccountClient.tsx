@@ -24,8 +24,7 @@ import {
 import { LocalDate } from '@/components/LocalDate'
 import { DeleteAccountDialog } from '@/components/Modals/DeleteAccountDialog'
 import { Button } from '@/components/ui/button'
-import { signOut } from '@/lib/actions/auth'
-import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
+import { signOutOfThisBrowser } from '@/lib/redux/sign-out-of-this-browser'
 import { store } from '@/lib/redux/store'
 import { cn } from '@/lib/utils'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
@@ -50,11 +49,7 @@ export const AccountClient = memo(function AccountClient({
   const [isSigningOut, startSignOutTransition] = useTransition()
 
   const handleSignOut = useCallback(() => {
-    startSignOutTransition(async () => {
-      // The write lands before the redirect, which would cancel a save still waiting
-      await forgetAccountOnThisBrowser(store)
-      await signOut()
-    })
+    startSignOutTransition(async () => signOutOfThisBrowser(store))
   }, [])
 
   const handleOpenDeleteDialog = useCallback(() => {
