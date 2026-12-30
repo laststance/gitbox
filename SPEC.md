@@ -1174,6 +1174,8 @@ user_settings {
   user_id uuid PRIMARY KEY REFERENCES auth.users ON DELETE CASCADE,
   boards_page_title text,     -- Custom /boards page title (NULL = default)
   boards_page_subtitle text,  -- Custom /boards page subtitle (NULL = default)
+  show_inbox, show_focus, show_cockpit, show_vigil, show_boards, show_favorites
+    boolean NOT NULL DEFAULT true,  -- Which pages of the sidebar are on. One column each, so two tabs do not undo each other
   created_at, updated_at
 }
 
@@ -1824,6 +1826,7 @@ export async function cdpBoardDragAndDrop(
 | Theme      | `theme-persistence.spec.ts`                | Theme persistence                            |
 | Theme      | `theme-visual-application.spec.ts`         | Theme visual application                     |
 | Search     | `command-palette.spec.ts`                  | Command palette, the row Search              |
+| Sidebar    | `page-switches-data-access.spec.ts`        | Which pages are on, in the database          |
 | Sidebar    | `sidebar-collapse.spec.ts`                 | Sidebar collapse                             |
 | Sidebar    | `sidebar-narrow-viewport.spec.ts`          | Sidebar below 768px                          |
 | Sidebar    | `sidebar-rows.spec.ts`                     | Rows, marked row, logo, colors of the theme  |
