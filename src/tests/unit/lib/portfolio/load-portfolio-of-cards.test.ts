@@ -10,6 +10,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import type * as GitHubApi from '@/lib/github/github-api'
 import {
   loadPortfolio,
   type PortfolioLoad,
@@ -50,7 +51,8 @@ vi.mock('@/lib/auth/require-claims', () => ({
     },
   }),
 }))
-vi.mock('@/lib/axios-github', () => ({
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
   getGitHubToken: async () => 'fake-token',
 }))
 vi.mock('@/lib/github/repository-catalog', () => ({

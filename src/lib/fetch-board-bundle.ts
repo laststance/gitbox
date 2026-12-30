@@ -9,7 +9,7 @@
  * writes already sent.
  */
 
-import axios from 'axios'
+import { destr } from 'destr'
 
 import type { BoardBundle } from '@/lib/actions/mappers'
 import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
@@ -44,18 +44,19 @@ export function boardBundlePath(boardId: string): string {
 export async function fetchBoardBundle(
   boardId: string,
 ): Promise<BoardBundle | null> {
-  const response = await axios.get<unknown>(boardBundlePath(boardId), {
+  const response = await fetch(boardBundlePath(boardId), {
     headers: { accept: 'application/json' },
     // A hung read must reject. The page stops waiting at the same limit and
     // may send the next fetch before this rejection arrives.
-    timeout: SERVER_ANSWER_TIME_LIMIT_MS,
-    // 404 still carries `{ bundle: null }`. A 500 does not, and throws.
-    validateStatus: (status) => status === 200 || status === 404,
+    signal: AbortSignal.timeout(SERVER_ANSWER_TIME_LIMIT_MS),
   })
-  if (!isBoardBundleResponse(response.data)) {
+  // 404 still carries `{ bundle: null }`. A 500 does not, and throws.
+  const hasBundle = response.status === 200 || response.status === 404
+  const body = hasBundle ? destr<unknown>(await response.text()) : undefined
+  if (!isBoardBundleResponse(body)) {
     throw new Error(`Board request failed with status ${response.status}`)
   }
-  return response.data.bundle
+  return body.bundle
 }
 
 /**

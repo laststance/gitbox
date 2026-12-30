@@ -1,4 +1,3 @@
-import axios from 'axios'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const actionHarness = vi.hoisted(() => ({
@@ -27,7 +26,8 @@ vi.mock('next/headers', () => ({
   }),
 }))
 
-vi.mock('@/lib/axios-github', () => ({
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
   getGitHubToken: actionHarness.getGitHubToken,
 }))
 
@@ -55,6 +55,8 @@ vi.mock('@/lib/rate-limit/check', () => ({
 }))
 
 import { getAuthenticatedRepositoryCatalog } from '@/lib/actions/github'
+import { GitHubRequestError } from '@/lib/github/github-api'
+import type * as GitHubApi from '@/lib/github/github-api'
 
 describe('GitHub repository catalog network errors', () => {
   beforeEach(() => {
@@ -67,16 +69,9 @@ describe('GitHub repository catalog network errors', () => {
   test('returns a safe network error without sending the OAuth token to logs or Sentry', async () => {
     // Arrange
     const rawToken = 'gho_timeout_secret'
-    const requestConfig = {
-      headers: new axios.AxiosHeaders({
-        Authorization: `Bearer ${rawToken}`,
-      }),
-    }
-    const timeoutError = new axios.AxiosError(
-      `Timed out while using ${rawToken}`,
-      'ECONNABORTED',
-      requestConfig,
-    )
+    const timeoutError = new GitHubRequestError(null, null, {
+      cause: new Error(`Timed out while using ${rawToken}`),
+    })
     actionHarness.getCachedGitHubRepositoryCatalog.mockRejectedValue(
       timeoutError,
     )
@@ -87,7 +82,7 @@ describe('GitHub repository catalog network errors', () => {
     // Assert
     expect(result).toEqual({
       success: false,
-      error: 'GitHub API error: ECONNABORTED',
+      error: 'GitHub API error: network failure',
     })
     expect(actionHarness.logError).not.toHaveBeenCalled()
     expect(actionHarness.logWarn).toHaveBeenCalledWith(

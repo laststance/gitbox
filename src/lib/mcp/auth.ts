@@ -12,7 +12,6 @@ import {
   OAuthErrorCode,
   type AuthInfo,
 } from '@modelcontextprotocol/server'
-import axios, { isAxiosError } from 'axios'
 
 import { isAgentSession } from '@/lib/auth/is-agent-session'
 import { env } from '@/lib/env'
@@ -90,24 +89,30 @@ export async function verifyAgentToken(
 async function askWhoseConnection(
   bearerToken: string,
 ): Promise<string | undefined> {
+  let refusalStatus: number | undefined
   try {
-    const { data } = await axios.get<{ sub?: unknown }>(
+    const response = await fetch(
       `${env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/oauth/userinfo`,
       {
         headers: {
           Authorization: `Bearer ${bearerToken}`,
           apikey: env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
         },
-        timeout: AGENT_AUTH_TIME_LIMIT_MS,
+        // Asked for every request: a kept answer would outlive a Disconnect
+        cache: 'no-store',
+        signal: AbortSignal.timeout(AGENT_AUTH_TIME_LIMIT_MS),
       },
     )
-    return typeof data.sub === 'string' ? data.sub : undefined
-  } catch (error) {
-    // Without a response there is no status, which counts as no answer
-    return refuseOrThrow({
-      status: isAxiosError(error) ? error.response?.status : undefined,
-    })
+    if (response.ok) {
+      const user: { sub?: unknown } = await response.json()
+      return typeof user.sub === 'string' ? user.sub : undefined
+    }
+    refusalStatus = response.status
+  } catch {
+    // No answer, or one that is not JSON: there is no status, so the agent is
+    // not told to sign in again
   }
+  return refuseOrThrow({ status: refusalStatus })
 }
 
 /**

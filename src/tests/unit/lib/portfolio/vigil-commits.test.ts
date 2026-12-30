@@ -16,7 +16,7 @@ import {
   type ReadHistory,
 } from '@/lib/portfolio/vigil-commits'
 
-vi.mock('@/lib/axios-github', () => ({ createGitHubAxios: vi.fn() }))
+vi.mock('@/lib/github/github-api', () => ({ fetchGitHub: vi.fn() }))
 
 const NOW = Date.parse('2026-12-30T12:00:00Z')
 const DAY_MS = 86_400_000

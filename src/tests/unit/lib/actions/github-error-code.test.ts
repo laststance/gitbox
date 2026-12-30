@@ -10,7 +10,6 @@
  * Covered action: getAuthenticatedRepositoryCatalog
  */
 
-import axios from 'axios'
 import { cookies } from 'next/headers'
 import type * as NextHeaders from 'next/headers'
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
@@ -86,32 +85,16 @@ describe('GitHub Server Actions: errorCode=GITHUB_TOKEN_MISSING', () => {
 
   test('deletes a revoked token cookie and returns the stable expiry message after live validation responds 401', async () => {
     // Arrange
-    const requestConfig = {
-      headers: new axios.AxiosHeaders({
-        Authorization: 'Bearer gho_revoked_live_token',
-      }),
-    }
-    const unauthorizedError = new axios.AxiosError(
-      'Bad credentials',
-      'ERR_BAD_REQUEST',
-      requestConfig,
-      undefined,
-      {
-        status: 401,
-        data: { message: 'Bad credentials' },
-        statusText: 'Unauthorized',
-        headers: new axios.AxiosHeaders(),
-        config: requestConfig,
-      },
-    )
     const deleteSpy = vi.fn()
     const cookieStoreWithRevokedToken = {
       get: vi.fn().mockReturnValue({ value: 'gho_revoked_live_token' }),
       delete: deleteSpy,
     }
     vi.mocked(cookies).mockResolvedValue(cookieStoreWithRevokedToken as never)
+    // The modules are loaded anew for each test, and the class with them
+    const { GitHubRequestError } = await import('@/lib/github/github-api')
     actionHarness.getCachedGitHubRepositoryCatalog.mockRejectedValue(
-      unauthorizedError,
+      new GitHubRequestError(401, 'Bad credentials'),
     )
     const { getAuthenticatedRepositoryCatalog } =
       await import('@/lib/actions/github')
@@ -133,19 +116,6 @@ describe('GitHub Server Actions: errorCode=GITHUB_TOKEN_MISSING', () => {
 
   test('deletes only the rejected generation when the request still carries an older token', async () => {
     // Arrange
-    const unauthorizedError = new axios.AxiosError(
-      'Bad credentials',
-      'ERR_BAD_REQUEST',
-      undefined,
-      undefined,
-      {
-        status: 401,
-        data: { message: 'Bad credentials' },
-        statusText: 'Unauthorized',
-        headers: new axios.AxiosHeaders(),
-        config: { headers: new axios.AxiosHeaders() },
-      },
-    )
     const deleteSpy = vi.fn()
     vi.mocked(cookies).mockResolvedValue({
       getAll: () => [
@@ -154,8 +124,10 @@ describe('GitHub Server Actions: errorCode=GITHUB_TOKEN_MISSING', () => {
       ],
       delete: deleteSpy,
     } as never)
+    // The modules are loaded anew for each test, and the class with them
+    const { GitHubRequestError } = await import('@/lib/github/github-api')
     actionHarness.getCachedGitHubRepositoryCatalog.mockRejectedValue(
-      unauthorizedError,
+      new GitHubRequestError(401, 'Bad credentials'),
     )
     const { getAuthenticatedRepositoryCatalog } =
       await import('@/lib/actions/github')

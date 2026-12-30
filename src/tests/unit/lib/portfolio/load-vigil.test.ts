@@ -22,7 +22,7 @@ const { loadPortfolio, readVigilFacts, getGitHubToken } = vi.hoisted(() => ({
 }))
 vi.mock('@/lib/portfolio/load-portfolio', () => ({ loadPortfolio }))
 vi.mock('@/lib/github/vigil-facts', () => ({ readVigilFacts }))
-vi.mock('@/lib/axios-github', () => ({ getGitHubToken }))
+vi.mock('@/lib/github/github-api', () => ({ getGitHubToken }))
 
 const LOADED_AT = Date.parse('2026-12-30T12:00:00Z')
 

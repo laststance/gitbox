@@ -2,10 +2,9 @@
  * Asks GitHub's GraphQL API about many repositories, in batches.
  */
 
-import { isAxiosError } from 'axios'
 import { z } from 'zod'
 
-import { createGitHubAxios } from '@/lib/axios-github'
+import { fetchGitHub, GitHubRequestError } from '@/lib/github/github-api'
 import { createModuleLogger } from '@/lib/logger'
 import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
 
@@ -71,10 +70,6 @@ export async function readRepositoryNodes(
   }: RepositoryQuery,
   onNode: (node: unknown, failedPaths: readonly string[]) => void,
 ): Promise<void> {
-  const api = createGitHubAxios({
-    token,
-    clearTokenCookieOnUnauthorized: false,
-  })
   const requests = Array.from(
     { length: Math.ceil(nodeIds.length / repositoriesPerRequest) },
     (_, index) =>
@@ -86,11 +81,11 @@ export async function readRepositoryNodes(
 
   await mapWithConcurrency(requests, requestsAtOnce, async (ids) => {
     try {
-      const answer = await api.post<unknown>('/graphql', {
+      const answer = await fetchGitHub<unknown>(token, '/graphql', {
         query,
         variables: { ...variables, ids },
       })
-      const { data, errors } = repositoryNodesSchema.parse(answer.data)
+      const { data, errors } = repositoryNodesSchema.parse(answer)
       data.nodes.forEach((node, index) =>
         onNode(
           node,
@@ -105,11 +100,11 @@ export async function readRepositoryNodes(
         ),
       )
     } catch (error) {
-      // The error itself holds the Authorization header: only its status is logged
+      // Only the status is logged: a text of GitHub could name a repository
       log.warn(
         {
           subject,
-          status: isAxiosError(error) ? (error.response?.status ?? null) : null,
+          status: error instanceof GitHubRequestError ? error.status : null,
           repositories: ids.length,
         },
         'GitHub did not answer for a batch of repositories',

@@ -279,12 +279,13 @@ export async function deleteGitHubTokenCookie(): Promise<void> {
 /**
  * Deletes the one cookie a rejected GitHub request sent.
  *
- * Called from the axios 401 interceptor with the name captured when that
- * request attached its bearer. {@link setGitHubTokenCookie} stores a refresh
- * under the next generation, so this Set-Cookie cannot remove it, including
- * when the browser applies this response afterwards.
+ * Called by {@link getAuthenticatedRepositoryCatalog} after a 401, with the
+ * name that {@link findGitHubTokenCookieName} found for the refused token.
+ * {@link setGitHubTokenCookie} stores a refresh under the next generation, so
+ * this Set-Cookie cannot remove it, including when the browser applies this
+ * response afterwards.
  *
- * @param name - Cookie name captured when the request was sent.
+ * @param name - Name of the cookie that holds the refused token.
  * @returns Whether `name` is a provider-token cookie and a deletion was issued.
  * @example
  * await deleteRejectedGitHubTokenCookie('gh_token_zfcwvzaz')

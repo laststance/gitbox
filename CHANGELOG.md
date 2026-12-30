@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.56.0] - 2026-12-30
+
+### Changed
+
+- GitBox asks GitHub, Sentry and its own server with `fetch` in place of Axios. The browser loads about 21 KB less.
+- When GitHub gives no answer, Add Repositories says "GitHub API error: network failure" in place of a code such as `ECONNABORTED`.
+- AI agents: an answer of the sign-in server that cannot be read counts as no answer. The agent is not told to sign in again.
+
 ## [0.7.55.0] - 2026-12-30
 
 ### Added

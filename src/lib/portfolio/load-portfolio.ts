@@ -4,12 +4,10 @@
  * and with the card and the memory it has here.
  */
 
-import { isAxiosError } from 'axios'
 import { z } from 'zod'
 
 import { toV1Plan } from '@/lib/actions/mappers'
 import { requireClaims } from '@/lib/auth/require-claims'
-import { getGitHubToken } from '@/lib/axios-github'
 import {
   BOARD_OF_CARD_RELATION,
   V1_PLAN_COLUMNS,
@@ -18,6 +16,7 @@ import {
   readDefaultBranches,
   type DefaultBranchFacts,
 } from '@/lib/github/default-branches'
+import { getGitHubToken, GitHubRequestError } from '@/lib/github/github-api'
 import { readOpenWorkCounts } from '@/lib/github/open-work-counts'
 import {
   getCachedGitHubRepository,
@@ -325,8 +324,8 @@ async function addRepositoriesOfCards(
  * Reads the catalog of the picker.
  *
  * @returns The catalog, or `null` when GitHub refused the token.
- * @throws An error that holds the status only. The one Axios throws holds the
- *   Authorization header, and what a page throws ends up in Sentry.
+ * @throws An error that holds the status only, because what a page throws ends
+ *   up in Sentry.
  */
 async function readCatalog(
   token: string,
@@ -334,9 +333,10 @@ async function readCatalog(
   try {
     return await getCachedGitHubRepositoryCatalog(token)
   } catch (error) {
-    const status = isAxiosError(error)
-      ? (error.response?.status ?? null)
-      : getGitHubCatalogErrorStatus(error)
+    const status =
+      error instanceof GitHubRequestError
+        ? error.status
+        : getGitHubCatalogErrorStatus(error)
     if (status === 401) return null
     throw new Error(
       `GitHub did not answer with the repositories: ${status ?? 'no answer'}`,

@@ -3,7 +3,7 @@
  * answer of its own, what GitHub says about their builds, commits and visitors.
  */
 
-import { getGitHubToken } from '@/lib/axios-github'
+import { getGitHubToken } from '@/lib/github/github-api'
 import { readVigilFacts } from '@/lib/github/vigil-facts'
 
 import {

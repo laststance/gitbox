@@ -10,14 +10,13 @@
 'use server'
 
 import * as Sentry from '@sentry/nextjs'
-import { isAxiosError } from 'axios'
 import { cookies, headers } from 'next/headers'
 
-import { getGitHubToken } from '@/lib/axios-github'
 import {
   deleteRejectedGitHubTokenCookie,
   findGitHubTokenCookieName,
 } from '@/lib/constants/cookies'
+import { getGitHubToken, GitHubRequestError } from '@/lib/github/github-api'
 import {
   getCachedGitHubRepositoryCatalog,
   getGitHubCatalogErrorStatus,
@@ -94,9 +93,10 @@ async function clearTokenCookieAfterUnauthorized(
   error: unknown,
   token: string,
 ): Promise<void> {
-  const errorStatus = isAxiosError(error)
-    ? error.response?.status
-    : getGitHubCatalogErrorStatus(error)
+  const errorStatus =
+    error instanceof GitHubRequestError
+      ? error.status
+      : getGitHubCatalogErrorStatus(error)
   if (errorStatus !== 401) return
 
   try {
@@ -111,7 +111,7 @@ async function clearTokenCookieAfterUnauthorized(
 }
 
 /**
- * Converts GitHub/Axios failures into the stable ActionResult message consumed by the picker.
+ * Converts a failure of GitHub into the stable ActionResult message consumed by the picker.
  * @param error - Error thrown while building or revalidating the catalog.
  * @param context - Human-readable operation used in logs and Sentry context.
  * @returns A safe user-facing error message.
@@ -119,12 +119,9 @@ async function clearTokenCookieAfterUnauthorized(
  * handleGitHubError(error, 'fetch repository catalog') // => 'GitHub API error: 500'
  */
 function handleGitHubError(error: unknown, context: string): string {
-  if (isAxiosError(error)) {
-    const errorStatus = error.response?.status
-    log.warn(
-      { status: errorStatus ?? null, context },
-      'GitHub API request failed',
-    )
+  if (error instanceof GitHubRequestError) {
+    const { status: errorStatus, githubMessage } = error
+    log.warn({ status: errorStatus, context }, 'GitHub API request failed')
 
     if (errorStatus === 401) {
       return 'GitHub token expired. Please sign in again.'
@@ -132,13 +129,10 @@ function handleGitHubError(error: unknown, context: string): string {
     if (errorStatus === 404) {
       return 'Resource not found.'
     }
-    const message = error.response?.data?.message
-    if (message) {
-      return message
+    if (githubMessage) {
+      return githubMessage
     }
-
-    // Axios config contains Authorization, so response-less errors must never be logged raw.
-    return `GitHub API error: ${errorStatus ?? error.code ?? 'network failure'}`
+    return `GitHub API error: ${errorStatus ?? 'network failure'}`
   }
 
   const errorStatus = getGitHubCatalogErrorStatus(error)

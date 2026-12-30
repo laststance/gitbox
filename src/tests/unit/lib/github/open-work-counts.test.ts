@@ -7,22 +7,26 @@
  * @see src/lib/github/open-work-counts.ts
  */
 
-import { AxiosError, AxiosHeaders } from 'axios'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { GitHubRequestError } from '@/lib/github/github-api'
+import type * as GitHubApi from '@/lib/github/github-api'
 import { readOpenWorkCounts } from '@/lib/github/open-work-counts'
 
-const { post, warn } = vi.hoisted(() => ({
-  post: vi.fn<
-    (
-      path: string,
-      body: { variables: { ids: string[] } },
-    ) => Promise<{ data: unknown }>
-  >(),
+const { fetchGitHub, warn } = vi.hoisted(() => ({
+  fetchGitHub:
+    vi.fn<
+      (
+        token: string,
+        path: string,
+        body: { variables: { ids: string[] } },
+      ) => Promise<unknown>
+    >(),
   warn: vi.fn(),
 }))
-vi.mock('@/lib/axios-github', () => ({
-  createGitHubAxios: () => ({ post }),
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
+  fetchGitHub,
 }))
 vi.mock('@/lib/logger', () => ({ createModuleLogger: () => ({ warn }) }))
 
@@ -37,8 +41,8 @@ const toNode = (nodeId: string): object => ({
 describe('readOpenWorkCounts', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    post.mockImplementation(async (_path, { variables }) => ({
-      data: { data: { nodes: variables.ids.map(toNode) } },
+    fetchGitHub.mockImplementation(async (_token, _path, { variables }) => ({
+      data: { nodes: variables.ids.map(toNode) },
     }))
   })
 
@@ -61,7 +65,7 @@ describe('readOpenWorkCounts', () => {
 
     // Assert
     expect(
-      post.mock.calls.map(([, { variables }]) => variables.ids.length),
+      fetchGitHub.mock.calls.map(([, , { variables }]) => variables.ids.length),
     ).toEqual([25, 25, 10])
     expect(Object.keys(counts)).toHaveLength(60)
   })
@@ -69,15 +73,8 @@ describe('readOpenWorkCounts', () => {
   test('a batch that fails leaves out its repositories only, and the token is not logged', async () => {
     // Arrange
     const nodeIds = Array.from({ length: 30 }, (_, index) => `R_${index + 1}`)
-    const headers = new AxiosHeaders({ Authorization: 'Bearer fake-token' })
-    post.mockRejectedValueOnce(
-      new AxiosError('Bad gateway', 'ERR_BAD_RESPONSE', { headers }, null, {
-        status: 502,
-        statusText: 'Bad Gateway',
-        data: null,
-        headers: {},
-        config: { headers },
-      }),
+    fetchGitHub.mockRejectedValueOnce(
+      new GitHubRequestError(502, 'Bad gateway for fake-token'),
     )
 
     // Act
@@ -93,11 +90,9 @@ describe('readOpenWorkCounts', () => {
 
   test('a repository GitHub does not count is missing, not 0', async () => {
     // Arrange
-    post.mockResolvedValueOnce({
-      data: {
-        data: { nodes: [null, toNode('R_2')] },
-        errors: [{ message: 'Resource protected by organization SAML' }],
-      },
+    fetchGitHub.mockResolvedValueOnce({
+      data: { nodes: [null, toNode('R_2')] },
+      errors: [{ message: 'Resource protected by organization SAML' }],
     })
 
     // Act
@@ -109,8 +104,8 @@ describe('readOpenWorkCounts', () => {
 
   test('an answer without data leaves its repositories out', async () => {
     // Arrange
-    post.mockResolvedValueOnce({
-      data: { errors: [{ message: 'Something went wrong' }] },
+    fetchGitHub.mockResolvedValueOnce({
+      errors: [{ message: 'Something went wrong' }],
     })
 
     // Assert
@@ -119,6 +114,6 @@ describe('readOpenWorkCounts', () => {
 
   test('an account without a repository sends no request', async () => {
     await expect(readOpenWorkCounts('fake-token', [])).resolves.toEqual({})
-    expect(post).not.toHaveBeenCalled()
+    expect(fetchGitHub).not.toHaveBeenCalled()
   })
 })

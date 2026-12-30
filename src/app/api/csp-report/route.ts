@@ -7,7 +7,6 @@
  * without the names.
  */
 
-import axios from 'axios'
 import { destr } from 'destr'
 import { type NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -80,14 +79,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     if (value !== null) headers[name] = value
   }
   try {
-    await axios.post(
-      SENTRY_CSP_REPORT_URI,
-      JSON.stringify(removeNamesDeep(report.data)),
-      { headers, timeout: FORWARD_TIMEOUT_MS },
-    )
+    const response = await fetch(SENTRY_CSP_REPORT_URI, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(removeNamesDeep(report.data)),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(FORWARD_TIMEOUT_MS),
+    })
+    if (response.ok) return new NextResponse(null, { status: 204 })
   } catch {
-    // The report is lost, as it was when the browser posted it to Sentry
-    return new NextResponse(null, { status: 502 })
+    // No answer from Sentry ends like a refusal
   }
-  return new NextResponse(null, { status: 204 })
+  // The report is lost, as it was when the browser posted it to Sentry
+  return new NextResponse(null, { status: 502 })
 }

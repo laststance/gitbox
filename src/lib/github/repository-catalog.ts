@@ -1,7 +1,5 @@
-import { isAxiosError, type AxiosInstance } from 'axios'
 import { unstable_cache } from 'next/cache'
 
-import { createGitHubAxios } from '@/lib/axios-github'
 import {
   GITHUB_CATALOG_MAX_PAGES,
   GITHUB_CATALOG_REPOSITORY_PAGE_LIMIT,
@@ -11,6 +9,7 @@ import {
   GITHUB_REPOSITORY_CATALOG_WINDOW_MS,
   GITHUB_REPOSITORY_PAGE_SIZE,
 } from '@/lib/constants/github'
+import { fetchGitHub, GitHubRequestError } from '@/lib/github/github-api'
 import { createModuleLogger } from '@/lib/logger'
 import type {
   GitHubOrganization,
@@ -57,7 +56,8 @@ interface CatalogPage<T> {
 }
 
 interface CatalogCacheContext {
-  api: AxiosInstance
+  /** Never part of a cache key: `tokenFingerprint` stands for it there. */
+  token: string
   cacheWindow: string
   tokenFingerprint: string
 }
@@ -161,15 +161,15 @@ function selectOrganization(
 }
 
 /**
- * Converts an Axios failure into a credential-free error before Next.js can log cache refresh failures.
+ * Keeps only the status of a failure, because Next.js can log what a cache refresh throws.
  * @param error - Failure raised while loading one GitHub page.
  * @returns A safe error containing only the upstream status.
  * @example
- * toSafeCatalogError(axiosError) // => GitHubCatalogRequestError
+ * toSafeCatalogError(new GitHubRequestError(502, null)) // => GitHubCatalogRequestError
  */
 function toSafeCatalogError(error: unknown): GitHubCatalogRequestError {
   return new GitHubCatalogRequestError(
-    isAxiosError(error) ? (error.response?.status ?? null) : null,
+    error instanceof GitHubRequestError ? error.status : null,
   )
 }
 
@@ -201,7 +201,7 @@ async function getCachedCatalogPage<T>({
       try {
         return await loadPage()
       } catch (error) {
-        // Never let Axios config.Authorization escape into Next.js cache logs.
+        // Next.js can log this error: it gets the status and nothing else
         throw toSafeCatalogError(error)
       }
     },
@@ -219,7 +219,7 @@ async function getCachedCatalogPage<T>({
 
 /**
  * Loads every organization in page-sized cache entries for large GitHub accounts.
- * @param cacheContext - Authenticated client and user-isolated cache identity.
+ * @param cacheContext - Token and user-isolated cache identity.
  * @returns Up to 1,000 compact organizations.
  * @example
  * await fetchAllOrganizations(cacheContext) // => [{ id: 1, login: 'laststance', ... }]
@@ -239,12 +239,13 @@ async function fetchAllOrganizations(
       cacheContext,
       cacheKeyParts: ['organizations', page.toString()],
       loadPage: async () => {
-        const { data } = await cacheContext.api.get<GitHubOrganization[]>(
+        const rawOrganizations = await fetchGitHub<GitHubOrganization[]>(
+          cacheContext.token,
           `/user/orgs?${searchParams.toString()}`,
         )
         return {
-          items: data.map(selectOrganization),
-          upstreamItemCount: data.length,
+          items: rawOrganizations.map(selectOrganization),
+          upstreamItemCount: rawOrganizations.length,
         }
       },
     })
@@ -258,7 +259,7 @@ async function fetchAllOrganizations(
 
 /**
  * Loads user or organization repositories into page-sized cache entries while dropping malformed rows.
- * @param cacheContext - Authenticated client and user-isolated cache identity.
+ * @param cacheContext - Token and user-isolated cache identity.
  * @param organizationLogin - Organization to supplement, or undefined for `/user/repos`.
  * @returns Every compact repository of this source, one cached page at a time.
  * @example
@@ -295,10 +296,11 @@ async function fetchAllRepositories(
       cacheContext,
       cacheKeyParts: ['repositories', sourceKey, page.toString()],
       loadPage: async () => {
-        const { data } = await cacheContext.api.get<GitHubRepositoryResponse[]>(
+        const rawRepositories = await fetchGitHub<GitHubRepositoryResponse[]>(
+          cacheContext.token,
           `${endpoint}?${searchParams.toString()}`,
         )
-        const compactRepositories = data.reduce<GitHubRepository[]>(
+        const compactRepositories = rawRepositories.reduce<GitHubRepository[]>(
           (selectedRepositories, repository) => {
             const selectedRepository = selectRepository(repository)
             if (selectedRepository)
@@ -310,7 +312,7 @@ async function fetchAllRepositories(
 
         return {
           items: compactRepositories,
-          upstreamItemCount: data.length,
+          upstreamItemCount: rawRepositories.length,
         }
       },
     })
@@ -356,7 +358,7 @@ export function shouldFetchAnotherRepositoryPage(
 
 /**
  * Starts every organization repository supplement immediately after membership pages resolve.
- * @param cacheContext - Authenticated client and user-isolated cache identity.
+ * @param cacheContext - Token and user-isolated cache identity.
  * @returns Organizations plus settled repository groups so one unavailable org can be skipped.
  * @example
  * await fetchOrganizationRepositoryCatalog(cacheContext) // => { organizations, repositoryResults }
@@ -444,10 +446,10 @@ function getCacheWindow(): string {
   return Math.floor(Date.now() / GITHUB_REPOSITORY_CATALOG_WINDOW_MS).toString()
 }
 
-/** The client and the cache identity of one signed-in user. */
+/** The token and the cache identity of one signed-in user. */
 async function createCacheContext(token: string): Promise<CatalogCacheContext> {
   return {
-    api: createGitHubAxios({ token, clearTokenCookieOnUnauthorized: false }),
+    token,
     cacheWindow: getCacheWindow(),
     tokenFingerprint: await createTokenFingerprint(token),
   }
@@ -487,9 +489,9 @@ export async function getCachedGitHubRepository(
     cacheKeyParts: ['repository', path.toLowerCase()],
     loadPage: async () => {
       try {
-        const { data } =
-          await cacheContext.api.get<GitHubRepositoryResponse>(path)
-        const repository = selectRepository(data)
+        const repository = selectRepository(
+          await fetchGitHub<GitHubRepositoryResponse>(token, path),
+        )
         return { items: repository ? [repository] : [], upstreamItemCount: 1 }
       } catch (error) {
         // An answer like any other: it is cached. Everything else is not
@@ -516,12 +518,11 @@ export async function getCachedGitHubRepositoryCatalog(
   const cacheContext = await createCacheContext(token)
 
   // `/user` is intentionally live: revoked credentials must never unlock stale private metadata.
-  const [userResponse, userRepositories, organizationCatalog] =
-    await Promise.all([
-      cacheContext.api.get<GitHubUser>('/user'),
-      fetchAllRepositories(cacheContext),
-      fetchOrganizationRepositoryCatalog(cacheContext),
-    ])
+  const [user, userRepositories, organizationCatalog] = await Promise.all([
+    fetchGitHub<GitHubUser>(token, '/user'),
+    fetchAllRepositories(cacheContext),
+    fetchOrganizationRepositoryCatalog(cacheContext),
+  ])
   const { organizations, repositoryResults: organizationRepositoryResults } =
     organizationCatalog
   const repositoryGroups = [userRepositories]
@@ -546,7 +547,7 @@ export async function getCachedGitHubRepositoryCatalog(
   }
 
   return {
-    currentUser: selectUser(userResponse.data),
+    currentUser: selectUser(user),
     organizations,
     repositories: mergeRepositories(repositoryGroups),
   }

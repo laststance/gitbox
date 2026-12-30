@@ -21,6 +21,8 @@ export default defineConfig([
           alwaysTryTypes: true,
         }),
       ],
+      // Next.js answers this import itself: there is no such package to find
+      'import-x/core-modules': ['server-only'],
     },
   },
 
@@ -155,11 +157,6 @@ export default defineConfig([
           message:
             'Do not use localStorage directly. Use redux-storage-middleware.',
         },
-        {
-          name: 'fetch',
-          message:
-            'Use axios instead of fetch for MSW compatibility. Import from lib/axios.ts.',
-        },
       ],
       'no-restricted-properties': [
         'error',
@@ -192,6 +189,10 @@ export default defineConfig([
               importNames: ['revalidatePath', 'revalidateTag'],
               message:
                 'Supabase SDK does not use Next.js cache. Use Redux optimistic updates instead.',
+            },
+            {
+              name: 'axios',
+              message: 'Use fetch. For GitHub, use fetchGitHub.',
             },
           ],
         },
@@ -250,17 +251,8 @@ export default defineConfig([
     ],
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
-      // localStorage and JSON.parse checks in tests are acceptable for verification.
-      // Keep fetch banned for axios/MSW consistency.
-      'no-restricted-globals': [
-        'error',
-        {
-          name: 'fetch',
-          message:
-            'Use axios instead of fetch for MSW compatibility. Import from lib/axios.ts.',
-        },
-      ],
       // Allow localStorage and JSON.parse in tests (E2E page.evaluate can't import destr).
+      'no-restricted-globals': 'off',
       'no-restricted-properties': 'off',
     },
   },

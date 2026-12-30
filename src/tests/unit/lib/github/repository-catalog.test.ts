@@ -1,4 +1,3 @@
-import axios from 'axios'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 const cacheHarness = vi.hoisted(() => {
@@ -30,8 +29,8 @@ const cacheHarness = vi.hoisted(() => {
   return { cachedResults, unstableCache }
 })
 
-const githubAxiosHarness = vi.hoisted(() => ({
-  createGitHubAxios: vi.fn(),
+const githubHarness = vi.hoisted(() => ({
+  fetchGitHub: vi.fn<(token: string, path: string) => Promise<unknown>>(),
 }))
 
 const loggerHarness = vi.hoisted(() => ({
@@ -42,8 +41,9 @@ vi.mock('next/cache', () => ({
   unstable_cache: cacheHarness.unstableCache,
 }))
 
-vi.mock('@/lib/axios-github', () => ({
-  createGitHubAxios: githubAxiosHarness.createGitHubAxios,
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
+  fetchGitHub: githubHarness.fetchGitHub,
 }))
 
 vi.mock('@/lib/logger', () => ({
@@ -51,6 +51,8 @@ vi.mock('@/lib/logger', () => ({
 }))
 
 import { GITHUB_CATALOG_REPOSITORY_PAGE_LIMIT } from '@/lib/constants/github'
+import { GitHubRequestError } from '@/lib/github/github-api'
+import type * as GitHubApi from '@/lib/github/github-api'
 import {
   getCachedGitHubRepository,
   getCachedGitHubRepositoryCatalog,
@@ -190,20 +192,20 @@ function organizationRepositoryPageUrl(page: number): string {
 }
 
 /**
- * Returns Axios-like responses by exact URL so unexpected catalog requests fail loudly.
+ * Answers by exact URL so unexpected catalog requests fail loudly.
  * @param responsesByUrl - Raw GitHub response data keyed by requested relative URL.
- * @returns A mocked Axios get method.
+ * @returns A stand-in for `fetchGitHub`.
  * @example
- * createApiGet(new Map([['/user', AUTHENTICATED_USER]]))
+ * createGitHubAnswers(new Map([['/user', AUTHENTICATED_USER]]))
  */
-function createApiGet(responsesByUrl: ReadonlyMap<string, unknown>) {
-  return vi.fn(async (url: string) => {
+function createGitHubAnswers(responsesByUrl: ReadonlyMap<string, unknown>) {
+  return async (_token: string, url: string) => {
     if (!responsesByUrl.has(url)) {
       throw new Error(`Unexpected GitHub request: ${url}`)
     }
 
-    return { data: responsesByUrl.get(url) }
-  })
+    return responsesByUrl.get(url)
+  }
 }
 
 /**
@@ -225,32 +227,18 @@ function isCachedPageValue(value: unknown): value is CachedPageValue {
 }
 
 /**
- * Builds a credential-bearing Axios failure fixture for auth and org-fallback branches.
+ * Builds a refusal that holds the token everywhere an error can, so a catalog
+ * that passes more than the status on is caught.
  * @param status - GitHub HTTP response status.
- * @param rawToken - Secret embedded in the Axios message, response, and Authorization header.
- * @returns An AxiosError shaped like a rejected authenticated GitHub request.
+ * @param rawToken - Secret embedded in GitHub's message and in the cause.
+ * @returns What `fetchGitHub` throws, with a token the real one never holds.
  * @example
- * createCredentialBearingAxiosError(401, 'gho_secret') // => AxiosError with response.status 401
+ * createCredentialBearingError(401, 'gho_secret') // => GitHubRequestError with status 401
  */
-function createCredentialBearingAxiosError(status: number, rawToken: string) {
-  const requestConfig = {
-    headers: new axios.AxiosHeaders({
-      Authorization: `Bearer ${rawToken}`,
-    }),
-  }
-  return new axios.AxiosError(
-    `GitHub rejected ${rawToken}`,
-    'ERR_BAD_REQUEST',
-    requestConfig,
-    undefined,
-    {
-      status,
-      data: { message: `GitHub ${status} for ${rawToken}` },
-      statusText: `GitHub ${status}`,
-      headers: new axios.AxiosHeaders(),
-      config: requestConfig,
-    },
-  )
+function createCredentialBearingError(status: number, rawToken: string) {
+  return new GitHubRequestError(status, `GitHub ${status} for ${rawToken}`, {
+    cause: new Error(`GitHub rejected ${rawToken}`),
+  })
 }
 
 /**
@@ -282,7 +270,7 @@ describe('GitHub repository catalog page cache', () => {
   beforeEach(() => {
     cacheHarness.cachedResults.clear()
     cacheHarness.unstableCache.mockClear()
-    githubAxiosHarness.createGitHubAxios.mockReset()
+    githubHarness.fetchGitHub.mockReset()
     loggerHarness.warn.mockReset()
     dateNowSpy = vi
       .spyOn(Date, 'now')
@@ -302,7 +290,7 @@ describe('GitHub repository catalog page cache', () => {
       description: 'Organization duplicate must not replace user metadata',
     }
     const organizationOnlyRepository = createRepository(101, 'laststance')
-    const apiGet = createApiGet(
+    const answers = createGitHubAnswers(
       new Map<string, unknown>([
         ['/user', AUTHENTICATED_USER],
         [ORGANIZATION_PAGE_ONE_URL, [LASTSTANCE_ORGANIZATION]],
@@ -314,7 +302,7 @@ describe('GitHub repository catalog page cache', () => {
         ],
       ]),
     )
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     const catalog = await getCachedGitHubRepositoryCatalog(rawToken)
@@ -322,11 +310,19 @@ describe('GitHub repository catalog page cache', () => {
     const cacheKeys = cacheHarness.unstableCache.mock.calls.map(
       ([, keyParts]) => keyParts,
     )
-    const requestedUrls = apiGet.mock.calls.map(([url]) => url)
+    const requestedUrls = githubHarness.fetchGitHub.mock.calls.map(
+      ([, url]) => url,
+    )
 
     // Assert
-    expect(apiGet).toHaveBeenCalledWith(USER_REPOSITORY_PAGE_TWO_URL)
-    expect(apiGet).toHaveBeenCalledWith(LASTSTANCE_REPOSITORY_PAGE_ONE_URL)
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledWith(
+      rawToken,
+      USER_REPOSITORY_PAGE_TWO_URL,
+    )
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledWith(
+      rawToken,
+      LASTSTANCE_REPOSITORY_PAGE_ONE_URL,
+    )
     expect(
       requestedUrls.indexOf(LASTSTANCE_REPOSITORY_PAGE_ONE_URL),
     ).toBeGreaterThan(requestedUrls.indexOf(ORGANIZATION_PAGE_ONE_URL))
@@ -409,7 +405,7 @@ describe('GitHub repository catalog page cache', () => {
   test('keeps a 100-repository page below 2 MiB when every cached field uses GitHub maximum-sized values', async () => {
     // Arrange
     const maximumFieldRepositories = createMaximumFieldRepositoryPage()
-    const apiGet = createApiGet(
+    const answers = createGitHubAnswers(
       new Map<string, unknown>([
         ['/user', AUTHENTICATED_USER],
         [ORGANIZATION_PAGE_ONE_URL, []],
@@ -417,7 +413,7 @@ describe('GitHub repository catalog page cache', () => {
         [USER_REPOSITORY_PAGE_TWO_URL, []],
       ]),
     )
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     const catalog = await getCachedGitHubRepositoryCatalog(
@@ -465,7 +461,7 @@ describe('GitHub repository catalog page cache', () => {
       throw new Error('Expected deterministic repository fixture at index 79')
     }
     Reflect.deleteProperty(repositoryWithoutOwner, 'owner')
-    const apiGet = createApiGet(
+    const answers = createGitHubAnswers(
       new Map<string, unknown>([
         ['/user', AUTHENTICATED_USER],
         [ORGANIZATION_PAGE_ONE_URL, []],
@@ -473,7 +469,7 @@ describe('GitHub repository catalog page cache', () => {
         [USER_REPOSITORY_PAGE_TWO_URL, [createRepository(101)]],
       ]),
     )
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     const catalog = await getCachedGitHubRepositoryCatalog(
@@ -486,7 +482,10 @@ describe('GitHub repository catalog page cache', () => {
     const cachedPageOne = await pageOneCacheEntry?.[1]
 
     // Assert
-    expect(apiGet).toHaveBeenCalledWith(USER_REPOSITORY_PAGE_TWO_URL)
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledWith(
+      'gho_malformed_owner',
+      USER_REPOSITORY_PAGE_TWO_URL,
+    )
     expect(catalog.repositories).toHaveLength(99)
     expect(catalog.repositories.some(({ id }) => id === 20)).toBe(false)
     expect(catalog.repositories.some(({ id }) => id === 80)).toBe(false)
@@ -501,20 +500,20 @@ describe('GitHub repository catalog page cache', () => {
   test('rejects the whole catalog when organization supplementation reports a revoked 401 token', async () => {
     // Arrange
     const rawToken = 'gho_revoked_during_org_supplement'
-    const apiGet = vi.fn(async (url: string) => {
-      if (url === '/user') return { data: AUTHENTICATED_USER }
+    const answers = async (_token: string, url: string) => {
+      if (url === '/user') return AUTHENTICATED_USER
       if (url === ORGANIZATION_PAGE_ONE_URL) {
-        return { data: [LASTSTANCE_ORGANIZATION] }
+        return [LASTSTANCE_ORGANIZATION]
       }
       if (url === USER_REPOSITORY_PAGE_ONE_URL) {
-        return { data: [createRepository(1)] }
+        return [createRepository(1)]
       }
       if (url === LASTSTANCE_REPOSITORY_PAGE_ONE_URL) {
-        throw createCredentialBearingAxiosError(401, rawToken)
+        throw createCredentialBearingError(401, rawToken)
       }
       throw new Error(`Unexpected GitHub request: ${url}`)
-    })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    }
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     let catalogError: unknown
@@ -526,8 +525,14 @@ describe('GitHub repository catalog page cache', () => {
 
     // Assert
     expect(getGitHubCatalogErrorStatus(catalogError)).toBe(401)
-    expect(apiGet).toHaveBeenCalledWith(USER_REPOSITORY_PAGE_ONE_URL)
-    expect(apiGet).toHaveBeenCalledWith(LASTSTANCE_REPOSITORY_PAGE_ONE_URL)
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledWith(
+      rawToken,
+      USER_REPOSITORY_PAGE_ONE_URL,
+    )
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledWith(
+      rawToken,
+      LASTSTANCE_REPOSITORY_PAGE_ONE_URL,
+    )
   })
 
   test.each([404, 500])(
@@ -535,20 +540,20 @@ describe('GitHub repository catalog page cache', () => {
     async (organizationStatus) => {
       // Arrange
       const rawToken = `gho_org_partial_${organizationStatus}`
-      const apiGet = vi.fn(async (url: string) => {
-        if (url === '/user') return { data: AUTHENTICATED_USER }
+      const answers = async (_token: string, url: string) => {
+        if (url === '/user') return AUTHENTICATED_USER
         if (url === ORGANIZATION_PAGE_ONE_URL) {
-          return { data: [LASTSTANCE_ORGANIZATION] }
+          return [LASTSTANCE_ORGANIZATION]
         }
         if (url === USER_REPOSITORY_PAGE_ONE_URL) {
-          return { data: [createRepository(1)] }
+          return [createRepository(1)]
         }
         if (url === LASTSTANCE_REPOSITORY_PAGE_ONE_URL) {
-          throw createCredentialBearingAxiosError(organizationStatus, rawToken)
+          throw createCredentialBearingError(organizationStatus, rawToken)
         }
         throw new Error(`Unexpected GitHub request: ${url}`)
-      })
-      githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+      }
+      githubHarness.fetchGitHub.mockImplementation(answers)
 
       // Act
       const catalog = await getCachedGitHubRepositoryCatalog(rawToken)
@@ -556,7 +561,10 @@ describe('GitHub repository catalog page cache', () => {
       // Assert
       expect(catalog.organizations).toHaveLength(1)
       expect(catalog.repositories.map(({ id }) => id)).toEqual([1])
-      expect(apiGet).toHaveBeenCalledWith(LASTSTANCE_REPOSITORY_PAGE_ONE_URL)
+      expect(githubHarness.fetchGitHub).toHaveBeenCalledWith(
+        rawToken,
+        LASTSTANCE_REPOSITORY_PAGE_ONE_URL,
+      )
       expect(loggerHarness.warn).toHaveBeenCalledWith(
         { status: organizationStatus },
         'Skipping GitHub organization repository supplementation',
@@ -569,17 +577,17 @@ describe('GitHub repository catalog page cache', () => {
     async (organizationStatus) => {
       // Arrange
       const rawToken = `gho_org_list_partial_${organizationStatus}`
-      const apiGet = vi.fn(async (url: string) => {
-        if (url === '/user') return { data: AUTHENTICATED_USER }
+      const answers = async (_token: string, url: string) => {
+        if (url === '/user') return AUTHENTICATED_USER
         if (url === USER_REPOSITORY_PAGE_ONE_URL) {
-          return { data: [createRepository(1)] }
+          return [createRepository(1)]
         }
         if (url === ORGANIZATION_PAGE_ONE_URL) {
-          throw createCredentialBearingAxiosError(organizationStatus, rawToken)
+          throw createCredentialBearingError(organizationStatus, rawToken)
         }
         throw new Error(`Unexpected GitHub request: ${url}`)
-      })
-      githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+      }
+      githubHarness.fetchGitHub.mockImplementation(answers)
 
       // Act
       const catalog = await getCachedGitHubRepositoryCatalog(rawToken)
@@ -600,17 +608,17 @@ describe('GitHub repository catalog page cache', () => {
   test('rejects the whole catalog when the organization list reports a revoked token', async () => {
     // Arrange
     const rawToken = 'gho_revoked_during_org_list'
-    const apiGet = vi.fn(async (url: string) => {
-      if (url === '/user') return { data: AUTHENTICATED_USER }
+    const answers = async (_token: string, url: string) => {
+      if (url === '/user') return AUTHENTICATED_USER
       if (url === USER_REPOSITORY_PAGE_ONE_URL) {
-        return { data: [createRepository(1)] }
+        return [createRepository(1)]
       }
       if (url === ORGANIZATION_PAGE_ONE_URL) {
-        throw createCredentialBearingAxiosError(401, rawToken)
+        throw createCredentialBearingError(401, rawToken)
       }
       throw new Error(`Unexpected GitHub request: ${url}`)
-    })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    }
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     let catalogError: unknown
@@ -628,30 +636,30 @@ describe('GitHub repository catalog page cache', () => {
   test('validates the user live on every open while reusing all collection pages in the same 24-hour window', async () => {
     // Arrange
     let userValidationCount = 0
-    const apiGet = vi.fn(async (url: string) => {
+    const answers = async (_token: string, url: string) => {
       if (url === '/user') {
         userValidationCount += 1
         return {
-          data: {
-            ...AUTHENTICATED_USER,
-            name: `Validated ${userValidationCount}`,
-          },
+          ...AUTHENTICATED_USER,
+          name: `Validated ${userValidationCount}`,
         }
       }
-      if (url === ORGANIZATION_PAGE_ONE_URL) return { data: [] }
+      if (url === ORGANIZATION_PAGE_ONE_URL) return []
       if (url === USER_REPOSITORY_PAGE_ONE_URL) {
-        return { data: [createRepository(1)] }
+        return [createRepository(1)]
       }
       throw new Error(`Unexpected GitHub request: ${url}`)
-    })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    }
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     const firstCatalog =
       await getCachedGitHubRepositoryCatalog('gho_same_window')
     const secondCatalog =
       await getCachedGitHubRepositoryCatalog('gho_same_window')
-    const requestedUrls = apiGet.mock.calls.map(([url]) => url)
+    const requestedUrls = githubHarness.fetchGitHub.mock.calls.map(
+      ([, url]) => url,
+    )
 
     // Assert
     expect(firstCatalog.currentUser.name).toBe('Validated 1')
@@ -663,28 +671,27 @@ describe('GitHub repository catalog page cache', () => {
     expect(
       requestedUrls.filter((url) => url === USER_REPOSITORY_PAGE_ONE_URL),
     ).toHaveLength(1)
-    expect(githubAxiosHarness.createGitHubAxios).toHaveBeenCalledTimes(2)
   })
 
   test('rejects a second open when live user validation returns 401 instead of exposing already-cached collections', async () => {
     // Arrange
     const rawToken = 'gho_revoked_after_collection_cache'
     let userValidationCount = 0
-    const apiGet = vi.fn(async (url: string) => {
+    const answers = async (_token: string, url: string) => {
       if (url === '/user') {
         userValidationCount += 1
         if (userValidationCount === 2) {
-          throw createCredentialBearingAxiosError(401, rawToken)
+          throw createCredentialBearingError(401, rawToken)
         }
-        return { data: AUTHENTICATED_USER }
+        return AUTHENTICATED_USER
       }
-      if (url === ORGANIZATION_PAGE_ONE_URL) return { data: [] }
+      if (url === ORGANIZATION_PAGE_ONE_URL) return []
       if (url === USER_REPOSITORY_PAGE_ONE_URL) {
-        return { data: [createRepository(1)] }
+        return [createRepository(1)]
       }
       throw new Error(`Unexpected GitHub request: ${url}`)
-    })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    }
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     const firstCatalog = await getCachedGitHubRepositoryCatalog(rawToken)
@@ -694,15 +701,14 @@ describe('GitHub repository catalog page cache', () => {
     } catch (error) {
       secondOpenError = error
     }
-    const requestedUrls = apiGet.mock.calls.map(([url]) => url)
+    const requestedUrls = githubHarness.fetchGitHub.mock.calls.map(
+      ([, url]) => url,
+    )
 
     // Assert
     expect(firstCatalog.repositories.map(({ id }) => id)).toEqual([1])
-    expect(axios.isAxiosError(secondOpenError)).toBe(true)
-    if (!axios.isAxiosError(secondOpenError)) {
-      throw new Error('Expected live user validation to reject with AxiosError')
-    }
-    expect(secondOpenError.response?.status).toBe(401)
+    expect(secondOpenError).toBeInstanceOf(GitHubRequestError)
+    expect(secondOpenError).toHaveProperty('status', 401)
     expect(requestedUrls.filter((url) => url === '/user')).toHaveLength(2)
     expect(
       requestedUrls.filter((url) => url === ORGANIZATION_PAGE_ONE_URL),
@@ -715,16 +721,16 @@ describe('GitHub repository catalog page cache', () => {
   test('performs a blocking collection miss with a new page key after crossing the 24-hour window', async () => {
     // Arrange
     let repositoryPageRequestCount = 0
-    const apiGet = vi.fn(async (url: string) => {
-      if (url === '/user') return { data: AUTHENTICATED_USER }
-      if (url === ORGANIZATION_PAGE_ONE_URL) return { data: [] }
+    const answers = async (_token: string, url: string) => {
+      if (url === '/user') return AUTHENTICATED_USER
+      if (url === ORGANIZATION_PAGE_ONE_URL) return []
       if (url === USER_REPOSITORY_PAGE_ONE_URL) {
         repositoryPageRequestCount += 1
-        return { data: [createRepository(repositoryPageRequestCount)] }
+        return [createRepository(repositoryPageRequestCount)]
       }
       throw new Error(`Unexpected GitHub request: ${url}`)
-    })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    }
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     const firstCatalog = await getCachedGitHubRepositoryCatalog(
@@ -748,27 +754,24 @@ describe('GitHub repository catalog page cache', () => {
     expect(cacheKeys.some((keyParts) => keyParts.includes('20001'))).toBe(true)
   })
 
-  test('redacts an Axios 401 from every thrown surface and retries the failed page for the same token', async () => {
+  test('redacts a GitHub 401 from every thrown surface and retries the failed page for the same token', async () => {
     // Arrange
     const rawToken = 'gho_do_not_leak_this_secret'
-    const unauthorizedErrorFixture = createCredentialBearingAxiosError(
-      401,
-      rawToken,
-    )
+    const unauthorizedErrorFixture = createCredentialBearingError(401, rawToken)
     let repositoryPageRequestCount = 0
-    const apiGet = vi.fn(async (url: string) => {
-      if (url === '/user') return { data: AUTHENTICATED_USER }
-      if (url === ORGANIZATION_PAGE_ONE_URL) return { data: [] }
+    const answers = async (_token: string, url: string) => {
+      if (url === '/user') return AUTHENTICATED_USER
+      if (url === ORGANIZATION_PAGE_ONE_URL) return []
       if (url === USER_REPOSITORY_PAGE_ONE_URL) {
         repositoryPageRequestCount += 1
         if (repositoryPageRequestCount === 1) {
           throw unauthorizedErrorFixture
         }
-        return { data: [createRepository(1)] }
+        return [createRepository(1)]
       }
       throw new Error(`Unexpected GitHub request: ${url}`)
-    })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    }
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     let firstError: unknown
@@ -778,7 +781,9 @@ describe('GitHub repository catalog page cache', () => {
       firstError = error
     }
     const retriedCatalog = await getCachedGitHubRepositoryCatalog(rawToken)
-    const requestedUrls = apiGet.mock.calls.map(([url]) => url)
+    const requestedUrls = githubHarness.fetchGitHub.mock.calls.map(
+      ([, url]) => url,
+    )
 
     // Assert
     if (!(firstError instanceof Error)) {
@@ -789,10 +794,12 @@ describe('GitHub repository catalog page cache', () => {
       'GitHub catalog request failed with status 401',
     )
     expect(getGitHubCatalogErrorStatus(firstError)).toBe(401)
-    expect(unauthorizedErrorFixture.message).toContain(rawToken)
-    expect(unauthorizedErrorFixture.config?.headers.Authorization).toBe(
-      `Bearer ${rawToken}`,
+    expect(unauthorizedErrorFixture.githubMessage).toContain(rawToken)
+    expect(unauthorizedErrorFixture.cause).toHaveProperty(
+      'message',
+      `GitHub rejected ${rawToken}`,
     )
+    expect(firstError.cause).toBeUndefined()
     expect(firstError.stack).not.toContain(rawToken)
     expect(JSON.stringify(firstError)).not.toContain(rawToken)
     expect(String(firstError)).not.toContain(rawToken)
@@ -825,19 +832,22 @@ describe('GitHub repository catalog page cache', () => {
     responses.set(organizationRepositoryPageUrl(11), [
       createRepository(11_001, 'laststance'),
     ])
-    const apiGet = createApiGet(responses)
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    const answers = createGitHubAnswers(responses)
+    githubHarness.fetchGitHub.mockImplementation(answers)
 
     // Act
     const catalog = await getCachedGitHubRepositoryCatalog(
       'gho_past_one_thousand',
     )
+    const requestedUrls = githubHarness.fetchGitHub.mock.calls.map(
+      ([, url]) => url,
+    )
 
     // Assert
-    expect(apiGet).toHaveBeenCalledWith(userRepositoryPageUrl(11))
-    expect(apiGet).toHaveBeenCalledWith(organizationRepositoryPageUrl(11))
-    expect(apiGet).not.toHaveBeenCalledWith(userRepositoryPageUrl(12))
-    expect(apiGet).not.toHaveBeenCalledWith(organizationRepositoryPageUrl(12))
+    expect(requestedUrls).toContain(userRepositoryPageUrl(11))
+    expect(requestedUrls).toContain(organizationRepositoryPageUrl(11))
+    expect(requestedUrls).not.toContain(userRepositoryPageUrl(12))
+    expect(requestedUrls).not.toContain(organizationRepositoryPageUrl(12))
     expect(catalog.repositories.some(({ id }) => id === 1001)).toBe(true)
     expect(catalog.repositories.some(({ id }) => id === 11_001)).toBe(true)
     expect(catalog.repositories).toHaveLength(2002)
@@ -898,20 +908,22 @@ describe('shouldFetchAnotherRepositoryPage', () => {
 describe('one GitHub repository the catalog does not list', () => {
   beforeEach(() => {
     cacheHarness.cachedResults.clear()
-    githubAxiosHarness.createGitHubAxios.mockReset()
+    githubHarness.fetchGitHub.mockReset()
   })
 
   test('is read by its id, and once while the catalog is cached', async () => {
     // Arrange
-    const apiGet = vi.fn().mockResolvedValue({ data: createRepository(99) })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    githubHarness.fetchGitHub.mockResolvedValue(createRepository(99))
 
     // Act
     const first = await getCachedGitHubRepository('fake-token', { id: 99 })
     const second = await getCachedGitHubRepository('fake-token', { id: 99 })
 
     // Assert
-    expect(apiGet).toHaveBeenCalledExactlyOnceWith('/repositories/99')
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledExactlyOnceWith(
+      'fake-token',
+      '/repositories/99',
+    )
     expect(first).toMatchObject({
       id: 99,
       full_name: 'octocat/repo-99',
@@ -922,8 +934,7 @@ describe('one GitHub repository the catalog does not list', () => {
 
   test('is read by owner and name when the card has no id', async () => {
     // Arrange
-    const apiGet = vi.fn().mockResolvedValue({ data: createRepository(99) })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    githubHarness.fetchGitHub.mockResolvedValue(createRepository(99))
 
     // Act
     await getCachedGitHubRepository('fake-token', {
@@ -932,15 +943,17 @@ describe('one GitHub repository the catalog does not list', () => {
     })
 
     // Assert
-    expect(apiGet).toHaveBeenCalledExactlyOnceWith('/repos/octocat/repo%2099')
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledExactlyOnceWith(
+      'fake-token',
+      '/repos/octocat/repo%2099',
+    )
   })
 
   test('is null for a deleted repository, and GitHub is not asked again', async () => {
     // Arrange
-    const apiGet = vi
-      .fn()
-      .mockRejectedValue(createCredentialBearingAxiosError(404, 'gho_secret'))
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    githubHarness.fetchGitHub.mockRejectedValue(
+      createCredentialBearingError(404, 'gho_secret'),
+    )
 
     // Act
     const answers = [
@@ -950,18 +963,14 @@ describe('one GitHub repository the catalog does not list', () => {
 
     // Assert
     expect(answers).toEqual([null, null])
-    expect(apiGet).toHaveBeenCalledTimes(1)
+    expect(githubHarness.fetchGitHub).toHaveBeenCalledTimes(1)
   })
 
   test('is asked for again after GitHub gave no answer, and the error holds no token', async () => {
     // Arrange
-    const apiGet = vi
-      .fn()
-      .mockRejectedValueOnce(
-        createCredentialBearingAxiosError(502, 'gho_secret'),
-      )
-      .mockResolvedValue({ data: createRepository(99) })
-    githubAxiosHarness.createGitHubAxios.mockReturnValue({ get: apiGet })
+    githubHarness.fetchGitHub
+      .mockRejectedValueOnce(createCredentialBearingError(502, 'gho_secret'))
+      .mockResolvedValue(createRepository(99))
 
     // Act
     const error = await getCachedGitHubRepository('fake-token', {

@@ -7,8 +7,7 @@
  * @see src/lib/fetch-repo-placements.ts
  */
 
-import axios from 'axios'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import {
   fetchRepoPlacements,
@@ -17,47 +16,42 @@ import {
   SAVED_REPOSITORY_MEMORIES_PATH,
 } from '@/lib/fetch-repo-placements'
 
-vi.mock('axios', () => ({
-  default: { get: vi.fn() },
-}))
-
 describe('fetchRepoPlacements', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+
+  beforeEach(() => {
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
   afterEach(() => {
-    vi.clearAllMocks()
+    vi.unstubAllGlobals()
   })
 
   test('loads placements with a GET beside the catalog Server Action', async () => {
     // Arrange
-    vi.mocked(axios.get).mockResolvedValue({
-      status: 200,
-      data: {
-        success: true,
-        data: { placements: [] },
-      },
-    })
+    fetchMock.mockResolvedValue(
+      Response.json({ success: true, data: { placements: [] } }),
+    )
 
     // Act
     const result = await fetchRepoPlacements()
 
-    // Assert
-    expect(axios.get).toHaveBeenCalledWith(
-      REPO_PLACEMENTS_PATH,
-      expect.objectContaining({
-        headers: { accept: 'application/json' },
-      }),
-    )
+    // Assert: `fetch` sends a GET when no method is named
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(REPO_PLACEMENTS_PATH, {
+      headers: { accept: 'application/json' },
+    })
     expect(result).toEqual({
       success: true,
       data: { placements: [] },
     })
   })
 
-  // Value: protects=the Saved marks are their own GET, so they are not queued behind the catalog action and do not ride in the placements response; fails_when=the picker asks the placements path for the marks; why_new=the marks left the placements response; seam=axios mocked; no_claim=that the list does not wait (useRepoPlacements.test.tsx)
+  // Value: protects=the Saved marks are their own GET, so they are not queued behind the catalog action and do not ride in the placements response; fails_when=the picker asks the placements path for the marks; why_new=the marks left the placements response; seam=fetch replaced; no_claim=that the list does not wait (useRepoPlacements.test.tsx)
   test('loads saved marks with their own GET', async () => {
     // Arrange
-    vi.mocked(axios.get).mockResolvedValue({
-      status: 200,
-      data: {
+    fetchMock.mockResolvedValue(
+      Response.json({
         success: true,
         data: [
           {
@@ -67,18 +61,16 @@ describe('fetchRepoPlacements', () => {
             hasComment: false,
           },
         ],
-      },
-    })
+      }),
+    )
 
     // Act
     const result = await fetchSavedRepositoryMemories()
 
     // Assert
-    expect(axios.get).toHaveBeenCalledWith(
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       SAVED_REPOSITORY_MEMORIES_PATH,
-      expect.objectContaining({
-        headers: { accept: 'application/json' },
-      }),
+      { headers: { accept: 'application/json' } },
     )
     expect(result).toEqual({
       success: true,
@@ -93,12 +85,37 @@ describe('fetchRepoPlacements', () => {
     })
   })
 
+  // Value: protects=the picker gets the reason of a refused lookup; fails_when=a status outside 2xx is thrown away with its body; why_new=the statuses to accept were an option of a library, and are code now; seam=fetch replaced; no_claim=what the picker shows
+  test.each([
+    ['placements', fetchRepoPlacements],
+    ['saved marks', fetchSavedRepositoryMemories],
+  ])(
+    'hands on a refusal of the %s that comes with a 401',
+    async (_what, load) => {
+      // Arrange
+      fetchMock.mockResolvedValue(
+        Response.json(
+          { success: false, error: 'Authentication required' },
+          { status: 401 },
+        ),
+      )
+
+      // Act
+      const result = await load()
+
+      // Assert
+      expect(result).toEqual({
+        success: false,
+        error: 'Authentication required',
+      })
+    },
+  )
+
   test('rejects a response that is not a placements result', async () => {
     // Arrange
-    vi.mocked(axios.get).mockResolvedValue({
-      status: 502,
-      data: '<html>bad gateway</html>',
-    })
+    fetchMock.mockResolvedValue(
+      new Response('<html>bad gateway</html>', { status: 502 }),
+    )
 
     // Act
     const request = fetchRepoPlacements()
