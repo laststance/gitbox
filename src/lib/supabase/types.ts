@@ -303,6 +303,7 @@ export type Database = {
       user_settings: {
         Row: {
           user_id: string
+          allow_repository_on_several_boards: boolean
           boards_page_title: string | null
           boards_page_subtitle: string | null
           show_inbox: boolean
@@ -316,6 +317,7 @@ export type Database = {
         }
         Insert: {
           user_id: string
+          allow_repository_on_several_boards?: boolean
           boards_page_title?: string | null
           boards_page_subtitle?: string | null
           show_inbox?: boolean
@@ -329,6 +331,7 @@ export type Database = {
         }
         Update: {
           user_id?: string
+          allow_repository_on_several_boards?: boolean
           boards_page_title?: string | null
           boards_page_subtitle?: string | null
           show_inbox?: boolean
