@@ -178,9 +178,8 @@ function discoverThemeFiles(): string[] {
  *   requiredVariablesOf('.dark') // REQUIRED_THEME_VARIABLES
  */
 function requiredVariablesOf(blockName: string): readonly string[] {
-  if (blockName === ':root') return REQUIRED_ROOT_VARIABLES
-  return blockName === '.dark'
-    ? REQUIRED_THEME_VARIABLES
+  return blockName === ':root'
+    ? REQUIRED_ROOT_VARIABLES
     : REQUIRED_THEME_VARIABLES
 }
 
