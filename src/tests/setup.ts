@@ -63,6 +63,8 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
   redirect: vi.fn(),
+  // Hands on the error of a redirect, which the one above does not throw
+  unstable_rethrow: vi.fn(),
   // The real check is `instanceof`. Tests build the error by its name,
   // which is what Next.js sets on that class.
   unstable_isUnrecognizedActionError: (error: unknown): boolean =>

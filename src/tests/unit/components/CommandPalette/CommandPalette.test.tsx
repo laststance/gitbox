@@ -36,6 +36,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { signOut } from '@/lib/actions/auth'
 import { getUserRepoPlacements } from '@/lib/actions/board-data'
 import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
 import { openCommandPalette } from '@/lib/events'
@@ -595,6 +596,18 @@ describe('CommandPalette', () => {
       // "Sign Out" should be the only result and selected
       const signOutButton = screen.getByText('Sign Out').closest('button')!
       expect(signOutButton.className).toContain('bg-primary')
+    })
+
+    // Value: protects=Sign Out of the palette signs out; fails_when=the command closes the palette and does nothing; why_new=it goes through the function all three share now (issue #491); seam=the action is a stand-in; no_claim=what is said when it fails (sign-out-of-this-browser.test.ts)
+    test('Sign Out signs the user out', async () => {
+      render(<CommandPalette />)
+      openPalette()
+      const input = screen.getByPlaceholderText('Find a repository or command')
+      fireEvent.change(input, { target: { value: 'sign' } })
+
+      fireEvent.keyDown(input, { key: 'Enter' })
+
+      await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1))
     })
 
     test('should execute filtered command on Enter', () => {

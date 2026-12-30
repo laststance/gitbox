@@ -8,7 +8,7 @@
  */
 
 import { configureStore } from '@reduxjs/toolkit'
-import { act, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Provider } from 'react-redux'
 import { toast } from 'sonner'
@@ -16,6 +16,7 @@ import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest'
 
 import { BoardPageClient } from '@/app/board/[id]/BoardPageClient'
 import type * as BoardServerSyncModule from '@/hooks/board/useBoardServerSync'
+import { renameBoardDirect, updateBoardSubtitle } from '@/lib/actions/board'
 import type * as BoardDataModule from '@/lib/actions/board-data'
 import type { BoardInitialData } from '@/lib/actions/board-data'
 import boardSlice, { setRepoCards } from '@/lib/redux/slices/boardSlice'
@@ -67,6 +68,11 @@ vi.mock('@sentry/nextjs', () => ({
   captureMessage: vi.fn(),
 }))
 
+vi.mock('@/lib/actions/board', () => ({
+  renameBoardDirect: vi.fn(),
+  updateBoardSubtitle: vi.fn(),
+}))
+
 // Mock toast
 vi.mock('sonner', () => ({
   toast: {
@@ -104,6 +110,7 @@ vi.mock('@/hooks/board', async () => ({
     isOpen: false,
     displayName: 'Test Board',
     displaySubtitle: '',
+    showSubtitle: true,
     cardDisplaySettings: { showStars: true, showLanguage: true },
     open: vi.fn(),
     close: vi.fn(),
@@ -579,6 +586,51 @@ describe('BoardPageClient Board Settings', () => {
       expect(screen.getByTestId('kanban-board')).toBeInTheDocument()
     })
   })
+})
+
+describe('BoardPageClient title and subtitle', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.clear()
+  })
+
+  // Value: protects=a text of the header that was not saved is not shown as if it were, and the user reads why; fails_when=the board goes to error.tsx, or the old text is back without a word, as it was; why_new=issue #490, seen for the boards page; seam=the actions are stand-ins; no_claim=the keys of the field
+  test.each([
+    ['board-title', 'Test Board', renameBoardDirect],
+    ['board-subtitle', 'Add a subtitle...', updateBoardSubtitle],
+  ] as const)(
+    'the %s goes back when its request breaks off, and the user is told',
+    async (testId, stored, action) => {
+      // Arrange
+      vi.mocked(action).mockRejectedValue(new TypeError('Failed to fetch'))
+      render(
+        <Provider store={createMockStore()}>
+          <BoardPageClient
+            board={createMockBoard()}
+            initialData={createMockInitialData()}
+          />
+        </Provider>,
+      )
+      fireEvent.click(await screen.findByTestId(testId))
+      const field = screen.getByRole('textbox')
+      fireEvent.change(field, { target: { value: 'New words' } })
+
+      // Act
+      fireEvent.keyDown(field, { key: 'Enter' })
+
+      // Assert
+      await waitFor(() =>
+        expect(screen.getByTestId(testId)).toHaveTextContent(stored),
+      )
+      expect(action).toHaveBeenCalledExactlyOnceWith('board-1', 'New words')
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'Failed to save the change',
+        expect.objectContaining({
+          action: { label: 'Reload page', onClick: expect.any(Function) },
+        }),
+      )
+    },
+  )
 })
 
 describe('BoardPageClient Copy Link', () => {
