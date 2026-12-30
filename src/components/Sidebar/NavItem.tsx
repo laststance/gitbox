@@ -29,6 +29,8 @@ interface RailTooltipProps {
   /** The rail shows the icon alone; the open sidebar needs no tooltip. */
   isRail: boolean
   label: string
+  /** Shows no name for the moment, wherever the pointer is. */
+  isSilent?: boolean
   children: React.ReactElement
 }
 
@@ -42,13 +44,14 @@ interface RailTooltipProps {
 export const RailTooltip = memo(function RailTooltip({
   isRail,
   label,
+  isSilent = false,
   children,
 }: RailTooltipProps) {
   if (!isRail) return children
   return (
     <Tooltip delayDuration={0}>
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      {!isSilent && <TooltipContent side="right">{label}</TooltipContent>}
     </Tooltip>
   )
 })
@@ -63,7 +66,10 @@ export interface NavItemDrag {
   /** Where the row stands while one is moved. */
   style: CSSProperties
   isDragging: boolean
-  /** Another row is moved: this one names itself to no pointer meanwhile. */
+  /**
+   * Another row is moved. This one shows no name meanwhile and is out of reach
+   * of the pointer, which would leave the name behind for the time after.
+   */
   isOtherDragged: boolean
 }
 
@@ -115,7 +121,7 @@ export const NavItem = memo(function NavItem({
     : nameInRail
 
   return (
-    <RailTooltip isRail={isRail} label={label}>
+    <RailTooltip isRail={isRail} label={label} isSilent={drag?.isOtherDragged}>
       <Link
         {...drag?.attributes}
         {...drag?.listeners}

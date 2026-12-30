@@ -244,22 +244,29 @@ test.describe('Order of the page links in the sidebar', () => {
       page.getByRole('button', { name: 'Expand sidebar' }),
     ).toBeVisible()
 
-    // Act: a quick hand, which is on another icon before the dragged one follows
+    // Act: a quick hand, which is on another icon when the lift begins and again
+    // before the dragged one follows
     const from = await boxAtRest(linkTo(page, '/boards'))
+    const between = await boxAtRest(linkTo(page, '/focus'))
     const to = await boxAtRest(linkTo(page, '/inbox'))
     const x = from.x + 20
+    const otherNamesShown = async (): Promise<string[]> => {
+      // Longer than a tooltip takes to open, and the rows stand still again
+      await page.waitForTimeout(500)
+      const names = await page.getByRole('tooltip').allTextContents()
+      return names.filter((name) => name !== 'Boards')
+    }
     await page.mouse.move(x, from.y + 18)
+    await expect(page.getByRole('tooltip')).toHaveText('Boards')
     await page.mouse.down()
-    await page.mouse.move(x, (from.y + to.y) / 2 + 18)
+    // The press closes the name of the icon itself
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await page.mouse.move(x, between.y + 18)
     await expect(linkTo(page, '/boards')).toHaveCSS('cursor', 'grabbing')
-    // The rows that made room stand still again
-    await page.waitForTimeout(500)
+    expect(await otherNamesShown()).toEqual([])
     await page.mouse.move(x, to.y + 18)
     await expect.poll(() => readOrder(page)).toEqual(BOARDS_FIRST)
-    // Longer than it takes a tooltip to open
-    await page.waitForTimeout(300)
-    const namesShown = await page.getByRole('tooltip').allTextContents()
-    expect(namesShown.filter((name) => name !== 'Boards')).toEqual([])
+    expect(await otherNamesShown()).toEqual([])
     await page.mouse.up()
 
     // Assert
