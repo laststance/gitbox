@@ -59,6 +59,7 @@ html[data-theme='default'] {
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.25 0.02 70);
+  --beacon: oklch(0.546 0.215 262.881);
   --border: oklch(0.86 0.018 80);
   --input: oklch(0.88 0.015 80);
   --ring: oklch(0.6 0.02 75);
@@ -91,6 +92,7 @@ html[data-theme='sunrise'] {
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.48 0.18 60);
+  --beacon: oklch(0.546 0.215 262.881);
   --border: oklch(0.84 0.045 70);
   --input: oklch(0.86 0.04 72);
   --ring: oklch(0.6 0.18 60);
@@ -120,6 +122,7 @@ html[data-theme='sandstone'] {
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.46 0.06 50);
+  --beacon: oklch(0.546 0.215 262.881);
   --border: oklch(0.84 0.035 50);
   --input: oklch(0.86 0.032 52);
   --ring: oklch(0.5 0.06 50);
@@ -149,6 +152,7 @@ html[data-theme='mint'] {
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.44 0.15 158);
+  --beacon: oklch(0.546 0.215 262.881);
   --border: oklch(0.84 0.045 150);
   --input: oklch(0.86 0.04 152);
   --ring: oklch(0.58 0.15 158);
@@ -178,6 +182,7 @@ html[data-theme='sky'] {
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.43 0.16 220);
+  --beacon: oklch(0.546 0.215 262.881);
   --border: oklch(0.84 0.04 218);
   --input: oklch(0.86 0.035 218);
   --ring: oklch(0.55 0.16 220);
@@ -207,6 +212,7 @@ html[data-theme='lavender'] {
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.48 0.18 285);
+  --beacon: oklch(0.546 0.215 262.881);
   --border: oklch(0.84 0.045 285);
   --input: oklch(0.86 0.04 288);
   --ring: oklch(0.58 0.18 285);
@@ -236,6 +242,7 @@ html[data-theme='rose'] {
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.46 0.2 5);
+  --beacon: oklch(0.546 0.215 262.881);
   --border: oklch(0.84 0.045 0);
   --input: oklch(0.86 0.04 2);
   --ring: oklch(0.55 0.2 5);
@@ -282,6 +289,7 @@ html[data-theme='dark'] {
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.922 0 0);
+  --beacon: oklch(0.707 0.165 254.624);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -312,6 +320,7 @@ html[data-theme='midnight'] {
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.64 0.2 260);
+  --beacon: oklch(0.707 0.165 254.624);
   --border: oklch(0.25 0.03 258);
   --input: oklch(0.265 0.028 258);
   --ring: oklch(0.55 0.2 260);
@@ -342,6 +351,7 @@ html[data-theme='graphite'] {
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.635 0.02 240);
+  --beacon: oklch(0.707 0.165 254.624);
   --border: oklch(0.28 0 0);
   --input: oklch(0.285 0 0);
   --ring: oklch(0.55 0.02 240);
@@ -372,6 +382,7 @@ html[data-theme='forest'] {
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.61 0.14 145);
+  --beacon: oklch(0.707 0.165 254.624);
   --border: oklch(0.25 0.03 143);
   --input: oklch(0.265 0.028 143);
   --ring: oklch(0.5 0.14 145);
@@ -402,6 +413,7 @@ html[data-theme='ocean'] {
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.61 0.12 200);
+  --beacon: oklch(0.707 0.165 254.624);
   --border: oklch(0.25 0.03 198);
   --input: oklch(0.265 0.028 198);
   --ring: oklch(0.52 0.12 200);
@@ -432,6 +444,7 @@ html[data-theme='plum'] {
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.65 0.22 300);
+  --beacon: oklch(0.707 0.165 254.624);
   --border: oklch(0.25 0.04 298);
   --input: oklch(0.265 0.038 298);
   --ring: oklch(0.54 0.22 300);
@@ -462,6 +475,7 @@ html[data-theme='rust'] {
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.64 0.16 40);
+  --beacon: oklch(0.707 0.165 254.624);
   --border: oklch(0.25 0.03 38);
   --input: oklch(0.265 0.028 38);
   --ring: oklch(0.52 0.16 40);

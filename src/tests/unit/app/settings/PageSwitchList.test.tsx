@@ -48,7 +48,7 @@ function renderSwitches(): void {
     </Provider>,
   )
 }
-const EVERY_PAGE_ON = { offPageIds: [], at: 1_000 }
+const EVERY_PAGE_ON = { offPageIds: [], onboardingPageIds: [], at: 1_000 }
 
 // Value: protects=the switch shows what is saved: it moves at once, goes back when the save is refused, and the reason is given; fails_when=it stays off after a refusal, or nobody is told; why_new=new control; seam=the action is a stand-in; no_claim=the links
 test('a refused save puts the switch back and says why', async () => {
@@ -84,7 +84,10 @@ test('a save without an answer is told after 15 seconds, and a late answer count
   vi.mocked(setPageSwitch).mockReturnValue(
     new Promise((resolve) => {
       answerLate = (): void =>
-        resolve({ success: true, data: { offPageIds: ['focus'], at: 2_000 } })
+        resolve({
+          success: true,
+          data: { offPageIds: ['focus'], onboardingPageIds: [], at: 2_000 },
+        })
     }),
   )
   renderSwitches()
@@ -120,7 +123,10 @@ test('a second press holds while the first save is answered', async () => {
             ? (['focus'] as const)
             : (['focus', 'vigil'] as const)
         answers.push(() =>
-          resolve({ success: true, data: { offPageIds: [...offPageIds], at } }),
+          resolve({
+            success: true,
+            data: { offPageIds: [...offPageIds], onboardingPageIds: [], at },
+          }),
         )
       }),
   )

@@ -4,13 +4,13 @@ import { memo } from 'react'
 
 import { useOffPageIds } from '@/components/PageSwitches'
 import { Switch } from '@/components/ui/switch'
+import { useSwitchSaves } from '@/hooks/use-switch-saves'
 import { setPageSwitch } from '@/lib/actions/user-settings'
 import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
 import { pageSwitchesReceived } from '@/lib/redux/slices/pageSwitchesSlice'
 import { useAppDispatch } from '@/lib/redux/store'
 
 import { PageSwitchSection } from './PageSwitchSection'
-import { useSwitchSaves } from './useSwitchSaves'
 
 interface SwitchPress {
   pageId: SidebarPageId
@@ -37,6 +37,7 @@ export const PageSwitchList = memo(function PageSwitchList() {
 
   return (
     <PageSwitchSection
+      section="page"
       renderSwitch={(pageId, ids) => (
         <Switch
           {...ids}

@@ -31,6 +31,7 @@ import { memo, useCallback, useMemo, useOptimistic, useState } from 'react'
 import { toast } from 'sonner'
 import { match } from 'ts-pattern'
 
+import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { Button } from '@/components/ui/button'
 import { updateBoardPositions } from '@/lib/actions/board'
 import type { Tables } from '@/lib/supabase/types'
@@ -88,6 +89,7 @@ export const BoardGrid = memo(function BoardGrid({
   // across renders. useOptimistic alone reverts when no transition is pending
   // and this project doesn't use revalidatePath for Supabase operations.
   const [localBoards, setLocalBoards] = useState(initialBoards)
+  const mockPage = useMockPage()
 
   const [optimisticBoards, updateOptimisticBoards] = useOptimistic(
     localBoards,
@@ -187,7 +189,9 @@ export const BoardGrid = memo(function BoardGrid({
       setLocalBoards(reorderedWithPositions)
 
       // Sync to Supabase
-      const result = await updateBoardPositions(
+      const result = await (
+        mockPage?.updateBoardPositions ?? updateBoardPositions
+      )(
         reorderedWithPositions.map((b) => ({
           id: b.id,
           position: b.position,
@@ -199,7 +203,7 @@ export const BoardGrid = memo(function BoardGrid({
         toast.error('Failed to update board order')
       }
     },
-    [localBoards],
+    [localBoards, mockPage],
   )
 
   const handleDragCancel = useCallback(() => {

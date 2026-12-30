@@ -1,0 +1,144 @@
+/*
+ * The popover of an onboarding, in the colors of the theme. driver.js draws it
+ * as plain elements, so no class of Tailwind reaches it. Loaded with the code
+ * that plays it, after the styles of driver.js.
+ */
+
+.driver-popover.onboarding-popover {
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  font-family: inherit;
+}
+
+.onboarding-popover .driver-popover-title {
+  /* Clear of the close button */
+  padding-right: 1.75rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.onboarding-popover .driver-popover-description {
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.onboarding-popover .driver-popover-footer {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.onboarding-popover .driver-popover-progress-text {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.onboarding-popover .driver-popover-navigation-btns {
+  gap: 0.5rem;
+}
+
+.onboarding-popover .driver-popover-navigation-btns button + button {
+  margin-inline-start: 0;
+}
+
+.onboarding-popover .driver-popover-footer-btn {
+  min-height: 2rem;
+  padding: 0 0.75rem;
+  border-color: var(--border);
+  border-radius: calc(var(--radius) - 2px);
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.onboarding-popover .driver-popover-footer-btn:hover,
+.onboarding-popover .driver-popover-footer-btn:focus-visible {
+  background-color: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.onboarding-popover .driver-popover-next-btn,
+.onboarding-popover .driver-popover-next-btn:hover,
+.onboarding-popover .driver-popover-next-btn:focus-visible {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.onboarding-popover .driver-popover-close-btn {
+  top: 0.5rem;
+  right: 0.5rem;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--muted-foreground);
+}
+
+.onboarding-popover .driver-popover-close-btn:hover,
+.onboarding-popover .driver-popover-close-btn:focus-visible {
+  color: var(--popover-foreground);
+}
+
+/* The gap has the color of the popover: a ring on the filled button is seen */
+.onboarding-popover button:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--popover),
+    0 0 0 4px var(--ring);
+}
+
+.driver-popover.onboarding-popover:focus {
+  outline: none;
+}
+
+/* One side of the box is colored: the triangle that points at the target */
+.onboarding-popover .driver-popover-arrow {
+  border-color: transparent;
+}
+
+.onboarding-popover .driver-popover-arrow-side-top {
+  border-top-color: var(--popover);
+}
+
+.onboarding-popover .driver-popover-arrow-side-right {
+  border-right-color: var(--popover);
+}
+
+.onboarding-popover .driver-popover-arrow-side-bottom {
+  border-bottom-color: var(--popover);
+}
+
+.onboarding-popover .driver-popover-arrow-side-left {
+  border-left-color: var(--popover);
+}
+
+/* A finger needs 44px */
+@media (pointer: coarse) {
+  .onboarding-popover .driver-popover-footer-btn {
+    min-height: 2.75rem;
+  }
+
+  .onboarding-popover .driver-popover-close-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    top: 0;
+    right: 0;
+  }
+}
+
+/* Radix writes a z-index into the style of the list of options: the dimmed
+   page would lie over it, and no mouse would reach an option */
+.driver-active [data-radix-popper-content-wrapper] {
+  z-index: 1000000001 !important;
+}
+
+/* The star and the handle of a board show under the mouse only */
+.driver-active .driver-active-element {
+  opacity: 1 !important;
+}

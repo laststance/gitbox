@@ -8,6 +8,7 @@
 
 import type { Metadata } from 'next'
 
+import { OnboardingHost } from '@/components/Onboarding'
 import { PageTurnedOff } from '@/components/PageSwitches'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
 import { ProjectCockpit } from '@/components/Portfolio/ProjectCockpit'
@@ -31,23 +32,27 @@ export default async function CockpitPage() {
     getUserPresets(),
   ])
 
-  return load.status === 'ready' ? (
-    <ProjectCockpit
-      portfolio={load.portfolio}
-      cardsWithoutRepository={load.cardsWithoutRepository}
-      // Without the labels a link shows its type, which is no reason to fail
-      customLinkTypes={
-        presets.success
-          ? presets.data.map(({ value, label }) => ({ value, label }))
-          : []
-      }
-      userId={claims.sub}
-    />
-  ) : (
-    <PortfolioUnavailable
-      title="Project Cockpit"
-      route={ROUTES.COCKPIT}
-      load={load}
-    />
+  return (
+    <OnboardingHost pageId="cockpit">
+      {load.status === 'ready' ? (
+        <ProjectCockpit
+          portfolio={load.portfolio}
+          cardsWithoutRepository={load.cardsWithoutRepository}
+          // Without the labels a link shows its type, which is no reason to fail
+          customLinkTypes={
+            presets.success
+              ? presets.data.map(({ value, label }) => ({ value, label }))
+              : []
+          }
+          userId={claims.sub}
+        />
+      ) : (
+        <PortfolioUnavailable
+          title="Project Cockpit"
+          route={ROUTES.COCKPIT}
+          load={load}
+        />
+      )}
+    </OnboardingHost>
   )
 }

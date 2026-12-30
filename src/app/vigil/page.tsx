@@ -7,6 +7,7 @@
 
 import type { Metadata } from 'next'
 
+import { OnboardingHost } from '@/components/Onboarding'
 import { PageTurnedOff } from '@/components/PageSwitches'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
 import { VigilPage } from '@/components/Portfolio/VigilPage'
@@ -24,9 +25,13 @@ export default async function VigilRoute() {
 
   const load = await loadVigil()
 
-  return load.status === 'ready' ? (
-    <VigilPage portfolio={load.portfolio} factsById={load.factsById} />
-  ) : (
-    <PortfolioUnavailable title="Vigil" route={ROUTES.VIGIL} load={load} />
+  return (
+    <OnboardingHost pageId="vigil">
+      {load.status === 'ready' ? (
+        <VigilPage portfolio={load.portfolio} factsById={load.factsById} />
+      ) : (
+        <PortfolioUnavailable title="Vigil" route={ROUTES.VIGIL} load={load} />
+      )}
+    </OnboardingHost>
   )
 }

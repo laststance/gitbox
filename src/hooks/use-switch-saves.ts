@@ -17,10 +17,12 @@ interface UseSwitchSavesParams<Press, Answer> {
   send: (press: Press) => Promise<ActionResult<Answer>>
   /** Takes what the server has stored, also when it answers too late. */
   onSaved: (answer: Answer) => void
+  /** First line of the message about a refused save. */
+  failureTitle?: string
 }
 
 /**
- * Saves the switches of `/settings` for the account.
+ * Saves a switch for the account.
  *
  * A switch moves at once: the caller lays the waiting presses over what is
  * stored. A refused save takes its press away again and says why. Nothing is
@@ -30,7 +32,9 @@ interface UseSwitchSavesParams<Press, Answer> {
  * Not `useOptimistic`: a link pressed while its transition waits for the server
  * would not lead away until then.
  *
- * Called by {@link PageSwitchList} and {@link SeveralBoardsSwitch}.
+ * Called by the switches of `/settings` ({@link PageSwitchList},
+ * {@link OnboardingSwitchList}, {@link SeveralBoardsSwitch}) and by
+ * {@link OnboardingHost}, which turns one off when its onboarding is finished.
  *
  * @param params - How a press is sent, and who takes the answer.
  * @returns The presses whose save is on its way, oldest first, and `save`.
@@ -41,6 +45,7 @@ export function useSwitchSaves<Press, Answer>({
   action,
   send,
   onSaved,
+  failureTitle = 'The switch was not saved',
 }: UseSwitchSavesParams<Press, Answer>): {
   presses: readonly Press[]
   save: (press: Press) => Promise<void>
@@ -66,7 +71,7 @@ export function useSwitchSaves<Press, Answer>({
     if (outcome.status !== 'answered') {
       reportUnconfirmedSwitch(action, outcome.status)
     } else if (!outcome.answer.success) {
-      toast.error('The switch was not saved', {
+      toast.error(failureTitle, {
         description: outcome.answer.error,
       })
     }
@@ -80,7 +85,7 @@ function reportUnconfirmedSwitch(
   action: string,
   status: 'failed' | 'overdue',
 ): void {
-  Sentry.captureMessage('A switch of the settings got no answer', {
+  Sentry.captureMessage('The save of a switch got no answer', {
     level: 'warning',
     tags: { action, status },
   })

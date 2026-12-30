@@ -97,6 +97,8 @@ const DialogContent = React.memo(function DialogContent({
         {/* A 32px target (44px for a finger) around the 16px cross, which
             stays where it was: 16px from the top and from the right */}
         <DialogPrimitive.Close
+          // An onboarding closes the details with it
+          data-dialog-close
           disabled={isCloseDisabled}
           className={`ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-2 right-2 flex size-9 items-center justify-center rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-none disabled:pointer-events-none disabled:opacity-30 ${COARSE_HIT_TARGET_AFTER_CLASS}`}
         >

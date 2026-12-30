@@ -81,6 +81,7 @@
   --color-favorite: var(--favorite);
   --color-favorite-foreground: var(--favorite-foreground);
   --color-link: var(--link);
+  --color-beacon: var(--beacon);
   --color-column: var(--column);
 }
 /*---break---
@@ -134,6 +135,9 @@
   --favorite: oklch(0.555 0.163 48.998);
   --favorite-foreground: oklch(0.985 0 0);
   --link: oklch(0.205 0 0);
+  /* The dot beside a title that plays an onboarding. The same blue in every
+     theme: it says the same, whatever the accent is */
+  --beacon: oklch(0.546 0.215 262.881);
   /* The fill of a board's column: one step off the page, and the cards are
      one step off the column. Every light theme takes its own muted fill; the
      dark themes set a value between their page and their cards.
@@ -182,6 +186,7 @@
   --favorite: oklch(0.828 0.189 84.429);
   --favorite-foreground: oklch(0 0 0);
   --link: oklch(0.922 0 0);
+  --beacon: oklch(0.707 0.165 254.624);
   --column: oklch(0.185 0 0);
 }
 /*---break---

@@ -51,7 +51,7 @@ export const VigilSection = memo(function VigilSection({
   return (
     <PanelSection title="Vigil">
       {matches.length > 0 && (
-        <ul className="space-y-1 text-sm">
+        <ul data-onboarding="reasons" className="space-y-1 text-sm">
           {matches.map(({ id, title, reason }) => (
             <li key={id} className="wrap-anywhere">
               <span className="font-medium">{title}</span>

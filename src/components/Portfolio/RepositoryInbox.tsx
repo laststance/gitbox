@@ -286,7 +286,10 @@ export const RepositoryInbox = memo(function RepositoryInbox({
       <UncountedNotice repositories={repositories} />
 
       <div className="bg-card rounded-lg border">
-        <div className="bg-card sticky top-0 z-20 flex min-h-[53px] items-center gap-x-3 rounded-t-lg border-b px-4 py-2 text-sm @4xl:gap-x-4 pointer-coarse:min-h-[61px]">
+        <div
+          data-onboarding="selection"
+          className="bg-card sticky top-0 z-20 flex min-h-[53px] items-center gap-x-3 rounded-t-lg border-b px-4 py-2 text-sm @4xl:gap-x-4 pointer-coarse:min-h-[61px]"
+        >
           <Checkbox
             ref={selectAllRef}
             className={CHECKBOX_FOCUS_CLASS}
@@ -416,7 +419,10 @@ const InboxHeader = memo(function InboxHeader({
       title="Repository Inbox"
       description="Decide what to work on, keep or set aside."
       action={
-        <div className="w-56 shrink-0 space-y-2 text-sm max-sm:w-full">
+        <div
+          data-onboarding="progress"
+          className="w-56 shrink-0 space-y-2 text-sm max-sm:w-full"
+        >
           <p className="tabular-nums">{progressText}</p>
           <div
             role="progressbar"

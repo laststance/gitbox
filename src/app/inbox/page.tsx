@@ -8,6 +8,7 @@
 
 import type { Metadata } from 'next'
 
+import { OnboardingHost } from '@/components/Onboarding'
 import { PageTurnedOff } from '@/components/PageSwitches'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
 import { RepositoryInbox } from '@/components/Portfolio/RepositoryInbox'
@@ -24,13 +25,17 @@ export default async function InboxPage() {
   if (await isPageOff('inbox')) return <PageTurnedOff pageId="inbox" />
 
   const load = await loadPortfolio()
-  return load.status === 'ready' ? (
-    <RepositoryInbox portfolio={load.portfolio} />
-  ) : (
-    <PortfolioUnavailable
-      title="Repository Inbox"
-      route={ROUTES.INBOX}
-      load={load}
-    />
+  return (
+    <OnboardingHost pageId="inbox">
+      {load.status === 'ready' ? (
+        <RepositoryInbox portfolio={load.portfolio} />
+      ) : (
+        <PortfolioUnavailable
+          title="Repository Inbox"
+          route={ROUTES.INBOX}
+          load={load}
+        />
+      )}
+    </OnboardingHost>
   )
 }
