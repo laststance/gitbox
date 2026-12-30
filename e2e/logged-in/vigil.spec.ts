@@ -134,7 +134,7 @@ test.describe('Vigil', () => {
     await expect(page.getByText('7 need attention · 3 quiet')).toBeVisible()
   })
 
-  // Value: protects=the page can be read through without a mouse, and a key typed in a layer over it changes nothing below; fails_when=J skips a row or stops at the end of a lane, a key works through the details or the palette, or E loses the focus; why_new=new keys; seam=as above; no_claim=none beyond protects
+  // Value: protects=the page can be read through without a mouse, and a key typed in a layer over it changes nothing below; fails_when=J skips a row or stops at the end of a lane, a key works through the details or the palette, or E opens the list out of sight or loses the focus; why_new=new keys; seam=as above; no_claim=none beyond protects
   test('J and K lead from row to row, Enter opens one, E the quiet list, and none works under a layer', async ({
     page,
   }) => {
@@ -178,7 +178,7 @@ test.describe('Vigil', () => {
 
     // Act & Assert: the quiet list, whose rows the keys reach too
     await page.keyboard.press('e')
-    await expect(detailsButtonOf(page, 'asleep')).toBeVisible()
+    await expect(detailsButtonOf(page, 'asleep')).toBeInViewport()
     for (let row = 0; row < 12; row += 1) await page.keyboard.press('j')
     await expect(detailsButtonOf(page, 'calm')).toBeFocused()
     await page.keyboard.press('e')

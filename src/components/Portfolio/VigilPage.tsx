@@ -107,8 +107,8 @@ export const VigilPage = memo(function VigilPage({
     flushSync(toggleQuiet)
     // The list took the row that had the focus with it
     if (focused && !focused.isConnected) button?.focus()
-    // The key works from anywhere on the page: show what it did
-    else button?.scrollIntoView({ block: 'nearest' })
+    // The key works from anywhere on the page: show the list it opened
+    else button?.scrollIntoView({ block: isQuietOpen ? 'nearest' : 'start' })
   })
 
   return (
