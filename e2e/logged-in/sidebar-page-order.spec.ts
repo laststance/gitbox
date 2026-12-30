@@ -272,6 +272,7 @@ test.describe('Order of the page links in the sidebar', () => {
     // Assert
     await expect.poll(() => readOrder(page)).toEqual(BOARDS_FIRST)
     await expect(page).toHaveURL(/\/settings$/)
+    expect(await otherNamesShown()).toEqual([])
   })
 
   test.describe('on a phone', () => {

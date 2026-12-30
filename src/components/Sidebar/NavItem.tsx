@@ -7,7 +7,7 @@ import type {
 import { ExternalLink } from 'lucide-react'
 import Link from 'next/link'
 import type React from 'react'
-import { memo, type CSSProperties } from 'react'
+import { memo, useState, type CSSProperties } from 'react'
 
 import {
   Tooltip,
@@ -29,7 +29,7 @@ interface RailTooltipProps {
   /** The rail shows the icon alone; the open sidebar needs no tooltip. */
   isRail: boolean
   label: string
-  /** Shows no name for the moment, wherever the pointer is. */
+  /** Shows no name for the moment, wherever the pointer is. Default: `false`. */
   isSilent?: boolean
   children: React.ReactElement
 }
@@ -47,11 +47,20 @@ export const RailTooltip = memo(function RailTooltip({
   isSilent = false,
   children,
 }: RailTooltipProps) {
+  const [isOpen, setIsOpen] = useState(false)
+  // Closed for good, not covered: it would be back when the silence ends, or
+  // when the open sidebar is a rail again
+  if (isOpen && (isSilent || !isRail)) setIsOpen(false)
+
   if (!isRail) return children
   return (
-    <Tooltip delayDuration={0}>
+    <Tooltip
+      delayDuration={0}
+      open={isOpen}
+      onOpenChange={(isAskedToOpen) => setIsOpen(isAskedToOpen && !isSilent)}
+    >
       <TooltipTrigger asChild>{children}</TooltipTrigger>
-      {!isSilent && <TooltipContent side="right">{label}</TooltipContent>}
+      <TooltipContent side="right">{label}</TooltipContent>
     </Tooltip>
   )
 })
@@ -66,10 +75,7 @@ export interface NavItemDrag {
   /** Where the row stands while one is moved. */
   style: CSSProperties
   isDragging: boolean
-  /**
-   * Another row is moved. This one shows no name meanwhile and is out of reach
-   * of the pointer, which would leave the name behind for the time after.
-   */
+  /** Another row is moved: the pointer that passes this one is not for it. */
   isOtherDragged: boolean
 }
 
@@ -135,7 +141,6 @@ export const NavItem = memo(function NavItem({
           // iOS shows a preview of the page over a link a finger rests on
           drag && '[-webkit-touch-callout:none]',
           drag?.isDragging && DRAGGED_ROW_CLASS,
-          drag?.isOtherDragged && 'pointer-events-none',
         )}
         onClick={onNavigate}
         target={opensNewTab ? '_blank' : undefined}
