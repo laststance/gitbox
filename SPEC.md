@@ -1221,7 +1221,7 @@ user_settings {
 }
 
 -- View saved_repository_mark: what is saved (has_note, link_count, has_comment) for a repository of the user
--- without a card. The Add Repositories picker reads it, with the rights of the caller.
+-- without a card, by github_repo_id and name. The Add Repositories picker reads it, with the rights of the caller.
 ```
 
 ### 6.2 Frontend State (Redux + localStorage)
