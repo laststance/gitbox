@@ -18,8 +18,9 @@ let listening: AbortController | null = null
  * the top of the page would start to run for a page that never comes, and the
  * sidebar that lies over a phone would close.
  *
- * Called by {@link KanbanBoard} and {@link SidebarPages} when a drag starts. The next press ends it,
- * not the end of the drag: after a cancel the button is still down.
+ * Called by {@link KanbanBoard} and {@link SidebarPages} when a drag starts.
+ * The next press ends it, not the end of the drag: after a cancel the button is
+ * still down.
  *
  * @example
  * <DndContext onDragStart={ignoreClickAfterLift}>...</DndContext>
