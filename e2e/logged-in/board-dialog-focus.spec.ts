@@ -46,6 +46,9 @@ async function openFromMenu(
   await page.keyboard.press('Enter')
   const dialog = page.getByRole(command === 'Rename' ? 'dialog' : 'alertdialog')
   await expect(dialog).toBeVisible()
+  // While the menu fades out it gives the focus to its button by itself, also
+  // when the dialog is closed again by then
+  await expect(page.locator('[role="menu"]')).toHaveCount(0)
   return dialog
 }
 
