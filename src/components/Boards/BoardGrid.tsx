@@ -102,6 +102,8 @@ export const BoardGrid = memo(function BoardGrid({
   const mockPage = useMockPage()
   /** The last drag. An earlier one whose save fails puts nothing back. */
   const lastReorderRef = useRef<symbol>(null)
+  /** The order the server has, as far as this page knows. */
+  const storedOrderRef = useRef(initialBoards)
 
   const [optimisticBoards, updateOptimisticBoards] = useOptimistic(
     localBoards,
@@ -211,7 +213,10 @@ export const BoardGrid = memo(function BoardGrid({
             position: b.position,
           })),
         )
-        if (result.success) return
+        if (result.success) {
+          storedOrderRef.current = reorderedWithPositions
+          return
+        }
         toast.error('Failed to update board order')
       } catch {
         // The request broke off, and the order may be stored all the same
@@ -223,7 +228,9 @@ export const BoardGrid = memo(function BoardGrid({
       }
       // A later reorder has sent the order of all boards
       if (lastReorderRef.current !== reorder) return
-      setLocalBoards((current) => restoreBoardOrder(localBoards, current))
+      setLocalBoards((current) =>
+        restoreBoardOrder(storedOrderRef.current, current),
+      )
     },
     [localBoards, mockPage],
   )

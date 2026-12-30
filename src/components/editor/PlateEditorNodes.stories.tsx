@@ -13,7 +13,7 @@
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'
-import { expect, waitFor, within } from 'storybook/test'
+import { expect, userEvent, waitFor, within } from 'storybook/test'
 
 import { PlateEditor } from './PlateEditor'
 
@@ -186,6 +186,69 @@ export const KeyboardShortcut: Story = {
       const kbdElements = canvasElement.querySelectorAll('kbd')
       expect(kbdElements.length).toBeGreaterThan(0)
     })
+  },
+}
+
+/** Opens the editor of a story and puts the cursor into its first line. */
+async function enterNote(canvasElement: HTMLElement): Promise<HTMLElement> {
+  const editor = await waitFor(() => {
+    const found = canvasElement.querySelector<HTMLElement>(
+      '[data-slate-editor="true"]',
+    )
+    expect(found).toBeVisible()
+    return found!
+  })
+  await userEvent.click(editor)
+  await waitFor(async () => expect(editor).toHaveFocus())
+  return editor
+}
+
+/** A block that is chosen takes the place of the line, and typing goes on. */
+export const HeadingFromTheSlashMenu: Story = {
+  args: { minHeight: '200px' },
+  play: async ({ canvasElement }) => {
+    const editor = await enterNote(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+    await userEvent.keyboard('/')
+    await waitFor(async () =>
+      expect(page.getByRole('option', { name: 'Heading 1' })).toBeVisible(),
+    )
+
+    await userEvent.click(page.getByRole('option', { name: 'Heading 1' }))
+
+    await waitFor(async () =>
+      expect(within(editor).getByRole('heading', { level: 1 })).toBeVisible(),
+    )
+    await expect(editor).toHaveFocus()
+  },
+}
+
+/** Escape in the field for the address of a link closes the field. */
+export const EscapeInTheLinkField: Story = {
+  args: {
+    initialValue: JSON.stringify([
+      { type: 'p', children: [{ text: 'GitBox' }] },
+    ]),
+    minHeight: '200px',
+  },
+  play: async ({ canvasElement }) => {
+    const editor = await enterNote(canvasElement)
+    const page = within(canvasElement.ownerDocument.body)
+    const { userAgent } = canvasElement.ownerDocument.defaultView!.navigator
+    const mod = /Mac OS X/.test(userAgent) ? 'Meta' : 'Control'
+    await userEvent.keyboard(`{${mod}>}a{/${mod}}`)
+    await userEvent.keyboard(`{${mod}>}k{/${mod}}`)
+    await waitFor(async () =>
+      expect(page.getByPlaceholderText('Paste link')).toHaveFocus(),
+    )
+
+    await userEvent.keyboard('{Escape}')
+
+    await waitFor(async () =>
+      expect(page.queryByPlaceholderText('Paste link')).toBeNull(),
+    )
+    await waitFor(async () => expect(editor).toHaveFocus())
+    await expect(editor).toHaveTextContent('GitBox')
   },
 }
 

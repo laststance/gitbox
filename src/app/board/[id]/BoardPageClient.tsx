@@ -437,8 +437,10 @@ export const BoardPageClient = memo(function BoardPageClient({
                 the last one alone on a second line. min-w-0 and
                 wrap-break-word on the title and the subtitle break a word
                 that is wider than the block (50 characters without a space
-                are allowed), which pushed the buttons off the screen. */}
-            <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 max-sm:basis-full max-sm:pr-12">
+                are allowed), which pushed the buttons off the screen.
+                min-h: the header of a board that hides its subtitle is as high
+                as the others. Its skeleton cannot know the setting. */}
+            <div className="flex min-h-13 min-w-0 flex-1 basis-64 flex-col gap-1 max-sm:basis-full max-sm:pr-12 sm:min-h-14">
               {/* Board Title - inline editable */}
               <InlineEditableText
                 value={boardSettings.displayName}

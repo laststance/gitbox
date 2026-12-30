@@ -388,7 +388,9 @@ test.describe('NoteModal (Authenticated)', () => {
   })
 
   // Value: protects=Escape closes the menu a / opened and leaves the note with what was typed; fails_when=the dialog takes the key first and closes with the menu, as it did; why_new=seen on 2026-12-31 (issue #479); seam=none; no_claim=the menus of the toolbar, which are layers of Radix
-  test('Escape closes the slash menu, not the note', async ({ page }) => {
+  test('Escape closes the slash menu, not the note, and the note keeps the focus', async ({
+    page,
+  }) => {
     // Arrange
     const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
     await card.getByRole('button', { name: 'Open note' }).click()
@@ -400,6 +402,10 @@ test.describe('NoteModal (Authenticated)', () => {
     await page.keyboard.type('/')
     await expect(page.getByRole('option')).toHaveCount(10)
 
+    // A slow page: the dialog took the focus while the field was removed
+    const devtools = await page.context().newCDPSession(page)
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 10 })
+
     // Act
     await page.keyboard.press('Escape')
 
@@ -408,6 +414,23 @@ test.describe('NoteModal (Authenticated)', () => {
     await expect(dialog).toBeVisible()
     await expect(editor).toBeFocused()
     await expect(editor).toHaveText('Before /')
+
+    // Act and assert: the same for a block that is chosen
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.press('Backspace')
+    await expect(
+      editor.locator('[data-slate-placeholder="true"]'),
+    ).toBeVisible()
+    await page.keyboard.type(' /')
+    await expect(page.getByRole('option')).toHaveCount(10)
+    await devtools.send('Emulation.setCPUThrottlingRate', { rate: 10 })
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(editor.locator('h1')).toBeVisible()
+    await expect(editor).toBeFocused()
+    await page.keyboard.type('A heading')
+    await expect(editor.locator('h1')).toHaveText('A heading')
   })
 
   // Value: protects=every block the slash menu offers can be made, and the empty line it was asked for in is gone; fails_when=the menu names a block without a plugin (a plain paragraph came), or insertBlock asks a plugin that is not loaded and throws; why_new=seen on 2026-12-30 with seven of the entries (issue #479); seam=none; no_claim=the menus Insert and Turn into, which call the same functions

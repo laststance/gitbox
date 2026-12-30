@@ -12,7 +12,12 @@
  */
 
 import { expect, test, type Page } from '../fixtures/coverage'
-import { BOARD_IDS, STATUS_IDS } from '../helpers/db-query'
+import {
+  BOARD_IDS,
+  createServiceRoleSupabaseClient,
+  resetBoardSettings,
+  STATUS_IDS,
+} from '../helpers/db-query'
 
 /** Every page with the header, by the title it shows. */
 const PAGES = [
@@ -52,6 +57,10 @@ async function measureTitle(
 }
 
 test.describe('Page header', () => {
+  test.afterEach(async () => {
+    await resetBoardSettings()
+  })
+
   test.use({ storageState: 'e2e/.auth/user.json' })
 
   // Value: protects=the title stays where it is from page to page, a board included; fails_when=a page centers its content, or gets a title size or a padding of its own: they began at five x positions and three y positions; why_new=no test measured a title; seam=none; no_claim=what stands beside the title
@@ -110,12 +119,22 @@ test.describe('Page header', () => {
     })
   })
 
-  // Value: protects=the columns do not jump when a board replaces its skeleton; fails_when=the skeleton has a header or a frame of its own: its header was 24px lower than that of a board, and on a phone it had no second row; why_new=issue #480, only the list of the boards was measured; seam=the answer of the server is held; no_claim=the width of the columns, which depends on their number
-  for (const width of [1280, 390])
-    test(`the first column of a board stands where its skeleton stood at ${width}px`, async ({
+  // Value: protects=the columns do not jump when a board replaces its skeleton; fails_when=the skeleton has a header or a frame of its own: its header was 24px lower than that of a board, and on a phone it had no second row, or a board that hides its subtitle has a lower header; why_new=issue #480, only the list of the boards was measured; seam=the answer of the server is held; no_claim=the width of the columns, which depends on their number
+  for (const { width, showSubtitle, board } of [
+    { width: 1280, showSubtitle: true, board: 'a board' },
+    { width: 390, showSubtitle: true, board: 'a board' },
+    { width: 1280, showSubtitle: false, board: 'a board without subtitle' },
+    { width: 390, showSubtitle: false, board: 'a board without subtitle' },
+  ])
+    test(`the first column of ${board} stands where its skeleton stood at ${width}px`, async ({
       page,
     }) => {
       // Arrange: only the answer to the click is held
+      const { error } = await createServiceRoleSupabaseClient()
+        .from('board')
+        .update({ settings: { showSubtitle } })
+        .eq('id', BOARD_IDS.testBoard)
+      expect(error).toBeNull()
       await page.setViewportSize({ width, height: 800 })
       const address = new RegExp(`/board/${BOARD_IDS.testBoard}\\?_rsc=`)
       const skeletonLoaded = page.waitForResponse((response) => {
