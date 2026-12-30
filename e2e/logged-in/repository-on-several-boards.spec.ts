@@ -196,7 +196,7 @@ test.describe('A repository on several boards', () => {
     await card.getByTestId('comment-display').click()
     await card.locator('textarea').fill('Written on Work Projects')
     await card.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByText('Comment saved')).toBeVisible()
+    await expect(page.getByText('Comment saved', { exact: true })).toBeVisible()
 
     // Assert: read on Test Board
     await page.goto(`/board/${BOARD_IDS.testBoard}`)

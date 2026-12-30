@@ -11,6 +11,7 @@
 import type { DndContextProps, DragEndEvent } from '@dnd-kit/core'
 import type * as DndKit from '@dnd-kit/core'
 import { act, render, screen } from '@testing-library/react'
+import type { JSX } from 'react'
 import { toast } from 'sonner'
 import { beforeEach, expect, test, vi } from 'vitest'
 
@@ -23,9 +24,9 @@ const drag = vi.hoisted(() => ({
 }))
 vi.mock('@dnd-kit/core', async (importOriginal) => ({
   ...(await importOriginal<typeof DndKit>()),
-  DndContext: async ({ children, onDragEnd }: DndContextProps) => {
+  DndContext: ({ children, onDragEnd }: DndContextProps): JSX.Element => {
     if (onDragEnd) drag.end = onDragEnd
-    return children
+    return <>{children}</>
   },
   DragOverlay: () => null,
 }))
