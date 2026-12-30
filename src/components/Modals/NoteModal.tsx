@@ -167,11 +167,12 @@ export const NoteModal = memo(function NoteModal({
         className="max-w-180"
         data-testid="note-modal"
         // Escape in the address of a link ends that edit, not the dialog. The
-        // second one is a field of the editor, for a link in the note
+        // other two are fields of the editor: a link in the note, and the
+        // search of the menu that / opens
         onEscapeKeyDown={(event) => {
           if (
             contentRef.current?.querySelector(
-              'input[type="url"]:focus, input[data-plate-focus]:focus',
+              'input[type="url"]:focus, input[data-plate-focus]:focus, input[role="combobox"]:focus',
             )
           ) {
             event.preventDefault()

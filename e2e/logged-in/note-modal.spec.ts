@@ -387,6 +387,29 @@ test.describe('NoteModal (Authenticated)', () => {
     ).toBeVisible()
   })
 
+  // Value: protects=Escape closes the menu a / opened and leaves the note with what was typed; fails_when=the dialog takes the key first and closes with the menu, as it did; why_new=seen on 2026-12-31 (issue #479); seam=none; no_claim=the menus of the toolbar, which are layers of Radix
+  test('Escape closes the slash menu, not the note', async ({ page }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.type('Before ')
+    await page.keyboard.type('/')
+    await expect(page.getByRole('option')).toHaveCount(10)
+
+    // Act
+    await page.keyboard.press('Escape')
+
+    // Assert
+    await expect(page.getByRole('option')).toHaveCount(0)
+    await expect(dialog).toBeVisible()
+    await expect(editor).toBeFocused()
+    await expect(editor).toHaveText('Before /')
+  })
+
   // Value: protects=every block the slash menu offers can be made, and the empty line it was asked for in is gone; fails_when=the menu names a block without a plugin (a plain paragraph came), or insertBlock asks a plugin that is not loaded and throws; why_new=seen on 2026-12-30 with seven of the entries (issue #479); seam=none; no_claim=the menus Insert and Turn into, which call the same functions
   test('each block of the slash menu is made, without an error', async ({
     page,

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **?** can be typed in a note. It opened the keyboard shortcuts and was missing from the text. **⌘K** in a note is Link again, and no longer opens the command palette. **Escape** in the field of that link closes the field and not the whole note.
+- **?** can be typed in a note. It opened the keyboard shortcuts and was missing from the text. **⌘K** in a note is Link again, and no longer opens the command palette. **Escape** in the field of that link, or in the menu that / opens, closes that and not the whole note.
 - The menus of the note editor offer the blocks it can make. Toggle, Callout, Table of contents, 3 columns, Equation, Date, Image and Embed became an empty paragraph, and are gone. The empty line a block was asked for in goes with it.
 - A board stands where its skeleton stood: the columns no longer move down when it arrives.
 - When the connection breaks while the order of your boards is saved, the boards go back to where they were and a notice says so.
