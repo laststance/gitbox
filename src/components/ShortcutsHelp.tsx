@@ -308,7 +308,9 @@ export const ShortcutsHelp = memo(function ShortcutsHelp({
                 <table className="w-full">
                   <thead className="sr-only">
                     <tr>
-                      <th scope="col">Icon</th>
+                      <th scope="col" className="max-sm:hidden">
+                        Icon
+                      </th>
                       <th scope="col">Shortcut Key</th>
                       <th scope="col">Description</th>
                     </tr>

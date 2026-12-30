@@ -66,6 +66,7 @@ test.describe('Keyboard Shortcuts (Authenticated)', () => {
       )
 
     expect(linesOfWords.length).toBeGreaterThan(5)
+    expect(Math.min(...linesOfWords)).toBeGreaterThanOrEqual(1)
     expect(Math.max(...linesOfWords)).toBeLessThanOrEqual(2)
   })
 
