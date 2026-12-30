@@ -48,7 +48,7 @@ const Card = memo(function Card({
       onTouchStart={onTouchStart}
     >
       <h3>Title of the card</h3>
-      <a href="https://example.com/website" data-lifts-card>
+      <a href="https://example.com/website" data-drag-link>
         Linked title of the card
       </a>
       <div role="button" tabIndex={0}>

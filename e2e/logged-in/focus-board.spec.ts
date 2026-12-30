@@ -90,13 +90,15 @@ async function dragTo(
   )
 }
 
+/** What a screen reader hears of the board. The sidebar has a region of its own. */
+const heardOnTheBoard = (page: Page): Locator =>
+  page.locator('main [id^="DndLiveRegion"]')
+
 /** Lifts a card with the keyboard, and waits until the next key counts. */
 async function pickUp(page: Page, repository: string): Promise<void> {
   await handleOf(page, repository).focus()
   await page.keyboard.press('Space')
-  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText(
-    `${repository} is over`,
-  )
+  await expect(heardOnTheBoard(page)).toContainText(`${repository} is over`)
   // dnd-kit listens for the other keys from its next task on
   await page.evaluate(async () => new Promise((resolve) => setTimeout(resolve)))
 }
@@ -327,7 +329,7 @@ test.describe('Focus Board', () => {
     // Arrange: four columns beside each other
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto('/focus')
-    const heard = page.locator('[id^="DndLiveRegion"]')
+    const heard = heardOnTheBoard(page)
 
     // Act: two columns to the left
     await pickUp(page, 'laststance/nsx')
@@ -390,7 +392,7 @@ test.describe('Focus Board', () => {
     const later = page.getByRole('heading', { level: 2, name: 'Later' })
     await expect(cardsIn(page, 'Now')).toHaveCount(6)
     await expect(later).not.toBeInViewport()
-    const heard = page.locator('[id^="DndLiveRegion"]')
+    const heard = heardOnTheBoard(page)
 
     // Act + Assert: Escape brings the page back too
     await pickUp(page, 'testuser/sample-01')

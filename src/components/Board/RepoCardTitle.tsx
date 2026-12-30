@@ -41,7 +41,7 @@ interface RepoCardTitleProps {
  *
  * With `href` the owner and the name are one link ({@link findTitleUrl}). It is
  * a real link and not `window.open`, which ad blockers disable. It is also a
- * place the card is dragged by: `data-lifts-card` lets a press through to the
+ * place the card is dragged by: `data-drag-link` lets a press through to the
  * sensors ({@link mayStartDrag}), and {@link ignoreClickAfterLift} keeps the
  * link closed after a drag.
  *
@@ -101,7 +101,7 @@ export const RepoCardTitle = memo(function RepoCardTitle({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                data-lifts-card
+                data-drag-link
                 className="group/title focus-visible:ring-ring -mx-1 block w-fit max-w-[calc(100%+0.5rem)] rounded-sm px-1 [-webkit-touch-callout:none] focus-visible:ring-2 focus-visible:outline-none"
               >
                 {ownerAndName}

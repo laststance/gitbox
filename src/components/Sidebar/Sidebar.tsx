@@ -1,17 +1,10 @@
 'use client'
 
 import {
-  Crosshair,
-  Eye,
-  Gauge,
-  Inbox,
-  LayoutDashboard,
-  Star,
   Settings,
   Keyboard,
   Plug,
   Search,
-  ExternalLink,
   User,
   LogOut,
   PanelLeftClose,
@@ -40,111 +33,62 @@ import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-b
 import { store } from '@/lib/redux/store'
 import { cn } from '@/lib/utils'
 
+import { NavItem, RailTooltip, type CurrentRow } from './NavItem'
 import { sidebarRowClass } from './sidebar-row'
+import { SidebarPages } from './SidebarPages'
 
 const ICON_SEARCH = <Search className="h-4 w-4 shrink-0" />
-const ICON_INBOX = <Inbox className="h-4 w-4 shrink-0" />
-const ICON_FOCUS = <Crosshair className="h-4 w-4 shrink-0" />
-const ICON_COCKPIT = <Gauge className="h-4 w-4 shrink-0" />
-const ICON_VIGIL = <Eye className="h-4 w-4 shrink-0" />
-const ICON_BOARDS = <LayoutDashboard className="h-4 w-4 shrink-0" />
-const ICON_STAR = <Star className="h-4 w-4 shrink-0" />
 const ICON_SETTINGS = <Settings className="h-4 w-4 shrink-0" />
 const ICON_KEYBOARD = <Keyboard className="h-4 w-4 shrink-0" />
 const ICON_PLUG = <Plug className="h-4 w-4 shrink-0" />
 const ICON_SIGN_OUT = <LogOut className="h-4 w-4 shrink-0" />
 
-/**
- * How a row stands to the page the user is on, as `aria-current` says it:
- * `page` leads to that page, `true` to the page above it.
- */
-type CurrentRow = 'page' | 'true' | undefined
-
-/**
- * Where the user is, for the row "Boards".
- * @param pathname - Path of the page.
- * @returns `page` on the list of boards, `true` on a board and on the page
- *   that creates one, which have no row of their own.
- * @example
- * findCurrentBoardsRow('/board/8f0e…') // => 'true'
- * findCurrentBoardsRow('/boards/favorites') // => undefined, it has its own row
- */
-function findCurrentBoardsRow(pathname: string): CurrentRow {
-  if (pathname === ROUTES.BOARDS) return 'page'
-  return pathname.startsWith('/board/') || pathname === ROUTES.BOARDS_NEW
-    ? 'true'
-    : undefined
+interface SidebarToggleButtonProps {
+  isCollapsed: boolean
+  onToggle: () => void
+  /** The button element, so the keyboard focus can be put on it. */
+  ref?: React.Ref<HTMLButtonElement>
 }
 
-interface RailTooltipProps {
-  /** The rail shows the icon alone; the open sidebar needs no tooltip. */
-  isRail: boolean
-  label: string
-  children: React.ReactElement
-}
-
-/** Names a row of the icon rail under the pointer or the keyboard. */
-const RailTooltip = memo(function RailTooltip({
-  isRail,
-  label,
-  children,
-}: RailTooltipProps) {
-  if (!isRail) return children
+/**
+ * Toggle button for sidebar collapse/expand
+ *
+ * The first component of this file on purpose. In development
+ * `code-inspector-plugin` puts an element of its own into the first JSX of the
+ * file: `Tooltip` takes one more child, and {@link RailTooltip} does not. With
+ * {@link NavButton} first, the page broke when the sidebar was collapsed.
+ */
+const SidebarToggleButton = memo(function SidebarToggleButton({
+  isCollapsed,
+  onToggle,
+  ref,
+}: SidebarToggleButtonProps) {
   return (
     <Tooltip delayDuration={0}>
-      <TooltipTrigger asChild>{children}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      <TooltipTrigger asChild>
+        <Button
+          ref={ref}
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          // pointer-coarse: on a touch screen this button is the way to the
+          // labels, so it gets a finger-sized target. Under the pointer it
+          // has the fill of a row: the accent of the ghost button is the
+          // sidebar's own color in the system light theme
+          className="hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {isCollapsed ? (
+            <PanelLeftOpen className="h-4 w-4" />
+          ) : (
+            <PanelLeftClose className="h-4 w-4" />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="right">
+        {isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+      </TooltipContent>
     </Tooltip>
-  )
-})
-
-interface NavItemProps {
-  href: string
-  icon: React.ReactNode
-  label: string
-  current: CurrentRow
-  isRail: boolean
-  /** Called when the link is chosen, before the page changes. */
-  onNavigate: () => void
-  /** For a page without this sidebar: the page the user is on stays open. */
-  opensNewTab?: boolean
-}
-
-/** A row of the sidebar that leads to a page. */
-const NavItem = memo(function NavItem({
-  href,
-  icon,
-  label,
-  current,
-  isRail,
-  onNavigate,
-  opensNewTab = false,
-}: NavItemProps) {
-  // The rail shows the icon alone: the name the label gave is kept. A new
-  // tab is announced, the arrow beside the label is not read out.
-  const nameInRail = isRail ? label : undefined
-  const accessibleName = opensNewTab
-    ? `${label} (opens in a new tab)`
-    : nameInRail
-
-  return (
-    <RailTooltip isRail={isRail} label={label}>
-      <Link
-        href={href}
-        className={sidebarRowClass(current !== undefined)}
-        onClick={onNavigate}
-        target={opensNewTab ? '_blank' : undefined}
-        aria-label={accessibleName}
-        // Color alone marks the page the user is on
-        aria-current={current}
-      >
-        {icon}
-        {!isRail && <span>{label}</span>}
-        {!isRail && opensNewTab && (
-          <ExternalLink className="ml-auto h-3 w-3" aria-hidden="true" />
-        )}
-      </Link>
-    </RailTooltip>
   )
 })
 
@@ -198,50 +142,6 @@ const NavButton = memo(function NavButton({
   )
 })
 
-interface SidebarToggleButtonProps {
-  isCollapsed: boolean
-  onToggle: () => void
-  /** The button element, so the keyboard focus can be put on it. */
-  ref?: React.Ref<HTMLButtonElement>
-}
-
-/**
- * Toggle button for sidebar collapse/expand
- */
-const SidebarToggleButton = memo(function SidebarToggleButton({
-  isCollapsed,
-  onToggle,
-  ref,
-}: SidebarToggleButtonProps) {
-  return (
-    <Tooltip delayDuration={0}>
-      <TooltipTrigger asChild>
-        <Button
-          ref={ref}
-          variant="ghost"
-          size="icon"
-          onClick={onToggle}
-          // pointer-coarse: on a touch screen this button is the way to the
-          // labels, so it gets a finger-sized target. Under the pointer it
-          // has the fill of a row: the accent of the ghost button is the
-          // sidebar's own color in the system light theme
-          className="hover:bg-sidebar-foreground/5 hover:text-sidebar-foreground h-8 w-8 shrink-0 pointer-coarse:h-11 pointer-coarse:w-11"
-          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          {isCollapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side="right">
-        {isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      </TooltipContent>
-    </Tooltip>
-  )
-})
-
 interface SidebarProps {
   userName?: string
   userAvatar?: string
@@ -253,7 +153,8 @@ interface SidebarProps {
  * A collapsible navigation sidebar for authenticated users.
  * - GitBox logo, a link to the boards
  * - Search, which opens the command palette: it finds a repository on any board
- * - Repository Inbox, Focus Board, Project Cockpit, Vigil, Boards and Favorites
+ * - Repository Inbox, Focus Board, Project Cockpit, Vigil, Boards and Favorites,
+ *   in the order the user dragged them into ({@link SidebarPages})
  * - Settings and Shortcuts
  * - MCP Server guide, in a new tab: that page has no sidebar to come back by
  * - Theme toggle
@@ -282,6 +183,8 @@ export const Sidebar = memo(function Sidebar({
   // The sidebar's place in the row of the page: what stands beside it there
   // is the page
   const placeRef = useRef<HTMLDivElement>(null)
+  // Whether a page link is being moved: Escape then belongs to it
+  const isPageDraggedRef = useRef(false)
 
   // While the sidebar lies over the page, the page is out of reach: the
   // keyboard and a screen reader stay in the sidebar, and Escape closes it
@@ -306,7 +209,7 @@ export const Sidebar = memo(function Sidebar({
         openCommandPalette(() => searchRowRef.current)
         return
       }
-      if (event.key !== 'Escape') return
+      if (event.key !== 'Escape' || isPageDraggedRef.current) return
       // A menu of the sidebar (the theme list) is drawn outside of it and
       // closes itself on Escape: that key press is not for the sidebar
       const isInAnotherLayer =
@@ -468,7 +371,7 @@ export const Sidebar = memo(function Sidebar({
             suppressHydrationWarning
             className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-3"
           >
-            <div className="space-y-0.5">
+            <div className="mb-0.5">
               <NavButton
                 ref={searchRowRef}
                 icon={ICON_SEARCH}
@@ -477,55 +380,12 @@ export const Sidebar = memo(function Sidebar({
                 isRail={isRail}
                 shortcut={SEARCH_SHORTCUT}
               />
-              <NavItem
-                href={ROUTES.INBOX}
-                icon={ICON_INBOX}
-                label="Repository Inbox"
-                current={markPage(ROUTES.INBOX)}
-                isRail={isRail}
-                onNavigate={closeOverPage}
-              />
-              <NavItem
-                href={ROUTES.FOCUS}
-                icon={ICON_FOCUS}
-                label="Focus Board"
-                current={markPage(ROUTES.FOCUS)}
-                isRail={isRail}
-                onNavigate={closeOverPage}
-              />
-              <NavItem
-                href={ROUTES.COCKPIT}
-                icon={ICON_COCKPIT}
-                label="Project Cockpit"
-                current={markPage(ROUTES.COCKPIT)}
-                isRail={isRail}
-                onNavigate={closeOverPage}
-              />
-              <NavItem
-                href={ROUTES.VIGIL}
-                icon={ICON_VIGIL}
-                label="Vigil"
-                current={markPage(ROUTES.VIGIL)}
-                isRail={isRail}
-                onNavigate={closeOverPage}
-              />
-              <NavItem
-                href={ROUTES.BOARDS}
-                icon={ICON_BOARDS}
-                label="Boards"
-                current={findCurrentBoardsRow(pathname)}
-                isRail={isRail}
-                onNavigate={closeOverPage}
-              />
-              <NavItem
-                href={ROUTES.FAVORITES}
-                icon={ICON_STAR}
-                label="Favorites"
-                current={markPage(ROUTES.FAVORITES)}
-                isRail={isRail}
-                onNavigate={closeOverPage}
-              />
             </div>
+            <SidebarPages
+              isRail={isRail}
+              onNavigate={closeOverPage}
+              isDraggingRef={isPageDraggedRef}
+            />
 
             <div className="border-sidebar-border my-3 border-t" />
 

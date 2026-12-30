@@ -5,7 +5,7 @@
  * - Theme
  * - Compact Mode
  * - Organization Filter
- * - Sidebar collapsed state
+ * - Sidebar collapsed state and the order of its page links
  * - Destination of the last move from each board
  * - Note editor visibility (per repository) and height
  */
@@ -30,6 +30,13 @@ interface SettingsState {
   organizationFilter: OrganizationFilter
   /** `true` when the sidebar is collapsed to icon-only view. */
   sidebarCollapsed: boolean
+  /**
+   * The page links of the sidebar in the order the user dragged them into.
+   * {@link orderSidebarPages} makes an order of it: it can be from a version
+   * with other pages. Missing until a link was moved, and in state that was
+   * persisted before the field existed.
+   */
+  sidebarPageOrder?: string[]
   /**
    * For each board a card was moved away from, the board that move went to
    * (board ids on both sides). {@link MoveToAnotherBoardDialog} opens on that
@@ -79,6 +86,10 @@ export const settingsSlice = createSlice({
     },
     toggleSidebarCollapsed: (state) => {
       state.sidebarCollapsed = !state.sidebarCollapsed
+    },
+    /** Dispatched by {@link SidebarPages} when a page link was dropped. */
+    setSidebarPageOrder: (state, action: PayloadAction<string[]>) => {
+      state.sidebarPageOrder = action.payload
     },
     /**
      * Remembers where the last move from a board went. Dispatched by
@@ -130,6 +141,7 @@ export const {
   setOrganizationFilter,
   setSidebarCollapsed,
   toggleSidebarCollapsed,
+  setSidebarPageOrder,
   setMoveDestination,
   clearMoveDestinations,
   setNoteEditorHeight,
@@ -169,6 +181,20 @@ export const selectOrganizationFilter = (state: { settings?: SettingsState }) =>
  */
 export const selectSidebarCollapsed = (state: { settings?: SettingsState }) =>
   state.settings?.sidebarCollapsed ?? false
+
+/**
+ * Reads the order of the page links as it is stored. Called by
+ * {@link SidebarPages}, which hands it to {@link orderSidebarPages}.
+ *
+ * @param state - Redux state with settings slice
+ * @returns The stored value, `undefined` when no link was ever moved.
+ * @example
+ * selectSidebarPageOrder({ settings: { ...settings, sidebarPageOrder: ['boards', 'inbox'] } })
+ * // => ['boards', 'inbox']
+ */
+export const selectSidebarPageOrder = (state: {
+  settings?: SettingsState
+}): string[] | undefined => state.settings?.sidebarPageOrder
 
 /**
  * Reads the board the last move from a board went to. Called by
