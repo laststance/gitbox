@@ -531,6 +531,7 @@ A user can turn off every page of `SIDEBAR_PAGE_IDS` in the settings (SPEC.md §
 - **A link asks `useOffPageIds()`**, which `PageSwitchesProvider` fills in the four layouts with a sidebar. `CommandPalette` and `ShortcutsHelp` are in the root layout, outside of it, and read `selectOffPageIds` from the store. A new link to one of the pages asks too, in the component that draws it.
 - **The later answer counts** (`at`, by the clock of the server). The router keeps layouts from before a save, and one of them would bring the old rows back. That is what the slice `pageSwitches` is for.
 - **`setPageSwitch` calls `refresh()`**, which empties the pages kept for Back. Not `revalidatePath`: that one empties the cached list of the repositories on GitHub too.
+- **`PageSwitchList` keeps the presses in `useState`**, not in `useOptimistic`: the transition of an async action holds every other transition, so a link pressed during a slow save led away only when the server had answered (7 s for a save held for 7 s).
 - **A new page** needs a column `show_<id>` in a migration that is merged first, its name in `PAGE_SWITCH_COLUMNS`, and `resetUserSettings` in `e2e/helpers/db-query.ts`.
 - **Boards** cannot be off. Its switch takes the row away, so its command in the palette has another id (`home`).
 

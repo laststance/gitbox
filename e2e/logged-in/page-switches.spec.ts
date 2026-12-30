@@ -245,6 +245,33 @@ test.describe('Pages turned off in the settings', () => {
     await expect(switchOf(page, 'Vigil')).toBeChecked()
   })
 
+  // Value: protects=a slow server does not hold the user on the settings; fails_when=the press is laid over the state with useOptimistic, whose transition makes every link wait for the answer; why_new=measured with a save held for 7 seconds; seam=the request is held on its way; no_claim=what a save without an answer shows, see PageSwitchList.test.tsx
+  test('a link leads away while a save has no answer yet', async ({ page }) => {
+    // Arrange
+    await page.goto('/settings')
+    let answer = (): void => {}
+    const isAnswered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    await page.context().route('**/settings', async (route) => {
+      if (route.request().method() === 'POST') await isAnswered
+      await route.continue()
+    })
+
+    // Act
+    await switchOf(page, 'Focus Board').click()
+    await expect(switchOf(page, 'Focus Board')).not.toBeChecked()
+    await linkTo(page, 'Boards').click()
+
+    // Assert: before the answer
+    await expect(page).toHaveURL(/\/boards$/)
+    await expect(linkTo(page, 'Focus Board')).toBeVisible()
+
+    // Act and assert: the answer counts on the other page too
+    answer()
+    await expect(linkTo(page, 'Focus Board')).toHaveCount(0)
+  })
+
   // Value: protects=a page keeps its place in the order of the user while it is off, also when others are dragged past it; fails_when=a drop stores the links on the screen only, and the page comes back behind the one it follows by default; why_new=the order and the switches meet here; seam=as above, dragged with the keyboard; no_claim=none beyond protects
   test('a page that is on again stands where the user had put it', async ({
     page,

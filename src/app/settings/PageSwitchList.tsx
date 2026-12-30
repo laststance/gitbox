@@ -1,7 +1,7 @@
 'use client'
 
 import * as Sentry from '@sentry/nextjs'
-import { memo, useOptimistic, useTransition } from 'react'
+import { memo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { useOffPageIds } from '@/components/PageSwitches'
@@ -35,34 +35,33 @@ interface SwitchPress {
  */
 export const PageSwitchList = memo(function PageSwitchList() {
   const dispatch = useAppDispatch()
-  const [, startSave] = useTransition()
-  const [shownOffPageIds, showPress] = useOptimistic(
-    useOffPageIds(),
-    applyPress,
-  )
+  // Presses whose save is on its way. Not useOptimistic: a link pressed while
+  // its transition waits for the server would not lead away until then
+  const [presses, setPresses] = useState<SwitchPress[]>([])
+  const shownOffPageIds = presses.reduce(applyPress, useOffPageIds())
 
-  const save = ({ pageId, isOn }: SwitchPress): void =>
-    startSave(async () => {
-      showPress({ pageId, isOn })
-      const request = setPageSwitch(pageId, isOn)
-      // Not after the wait below: an answer that comes too late for it counts
-      request.then(
-        (answer) => {
-          if (answer.success) dispatch(pageSwitchesReceived(answer.data))
-        },
-        // The wait below has this failure too
-        () => undefined,
-      )
+  const save = async (press: SwitchPress): Promise<void> => {
+    setPresses((waiting) => [...waiting, press])
+    const request = setPageSwitch(press.pageId, press.isOn)
+    // Not after the wait below: an answer that comes too late for it counts
+    request.then(
+      (answer) => {
+        if (answer.success) dispatch(pageSwitchesReceived(answer.data))
+      },
+      // The wait below has this failure too
+      () => undefined,
+    )
 
-      const outcome = await settleWithin(request, SERVER_ANSWER_TIME_LIMIT_MS)
-      if (outcome.status !== 'answered') {
-        reportUnconfirmedSwitch(outcome.status)
-      } else if (!outcome.answer.success) {
-        toast.error('The switch was not saved', {
-          description: outcome.answer.error,
-        })
-      }
-    })
+    const outcome = await settleWithin(request, SERVER_ANSWER_TIME_LIMIT_MS)
+    setPresses((waiting) => waiting.filter((other) => other !== press))
+    if (outcome.status !== 'answered') {
+      reportUnconfirmedSwitch(outcome.status)
+    } else if (!outcome.answer.success) {
+      toast.error('The switch was not saved', {
+        description: outcome.answer.error,
+      })
+    }
+  }
 
   return (
     <PageSwitchSection
@@ -70,7 +69,7 @@ export const PageSwitchList = memo(function PageSwitchList() {
         <Switch
           {...ids}
           checked={!shownOffPageIds.includes(pageId)}
-          onCheckedChange={(isOn) => save({ pageId, isOn })}
+          onCheckedChange={(isOn) => void save({ pageId, isOn })}
         />
       )}
     />
