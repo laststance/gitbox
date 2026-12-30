@@ -387,6 +387,54 @@ test.describe('NoteModal (Authenticated)', () => {
     ).toBeVisible()
   })
 
+  // Value: protects=the text stays in sight while its address is typed on a phone; fails_when=the field for a link is wider than the note, which then scrolls sideways and cuts off the first letter; why_new=seen on 2026-12-31 at 375px; seam=none; no_claim=the bar of a link that is there, which is narrower
+  test('the field for a link fits into the note on a 375px phone, at the start and at the end of a line', async ({
+    page,
+  }) => {
+    // Arrange
+    await page.setViewportSize({ width: 375, height: 740 })
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.type('Read the plan of this week')
+    const field = page.getByPlaceholder('Paste link')
+
+    // All of the line, then its last word
+    for (const selection of [`${MOD}+a`, 'Alt+Shift+ArrowLeft']) {
+      await page.keyboard.press(selection)
+
+      // Act
+      await page.keyboard.press(`${MOD}+k`)
+      await expect(field).toBeFocused()
+
+      // Assert
+      await expect
+        .poll(async () =>
+          editor.evaluate((note) => {
+            const frame = note.getBoundingClientRect()
+            const popover = note.ownerDocument
+              .querySelector('input[data-plate-focus]')
+              ?.closest('.bg-popover')
+              ?.getBoundingClientRect()
+            return {
+              scrolledPx: note.scrollLeft,
+              isInside:
+                popover !== undefined &&
+                popover.left >= frame.left &&
+                popover.right <= frame.right,
+            }
+          }),
+        )
+        .toEqual({ scrolledPx: 0, isInside: true })
+      await page.keyboard.press('Escape')
+      await expect(field).toHaveCount(0)
+      await page.keyboard.press('ArrowRight')
+    }
+  })
+
   // Value: protects=Escape closes the menu a / opened and leaves the note with what was typed; fails_when=the dialog takes the key first and closes with the menu, as it did; why_new=seen on 2026-12-31 (issue #479); seam=none; no_claim=the menus of the toolbar, which are layers of Radix
   test('Escape closes the slash menu, not the note, and the note keeps the focus', async ({
     page,

@@ -1,6 +1,11 @@
 'use client'
 
-import { type UseVirtualFloatingOptions, flip, offset } from '@platejs/floating'
+import {
+  type UseVirtualFloatingOptions,
+  flip,
+  offset,
+  shift,
+} from '@platejs/floating'
 import { getLinkAttributes } from '@platejs/link'
 import {
   type LinkFloatingToolbarState,
@@ -54,6 +59,8 @@ export function LinkFloatingToolbar({
           fallbackPlacements: ['bottom-end', 'top-start', 'top-end'],
           padding: 12,
         }),
+        // Off the edge of a narrow note, the field scrolled the text sideways
+        shift({ padding: 12 }),
       ],
       placement:
         activeSuggestionId || activeCommentId ? 'top-start' : 'bottom-start',
@@ -103,7 +110,11 @@ export function LinkFloatingToolbar({
   if (hidden) return null
 
   const input = (
-    <div className="flex w-[330px] flex-col" {...inputProps}>
+    <div
+      // 6.5rem: a note on a phone is that much narrower than the screen
+      className="flex w-[min(330px,calc(100vw-6.5rem))] flex-col"
+      {...inputProps}
+    >
       <div className="flex items-center">
         <div className="text-muted-foreground flex items-center pr-1 pl-2">
           <Link className="size-4" />
