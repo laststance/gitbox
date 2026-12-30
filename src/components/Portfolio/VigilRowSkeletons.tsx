@@ -36,8 +36,10 @@ export const VigilRowSkeletons = memo(function VigilRowSkeletons() {
             <Skeleton
               className={cn('h-4 w-56 max-w-full', VIGIL_ROW_LINE_CLASS)}
             />
-            <Skeleton className={cn('h-4 w-14', VIGIL_ROW_AGE_CLASS)} />
-            <div className={cn('size-9', VIGIL_ROW_DETAILS_CLASS)} />
+            <Skeleton
+              className={cn('h-4 w-14 justify-self-end', VIGIL_ROW_AGE_CLASS)}
+            />
+            <div className={cn('-mr-2 size-9', VIGIL_ROW_DETAILS_CLASS)} />
           </li>
         ))}
       </ul>

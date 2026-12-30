@@ -69,7 +69,10 @@ export const VigilRow = memo(function VigilRow({
 
       <div className="wrap-anywhere">
         <h3 className="inline pr-1 group-hover:underline">
-          <span className="text-muted-foreground">{repository.owner}/</span>
+          <span className="text-muted-foreground">
+            {repository.owner}/{/* Else a line ends inside an ordinary name */}
+            <wbr />
+          </span>
           <span className="font-medium">{repository.name}</span>
         </h3>{' '}
         {visibility !== 'public' && (
@@ -114,7 +117,8 @@ export const VigilRow = memo(function VigilRow({
 
       <span
         className={cn(
-          'text-muted-foreground text-right whitespace-nowrap',
+          // On a phone "No real commit" takes two lines: the name needs the room
+          'text-muted-foreground text-right whitespace-nowrap @max-md:max-w-16 @max-md:whitespace-normal',
           VIGIL_ROW_AGE_CLASS,
         )}
       >

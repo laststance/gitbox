@@ -1105,4 +1105,25 @@ test.describe('Names without a place to break', () => {
     // Assert
     expect((await measureTextLines(name)).lines).toBe(1)
   })
+
+  // Value: protects=on the narrowest phone a row of Vigil breaks behind the owner, not inside the name; fails_when=the slash is no place to break, and "corelive" ends as "coreli" and "ve"; why_new=seen with the repositories of the real account; seam=the mock GitHub; no_claim=a name that is wider than the line by itself
+  test('breaks a row of Vigil between the owner and an ordinary name on a phone, at every width', async ({
+    page,
+  }) => {
+    // Arrange
+    await useGitHubScenario(page, 'vigil-lanes')
+    await page.goto('/vigil')
+    const name = page
+      .getByRole('heading', { name: 'testuser/visited' })
+      .getByText('visited', { exact: true })
+
+    // At one width the line can end behind the slash by chance
+    for (const widthPx of [320, 335, 350, 375]) {
+      // Act
+      await page.setViewportSize({ width: widthPx, height: 812 })
+
+      // Assert
+      expect((await measureTextLines(name)).lines, `${widthPx}px`).toBe(1)
+    }
+  })
 })
