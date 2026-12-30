@@ -34,8 +34,10 @@ import { match } from 'ts-pattern'
 import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { Button } from '@/components/ui/button'
 import { updateBoardPositions } from '@/lib/actions/board'
+import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
 import type { Tables } from '@/lib/supabase/types'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
+import { reloadPage } from '@/lib/utils/reload-page'
 
 import { BoardCard } from './BoardCard'
 import { SortableBoardCard } from './SortableBoardCard'
@@ -189,19 +191,26 @@ export const BoardGrid = memo(function BoardGrid({
       setLocalBoards(reorderedWithPositions)
 
       // Sync to Supabase
-      const result = await (
-        mockPage?.updateBoardPositions ?? updateBoardPositions
-      )(
-        reorderedWithPositions.map((b) => ({
-          id: b.id,
-          position: b.position,
-        })),
-      )
-      if (!result.success) {
-        // Revert local state on error
-        setLocalBoards(previousBoards)
+      try {
+        const result = await (
+          mockPage?.updateBoardPositions ?? updateBoardPositions
+        )(
+          reorderedWithPositions.map((b) => ({
+            id: b.id,
+            position: b.position,
+          })),
+        )
+        if (result.success) return
         toast.error('Failed to update board order')
+      } catch {
+        // The request broke off, and the order may be stored all the same
+        toast.error('Could not confirm the order of your boards', {
+          description: 'Check your connection and reload the page.',
+          duration: TOAST_WITH_ACTION_DURATION_MS,
+          action: { label: 'Reload page', onClick: reloadPage },
+        })
       }
+      setLocalBoards(previousBoards)
     },
     [localBoards, mockPage],
   )

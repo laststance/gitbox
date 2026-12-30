@@ -10,6 +10,10 @@
 import { NextRequest } from 'next/server'
 import { describe, test, expect } from 'vitest'
 
+// Compiled while this file is loaded, which has no time limit. The first test
+// did it, and ran out of its five seconds on a busy machine
+import '@/proxy'
+
 describe('Middleware (middleware.ts)', () => {
   describe('Module Exports', () => {
     test('should export proxy function', async () => {

@@ -1,20 +1,8 @@
 'use client'
 
-import { insertCallout } from '@platejs/callout'
 import { insertCodeBlock, toggleCodeBlock } from '@platejs/code-block'
-import { insertDate } from '@platejs/date'
-import { insertColumnGroup, toggleColumnGroup } from '@platejs/layout'
 import { triggerFloatingLink } from '@platejs/link/react'
-import { insertEquation, insertInlineEquation } from '@platejs/math'
-import {
-  insertAudioPlaceholder,
-  insertFilePlaceholder,
-  insertMedia,
-  insertVideoPlaceholder,
-} from '@platejs/media'
-import { SuggestionPlugin } from '@platejs/suggestion/react'
 import { TablePlugin } from '@platejs/table/react'
-import { insertToc } from '@platejs/toc'
 import {
   type NodeEntry,
   type Path,
@@ -23,8 +11,6 @@ import {
   PathApi,
 } from 'platejs'
 import type { PlateEditor } from 'platejs/react'
-
-const ACTION_THREE_COLUMNS = 'action_three_columns'
 
 const insertList = (editor: PlateEditor, type: string): void => {
   editor.tf.insertNodes(
@@ -43,36 +29,15 @@ const insertBlockMap: Record<
   [KEYS.listTodo]: insertList,
   [KEYS.ol]: insertList,
   [KEYS.ul]: insertList,
-  [ACTION_THREE_COLUMNS]: (editor) =>
-    insertColumnGroup(editor, { columns: 3, select: true }),
-  [KEYS.audio]: (editor) => insertAudioPlaceholder(editor, { select: true }),
-  [KEYS.callout]: (editor) => insertCallout(editor, { select: true }),
   [KEYS.codeBlock]: (editor) => insertCodeBlock(editor, { select: true }),
-  [KEYS.equation]: (editor) => insertEquation(editor, { select: true }),
-  [KEYS.file]: (editor) => insertFilePlaceholder(editor, { select: true }),
-  [KEYS.img]: async (editor) =>
-    insertMedia(editor, {
-      select: true,
-      type: KEYS.img,
-    }),
-  [KEYS.mediaEmbed]: async (editor) =>
-    insertMedia(editor, {
-      select: true,
-      type: KEYS.mediaEmbed,
-    }),
   [KEYS.table]: (editor) =>
     editor.getTransforms(TablePlugin).insert.table({}, { select: true }),
-  [KEYS.toc]: (editor) => insertToc(editor, { select: true }),
-  [KEYS.video]: (editor) => insertVideoPlaceholder(editor, { select: true }),
 }
 
 const insertInlineMap: Record<
   string,
   (editor: PlateEditor, type: string) => void
 > = {
-  [KEYS.date]: (editor) => insertDate(editor, { select: true }),
-  [KEYS.inlineEquation]: (editor) =>
-    insertInlineEquation(editor, '', { select: true }),
   [KEYS.link]: (editor) => triggerFloatingLink(editor, { focused: true }),
 }
 
@@ -111,10 +76,17 @@ export const insertBlock = (
       })
     }
 
-    if (!isSameBlockType) {
-      editor.getApi(SuggestionPlugin).suggestion.withoutSuggestions(() => {
-        editor.tf.removeNodes({ previousEmptyBlock: true })
-      })
+    if (!isSameBlockType && isCurrentBlockEmpty) {
+      // The empty line the block was asked for in. Not found from the cursor:
+      // it is in a cell when the block is a table
+      const lineAfter = editor.api.node<TElement>(path)?.[0]
+      if (
+        lineAfter &&
+        lineAfter.id === currentNode.id &&
+        getBlockType(lineAfter) === currentBlockType
+      ) {
+        editor.tf.removeNodes({ at: path })
+      }
     }
   })
 }
@@ -151,7 +123,6 @@ const setBlockMap: Record<
   [KEYS.listTodo]: setList,
   [KEYS.ol]: setList,
   [KEYS.ul]: setList,
-  [ACTION_THREE_COLUMNS]: (editor) => toggleColumnGroup(editor, { columns: 3 }),
   [KEYS.codeBlock]: (editor) => toggleCodeBlock(editor),
 }
 

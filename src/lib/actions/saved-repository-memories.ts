@@ -29,11 +29,13 @@ const log = createModuleLogger('saved-repository-memories')
  * The parts of a repository's memory the picker names.
  *
  * @example
- * { identifier: 'laststance/gitbox', hasNote: true, linkCount: 3, hasComment: false }
+ * { identifier: 'laststance/gitbox', githubRepoId: 7, hasNote: true, linkCount: 3, hasComment: false }
  */
 export interface SavedRepositoryMemory {
-  /** Lowercase `owner/name` ({@link toRepoIdentifier}). */
+  /** Lowercase `owner/name` ({@link toRepoIdentifier}), as it was last known. */
   identifier: RepoIdentifier
+  /** GitHub's id of the repository. A memory from before 2026-10-16 can lack it. */
+  githubRepoId?: number
   /** The note holds text other than whitespace (read as the editor's document). */
   hasNote: boolean
   /** Links with a URL, counted after {@link normalizeLinks}. */
@@ -49,7 +51,12 @@ type MemoryRow = Pick<
 
 type MarkRow = Pick<
   Tables<'saved_repository_mark'>,
-  'repo_owner' | 'repo_name' | 'has_note' | 'link_count' | 'has_comment'
+  | 'repo_owner'
+  | 'repo_name'
+  | 'github_repo_id'
+  | 'has_note'
+  | 'link_count'
+  | 'has_comment'
 >
 
 /**
@@ -80,7 +87,9 @@ export async function lookupSavedRepositoryMemories(
     rows = await readEveryRow((from, to) =>
       supabase
         .from('saved_repository_mark')
-        .select('repo_owner, repo_name, has_note, link_count, has_comment')
+        .select(
+          'repo_owner, repo_name, github_repo_id, has_note, link_count, has_comment',
+        )
         .eq('user_id', userId)
         .order('id', { ascending: true })
         .range(from, to),
@@ -108,17 +117,19 @@ export async function lookupSavedRepositoryMemories(
  * memoryFromMark({
  *   repo_owner: 'laststance',
  *   repo_name: 'nsx',
+ *   github_repo_id: 7,
  *   has_note: true,
  *   link_count: 0,
  *   has_comment: false,
  * })
- * // => { identifier: 'laststance/nsx', hasNote: true, linkCount: 0, hasComment: false }
+ * // => { identifier: 'laststance/nsx', githubRepoId: 7, hasNote: true, linkCount: 0, hasComment: false }
  */
 function memoryFromMark(row: MarkRow): SavedRepositoryMemory | null {
   if (!row.has_note && !row.has_comment && row.link_count === 0) return null
 
   return {
     identifier: toRepoIdentifier(row.repo_owner, row.repo_name),
+    githubRepoId: row.github_repo_id ?? undefined,
     hasNote: row.has_note,
     linkCount: row.link_count,
     hasComment: row.has_comment,

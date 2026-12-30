@@ -2,15 +2,10 @@
 
 import type { DropdownMenuProps } from '@radix-ui/react-dropdown-menu'
 import {
-  CalendarIcon,
-  ChevronRightIcon,
-  Columns3Icon,
   FileCodeIcon,
-  FilmIcon,
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
-  ImageIcon,
   Link2Icon,
   ListIcon,
   ListOrderedIcon,
@@ -18,10 +13,8 @@ import {
   PilcrowIcon,
   PlusIcon,
   QuoteIcon,
-  RadicalIcon,
   SquareIcon,
   TableIcon,
-  TableOfContentsIcon,
 } from 'lucide-react'
 import { KEYS } from 'platejs'
 import { type PlateEditor, useEditorRef } from 'platejs/react'
@@ -49,7 +42,6 @@ type Item = {
   icon: React.ReactNode
   value: string
   onSelect: (editor: PlateEditor, value: string) => void
-  focusEditor?: boolean
   label?: string
 }
 
@@ -122,57 +114,6 @@ const groups: Group[] = [
         label: 'To-do list',
         value: KEYS.listTodo,
       },
-      {
-        icon: <ChevronRightIcon />,
-        label: 'Toggle list',
-        value: KEYS.toggle,
-      },
-    ].map((item) => ({
-      ...item,
-      onSelect: (editor, value): void => {
-        insertBlock(editor, value)
-      },
-    })),
-  },
-  {
-    group: 'Media',
-    items: [
-      {
-        icon: <ImageIcon />,
-        label: 'Image',
-        value: KEYS.img,
-      },
-      {
-        icon: <FilmIcon />,
-        label: 'Embed',
-        value: KEYS.mediaEmbed,
-      },
-    ].map((item) => ({
-      ...item,
-      onSelect: (editor, value): void => {
-        insertBlock(editor, value)
-      },
-    })),
-  },
-  {
-    group: 'Advanced blocks',
-    items: [
-      {
-        icon: <TableOfContentsIcon />,
-        label: 'Table of contents',
-        value: KEYS.toc,
-      },
-      {
-        icon: <Columns3Icon />,
-        label: '3 columns',
-        value: 'action_three_columns',
-      },
-      {
-        focusEditor: false,
-        icon: <RadicalIcon />,
-        label: 'Equation',
-        value: KEYS.equation,
-      },
     ].map((item) => ({
       ...item,
       onSelect: (editor, value): void => {
@@ -187,18 +128,6 @@ const groups: Group[] = [
         icon: <Link2Icon />,
         label: 'Link',
         value: KEYS.link,
-      },
-      {
-        focusEditor: true,
-        icon: <CalendarIcon />,
-        label: 'Date',
-        value: KEYS.date,
-      },
-      {
-        focusEditor: false,
-        icon: <RadicalIcon />,
-        label: 'Inline Equation',
-        value: KEYS.inlineEquation,
       },
     ].map((item) => ({
       ...item,

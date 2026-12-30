@@ -134,6 +134,44 @@ test.describe('Board DnD Reordering', () => {
     }
   })
 
+  // Value: protects=an order that was not saved is not shown as if it were, and the user hears of it; fails_when=the rejection of the request is not caught: the new order stayed and the page threw; why_new=seen in the code on 2026-12-30 (issue #480), only a refused save was put back; seam=the request is broken off in the browser; no_claim=a server that stored the order and whose answer was lost
+  test('puts the boards back when the request of a new order breaks off', async ({
+    page,
+  }) => {
+    // Arrange
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    await page.goto('/boards')
+    const handle = page.getByTestId(`drag-handle-${BOARD_IDS.workProjects}`)
+    await expect(handle).toBeAttached()
+    await page.waitForLoadState('networkidle')
+    const names = page.locator('[data-testid^="board-card-"] h2')
+    const before = await names.allTextContents()
+    await page
+      .context()
+      .route(/\/boards$/, async (route) =>
+        route.request().method() === 'POST' ? route.abort() : route.fallback(),
+      )
+
+    // Act
+    await cdpBoardDragAndDrop(
+      page,
+      BOARD_IDS.workProjects,
+      BOARD_IDS.testBoard,
+      { steps: 15, stepDelay: 50, dropDelay: 200 },
+    )
+
+    // Assert
+    await expect(
+      page.getByText('Could not confirm the order of your boards'),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Reload page' }),
+    ).toBeVisible()
+    await expect(names).toHaveText(before)
+    expect(errors).toEqual([])
+  })
+
   test('should persist board positions to database after drag @slow', async ({
     page,
   }) => {

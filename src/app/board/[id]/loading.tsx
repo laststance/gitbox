@@ -35,7 +35,10 @@ const ColumnSkeleton = memo(function ColumnSkeleton({
   cardCount: number
 }) {
   return (
-    <div className="bg-column flex w-72 shrink-0 flex-col rounded-xl p-4">
+    <div
+      data-testid="column-skeleton"
+      className="bg-column flex flex-col rounded-xl p-4"
+    >
       {/* Column header */}
       <div className="mb-3 flex items-center justify-between">
         <Skeleton className="h-5 w-24" />
@@ -52,8 +55,9 @@ const ColumnSkeleton = memo(function ColumnSkeleton({
 })
 
 /**
- * Loading skeleton for board detail page.
- * Matches KanbanBoard layout with header and 4 columns.
+ * Skeleton of a board, with the heights of its header and the frame of its
+ * columns ({@link BoardPageClient}, {@link KanbanBoard}): the first column
+ * stays where it is when the board arrives.
  */
 const Loading = memo(function Loading() {
   // Varying card counts for visual variety
@@ -61,24 +65,34 @@ const Loading = memo(function Loading() {
 
   return (
     <div className="flex h-full flex-col">
-      {/* Board header skeleton */}
-      <div className="flex items-center justify-between border-b px-4 py-4 sm:px-6">
-        <div className="flex items-center gap-3">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-5 w-20" />
-        </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="size-8 rounded" />
-          <Skeleton className="size-8 rounded" />
-          <Skeleton className="size-8 rounded" />
+      <div className="border-border border-b px-4 py-4 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* The title and the subtitle. Below 640px the buttons go under them */}
+          <div className="flex flex-1 basis-64 flex-col gap-1 max-sm:basis-full">
+            <Skeleton className="h-7 w-40 sm:h-8" />
+            <Skeleton className="h-5 w-56 max-w-full" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-36 pointer-coarse:h-11" />
+            <Skeleton className="h-8 w-28 pointer-coarse:h-11" />
+            <Skeleton className="size-8 max-sm:hidden pointer-coarse:size-11" />
+          </div>
         </div>
       </div>
 
-      {/* Kanban columns skeleton */}
-      <div className="flex flex-1 gap-4 overflow-x-auto px-4 py-6 sm:px-6">
-        {columnCardCounts.map((count) => (
-          <ColumnSkeleton key={count} cardCount={count} />
-        ))}
+      <div className="flex-1 overflow-x-auto">
+        <div className="compact:py-4 w-fit min-w-full px-4 py-6 sm:px-6">
+          <div
+            className="compact:gap-3 grid w-fit min-w-full gap-4"
+            style={{
+              gridTemplateColumns: `repeat(${columnCardCounts.length}, minmax(280px, var(--column-width)))`,
+            }}
+          >
+            {columnCardCounts.map((count) => (
+              <ColumnSkeleton key={count} cardCount={count} />
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   )

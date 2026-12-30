@@ -266,6 +266,7 @@ describe('lookupSavedRepositoryMemories', () => {
         {
           repo_owner: 'Laststance',
           repo_name: 'NSX',
+          github_repo_id: 7,
           has_note: false,
           link_count: 0,
           has_comment: true,
@@ -287,12 +288,13 @@ describe('lookupSavedRepositoryMemories', () => {
     // Assert
     expect(from).toHaveBeenCalledWith('saved_repository_mark')
     expect(select).toHaveBeenCalledWith(
-      'repo_owner, repo_name, has_note, link_count, has_comment',
+      'repo_owner, repo_name, github_repo_id, has_note, link_count, has_comment',
     )
     expect(eq).toHaveBeenCalledWith('user_id', 'user-1')
     expect(memories).toEqual([
       {
         identifier: 'laststance/nsx',
+        githubRepoId: 7,
         hasNote: false,
         linkCount: 0,
         hasComment: true,
