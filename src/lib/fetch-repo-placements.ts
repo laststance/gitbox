@@ -7,7 +7,7 @@
  * {@link useRepoPlacements} on every opening and after a move.
  */
 
-import axios from 'axios'
+import { destr } from 'destr'
 
 import type { RepoPlacementsLookup } from '@/lib/actions/board-data'
 import type { SavedRepositoryMemory } from '@/lib/actions/saved-repository-memories'
@@ -38,15 +38,15 @@ export const SAVED_REPOSITORY_MEMORIES_PATH = '/api/saved-repository-memories'
 export async function fetchRepoPlacements(): Promise<
   ActionResult<RepoPlacementsLookup>
 > {
-  const response = await axios.get<unknown>(REPO_PLACEMENTS_PATH, {
+  const response = await fetch(REPO_PLACEMENTS_PATH, {
     headers: { accept: 'application/json' },
-    // 401 and 500 still carry an ActionResult. Axios must not throw those away.
-    validateStatus: () => true,
   })
-  if (!isActionResult<RepoPlacementsLookup>(response.data)) {
+  // Every status is read: 401 and 500 still carry an ActionResult
+  const body = destr<unknown>(await response.text())
+  if (!isActionResult<RepoPlacementsLookup>(body)) {
     throw new Error(`Placements request failed with status ${response.status}`)
   }
-  return response.data
+  return body
 }
 
 /**
@@ -67,23 +67,23 @@ export async function fetchRepoPlacements(): Promise<
 export async function fetchSavedRepositoryMemories(): Promise<
   ActionResult<SavedRepositoryMemory[] | null>
 > {
-  const response = await axios.get<unknown>(SAVED_REPOSITORY_MEMORIES_PATH, {
+  const response = await fetch(SAVED_REPOSITORY_MEMORIES_PATH, {
     headers: { accept: 'application/json' },
-    // 401 and 500 still carry an ActionResult. Axios must not throw those away.
-    validateStatus: () => true,
   })
-  if (!isActionResult<SavedRepositoryMemory[] | null>(response.data)) {
+  // Every status is read: 401 and 500 still carry an ActionResult
+  const body = destr<unknown>(await response.text())
+  if (!isActionResult<SavedRepositoryMemory[] | null>(body)) {
     throw new Error(
       `Saved repository memories request failed with status ${response.status}`,
     )
   }
-  return response.data
+  return body
 }
 
 /**
  * Tells an action response from an empty or HTML error page.
  *
- * @param value - Whatever `response.json()` returned.
+ * @param value - Whatever the response body was.
  * @returns Whether it is an {@link ActionResult}.
  */
 function isActionResult<T>(value: unknown): value is ActionResult<T> {

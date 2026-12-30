@@ -7,9 +7,11 @@
  * reaches the card. The browser never supplies these fields.
  */
 
-import { isAxiosError } from 'axios'
-
-import { createGitHubAxios, getGitHubToken } from '@/lib/axios-github'
+import {
+  fetchGitHub,
+  getGitHubToken,
+  GitHubRequestError,
+} from '@/lib/github/github-api'
 import type { Visibility } from '@/lib/types/domain-primitives'
 import type { GitHubRepository } from '@/lib/types/github'
 
@@ -130,7 +132,7 @@ export function repositoryFromGitHubPayload(
 /**
  * Asks GitHub what `owner/name` is now, including the fields stored on a card.
  *
- * A rename answers with the same id and the current name, because the client
+ * A rename answers with the same id and the current name, because `fetch`
  * follows GitHub's redirect. Called by {@link refreshCardMetadataCore} and
  * {@link refreshBoardMetadataCore}. A rate limit or a failed request is
  * `unavailable`: the card is left as it is and can be tried again. 404 and 451
@@ -152,19 +154,16 @@ export async function readRepositorySnapshot(
   const token = await getGitHubToken()
   if (!token) return { outcome: 'sign-in-needed' }
 
-  const api = createGitHubAxios({
-    token,
-    clearTokenCookieOnUnauthorized: false,
-  })
   try {
-    const { data } = await api.get<GitHubRepositoryPayload>(
+    const payload = await fetchGitHub<GitHubRepositoryPayload>(
+      token,
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
     )
-    const repository = repositoryFromGitHubPayload(data)
+    const repository = repositoryFromGitHubPayload(payload)
     if (!repository) return { outcome: 'unavailable' }
     return { outcome: 'read', repository }
   } catch (error) {
-    const status = isAxiosError(error) ? error.response?.status : undefined
+    const status = error instanceof GitHubRequestError ? error.status : null
     // 404 and 451 are the only answers that mean the repository is gone
     if (status === 404 || status === 451) return { outcome: 'gone' }
     // A 403 is a rate limit or a right that is missing, not the sign-in

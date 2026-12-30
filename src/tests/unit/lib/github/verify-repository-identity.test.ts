@@ -4,18 +4,23 @@
  * @see src/lib/github/verify-repository-identity.ts
  */
 
-import { AxiosError } from 'axios'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { createGitHubAxios, getGitHubToken } from '@/lib/axios-github'
+import {
+  fetchGitHub,
+  getGitHubToken,
+  GitHubRequestError,
+} from '@/lib/github/github-api'
+import type * as GitHubApi from '@/lib/github/github-api'
 import {
   backfillVerifiedRepositoryIds,
   verifyRepositoryIdentity,
 } from '@/lib/github/verify-repository-identity'
 
-vi.mock('@/lib/axios-github', () => ({
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
   getGitHubToken: vi.fn(),
-  createGitHubAxios: vi.fn(),
+  fetchGitHub: vi.fn(),
 }))
 
 describe('verifyRepositoryIdentity', () => {
@@ -25,22 +30,22 @@ describe('verifyRepositoryIdentity', () => {
 
   test('returns the id GitHub answered with, including after a rename', async () => {
     // Arrange
-    const get = vi.fn().mockResolvedValue({
-      data: {
-        id: 42,
-        name: 'gitbox-renamed',
-        owner: { login: 'laststance' },
-        homepage: 'https://gitbox.test',
-      },
+    vi.mocked(fetchGitHub).mockResolvedValue({
+      id: 42,
+      name: 'gitbox-renamed',
+      owner: { login: 'laststance' },
+      homepage: 'https://gitbox.test',
     })
     vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
-    vi.mocked(createGitHubAxios).mockReturnValue({ get } as never)
 
     // Act
     const verified = await verifyRepositoryIdentity('laststance', 'gitbox')
 
     // Assert
-    expect(get).toHaveBeenCalledWith('/repos/laststance/gitbox')
+    expect(fetchGitHub).toHaveBeenCalledWith(
+      'gho_token',
+      '/repos/laststance/gitbox',
+    )
     expect(verified).toEqual({
       outcome: 'confirmed',
       repository: {
@@ -55,17 +60,9 @@ describe('verifyRepositoryIdentity', () => {
   test('says the repository is gone only when GitHub answers 404', async () => {
     // Arrange
     vi.mocked(getGitHubToken).mockResolvedValue('gho_token')
-    vi.mocked(createGitHubAxios).mockReturnValue({
-      get: vi.fn().mockRejectedValue(
-        new AxiosError('Not Found', '404', undefined, undefined, {
-          status: 404,
-          statusText: 'Not Found',
-          headers: {},
-          config: {} as never,
-          data: {},
-        }),
-      ),
-    } as never)
+    vi.mocked(fetchGitHub).mockRejectedValue(
+      new GitHubRequestError(404, 'Not Found'),
+    )
 
     // Act
     const verified = await verifyRepositoryIdentity('laststance', 'gitbox')
@@ -83,7 +80,7 @@ describe('verifyRepositoryIdentity', () => {
 
     // Assert
     expect(verified).toEqual({ outcome: 'unavailable' })
-    expect(createGitHubAxios).not.toHaveBeenCalled()
+    expect(fetchGitHub).not.toHaveBeenCalled()
   })
 })
 
@@ -131,21 +128,14 @@ describe('backfillVerifiedRepositoryIds', () => {
   }
 
   /** GitHub answers every question with this repository, or with this status. */
-  function answerWith(answer: object | number) {
-    const get =
-      typeof answer === 'number'
-        ? vi.fn().mockRejectedValue(
-            new AxiosError('refused', String(answer), undefined, undefined, {
-              status: answer,
-              statusText: 'refused',
-              headers: {},
-              config: {} as never,
-              data: {},
-            }),
-          )
-        : vi.fn().mockResolvedValue({ data: answer })
-    vi.mocked(createGitHubAxios).mockReturnValue({ get } as never)
-    return get
+  function answerWith(answer: object | number): void {
+    if (typeof answer === 'number') {
+      vi.mocked(fetchGitHub).mockRejectedValue(
+        new GitHubRequestError(answer, 'refused'),
+      )
+      return
+    }
+    vi.mocked(fetchGitHub).mockResolvedValue(answer)
   }
 
   test('does not confirm a card with the repository that has its name now, because that can be another one', async () => {
@@ -286,19 +276,16 @@ describe('backfillVerifiedRepositoryIds', () => {
         repo_name: `repo-${n}`,
       })),
     )
-    const get = vi.fn().mockImplementation(async () => {
+    vi.mocked(fetchGitHub).mockImplementation(async () => {
       vi.setSystemTime(new Date('2026-10-16T00:01:00.000Z'))
-      return {
-        data: { id: 42, name: 'renamed', owner: { login: 'laststance' } },
-      }
+      return { id: 42, name: 'renamed', owner: { login: 'laststance' } }
     })
-    vi.mocked(createGitHubAxios).mockReturnValue({ get } as never)
 
     // Act — the deadline is 1s after the fixed start time
     await backfillVerifiedRepositoryIds(client, 'user-1', undefined, 1000)
 
     // Assert: only the first five went out; the sixth was left unchecked
-    expect(get).toHaveBeenCalledTimes(5)
+    expect(fetchGitHub).toHaveBeenCalledTimes(5)
     expect(updates).toHaveLength(5)
   })
 })

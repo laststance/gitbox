@@ -4,15 +4,21 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { createGitHubAxios, getGitHubToken } from '@/lib/axios-github'
+import {
+  fetchGitHub,
+  getGitHubToken,
+  GitHubRequestError,
+} from '@/lib/github/github-api'
+import type * as GitHubApi from '@/lib/github/github-api'
 import {
   readRepositorySnapshot,
   repositoryFromGitHubPayload,
 } from '@/lib/github/repository-snapshot'
 
-vi.mock('@/lib/axios-github', () => ({
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
   getGitHubToken: vi.fn(),
-  createGitHubAxios: vi.fn(),
+  fetchGitHub: vi.fn(),
 }))
 
 const repositoryBody = {
@@ -94,18 +100,16 @@ describe('readRepositorySnapshot', () => {
 
     // Assert
     expect(read).toEqual({ outcome: 'sign-in-needed' })
-    expect(createGitHubAxios).not.toHaveBeenCalled()
+    expect(fetchGitHub).not.toHaveBeenCalled()
   })
 
   // Value: protects=a deleted repository is reported as gone, so the card is left as it is; fails_when=a 404 is treated as a temporary failure and the user is told to try again forever; why_new=the refresh distinguishes the two; seam=none; no_claim=the database mark
   test('reports a deleted repository as gone', async () => {
     // Arrange
     vi.mocked(getGitHubToken).mockResolvedValue('token')
-    vi.mocked(createGitHubAxios).mockReturnValue({
-      get: vi.fn(async () => {
-        throw { isAxiosError: true, response: { status: 404 } }
-      }),
-    } as never)
+    vi.mocked(fetchGitHub).mockRejectedValue(
+      new GitHubRequestError(404, 'Not Found'),
+    )
 
     // Act
     const read = await readRepositorySnapshot('laststance', 'gitbox')
@@ -120,21 +124,16 @@ describe('readRepositorySnapshot', () => {
     { status: 403, outcome: 'unavailable' },
     { status: 429, outcome: 'unavailable' },
     { status: 500, outcome: 'unavailable' },
-    { status: undefined, outcome: 'unavailable' },
+    { status: null, outcome: 'unavailable' },
     { status: 451, outcome: 'gone' },
   ])(
     'reads an answer with the status $status as $outcome',
     async ({ status, outcome }) => {
       // Arrange
       vi.mocked(getGitHubToken).mockResolvedValue('gho_user')
-      vi.mocked(createGitHubAxios).mockReturnValue({
-        get: vi.fn(async () => {
-          throw {
-            isAxiosError: true,
-            response: status ? { status } : undefined,
-          }
-        }),
-      } as never)
+      vi.mocked(fetchGitHub).mockRejectedValue(
+        new GitHubRequestError(status, null),
+      )
 
       // Act
       const read = await readRepositorySnapshot('laststance', 'gitbox')

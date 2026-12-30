@@ -5,7 +5,7 @@
  *
  * Why these tests stay narrow:
  *  In MSW test mode (`NEXT_PUBLIC_ENABLE_MSW_MOCK=true`, `APP_ENV=test`),
- *  `hasGitHubToken()` short-circuits to `true` (axios-github.ts:131) so a
+ *  `getGitHubToken()` (src/lib/github/github-api.ts) returns the mock token, so a
  *  manually-cleared cookie does NOT surface `errorCode='GITHUB_TOKEN_MISSING'`.
  *  That means the full client-hook → Server Action → route flow is not
  *  reachable in the E2E harness. The hook + Server Action layers are covered

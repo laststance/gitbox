@@ -8,22 +8,26 @@
  * @see src/lib/github/default-branches.ts
  */
 
-import { AxiosError, AxiosHeaders } from 'axios'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { readDefaultBranches } from '@/lib/github/default-branches'
+import { GitHubRequestError } from '@/lib/github/github-api'
+import type * as GitHubApi from '@/lib/github/github-api'
 
-const { post, warn } = vi.hoisted(() => ({
-  post: vi.fn<
-    (
-      path: string,
-      body: { query: string; variables: { ids: string[] } },
-    ) => Promise<{ data: unknown }>
-  >(),
+const { fetchGitHub, warn } = vi.hoisted(() => ({
+  fetchGitHub:
+    vi.fn<
+      (
+        token: string,
+        path: string,
+        body: { query: string; variables: { ids: string[] } },
+      ) => Promise<unknown>
+    >(),
   warn: vi.fn(),
 }))
-vi.mock('@/lib/axios-github', () => ({
-  createGitHubAxios: () => ({ post }),
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
+  fetchGitHub,
 }))
 vi.mock('@/lib/logger', () => ({ createModuleLogger: () => ({ warn }) }))
 
@@ -70,7 +74,7 @@ function toNode(
 
 /** Lets GitHub answer the next request with these repositories. */
 function answerWith(nodes: unknown[], errors?: object[]): void {
-  post.mockResolvedValueOnce({ data: { data: { nodes }, errors } })
+  fetchGitHub.mockResolvedValueOnce({ data: { nodes }, errors })
 }
 
 describe('readDefaultBranches', () => {
@@ -302,15 +306,8 @@ describe('readDefaultBranches', () => {
   test('asks for 15 repositories at a time, and a batch that fails leaves out its own only, without the token in the log', async () => {
     // Arrange
     const nodeIds = Array.from({ length: 20 }, (_, index) => `R_${index + 1}`)
-    const headers = new AxiosHeaders({ Authorization: 'Bearer fake-token' })
-    post.mockRejectedValueOnce(
-      new AxiosError('Bad gateway', 'ERR_BAD_RESPONSE', { headers }, null, {
-        status: 502,
-        statusText: 'Bad Gateway',
-        data: null,
-        headers: {},
-        config: { headers },
-      }),
+    fetchGitHub.mockRejectedValueOnce(
+      new GitHubRequestError(502, 'Bad gateway for fake-token'),
     )
     answerWith([16, 17, 18, 19, 20].map((id) => toNode(id)))
 
@@ -319,7 +316,7 @@ describe('readDefaultBranches', () => {
 
     // Assert
     expect(
-      post.mock.calls.map(([, { variables }]) => variables.ids.length),
+      fetchGitHub.mock.calls.map(([, , { variables }]) => variables.ids.length),
     ).toEqual([15, 5])
     expect(Object.keys(facts)).toEqual(['16', '17', '18', '19', '20'])
     expect(warn).toHaveBeenCalledExactlyOnceWith(
@@ -382,7 +379,7 @@ describe('readDefaultBranches', () => {
     await readDefaultBranches('fake-token', ['R_7'])
 
     // Assert: the mock GitHub of the E2E tests answers these unasked
-    const query = post.mock.calls[0]?.[1].query.replace(/\s+/g, ' ')
+    const query = fetchGitHub.mock.calls[0]?.[2].query.replace(/\s+/g, ' ')
     expect(query).toContain('statusCheckRollup { state }')
     expect(query).toContain(
       'history(first: 10) { nodes { committedDate author { name email user { login } } } }',

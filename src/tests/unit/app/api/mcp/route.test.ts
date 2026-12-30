@@ -49,7 +49,9 @@ vi.mock('@/lib/supabase/server', () => ({ createAdminClient: vi.fn() }))
 
 // The cookie token must never be consulted on this route — the spy makes a
 // call observable instead of silently returning a real token.
-vi.mock('@/lib/axios-github', () => ({ getGitHubToken: getGitHubTokenSpy }))
+vi.mock('@/lib/github/github-api', () => ({
+  getGitHubToken: getGitHubTokenSpy,
+}))
 
 /** A call of the MCP server as it arrives behind the platform's proxy. */
 function mcpRequest(): Request {

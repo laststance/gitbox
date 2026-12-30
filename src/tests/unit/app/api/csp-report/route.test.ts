@@ -7,15 +7,12 @@
  * @see src/app/api/csp-report/route.ts
  */
 
-import axios from 'axios'
 import { NextRequest } from 'next/server'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { POST } from '@/app/api/csp-report/route'
 
 import nextConfig from '../../../../../../next.config'
-
-vi.mock('axios')
 
 /** A report as Chromium sends it for a page with a repository open. */
 const REPORT = JSON.stringify({
@@ -43,35 +40,51 @@ function reportRequest(body: string, clientIp: string): NextRequest {
 }
 
 describe('POST /api/csp-report', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+
   beforeEach(() => {
-    vi.mocked(axios.post).mockReset().mockResolvedValue({ status: 200 })
+    fetchMock.mockReset()
+    fetchMock.mockImplementation(async () =>
+      Promise.resolve(new Response(null, { status: 200 })),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   test('sends the report on with the path of the page and without the repository', async () => {
+    // Arrange
+    const timeLimit = vi.spyOn(AbortSignal, 'timeout')
+
     // Act
     const response = await POST(reportRequest(REPORT, '203.0.113.60'))
 
     // Assert
     expect(response.status).toBe(204)
-    expect(axios.post).toHaveBeenCalledTimes(1)
-    expect(axios.post).toHaveBeenCalledWith(
+    expect(timeLimit).toHaveBeenCalledExactlyOnceWith(5_000)
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       'https://o1245861.ingest.us.sentry.io/api/4510597804261376/security/?sentry_key=06b1775946774ab1527986b339ea85ed',
-      JSON.stringify({
-        'csp-report': {
-          'document-uri': 'https://gitbox.example/cockpit',
-          referrer: 'https://gitbox.example/inbox',
-          'violated-directive': 'worker-src',
-          'blocked-uri': 'blob',
-          'line-number': 10,
-        },
-      }),
       {
+        method: 'POST',
         headers: {
           'content-type': 'application/csp-report',
           'user-agent': 'gitbox-test',
           'x-forwarded-for': '203.0.113.60',
         },
-        timeout: 5000,
+        body: JSON.stringify({
+          'csp-report': {
+            'document-uri': 'https://gitbox.example/cockpit',
+            referrer: 'https://gitbox.example/inbox',
+            'violated-directive': 'worker-src',
+            'blocked-uri': 'blob',
+            'line-number': 10,
+          },
+        }),
+        cache: 'no-store',
+        signal: timeLimit.mock.results[0]?.value,
       },
     )
   })
@@ -86,7 +99,7 @@ describe('POST /api/csp-report', () => {
 
     // Assert
     expect(response.status).toBe(status)
-    expect(axios.post).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 
   test('refuses the 121st report of a minute from one address', async () => {
@@ -100,15 +113,31 @@ describe('POST /api/csp-report', () => {
 
     // Assert
     expect(response.status).toBe(429)
-    expect(axios.post).toHaveBeenCalledTimes(120)
+    expect(fetchMock).toHaveBeenCalledTimes(120)
   })
 
   test('answers 502 when Sentry does not take the report', async () => {
     // Arrange
-    vi.mocked(axios.post).mockRejectedValue(new Error('timeout'))
+    fetchMock.mockRejectedValue(new Error('timeout'))
 
     // Act
     const response = await POST(reportRequest(REPORT, '203.0.113.63'))
+
+    // Assert
+    expect(response.status).toBe(502)
+  })
+
+  // Value: protects=a lost report is not told as a stored one; fails_when=the browser gets 204, because `fetch` does not throw for a refusal; why_new=the library threw by itself; seam=fetch replaced; no_claim=that Sentry has the reports it accepts
+  test.each([
+    ['refuses the report', 403],
+    ['has too many', 429],
+    ['is down', 503],
+  ])('answers 502 when Sentry %s', async (_what, status) => {
+    // Arrange
+    fetchMock.mockResolvedValue(new Response(null, { status }))
+
+    // Act
+    const response = await POST(reportRequest(REPORT, '203.0.113.64'))
 
     // Assert
     expect(response.status).toBe(502)

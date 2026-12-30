@@ -369,10 +369,9 @@ export function createAgentAuthClient() {
     {
       auth: { autoRefreshToken: false, persistSession: false },
       global: {
-        // A silent Auth must not use up the time of the request. The library
-        // asks for a function of this shape, so axios does not fit here.
+        // A silent Auth must not use up the time of the request
         fetch: async (input, init) =>
-          globalThis.fetch(input, {
+          fetch(input, {
             ...init,
             signal: AbortSignal.timeout(AGENT_AUTH_TIME_LIMIT_MS),
           }),

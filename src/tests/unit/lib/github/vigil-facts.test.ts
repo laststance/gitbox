@@ -10,6 +10,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import type * as GitHubApi from '@/lib/github/github-api'
 import { readVigilFacts } from '@/lib/github/vigil-facts'
 import type { VigilFacts } from '@/lib/portfolio/vigil'
 
@@ -21,17 +22,17 @@ const { answers, sent } = vi.hoisted(() => ({
   >(),
   sent: [] as { name: string; variables: { ids: string[]; since?: string } }[],
 }))
-vi.mock('@/lib/axios-github', () => ({
-  createGitHubAxios: () => ({
-    post: async (
-      _path: string,
-      body: { query: string; variables: { ids: string[]; since?: string } },
-    ) => {
-      const name = /^query (\w+)/.exec(body.query)?.[1] ?? ''
-      sent.push({ name, variables: body.variables })
-      return { data: await answers.get(name)?.(body.variables) }
-    },
-  }),
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
+  fetchGitHub: async (
+    _token: string,
+    _path: string,
+    body: { query: string; variables: { ids: string[]; since?: string } },
+  ) => {
+    const name = /^query (\w+)/.exec(body.query)?.[1] ?? ''
+    sent.push({ name, variables: body.variables })
+    return answers.get(name)?.(body.variables)
+  },
 }))
 vi.mock('@/lib/logger', () => ({
   createModuleLogger: () => ({ warn: vi.fn() }),

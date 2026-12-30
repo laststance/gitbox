@@ -8,10 +8,11 @@
  * @see src/lib/portfolio/load-portfolio.ts
  */
 
-import { AxiosError, AxiosHeaders } from 'axios'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type { DefaultBranchFacts } from '@/lib/github/default-branches'
+import { GitHubRequestError } from '@/lib/github/github-api'
+import type * as GitHubApi from '@/lib/github/github-api'
 import type { OpenWorkCounts } from '@/lib/github/open-work-counts'
 import { loadPortfolio, type Portfolio } from '@/lib/portfolio/load-portfolio'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
@@ -66,7 +67,8 @@ vi.mock('@/lib/auth/require-claims', () => ({
     },
   }),
 }))
-vi.mock('@/lib/axios-github', () => ({
+vi.mock('@/lib/github/github-api', async (importOriginal) => ({
+  ...(await importOriginal<typeof GitHubApi>()),
   getGitHubToken: harness.getGitHubToken,
 }))
 vi.mock('@/lib/github/repository-catalog', () => ({
@@ -383,7 +385,7 @@ describe('loadPortfolio', () => {
   })
 
   test.each([
-    ['live user', buildAxiosError(401)],
+    ['live user', new GitHubRequestError(401, 'Bad credentials')],
     [
       'cached pages',
       Object.assign(new Error('GitHub catalog request failed'), {
@@ -405,7 +407,11 @@ describe('loadPortfolio', () => {
 
   test('a failure of GitHub ends on the error page, without the token in the error', async () => {
     // Arrange
-    harness.getCatalog.mockRejectedValue(buildAxiosError(502))
+    harness.getCatalog.mockRejectedValue(
+      new GitHubRequestError(502, 'Bad gateway for fake-token', {
+        cause: new Error('fake-token'),
+      }),
+    )
 
     // Act
     const error = await loadPortfolio().catch((thrown: unknown) => thrown)
@@ -453,21 +459,3 @@ describe('loadPortfolio', () => {
     expect(harness.getCatalog).not.toHaveBeenCalled()
   })
 })
-
-/** What Axios throws: its config holds the token. */
-function buildAxiosError(status: number): AxiosError {
-  const headers = new AxiosHeaders({ Authorization: 'Bearer fake-token' })
-  return new AxiosError(
-    'Request failed',
-    'ERR_BAD_RESPONSE',
-    { headers },
-    null,
-    {
-      status,
-      statusText: '',
-      data: null,
-      headers: {},
-      config: { headers },
-    },
-  )
-}

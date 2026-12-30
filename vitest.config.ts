@@ -125,6 +125,11 @@ export default defineConfig(({ mode }) => ({
       '@/app': path.resolve(dirname, './src/app'),
       '@/styles': path.resolve(dirname, './src/styles'),
       '@/mocks': path.resolve(dirname, './mocks'),
+      // Next.js answers this import itself, and Vitest runs without Next.js
+      'server-only': path.resolve(
+        dirname,
+        './node_modules/next/dist/compiled/server-only/empty.js',
+      ),
     },
   },
 }))

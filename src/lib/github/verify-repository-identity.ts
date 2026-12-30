@@ -10,10 +10,13 @@
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { isAxiosError } from 'axios'
 
-import { createGitHubAxios, getGitHubToken } from '@/lib/axios-github'
 import { BOARD_OF_CARD_RELATION } from '@/lib/constants/board-bundle'
+import {
+  fetchGitHub,
+  getGitHubToken,
+  GitHubRequestError,
+} from '@/lib/github/github-api'
 import type { Database } from '@/lib/supabase/types'
 import type { Visibility } from '@/lib/types/domain-primitives'
 import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
@@ -135,7 +138,7 @@ export type RepositoryConfirmation =
 /**
  * Asks GitHub which repository `owner/name` is now.
  *
- * A rename answers with the same id and the current name, because the client
+ * A rename answers with the same id and the current name, because `fetch`
  * follows GitHub's redirect. A missing token, a rate limit or a failed
  * request is `unavailable`: nothing may store an id GitHub did not just
  * confirm, and the backfill must not remember it as gone.
@@ -157,12 +160,9 @@ export async function verifyRepositoryIdentity(
   const token = await resolveGitHubToken(githubToken)
   if (!token) return { outcome: 'unavailable' }
 
-  const api = createGitHubAxios({
-    token,
-    clearTokenCookieOnUnauthorized: false,
-  })
   try {
-    const { data } = await api.get<GitHubRepositoryResponse>(
+    const data = await fetchGitHub<GitHubRepositoryResponse>(
+      token,
       `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`,
     )
     if (!Number.isInteger(data.id) || data.id <= 0) {
@@ -175,8 +175,8 @@ export async function verifyRepositoryIdentity(
     }
   } catch (error) {
     // 404 and 451 are the only answers that mean the repository is gone
-    const status = isAxiosError(error) ? error.response?.status : undefined
-    if (typeof status === 'number' && GONE_STATUS.has(status)) {
+    const status = error instanceof GitHubRequestError ? error.status : null
+    if (status !== null && GONE_STATUS.has(status)) {
       return { outcome: 'gone' }
     }
     return { outcome: 'unavailable' }
@@ -204,12 +204,9 @@ export async function lookupRepositoryByGitHubId(
   const token = await resolveGitHubToken(githubToken)
   if (!token) return { outcome: 'unavailable' }
 
-  const api = createGitHubAxios({
-    token,
-    clearTokenCookieOnUnauthorized: false,
-  })
   try {
-    const { data } = await api.get<GitHubRepositoryResponse>(
+    const data = await fetchGitHub<GitHubRepositoryResponse>(
+      token,
       `/repositories/${githubRepoId}`,
     )
     if (!Number.isInteger(data.id) || data.id <= 0) {
@@ -221,8 +218,8 @@ export async function lookupRepositoryByGitHubId(
       repository: toVerifiedRepository(data),
     }
   } catch (error) {
-    const status = isAxiosError(error) ? error.response?.status : undefined
-    if (typeof status === 'number' && GONE_STATUS.has(status)) {
+    const status = error instanceof GitHubRequestError ? error.status : null
+    if (status !== null && GONE_STATUS.has(status)) {
       return { outcome: 'gone' }
     }
     return { outcome: 'unavailable' }

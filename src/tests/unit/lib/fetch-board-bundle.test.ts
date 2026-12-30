@@ -7,15 +7,9 @@
  * @see src/lib/fetch-board-bundle.ts
  */
 
-import axios from 'axios'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
-import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import { boardBundlePath, fetchBoardBundle } from '@/lib/fetch-board-bundle'
-
-vi.mock('axios', () => ({
-  default: { get: vi.fn() },
-}))
 
 const bundle = {
   board: { id: 'board-1' },
@@ -26,24 +20,34 @@ const bundle = {
 }
 
 describe('fetchBoardBundle', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+
+  beforeEach(() => {
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
   afterEach(() => {
-    vi.clearAllMocks()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   test('loads the board with a GET that does not wait behind a Server Action', async () => {
     // Arrange
-    vi.mocked(axios.get).mockResolvedValue({ status: 200, data: { bundle } })
+    const timeLimit = vi.spyOn(AbortSignal, 'timeout')
+    fetchMock.mockResolvedValue(Response.json({ bundle }))
 
     // Act
     const result = await fetchBoardBundle('board 1')
 
-    // Assert
-    expect(axios.get).toHaveBeenCalledWith(
+    // Assert: `fetch` sends a GET when no method is named
+    expect(timeLimit).toHaveBeenCalledExactlyOnceWith(15_000)
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
       boardBundlePath('board 1'),
-      expect.objectContaining({
+      {
         headers: { accept: 'application/json' },
-        timeout: SERVER_ANSWER_TIME_LIMIT_MS,
-      }),
+        signal: timeLimit.mock.results[0]?.value,
+      },
     )
     expect(boardBundlePath('board 1')).toBe('/api/boards/board%201')
     expect(result).toEqual(bundle)
@@ -51,10 +55,9 @@ describe('fetchBoardBundle', () => {
 
   test('returns null when the board cannot be shown', async () => {
     // Arrange
-    vi.mocked(axios.get).mockResolvedValue({
-      status: 404,
-      data: { bundle: null },
-    })
+    fetchMock.mockResolvedValue(
+      Response.json({ bundle: null }, { status: 404 }),
+    )
 
     // Act
     const result = await fetchBoardBundle('board-1')
@@ -65,7 +68,21 @@ describe('fetchBoardBundle', () => {
 
   test('throws when the answer is not the route JSON', async () => {
     // Arrange
-    vi.mocked(axios.get).mockResolvedValue({ status: 500, data: '<html>' })
+    fetchMock.mockResolvedValue(new Response('<html>', { status: 500 }))
+
+    // Act
+    const result = fetchBoardBundle('board-1')
+
+    // Assert
+    await expect(result).rejects.toThrow('Board request failed with status 500')
+  })
+
+  // Value: protects=an outage is not taken for a board that is gone; fails_when=the status is not checked, because `fetch` does not throw for a 500; why_new=the statuses to accept were an option of a library, and are code now; seam=fetch replaced; no_claim=what the page does with the error
+  test('throws for a 500 whose body looks like a board that is gone', async () => {
+    // Arrange
+    fetchMock.mockResolvedValue(
+      Response.json({ bundle: null }, { status: 500 }),
+    )
 
     // Act
     const result = fetchBoardBundle('board-1')
