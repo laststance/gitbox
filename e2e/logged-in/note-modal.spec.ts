@@ -491,6 +491,47 @@ test.describe('NoteModal (Authenticated)', () => {
     await expect(editor.locator('h1')).toHaveText('A heading')
   })
 
+  // Value: protects=who opened the slash menu can choose with the mouse, also below the edge of the menu; fails_when=a press or the wheel goes through the menu to the note behind it, because the dialog takes the presses from the rest of the page; why_new=seen on 2026-12-31: the test below uses the keys, and the story has no dialog; seam=none; no_claim=a finger, whose press is the same event
+  test('a block of the slash menu is chosen with the mouse, the last one too', async ({
+    page,
+  }) => {
+    // Arrange
+    const card = page.getByTestId(`repo-card-${CARD_IDS.card1}`)
+    await card.getByRole('button', { name: 'Open note' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Project Note' })
+    const editor = dialog.locator('[data-slate-editor="true"]')
+    await editor.click()
+    await page.keyboard.press(`${MOD}+a`)
+    await page.keyboard.type('Plan of the week')
+    await page.keyboard.press('Enter')
+
+    // Act: one that is in sight
+    await page.keyboard.type('/')
+    await page.getByRole('option', { name: 'Heading 1' }).click()
+
+    // Assert
+    await expect(editor.locator('h1')).toBeVisible()
+    await expect(editor).toBeFocused()
+    await expect(dialog).toBeVisible()
+
+    // Act: one below the edge, with the wheel
+    await page.keyboard.type('Today')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('/')
+    const menu = page.getByRole('listbox')
+    await page.getByRole('option', { name: 'Text' }).hover()
+    await page.mouse.wheel(0, 300)
+    await expect
+      .poll(async () => menu.evaluate((list) => list.scrollTop))
+      .toBeGreaterThan(0)
+    await page.getByRole('option', { name: 'Blockquote' }).click()
+
+    // Assert
+    await expect(editor.locator('blockquote')).toBeVisible()
+    await expect(editor).toContainText('Plan of the week')
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+  })
+
   // Value: protects=every block the slash menu offers can be made, and the empty line it was asked for in is gone; fails_when=the menu names a block without a plugin (a plain paragraph came), or insertBlock asks a plugin that is not loaded and throws; why_new=seen on 2026-12-30 with seven of the entries (issue #479); seam=none; no_claim=the menus Insert and Turn into, which call the same functions
   test('each block of the slash menu is made, without an error', async ({
     page,

@@ -50,3 +50,28 @@ const OVERLAY_SELECTOR =
 export function isOverlayOpen(): boolean {
   return document.querySelector(OVERLAY_SELECTOR) !== null
 }
+
+/** The layers of Radix that take the focus and the presses from the page. */
+const MODAL_LAYER_SELECTOR = ['dialog', 'alertdialog', 'menu', 'listbox']
+  .map((role) => `[role="${role}"][data-state="open"]`)
+  .join(', ')
+
+/**
+ * Tells whether a dialog, a menu or a list of options of Radix is open, which
+ * leaves everything outside of it without the focus and without presses. A
+ * layer that would open there could not be used. Called by
+ * {@link CommandPalette} before ⌘K opens it.
+ *
+ * Unlike {@link isOverlayOpen} it leaves out the Add Repositories panel, which
+ * lets the focus go, and a dialog that is on its way out.
+ *
+ * @returns Whether one of them is open.
+ * @example
+ * // Rename Board is open
+ * isModalLayerOpen() // => true
+ * // The Add Repositories panel is open
+ * isModalLayerOpen() // => false
+ */
+export function isModalLayerOpen(): boolean {
+  return document.querySelector(MODAL_LAYER_SELECTOR) !== null
+}

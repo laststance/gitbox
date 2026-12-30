@@ -809,7 +809,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 
 - `.` — Focused card's Overflow menu
 - `Enter` — Open card
-- `⌘K` / `Ctrl+K` — Command Palette: search repositories and commands. The row Search of the sidebar opens it too, which is the way on a phone
+- `⌘K` / `Ctrl+K` — Command Palette: search repositories and commands. Not while a dialog or a menu is open, and in a note the key is Link. The row Search of the sidebar opens it too, which is the way on a phone
   - A repository is found by owner, name or the board that holds it, and opens that board at its card, also a second time from the board itself. The exact name comes first, then names that begin with the search. Eight are listed, and a line says how many there are. The board is named beside the repository, below 640px under it, so the name of the repository has the row to itself
   - While the repositories load, and when they could not be loaded, a line says so; the commands work all the same
   - Escape, `⌘K`, the page behind it and, on a touch screen or below 640px, a close button dismiss it. What opened it has the focus again

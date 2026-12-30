@@ -294,9 +294,13 @@ const InlineComboboxContent: typeof ComboboxPopover = ({
     <Portal>
       <ComboboxPopover
         className={cn(
-          'bg-popover z-500 max-h-72 w-75 overflow-y-auto rounded-md shadow-md',
+          // The dialog around the note takes the presses from all outside of it
+          'bg-popover pointer-events-auto z-500 max-h-72 w-75 overflow-y-auto rounded-md shadow-md',
           className,
         )}
+        // It also stops the wheel and a finger out there, on the document
+        onWheel={(event) => event.stopPropagation()}
+        onTouchMove={(event) => event.stopPropagation()}
         {...props}
       />
     </Portal>

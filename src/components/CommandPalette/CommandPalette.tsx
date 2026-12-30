@@ -47,6 +47,7 @@ import { selectOffPageIds } from '@/lib/redux/slices/pageSwitchesSlice'
 import { store, useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
+import { isModalLayerOpen } from '@/lib/utils/is-overlay-open'
 import { linkedCardHref } from '@/lib/utils/linked-card'
 
 import { useNavigationShortcuts } from './useNavigationShortcuts'
@@ -470,6 +471,8 @@ export const CommandPalette = memo(function CommandPalette() {
         dismiss()
         return
       }
+      // Over a dialog it could take neither a key nor a press
+      if (isModalLayerOpen()) return
       const focused = document.activeElement
       open(() => (focused instanceof HTMLElement ? focused : null))
     }
