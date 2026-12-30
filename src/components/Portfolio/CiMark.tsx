@@ -34,12 +34,7 @@ const MARK_BY_CI: Record<Ci, LucideIcon> = {
  * <CiMark facts={facts} />
  */
 export const CiMark = memo(function CiMark({ facts }: { facts: VigilFacts }) {
-  const { checks } = facts
-  const ci = isBuildRed(facts)
-    ? 'failing'
-    : checks.status === 'known'
-      ? checks.ci
-      : 'unavailable'
+  const ci = readCi(facts)
   const Mark = MARK_BY_CI[ci]
 
   return (
@@ -53,3 +48,8 @@ export const CiMark = memo(function CiMark({ facts }: { facts: VigilFacts }) {
     />
   )
 })
+
+function readCi(facts: VigilFacts): Ci {
+  if (isBuildRed(facts)) return 'failing'
+  return facts.checks.status === 'known' ? facts.checks.ci : 'unavailable'
+}

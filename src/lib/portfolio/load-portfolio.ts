@@ -233,9 +233,7 @@ export async function loadPortfolio(
       source.node_id ? [[source.id, source.node_id]] : [],
     ),
   )
-  const nodeIds = shown.flatMap(({ source }) =>
-    source.node_id ? [source.node_id] : [],
-  )
+  const nodeIds = Object.values(nodeIdById)
   return {
     status: 'ready',
     portfolio: {

@@ -8,7 +8,6 @@ import {
   isAnswered,
   isSetAside,
   matchVigilLanes,
-  VIGIL_LANES,
   type VigilFacts,
 } from '@/lib/portfolio/vigil'
 
@@ -53,11 +52,9 @@ export const VigilSection = memo(function VigilSection({
     <PanelSection title="Vigil">
       {matches.length > 0 && (
         <ul className="space-y-1 text-sm">
-          {matches.map(({ laneId, reason }) => (
-            <li key={laneId} className="wrap-anywhere">
-              <span className="font-medium">
-                {VIGIL_LANES.find(({ id }) => id === laneId)?.title}
-              </span>
+          {matches.map(({ id, title, reason }) => (
+            <li key={id} className="wrap-anywhere">
+              <span className="font-medium">{title}</span>
               <span className="text-muted-foreground"> · {reason}</span>
             </li>
           ))}

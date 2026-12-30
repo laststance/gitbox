@@ -40,7 +40,7 @@ import { VigilRow } from './VigilRow'
 import { VigilRowSkeletons } from './VigilRowSkeletons'
 import { VigilSection } from './VigilSection'
 
-const NO_LANES: readonly VigilLaneId[] = []
+const NO_LANES: readonly string[] = []
 
 /** Where a repository stands on the page, `null` for nowhere. */
 type VigilPlace = VigilLaneId | 'quiet' | null
@@ -100,14 +100,16 @@ export const VigilPage = memo(function VigilPage({
     [changeParams, vigil],
   )
 
-  const toggleQuiet = useCallback((): void => {
-    flushSync(() => setIsQuietOpen((wasOpen) => !wasOpen))
+  const toggleQuiet = (): void => setIsQuietOpen((wasOpen) => !wasOpen)
+  useVigilKeys(rowsRef, () => {
+    const button = quietButtonRef.current
+    const focused = document.activeElement
+    flushSync(toggleQuiet)
     // The list took the row that had the focus with it
-    if (document.activeElement === document.body) {
-      quietButtonRef.current?.focus()
-    }
-  }, [])
-  useVigilKeys(rowsRef, toggleQuiet)
+    if (focused && !focused.isConnected) button?.focus()
+    // The key works from anywhere on the page: show what it did
+    else button?.scrollIntoView({ block: 'nearest' })
+  })
 
   return (
     <div className={`@container ${PAGE_FRAME_CLASS}`}>
@@ -135,14 +137,8 @@ export const VigilPage = memo(function VigilPage({
             <UnansweredNotice repositoryCount={vigil.unansweredCount} />
           )}
 
-          {vigil.lanes.map(({ id, entries, isCertain }) => (
-            <VigilLane
-              key={id}
-              laneId={id}
-              entries={entries}
-              isCertain={isCertain}
-              onOpenDetails={openDetails}
-            />
+          {vigil.lanes.map((lane) => (
+            <VigilLane key={lane.id} lane={lane} onOpenDetails={openDetails} />
           ))}
 
           {vigil.quiet.length > 0 && (

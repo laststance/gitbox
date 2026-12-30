@@ -30,7 +30,7 @@ const NAMED_CHECKS = 2
  * The lanes in the order of the page. A repository stands in the first that it
  * matches. `emptyText` is what an empty lane says.
  */
-export const VIGIL_LANES = [
+const VIGIL_LANES = [
   {
     id: 'build-red',
     title: 'Build red',
@@ -145,8 +145,9 @@ const REASON_FOR_LANE: Record<
 }
 
 /** A lane a repository belongs into, and why. */
-export interface LaneMatch {
-  laneId: VigilLaneId
+interface LaneMatch {
+  id: VigilLaneId
+  title: string
   reason: string
 }
 
@@ -155,14 +156,17 @@ export interface VigilEntry {
   repository: PortfolioRepository
   facts: VigilFacts
   reason: string
-  /** The other lanes it matches, in the order of the page. */
-  also: VigilLaneId[]
+  /** The other lanes it matches, by their titles, in the order of the page. */
+  also: string[]
 }
 
 /** The lanes of the page, and what stands in none. */
 export interface VigilLanes {
   lanes: {
     id: VigilLaneId
+    title: string
+    /** What the lane says when no repository stands in it. */
+    emptyText: string
     /** The one with the most points first. */
     entries: VigilEntry[]
     /** `false` when GitHub left out an answer this lane is read from. */
@@ -218,12 +222,12 @@ export function isSetAside({
  * @returns The lanes in the order of the page, `[]` without one.
  * @example
  * matchVigilLanes(facts)
- * // => [{ laneId: 'build-red', reason: '1 of 4 checks failing: lint' }]
+ * // => [{ id: 'build-red', title: 'Build red', reason: '1 of 4 checks failing: lint' }]
  */
 export function matchVigilLanes(facts: VigilFacts): LaneMatch[] {
-  return VIGIL_LANES.flatMap(({ id }) => {
+  return VIGIL_LANES.flatMap(({ id, title }) => {
     const reason = REASON_FOR_LANE[id](facts)
-    return reason === null ? [] : [{ laneId: id, reason }]
+    return reason === null ? [] : [{ id, title, reason }]
   })
 }
 
@@ -271,7 +275,7 @@ export function findVigilFacts(
  * @returns The lanes with their rows, and the rest.
  * @example
  * const { lanes, quiet, unansweredCount } = buildVigilLanes(repositories, factsById)
- * lanes[0] // => { id: 'build-red', entries: [...], isCertain: true }
+ * lanes[0] // => { id: 'build-red', title: 'Build red', entries: [...], isCertain: true, … }
  */
 export function buildVigilLanes(
   repositories: readonly PortfolioRepository[],
@@ -294,14 +298,14 @@ export function buildVigilLanes(
 
     const [match, ...others] = matchVigilLanes(facts)
     if (match) {
-      const entries = entriesByLane.get(match.laneId) ?? []
+      const entries = entriesByLane.get(match.id) ?? []
       entries.push({
         repository,
         facts,
         reason: match.reason,
-        also: others.map(({ laneId }) => laneId),
+        also: others.map(({ title }) => title),
       })
-      entriesByLane.set(match.laneId, entries)
+      entriesByLane.set(match.id, entries)
     } else if (isAnswered(facts)) {
       quiet.push(repository)
     } else {
@@ -310,10 +314,10 @@ export function buildVigilLanes(
   }
 
   return {
-    lanes: VIGIL_LANES.map(({ id }) => ({
-      id,
-      entries: sortByPoints(entriesByLane.get(id) ?? []),
-      isCertain: !PARTS_OF_LANE[id].some((part) => missingParts.has(part)),
+    lanes: VIGIL_LANES.map((lane) => ({
+      ...lane,
+      entries: sortByPoints(entriesByLane.get(lane.id) ?? []),
+      isCertain: !PARTS_OF_LANE[lane.id].some((part) => missingParts.has(part)),
     })),
     quiet: quiet.sort(compareNames),
     unansweredCount,

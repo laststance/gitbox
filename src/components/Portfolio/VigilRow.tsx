@@ -7,11 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { describeDaysAgo } from '@/lib/portfolio/health'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
-import {
-  VIGIL_LANES,
-  type VigilFacts,
-  type VigilLaneId,
-} from '@/lib/portfolio/vigil'
+import type { VigilFacts } from '@/lib/portfolio/vigil'
 import { cn } from '@/lib/utils'
 
 import { CiMark } from './CiMark'
@@ -28,8 +24,8 @@ interface VigilRowProps {
   facts: VigilFacts
   /** Why it stands in its lane. `null` for a quiet one. */
   reason: string | null
-  /** The other lanes it matches. */
-  also: readonly VigilLaneId[]
+  /** The titles of the other lanes it matches. */
+  also: readonly string[]
   onOpenDetails: (repository: PortfolioRepository) => void
 }
 
@@ -46,7 +42,7 @@ interface VigilRowProps {
  *   repository={repository}
  *   facts={facts}
  *   reason="No CI"
- *   also={['looks-maintained']}
+ *   also={["Looks maintained — isn't"]}
  *   onOpenDetails={openDetails}
  * />
  */
@@ -103,13 +99,13 @@ export const VigilRow = memo(function VigilRow({
           // No paragraph: a badge is a block
           <div className="text-muted-foreground flex flex-wrap items-center gap-1">
             Also:
-            {also.map((laneId) => (
+            {also.map((title) => (
               <Badge
-                key={laneId}
+                key={title}
                 variant="outline"
                 className="text-foreground py-0 font-normal"
               >
-                {VIGIL_LANES.find(({ id }) => id === laneId)?.title}
+                {title}
               </Badge>
             ))}
           </div>

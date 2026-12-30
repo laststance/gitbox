@@ -17,17 +17,15 @@ import { VigilPage } from './VigilPage'
 
 const LOADED_AT = Date.parse('2026-12-27T12:00:00Z')
 
+const WEEK_LETTERS: Record<string, WeekState> = {
+  a: 'active',
+  b: 'bot',
+  '?': 'unread',
+}
+
 /** `aa...bbbbbbb.`: a letter a week, the oldest first. */
 const toWeeks = (drawn: string): WeekState[] =>
-  Array.from(drawn, (letter) =>
-    letter === 'a'
-      ? 'active'
-      : letter === 'b'
-        ? 'bot'
-        : letter === '?'
-          ? 'unread'
-          : 'none',
-  )
+  Array.from(drawn, (letter) => WEEK_LETTERS[letter] ?? 'none')
 
 const REPOSITORIES = [
   buildRepository({ id: 1, name: 'design-world' }),

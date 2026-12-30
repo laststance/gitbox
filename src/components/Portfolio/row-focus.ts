@@ -2,9 +2,10 @@
  * Row Focus
  *
  * Finds rows and their controls in the list of Repository Inbox and in the
- * lanes of Vigil, and cards in that of Project Cockpit. A repository that gets a stage leaves the view, and
- * takes the control that has the keyboard focus with it: the browser then puts
- * the focus on the page itself, and a keyboard user starts again from the top.
+ * lanes of Vigil, and cards in that of Project Cockpit. A repository that gets
+ * a stage leaves the view, and takes the control that has the keyboard focus
+ * with it: the browser then puts the focus on the page itself, and a keyboard
+ * user starts again from the top.
  */
 
 import { isHTMLElement } from '@/lib/utils/dom'

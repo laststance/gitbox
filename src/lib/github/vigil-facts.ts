@@ -472,13 +472,17 @@ async function readOutsideWork(
     if (!read.success || failedPaths.length > 0) return
     const { databaseId, issues, pullRequests } = read.data
     workById.set(databaseId, {
-      issues: issues.nodes
-        .filter(isFromOutsider)
-        .map(({ id, createdAt, author }) => ({
-          id,
-          createdAt,
-          author: author?.login ?? '',
-        })),
+      issues: issues.nodes.flatMap((issue) =>
+        issue.author && isFromOutsider(issue)
+          ? [
+              {
+                id: issue.id,
+                createdAt: issue.createdAt,
+                author: issue.author.login,
+              },
+            ]
+          : [],
+      ),
       outsidePullRequestCount: pullRequests.nodes.filter(isFromOutsider).length,
     })
   })

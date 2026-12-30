@@ -12,11 +12,7 @@ import { memo, useId } from 'react'
 
 import { PAGE_SECTION_TITLE_CLASS } from '@/components/Layout/PageHeader'
 import type { PortfolioRepository } from '@/lib/portfolio/model'
-import {
-  VIGIL_LANES,
-  type VigilEntry,
-  type VigilLaneId,
-} from '@/lib/portfolio/vigil'
+import type { VigilLaneId, VigilLanes } from '@/lib/portfolio/vigil'
 import { cn } from '@/lib/utils'
 
 import { VigilRow } from './VigilRow'
@@ -34,10 +30,7 @@ const MARK_OF_LANE: Record<VigilLaneId, { Icon: LucideIcon; color: string }> = {
 const UNCERTAIN_TEXT = 'None among the repositories GitHub answered for'
 
 interface VigilLaneProps {
-  laneId: VigilLaneId
-  entries: readonly VigilEntry[]
-  /** `false` when GitHub left out an answer: an empty lane then proves nothing. */
-  isCertain: boolean
+  lane: VigilLanes['lanes'][number]
   onOpenDetails: (repository: PortfolioRepository) => void
 }
 
@@ -48,17 +41,14 @@ interface VigilLaneProps {
  * Rendered by {@link VigilPage}.
  *
  * @example
- * <VigilLane laneId="build-red" entries={entries} isCertain onOpenDetails={openDetails} />
+ * <VigilLane lane={lanes[0]} onOpenDetails={openDetails} />
  */
 export const VigilLane = memo(function VigilLane({
-  laneId,
-  entries,
-  isCertain,
+  lane: { id, title, emptyText, entries, isCertain },
   onOpenDetails,
 }: VigilLaneProps) {
   const titleId = useId()
-  const lane = VIGIL_LANES.find(({ id }) => id === laneId)
-  const { Icon, color } = MARK_OF_LANE[laneId]
+  const { Icon, color } = MARK_OF_LANE[id]
 
   return (
     <section aria-labelledby={titleId} className="space-y-3">
@@ -67,7 +57,7 @@ export const VigilLane = memo(function VigilLane({
         className={cn(PAGE_SECTION_TITLE_CLASS, 'flex items-center gap-2')}
       >
         <Icon className={cn('size-4 shrink-0', color)} aria-hidden />
-        {lane?.title}{' '}
+        {title}{' '}
         <span className="text-muted-foreground font-normal tabular-nums">
           {entries.length.toLocaleString('en-US')}
         </span>
@@ -87,7 +77,7 @@ export const VigilLane = memo(function VigilLane({
         </ul>
       ) : (
         <p className="text-muted-foreground text-sm">
-          {isCertain ? lane?.emptyText : UNCERTAIN_TEXT}
+          {isCertain ? emptyText : UNCERTAIN_TEXT}
         </p>
       )}
     </section>

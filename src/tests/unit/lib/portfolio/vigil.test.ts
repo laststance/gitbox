@@ -28,7 +28,7 @@ const readReason = (
   facts: VigilFacts,
   laneId: VigilLaneId,
 ): string | undefined =>
-  matchVigilLanes(facts).find((match) => match.laneId === laneId)?.reason
+  matchVigilLanes(facts).find(({ id }) => id === laneId)?.reason
 
 /** The lanes with the names of their rows, empty ones left out. */
 function listLanes(
@@ -149,7 +149,8 @@ describe('Automation broken', () => {
     })
     expect(matchVigilLanes(facts)).toEqual([
       {
-        laneId: 'automation-broken',
+        id: 'automation-broken',
+        title: 'Automation broken',
         reason: 'Dependabot Updates failing 14d, 1 more',
       },
     ])
@@ -259,8 +260,8 @@ describe('buildVigilLanes', () => {
       ['looks-maintained', 0],
     ])
     expect(lanes[0]?.entries[0]?.also).toEqual([
-      'automation-broken',
-      'looks-maintained',
+      'Automation broken',
+      "Looks maintained — isn't",
     ])
     expect(quiet).toEqual([])
   })
