@@ -74,6 +74,8 @@ interface RepositoryDetailsPanelProps {
   onOpenAutoFocus?: (event: Event) => void
   /** Stands in for the note and the links to read, where they can be edited. */
   memory?: ReactNode
+  /** The part "Vigil", on the page of that name: {@link VigilSection}. */
+  vigil?: ReactNode
 }
 
 /**
@@ -84,8 +86,8 @@ interface RepositoryDetailsPanelProps {
  * and the priority with Save. Escape, a press outside and Close ask first
  * while one of those two is not saved, and wait while it is being saved.
  *
- * Rendered by {@link RepositoryInbox}, {@link FocusBoard} and
- * {@link ProjectCockpit}.
+ * Rendered by {@link RepositoryInbox}, {@link FocusBoard},
+ * {@link ProjectCockpit} and {@link VigilPage}.
  *
  * @example
  * {openRepository && (
@@ -106,6 +108,7 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
   onReturnFocus,
   onOpenAutoFocus,
   memory,
+  vigil,
 }: RepositoryDetailsPanelProps) {
   // Only the fields the user touched. The page can get newer data while the
   // panel is open, and a field that still showed the old value would be saved
@@ -257,6 +260,8 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
           )}
         </PanelSection>
 
+        {vigil}
+
         <div className="border-t pt-6">
           <NextActionForm
             nextActionRef={nextActionRef}
@@ -370,7 +375,7 @@ const SavedMemory = memo(function SavedMemory({
 
 /**
  * A titled part of the panel, set off by a line. Also rendered by
- * {@link NoteAndLinks}, which stands in this panel.
+ * {@link NoteAndLinks} and {@link VigilSection}, which stand in this panel.
  */
 export const PanelSection = memo(function PanelSection({
   title,

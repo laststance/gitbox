@@ -1,8 +1,8 @@
 /**
  * Row Focus
  *
- * Finds rows and their controls in the list of Repository Inbox, and cards in
- * that of Project Cockpit. A repository that gets a stage leaves the view, and
+ * Finds rows and their controls in the list of Repository Inbox and in the
+ * lanes of Vigil, and cards in that of Project Cockpit. A repository that gets a stage leaves the view, and
  * takes the control that has the keyboard focus with it: the browser then puts
  * the focus on the page itself, and a keyboard user starts again from the top.
  */
@@ -31,11 +31,25 @@ export function findRowIndex(
 }
 
 /**
+ * The position of the row that holds the keyboard focus. Called by
+ * {@link useVigilKeys}, whose keys lead to the row beside it.
+ *
+ * @param list - The list element.
+ * @returns The position from 0, or -1 when the focus is on no row.
+ * @example
+ * findFocusedRowIndex(list) // => 3
+ */
+export function findFocusedRowIndex(list: HTMLElement | null): number {
+  return listRows(list).findIndex((row) => row.contains(document.activeElement))
+}
+
+/**
  * Puts the keyboard focus on a control of the row at a position, or of the
  * last row when the list has become shorter.
  *
  * Called by {@link RepositoryInbox} and {@link ProjectCockpit} after a row has
- * left and when the details panel closes, and after "Show more".
+ * left and when the details panel closes, after "Show more", and by
+ * {@link VigilPage} and its keys.
  *
  * @param list - The list element.
  * @param rowIndex - Position of the row, from 0.
