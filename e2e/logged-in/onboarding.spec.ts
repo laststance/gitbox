@@ -82,8 +82,11 @@ const hasDriverCode = async (page: Page): Promise<boolean> =>
     return texts.some((text) => text.includes('driver-popover-progress-text'))
   })
 
-/** Requests that ask GitBox for something, without the files of the app. */
-function recordRequests(page: Page): string[] {
+/**
+ * Collects the requests that ask GitBox for something, without the files of the
+ * app, once the page of the user has loaded what its links lead to.
+ */
+async function recordRequestsFromRest(page: Page): Promise<string[]> {
   const requests: string[] = []
   page.on('request', (request) => {
     const { pathname } = new URL(request.url())
@@ -91,6 +94,19 @@ function recordRequests(page: Page): string[] {
     if (pathname.startsWith('/_next/static/')) return
     requests.push(`${request.method()} ${pathname}`)
   })
+  await expect(beaconOf(page)).toBeVisible()
+  let countBefore = -1
+  await expect
+    .poll(
+      () => {
+        const isAtRest = countBefore === requests.length
+        countBefore = requests.length
+        return isAtRest
+      },
+      { intervals: [500] },
+    )
+    .toBe(true)
+  requests.length = 0
   return requests
 }
 
@@ -155,7 +171,7 @@ test.describe('Onboarding', () => {
     })
     await selection.check()
     const address = page.url()
-    const requests = recordRequests(page)
+    const requests = await recordRequestsFromRest(page)
 
     // Act: up to the last but one step, with a stage on the way
     await beaconOf(page).click()
@@ -402,6 +418,23 @@ test.describe('Onboarding', () => {
     await goOnTo(page, 'Its services in groups')
     await expect(panelOf(page)).toBeVisible()
 
+    // Act and assert: Next, and Previous before the panel is there
+    await press(page, 'Previous')
+    await expectStep(page, 'Open the details')
+    await popoverOf(page).evaluate((popover) => {
+      for (const name of ['next', 'prev']) {
+        popover
+          .querySelector<HTMLElement>(`.driver-popover-${name}-btn`)!
+          .click()
+      }
+    })
+    await expectStep(page, 'Open what is behind it')
+    await expect(panelOf(page)).toHaveCount(0)
+    // The first press does not come back later
+    await page.waitForTimeout(500)
+    await expectStep(page, 'Open what is behind it')
+    await goOnTo(page, 'Open the details', 'Its services in groups')
+
     // Act and assert: a press on the text of the popover closes nothing
     await popoverOf(page).getByText('Its services in groups').click()
     await expect(panelOf(page)).toBeVisible()
@@ -476,9 +509,7 @@ test.describe('Onboarding', () => {
   }) => {
     // Arrange
     await page.goto('/boards')
-    // The page of the user loads what its links lead to
-    await page.waitForLoadState('networkidle')
-    const requests = recordRequests(page)
+    const requests = await recordRequestsFromRest(page)
 
     // Act
     await beaconOf(page).click()
@@ -562,7 +593,7 @@ test.describe('Onboarding', () => {
   // Value: protects=a page that nobody plays costs nothing; fails_when=driver.js, the steps or the mock data get into the code of the page; why_new=new; seam=none; no_claim=how large it is
   test('loads the code of an onboarding with the press', async ({ page }) => {
     await page.goto('/vigil')
-    await page.waitForLoadState('networkidle')
+    await expect(page.getByText(/need attention · /)).toBeVisible()
     expect(await hasDriverCode(page)).toBe(false)
 
     await beaconOf(page).click()
@@ -635,8 +666,7 @@ test.describe('Onboarding', () => {
       }) => {
         // Arrange
         await page.goto(address)
-        await page.waitForLoadState('networkidle')
-        const requests = recordRequests(page)
+        const requests = await recordRequestsFromRest(page)
 
         // Act and assert
         await beaconOf(page).tap()
@@ -649,8 +679,9 @@ test.describe('Onboarding', () => {
           // Placed once it has moved there
           await expect
             .poll(async () => {
-              const box = (await popoverOf(page).boundingBox())!
+              const box = await popoverOf(page).boundingBox()
               return (
+                box !== null &&
                 box.x >= 0 &&
                 box.y >= 0 &&
                 box.x + box.width <= 375 &&

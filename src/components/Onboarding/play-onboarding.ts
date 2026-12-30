@@ -85,11 +85,20 @@ export function playOnboarding({
 
   /** The step the user is on or on the way to: a second press starts nothing. */
   let shownIndex = 0
+  /** One move after another: a panel that opens is there to be closed again. */
+  let lastMove: Promise<void> = Promise.resolve()
 
-  const goTo = async (index: number): Promise<void> => {
-    const step = steps[index]
-    if (!step || index === shownIndex) return
+  const goTo = (index: number): void => {
+    if (!steps[index] || index === shownIndex) return
     shownIndex = index
+    lastMove = lastMove.then(async () => moveTo(index))
+  }
+
+  const moveTo = async (index: number): Promise<void> => {
+    // Another press may have come meanwhile. Its move follows this one
+    const isOutdated = (): boolean => signal.aborted || index !== shownIndex
+    const step = steps[index]
+    if (!step || isOutdated()) return
     if (step.isInPanel && !findPanel()) {
       const opener = steps[index - 1]
       if (opener) press(findTarget(opener))
@@ -97,7 +106,7 @@ export function playOnboarding({
     // Both move the focus on their own, and the popover has to have it last
     if (step.isInPanel) await waitForPanelFocus(signal)
     else await closePanel(signal)
-    if (!signal.aborted) tour.moveTo(index)
+    if (!isOutdated()) tour.moveTo(index)
   }
 
   const end = (): void => {
@@ -119,9 +128,8 @@ export function playOnboarding({
       description: toHtml(step.text),
       showButtons:
         index === 0 ? ['next', 'close'] : ['previous', 'next', 'close'],
-      onNextClick: (): void =>
-        steps[index + 1] ? void goTo(index + 1) : end(),
-      onPrevClick: () => void goTo(index - 1),
+      onNextClick: (): void => (steps[index + 1] ? goTo(index + 1) : end()),
+      onPrevClick: (): void => goTo(index - 1),
       onCloseClick: end,
     },
     onHighlightStarted: (element): void => {
@@ -130,7 +138,7 @@ export function playOnboarding({
       element.addEventListener(
         'click',
         // Once the page has handled it: the panel it opens is there then
-        () => setTimeout(() => void goTo(index + 1)),
+        () => setTimeout(() => goTo(index + 1)),
         { once: true, signal },
       )
     },
@@ -201,7 +209,7 @@ export function playOnboarding({
   return {
     tellStageSaved: (): void => {
       if (steps[shownIndex]?.handsOn === 'choose-stage') {
-        void goTo(shownIndex + 1)
+        goTo(shownIndex + 1)
       }
     },
     stop: (): void => {
