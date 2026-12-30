@@ -7,6 +7,7 @@
  * @see src/components/editor/transforms.ts
  */
 
+import type { TElement } from 'platejs'
 import { createPlateEditor } from 'platejs/react'
 import { expect, test } from 'vitest'
 
@@ -164,4 +165,78 @@ test('a list item that is turned into a quote loses its mark', () => {
   expect(item).toMatchObject({ type: 'p', children: [{ text: 'Item' }] })
   expect(item).not.toHaveProperty('listStyleType')
   expect(item).not.toHaveProperty('indent')
+})
+
+// Value: protects=a table keeps its cells; fails_when=one quote goes around the texts of two cells: it goes around the cells, and the table loses them; why_new=found by the review of issue #494; seam=none; no_claim=whole cells that are selected as cells
+test('the texts of two cells are quoted each in its cell', () => {
+  const cell = (text: string): TElement => ({
+    type: 'td',
+    children: [{ type: 'p', children: [{ text }] }],
+  })
+  const editor = createPlateEditor({
+    plugins: EditorPlugins,
+    value: [
+      {
+        type: 'table',
+        children: [{ type: 'tr', children: [cell('Left'), cell('Right')] }],
+      },
+    ],
+  })
+  editor.tf.select([])
+
+  setBlockType(editor, 'blockquote')
+
+  const quotedCell = (text: string): TElement => ({
+    type: 'td',
+    children: [
+      {
+        type: 'blockquote',
+        children: [{ type: 'p', children: [{ text }] }],
+      },
+    ],
+  })
+  expect(editor.children).toMatchObject([
+    {
+      type: 'table',
+      children: [
+        { type: 'tr', children: [quotedCell('Left'), quotedCell('Right')] },
+      ],
+    },
+  ])
+})
+
+// Value: protects=code stays code; fails_when=a quote goes between a code block and its lines; why_new=as above; seam=none; no_claim=as above
+test('a code block is quoted as a whole', () => {
+  const editor = createPlateEditor({
+    plugins: EditorPlugins,
+    value: [
+      { type: 'p', children: [{ text: 'Before' }] },
+      {
+        type: 'code_block',
+        children: [
+          { type: 'code_line', children: [{ text: 'a' }] },
+          { type: 'code_line', children: [{ text: 'b' }] },
+        ],
+      },
+    ],
+  })
+  editor.tf.select([])
+
+  setBlockType(editor, 'blockquote')
+
+  expect(editor.children).toMatchObject([
+    {
+      type: 'blockquote',
+      children: [
+        { type: 'p', children: [{ text: 'Before' }] },
+        {
+          type: 'code_block',
+          children: [
+            { type: 'code_line', children: [{ text: 'a' }] },
+            { type: 'code_line', children: [{ text: 'b' }] },
+          ],
+        },
+      ],
+    },
+  ])
 })

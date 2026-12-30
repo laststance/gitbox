@@ -7,6 +7,7 @@ import {
   type NodeEntry,
   type Path,
   type TElement,
+  type TRange,
   KEYS,
   PathApi,
 } from 'platejs'
@@ -137,33 +138,55 @@ const setBlockMap: Record<
 }
 
 /**
- * Puts a quote around the chosen blocks: one around all of them, or one around
- * each when there is a quote among them, which stays as it is. Around, because
- * a block that is only given the type loses the cursor, as in
- * {@link createEmptyBlock}.
+ * Finds the blocks of a selection that a quote can go around: not those in a
+ * quote, and a code block in place of its lines.
+ */
+const findBlocksToQuote = (editor: PlateEditor, at: Path | TRange): Path[] => {
+  const paths = editor.api
+    .blocks<TElement>({ at, mode: 'lowest' })
+    .filter(
+      ([, path]) =>
+        !editor.api.above({ at: path, match: { type: KEYS.blockquote } }),
+    )
+    .map(
+      ([, path]) =>
+        editor.api.above({ at: path, match: { type: KEYS.codeBlock } })?.[1] ??
+        path,
+    )
+  // The lines of a code block all lead to it
+  return paths.filter(
+    (path, index) => index === 0 || !PathApi.equals(path, paths[index - 1]!),
+  )
+}
+
+/**
+ * Puts a quote around the chosen blocks. Around, because a block that is only
+ * given the type loses the cursor, as in {@link createEmptyBlock}. Blocks that
+ * follow each other share one. Those of two cells of a table do not: a quote
+ * around both would go around the cells, and the table would lose them.
  */
 const quoteBlocks = (editor: PlateEditor, at?: Path): void => {
   const target = at ?? editor.selection
   if (!target) return
-  const quote = { type: KEYS.blockquote, children: [] }
-  const blocks = editor.api.blocks<TElement>({ at: target, mode: 'lowest' })
-  const unquoted = blocks.filter(
-    ([, path]) =>
-      !editor.api.above({ at: path, match: { type: KEYS.blockquote } }),
-  )
+  const paths = findBlocksToQuote(editor, target)
 
-  for (const [node, path] of unquoted) {
+  // From the last to the first: a block that goes into a quote changes only the
+  // places behind it
+  paths.toReversed().forEach((path, index, reversed) => {
+    const node = editor.api.node<TElement>(path)?.[0]
     // A list item is a paragraph with a mark, which the quote takes away
-    if (node[KEYS.listType]) {
+    if (node?.[KEYS.listType]) {
       editor.tf.unsetNodes([KEYS.listType, 'indent'], { at: path })
     }
-    if (unquoted.length < blocks.length) {
-      editor.tf.wrapNodes(quote, { at: path })
+    editor.tf.wrapNodes({ type: KEYS.blockquote, children: [] }, { at: path })
+
+    const following = PathApi.next(path)
+    const pathBefore = reversed[index - 1]
+    // The quote of the block behind it, made a moment ago
+    if (pathBefore && PathApi.equals(pathBefore, following)) {
+      editor.tf.mergeNodes({ at: following })
     }
-  }
-  if (unquoted.length === blocks.length) {
-    editor.tf.wrapNodes(quote, { at: target })
-  }
+  })
 }
 
 export const setBlockType = (
