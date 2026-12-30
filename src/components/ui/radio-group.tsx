@@ -39,7 +39,7 @@ const RadioGroupItem = memo(function RadioGroupItem({
     <RadioGroupPrimitive.Item
       ref={ref}
       className={cn(
-        `border-primary ${LINK_TEXT_CLASS} focus-visible:ring-ring aspect-square h-4 w-4 rounded-full border shadow focus:outline-none focus-visible:ring-1 disabled:cursor-not-allowed disabled:opacity-50`,
+        `border-primary ${LINK_TEXT_CLASS} focus-visible:ring-ring aspect-square h-4 w-4 rounded-full border shadow focus:outline-none focus-visible:ring-2 disabled:cursor-not-allowed disabled:opacity-50`,
         className,
       )}
       {...props}

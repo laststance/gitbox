@@ -243,7 +243,7 @@ export const NoteModal = memo(function NoteModal({
 
         <FormError message={problem} testId="note-problem" />
 
-        <DialogFooter className="flex items-center justify-between">
+        <DialogFooter className="sm:items-center sm:justify-between">
           <div>
             {hasChanges && !draft && (
               <p className="text-muted-foreground text-xs">
@@ -251,7 +251,8 @@ export const NoteModal = memo(function NoteModal({
               </p>
             )}
           </div>
-          <div className="flex gap-2">
+          {/* Stacked below 640px, as in every other dialog */}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <Button
               variant="outline"
               onClick={handleClose}

@@ -73,11 +73,11 @@ export default async function FavoritesPage() {
  */
 function FavoritesEmptyState() {
   return (
-    <div className="border-border bg-muted flex flex-col items-center justify-center rounded-lg border-2 border-dashed py-16">
+    <div className="border-border bg-muted flex flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-16 text-center">
       <div className="bg-favorite/15 rounded-full p-4">
         <Star className="text-favorite h-10 w-10" />
       </div>
-      <h2 className="text-foreground mt-6 text-xl font-medium">
+      <h2 className="text-foreground mt-6 text-xl font-semibold">
         No favorite boards yet
       </h2>
       <p className="text-muted-foreground mt-2 max-w-md text-center">

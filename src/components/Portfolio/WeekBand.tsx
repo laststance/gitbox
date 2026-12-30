@@ -10,8 +10,8 @@ import { cn } from '@/lib/utils'
 /**
  * How a week is drawn. The height tells the states apart, for whoever cannot
  * tell the colors; `vigil-contrast.test.ts` holds each at 3:1 on a row. Not
- * `--success`: most themes do not define it, and it is too weak in the light
- * one.
+ * `--success`: that says a save went through, and no theme gives it a color of
+ * its own.
  */
 const WEEK_CLASS: Record<WeekState, string> = {
   active: 'h-3 bg-link',

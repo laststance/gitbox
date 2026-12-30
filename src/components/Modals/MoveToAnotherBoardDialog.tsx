@@ -549,7 +549,7 @@ export const MoveToAnotherBoardDialog = memo(function MoveToAnotherBoardDialog({
                             AA contrast in most themes. */}
                         <Link
                           href={`/board/${selectedBoard.id}`}
-                          className="text-foreground focus-visible:ring-primary rounded-sm underline underline-offset-4 hover:decoration-2 focus-visible:ring-2 focus-visible:outline-none"
+                          className="text-foreground focus-visible:ring-ring rounded-sm underline underline-offset-4 hover:decoration-2 focus-visible:ring-2 focus-visible:outline-none"
                           onClick={handleClose}
                         >
                           Open {selectedBoard.name}

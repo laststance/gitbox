@@ -6,6 +6,10 @@
 
 import type { Metadata } from 'next'
 import Link from 'next/link'
+
+import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
+
+const TEXT_LINK_CLASS = `${LINK_TEXT_CLASS} underline underline-offset-4`
 export const metadata: Metadata = {
   title: 'Terms of Use',
   description: 'Terms of Use for GitBox application',
@@ -13,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-linear-to-br from-gray-50 to-gray-100 px-4 py-12 dark:from-gray-900 dark:to-gray-800">
+    <main className="bg-background min-h-screen px-4 py-12">
       <article className="bg-card mx-auto max-w-3xl rounded-xl p-8 shadow-lg">
         <header className="mb-8">
           <Link
@@ -30,12 +34,12 @@ export default function TermsPage() {
           </p>
         </header>
 
-        <div className="prose prose-gray dark:prose-invert max-w-none">
+        <div>
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               1. Acceptance of Terms
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               By accessing and using GitBox, you accept and agree to be bound by
               the terms and conditions of this agreement. If you do not agree to
               these terms, please do not use the service.
@@ -43,10 +47,10 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               2. Description of Service
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               GitBox is a free, open-source personal project that allows you to
               organize your GitHub repositories in a Kanban-style board format.
               The service is provided &quot;as is&quot; without any guarantees
@@ -55,10 +59,10 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               3. User Responsibilities
             </h2>
-            <ul className="list-disc space-y-2 pl-6 text-gray-600 dark:text-gray-300">
+            <ul className="text-muted-foreground list-disc space-y-2 pl-6">
               <li>
                 You are responsible for maintaining the confidentiality of your
                 GitHub account
@@ -78,15 +82,15 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               4. Intellectual Property
             </h2>
-            <p className="mb-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mb-4">
               GitBox is open-source software licensed under the MIT License. The
               source code is available on{' '}
               <a
                 href="https://github.com/laststance/gitbox"
-                className="text-blue-600 hover:underline dark:text-blue-400"
+                className={TEXT_LINK_CLASS}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -94,7 +98,7 @@ export default function TermsPage() {
               </a>
               .
             </p>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               Your content (notes, board configurations, etc.) remains your
               property. By using the service, you grant us a license to store
               and display your content solely for the purpose of providing the
@@ -103,14 +107,14 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               5. Limitation of Liability
             </h2>
-            <p className="mb-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mb-4">
               GitBox is a personal project provided free of charge. To the
               maximum extent permitted by law:
             </p>
-            <ul className="list-disc space-y-2 pl-6 text-gray-600 dark:text-gray-300">
+            <ul className="text-muted-foreground list-disc space-y-2 pl-6">
               <li>
                 The service is provided &quot;as is&quot; without warranty of
                 any kind
@@ -125,10 +129,10 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               6. Account Termination
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               You may delete your account at any time on your account page (your
               name in the sidebar) → Delete Account. Upon deletion, all your
               data will be permanently removed from our systems.
@@ -136,10 +140,10 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               7. Service Modifications
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               We reserve the right to modify, suspend, or discontinue the
               service at any time without prior notice. As this is a personal
               project, features may change based on development priorities.
@@ -147,10 +151,10 @@ export default function TermsPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               8. Governing Law
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               These terms shall be governed by and construed in accordance with
               applicable laws. For EU users, GDPR rights apply as described in
               our Privacy Policy.
@@ -158,14 +162,14 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               9. Contact
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               For questions about these Terms, please open an issue on our{' '}
               <a
                 href="https://github.com/laststance/gitbox/issues"
-                className="text-blue-600 hover:underline dark:text-blue-400"
+                className={TEXT_LINK_CLASS}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -177,10 +181,7 @@ export default function TermsPage() {
         </div>
 
         <footer className="border-border mt-8 border-t pt-8">
-          <Link
-            href="/privacy"
-            className="text-blue-600 hover:underline dark:text-blue-400"
-          >
+          <Link href="/privacy" className={TEXT_LINK_CLASS}>
             View Privacy Policy →
           </Link>
         </footer>

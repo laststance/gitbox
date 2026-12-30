@@ -318,7 +318,7 @@ export const BoardGrid = memo(function BoardGrid({
  */
 const EmptyState = memo(function EmptyState() {
   return (
-    <div className="border-border bg-muted flex flex-col items-center justify-center rounded-lg border-2 border-dashed py-12">
+    <div className="border-border bg-muted flex flex-col items-center justify-center rounded-lg border-2 border-dashed px-4 py-12 text-center">
       <svg
         className="text-muted-foreground h-12 w-12"
         fill="none"
@@ -333,7 +333,7 @@ const EmptyState = memo(function EmptyState() {
           d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"
         />
       </svg>
-      <h2 className="text-foreground mt-4 text-lg font-medium">
+      <h2 className="text-foreground mt-4 text-xl font-semibold">
         No boards yet
       </h2>
       <p className="text-muted-foreground mt-2 text-sm">

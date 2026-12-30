@@ -69,7 +69,7 @@ export const Navigation = memo(function Navigation() {
 
           <div className="hidden items-center gap-4 md:flex">
             <Button variant="github" size="default" onClick={handleSignIn}>
-              <GithubIcon className="mr-2 h-4 w-4" />
+              <GithubIcon className="h-4 w-4" />
               Sign in with GitHub
             </Button>
           </div>
@@ -122,7 +122,7 @@ export const Navigation = memo(function Navigation() {
                 className="w-full"
                 onClick={handleSignIn}
               >
-                <GithubIcon className="mr-2 h-4 w-4" />
+                <GithubIcon className="h-4 w-4" />
                 Sign in with GitHub
               </Button>
             </div>

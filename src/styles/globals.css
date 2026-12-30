@@ -61,17 +61,9 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
-  --color-header: var(--header);
-  --color-header-foreground: var(--header-foreground);
-  --color-header-border: var(--header-border);
   --color-brand: var(--brand);
   --color-highlight: var(--highlight);
   --color-success: var(--success);
@@ -111,11 +103,6 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.63 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
   /* The sidebar has the colors of the theme: the fill of a column, one step
      off the page. .dark and the named themes set tokens of the same element,
      so these take the values of the theme that is on, and no theme writes a
@@ -123,12 +110,11 @@
   --sidebar: var(--column);
   --sidebar-foreground: var(--foreground);
   --sidebar-border: var(--border);
-  --header: var(--sidebar);
-  --header-foreground: var(--sidebar-foreground);
-  --header-border: var(--sidebar-border);
   --highlight: oklch(0.852 0.199 91.936);
   --brand: oklch(0.623 0.214 259.815);
-  --success: oklch(0.65 0.15 145);
+  /* Also the text of an address that was just saved: 4.67:1 or more on a card
+     and a dialog of every light theme (success-color-contrast.test.ts) */
+  --success: oklch(0.48 0.13 145);
   --success-foreground: oklch(0.98 0 0);
   --warning: oklch(0.47 0.157 37.304);
   --warning-foreground: oklch(0.985 0 0);
@@ -169,14 +155,6 @@
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --header: var(--sidebar);
-  --header-foreground: var(--sidebar-foreground);
-  --header-border: var(--sidebar-border);
   --highlight: oklch(0.852 0.199 91.936);
   --brand: oklch(0.707 0.165 254.624);
   --success: oklch(0.7 0.12 145);

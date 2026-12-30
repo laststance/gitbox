@@ -95,3 +95,7 @@ claudedocs/
 .serena/
 # Local 1Password references remain private developer configuration.
 .env.*.1password
+
+# What the design skill keeps for itself. The sidecar of DESIGN.md is shared
+.impeccable/*
+!.impeccable/design.json

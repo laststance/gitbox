@@ -1,7 +1,7 @@
 /**
  * Theme CSS Variables (14 Themes)
  *
- * PRD 2.2 Design Tokens — OKLCH-based color system with WCAG AA contrast compliance.
+ * DESIGN.md says how the colors are used. OKLCH, with WCAG AA contrast.
  *
  * Light: Default / Sunrise / Sandstone / Mint / Sky / Lavender / Rose
  * Dark:  Dark / Midnight / Graphite / Forest / Ocean / Plum / Rust
@@ -63,10 +63,6 @@ html[data-theme='default'] {
   --border: oklch(0.86 0.018 80);
   --input: oklch(0.88 0.015 80);
   --ring: oklch(0.6 0.02 75);
-  --header: oklch(1 0 0);
-  --header-foreground: oklch(0.18 0.01 70);
-  --header-border: oklch(0.86 0.018 80);
-  --theme-accent: oklch(0.957 0.012 80);
 }
 
 /* Sunrise - Golden amber cream with rich warmth */
@@ -96,7 +92,6 @@ html[data-theme='sunrise'] {
   --border: oklch(0.84 0.045 70);
   --input: oklch(0.86 0.04 72);
   --ring: oklch(0.6 0.18 60);
-  --theme-accent: oklch(0.769 0.165 70);
 }
 
 /* Sandstone - Natural earth tones with warm beige */
@@ -126,7 +121,6 @@ html[data-theme='sandstone'] {
   --border: oklch(0.84 0.035 50);
   --input: oklch(0.86 0.032 52);
   --ring: oklch(0.5 0.06 50);
-  --theme-accent: oklch(0.78 0.034 76);
 }
 
 /* Mint - Fresh sage green with botanical softness */
@@ -156,7 +150,6 @@ html[data-theme='mint'] {
   --border: oklch(0.84 0.045 150);
   --input: oklch(0.86 0.04 152);
   --ring: oklch(0.58 0.15 158);
-  --theme-accent: oklch(0.696 0.149 163);
 }
 
 /* Sky - Serene powder blue with airy freshness */
@@ -186,7 +179,6 @@ html[data-theme='sky'] {
   --border: oklch(0.84 0.04 218);
   --input: oklch(0.86 0.035 218);
   --ring: oklch(0.55 0.16 220);
-  --theme-accent: oklch(0.685 0.148 237);
 }
 
 /* Lavender - Gentle violet with dreamy softness */
@@ -216,7 +208,6 @@ html[data-theme='lavender'] {
   --border: oklch(0.84 0.045 285);
   --input: oklch(0.86 0.04 288);
   --ring: oklch(0.58 0.18 285);
-  --theme-accent: oklch(0.709 0.159 294);
 }
 
 /* Rose - Warm blush pink with romantic elegance */
@@ -246,7 +237,6 @@ html[data-theme='rose'] {
   --border: oklch(0.84 0.045 0);
   --input: oklch(0.86 0.04 2);
   --ring: oklch(0.55 0.2 5);
-  --theme-accent: oklch(0.645 0.215 16);
 }
 
 /* ============================================
@@ -294,7 +284,6 @@ html[data-theme='dark'] {
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
   --column: oklch(0.185 0 0);
-  --theme-accent: oklch(0.21 0.006 286);
 }
 
 /* Midnight - Deep blue */
@@ -325,7 +314,6 @@ html[data-theme='midnight'] {
   --input: oklch(0.265 0.028 258);
   --ring: oklch(0.55 0.2 260);
   --column: oklch(0.165 0.025 258);
-  --theme-accent: oklch(0.424 0.181 266);
 }
 
 /* Graphite - Dark gray */
@@ -356,7 +344,6 @@ html[data-theme='graphite'] {
   --input: oklch(0.285 0 0);
   --ring: oklch(0.55 0.02 240);
   --column: oklch(0.177 0 0);
-  --theme-accent: oklch(0.373 0.031 260);
 }
 
 /* Forest - Dark green */
@@ -387,7 +374,6 @@ html[data-theme='forest'] {
   --input: oklch(0.265 0.028 143);
   --ring: oklch(0.5 0.14 145);
   --column: oklch(0.165 0.025 144);
-  --theme-accent: oklch(0.448 0.108 151);
 }
 
 /* Ocean - Deep teal */
@@ -418,7 +404,6 @@ html[data-theme='ocean'] {
   --input: oklch(0.265 0.028 198);
   --ring: oklch(0.52 0.12 200);
   --column: oklch(0.165 0.025 198);
-  --theme-accent: oklch(0.391 0.085 241);
 }
 
 /* Plum - Rich purple */
@@ -449,7 +434,6 @@ html[data-theme='plum'] {
   --input: oklch(0.265 0.038 298);
   --ring: oklch(0.54 0.22 300);
   --column: oklch(0.167 0.035 298);
-  --theme-accent: oklch(0.496 0.237 302);
 }
 
 /* Rust - Dark orange */
@@ -480,5 +464,4 @@ html[data-theme='rust'] {
   --input: oklch(0.265 0.028 38);
   --ring: oklch(0.52 0.16 40);
   --column: oklch(0.165 0.025 38);
-  --theme-accent: oklch(0.47 0.143 37);
 }

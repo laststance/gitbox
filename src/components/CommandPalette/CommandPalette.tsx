@@ -551,7 +551,7 @@ export const CommandPalette = memo(function CommandPalette() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: prefersReducedMotion ? 0 : undefined }}
-              className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
+              className="fixed inset-0 z-50 bg-black/80"
               data-testid="command-palette-backdrop"
               onClick={dismiss}
             />

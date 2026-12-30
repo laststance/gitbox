@@ -27,10 +27,12 @@ function GitBoxLandingPage() {
       className={`${landingDisplay.variable} bg-background text-foreground min-h-screen`}
     >
       <Navigation />
-      <HeroSection />
-      <FeaturesSection />
-      <HowItWorksSection />
-      <CTASection />
+      <main>
+        <HeroSection />
+        <FeaturesSection />
+        <HowItWorksSection />
+        <CTASection />
+      </main>
       <Footer />
     </div>
   )
