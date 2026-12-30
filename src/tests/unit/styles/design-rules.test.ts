@@ -50,10 +50,27 @@ test('muted text has its full color, but for two icons', () => {
 })
 
 // Value: protects=who uses the keyboard finds the same ring on every control; fails_when=a control has a thinner or thicker ring, or one in another color, as 11 files had; why_new=focus-ring-contrast.test.ts computes the token only; seam=the source is read; no_claim=that nothing cuts the ring off
-test('a focus ring is 2px in the color of the ring', () => {
+test('a focus ring is 2px in the color of the ring, but for three fields that show it on what is around them', () => {
+  const wrongRing =
+    /\b(?:focus|focus-visible|focus-within):ring-(?!2(?![\w-])|ring(?![\w/-])|inset|offset-)[^\s'"`]+/g
+
+  // What the expression takes for wrong
   expect(
-    findClassNames(
-      /\b(?:focus|focus-visible|focus-within):ring-(?:1|[3-9]|\[[^\]]+\]|primary|ring\/\d+)(?![\w-])/g,
+    'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus:ring-offset-2'.match(
+      wrongRing,
     ),
+  ).toBeNull()
+  expect(
+    'focus-visible:ring-0 focus:ring-4 focus:ring-[3px] focus-within:ring-accent focus:ring-ring/50'.match(
+      wrongRing,
+    ),
+  ).toHaveLength(5)
+
+  expect(
+    findClassNames(wrongRing, [
+      'CommentInlineEdit.tsx',
+      'link-toolbar.tsx',
+      'table-node.tsx',
+    ]),
   ).toEqual([])
 })
