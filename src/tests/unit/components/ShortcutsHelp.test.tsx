@@ -6,10 +6,21 @@
  * @see src/components/ShortcutsHelp.tsx
  */
 
-import { render, screen } from '@testing-library/react'
+import {
+  render as renderAlone,
+  screen,
+  type RenderResult,
+} from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { expect, test, vi } from 'vitest'
 
 import { ShortcutsHelp } from '@/components/ShortcutsHelp'
+
+import { pagesTurnedOff } from '../pages-turned-off'
+
+/** The dialog asks the store which pages are off: none, unless a test says so. */
+const render = (ui: ReactElement): RenderResult =>
+  renderAlone(ui, { wrapper: pagesTurnedOff() })
 
 let currentPath = '/inbox'
 vi.mock('next/navigation', () => ({ usePathname: () => currentPath }))
@@ -68,4 +79,29 @@ test('names J, K, Enter and E of Vigil on that page only', () => {
     expect(screen.queryByText(text)).not.toBeInTheDocument()
   }
   expect(screen.getByText('Open card')).toBeVisible()
+})
+
+// Value: protects=no key is named that does nothing: a page that is off has no list and no search; fails_when=the path alone decides; why_new=pages can be turned off; seam=the path and the store are filled by hand; no_claim=none beyond protects
+test('names no key of a page that is turned off, and those that lead away from it', () => {
+  // Arrange
+  currentPath = '/vigil'
+
+  // Act
+  const { unmount } = renderAlone(<ShortcutsHelp defaultOpen />, {
+    wrapper: pagesTurnedOff('vigil'),
+  })
+
+  // Assert
+  for (const text of VIGIL_KEYS) {
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+  }
+  expect(screen.getByText('Go to Boards')).toBeVisible()
+
+  // Act & Assert
+  unmount()
+  currentPath = '/focus'
+  renderAlone(<ShortcutsHelp defaultOpen />, {
+    wrapper: pagesTurnedOff('focus'),
+  })
+  expect(screen.queryByText('Search repositories')).not.toBeInTheDocument()
 })

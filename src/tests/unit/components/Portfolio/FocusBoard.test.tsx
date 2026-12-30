@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import type * as FocusBoardModule from '@/components/Portfolio/FocusBoard'
 import type { ActionResult } from '@/lib/actions/types'
+import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
 import type { V1Plan, V1PlanEdit } from '@/lib/models/domain'
 import type {
   DefaultBranchById,
@@ -35,6 +36,8 @@ import {
   buildRepository,
   toDefaultBranches,
 } from '@/tests/unit/portfolio-repository'
+
+import type * as PagesTurnedOffModule from '../../pages-turned-off'
 
 type SaveResult = ActionResult<{ change: PortfolioChange; savedAt: number }>
 
@@ -103,6 +106,8 @@ describe('Focus Board', () => {
   // A module of its own for each test: the queue of the saves and the answers
   // that were on the screen live in modules
   let FocusBoard: (typeof FocusBoardModule)['FocusBoard']
+  // It holds the context the page reads, so it is loaded together with it
+  let pagesTurnedOff: (typeof PagesTurnedOffModule)['pagesTurnedOff']
   let store: ReturnType<typeof buildStore>
 
   const buildStore = () =>
@@ -116,8 +121,10 @@ describe('Focus Board', () => {
       leftOutCount = 0,
       areCountsHeld = false,
       defaultBranchById = Promise.resolve(toDefaultBranches(repositories)),
+      offPageIds = [],
     }: {
       address?: string
+      offPageIds?: SidebarPageId[]
       leftOutCount?: number
       areCountsHeld?: boolean
       defaultBranchById?: Promise<DefaultBranchById>
@@ -146,12 +153,14 @@ describe('Focus Board', () => {
           leftOutCount={leftOutCount}
         />
       </Provider>,
+      { wrapper: pagesTurnedOff(...offPageIds) },
     )
   }
 
   beforeEach(async () => {
     vi.resetModules()
     ;({ FocusBoard } = await import('@/components/Portfolio/FocusBoard'))
+    ;({ pagesTurnedOff } = await import('../../pages-turned-off'))
     store = buildStore()
     saveRepositoryPortfolio.mockImplementation(async (_ids, change) => ({
       success: true,
@@ -426,6 +435,20 @@ describe('Focus Board', () => {
     expect(
       screen.getByRole('link', { name: 'Open Repository Inbox' }),
     ).toHaveAttribute('href', '/inbox')
+  })
+
+  // Value: protects=no link leads to a page the user has turned off, and the sentence asks for something they can do; fails_when=the empty board forgets to ask; why_new=Repository Inbox can be turned off; seam=the provider is given by hand; no_claim=none beyond protects
+  test('leads to no Repository Inbox that is turned off while nothing is here', () => {
+    // Arrange + Act
+    renderFocusBoard([], { offPageIds: ['inbox'] })
+
+    // Assert
+    expect(
+      screen.getByText(/stands on a board\. Add one to a board first\./),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: 'Open Repository Inbox' }),
+    ).not.toBeInTheDocument()
   })
 
   describe('data that is too old', () => {

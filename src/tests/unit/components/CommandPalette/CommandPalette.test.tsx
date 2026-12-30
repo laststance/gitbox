@@ -12,7 +12,15 @@
  * - Escape key and backdrop click to close
  */
 
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import {
+  render as renderAlone,
+  screen,
+  fireEvent,
+  waitFor,
+  act,
+  type RenderResult,
+} from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { CommandPalette } from '@/components/CommandPalette/CommandPalette'
@@ -20,6 +28,12 @@ import { getUserRepoPlacements } from '@/lib/actions/board-data'
 import type { BoardPlacement } from '@/lib/actions/repo-card-duplicates'
 import { openCommandPalette } from '@/lib/events'
 import { isOverlayOpen } from '@/lib/utils/is-overlay-open'
+
+import { pagesTurnedOff } from '../../pages-turned-off'
+
+/** The palette asks the store which pages are off: none, unless a test says so. */
+const render = (ui: ReactElement): RenderResult =>
+  renderAlone(ui, { wrapper: pagesTurnedOff() })
 
 // Mock next/navigation
 const mockPush = vi.fn()
@@ -113,6 +127,27 @@ describe('CommandPalette', () => {
       expect(
         screen.getByPlaceholderText('Find a repository or command'),
       ).toBeInTheDocument()
+    })
+
+    // Value: protects=no command leads to a page the user has turned off, and Boards is always reached; fails_when=a command forgets to ask, or "Go to Boards" goes with its row; why_new=pages can be turned off; seam=the store is filled by hand; no_claim=a page without the sidebar, where the palette knows of none
+    test('has no command for a page that is turned off, and keeps Go to Boards', () => {
+      // Arrange
+      renderAlone(<CommandPalette />, {
+        wrapper: pagesTurnedOff('inbox', 'focus', 'cockpit', 'vigil', 'boards'),
+      })
+
+      // Act
+      openPalette()
+
+      // Assert
+      expect(
+        screen
+          .getAllByRole('button', { name: /^Go to/ })
+          .map((command) => command.textContent),
+      ).toEqual([
+        expect.stringMatching(/^Go to Boards/),
+        expect.stringMatching(/^Go to Settings/),
+      ])
     })
 
     // Value: protects=Z does not undo a drag on the board behind the open command palette; fails_when=the palette loses the mark that tells the guard it is a layer (it has no role that would); why_new=the tests of the guard put elements with a role into the page by hand and never render the palette; seam=framer-motion (mocked for this file, it passes the attribute on as the real one does); no_claim=that Z does nothing while a layer is open, which useKanbanUndo.test.tsx checks

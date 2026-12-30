@@ -252,7 +252,9 @@ export const PageLinkMovedByKeyboard: Story = {
     const lift = async (): Promise<void> => {
       vigil.focus()
       await userEvent.keyboard(' ')
-      await waitFor(async () => expect(said()).toBe('Vigil is at place 4 of 6.'))
+      await waitFor(async () =>
+        expect(said()).toBe('Vigil is at place 4 of 6.'),
+      )
       // dnd-kit listens for the other keys from its next task on
       await new Promise((resolve) => setTimeout(resolve))
     }
@@ -262,7 +264,9 @@ export const PageLinkMovedByKeyboard: Story = {
     await userEvent.keyboard('{ArrowUp}')
     await waitFor(async () => expect(said()).toBe('Vigil is at place 3 of 6.'))
     await userEvent.keyboard('{Escape}')
-    await waitFor(async () => expect(said()).toBe('Vigil is back at place 4 of 6.'))
+    await waitFor(async () =>
+      expect(said()).toBe('Vigil is back at place 4 of 6.'),
+    )
     await expect(selectSidebarPageOrder(store.getState())).toEqual(
       DEFAULT_ORDER,
     )
@@ -270,7 +274,9 @@ export const PageLinkMovedByKeyboard: Story = {
     // Put back when the focus leaves
     await lift()
     vigil.blur()
-    await waitFor(async () => expect(said()).toBe('Vigil is back at place 4 of 6.'))
+    await waitFor(async () =>
+      expect(said()).toBe('Vigil is back at place 4 of 6.'),
+    )
 
     // Dropped
     await lift()

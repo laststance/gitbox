@@ -28,6 +28,8 @@ import settingsReducer, {
   setSidebarPageOrder,
 } from '@/lib/redux/slices/settingsSlice'
 
+import { pagesTurnedOff } from '../../pages-turned-off'
+
 /** Path of the page the sidebar stands beside. A test sets another one. */
 const currentPage = vi.hoisted(() => ({ pathname: '/boards' }))
 
@@ -416,6 +418,49 @@ describe('Sidebar', () => {
         'MCP Server',
       ])
     })
+  })
+
+  describe('Pages that are turned off', () => {
+    // Value: protects=a page the user turned off has no row, in their own order of the others, open and as the rail; fails_when=the row is left, or the order is lost with it; why_new=pages can be turned off; seam=the store and the provider are filled by hand; no_claim=the drag around it, see page-switches.spec.ts
+    test.each([false, true])(
+      'have no row, and the others keep their order (as the icon rail: %s)',
+      (isCollapsed) => {
+        // Arrange
+        const store = createTestStore(isCollapsed)
+        store.dispatch(
+          setSidebarPageOrder([
+            'boards',
+            'focus',
+            'vigil',
+            'inbox',
+            'favorites',
+            'cockpit',
+          ]),
+        )
+
+        // Act
+        render(
+          <Provider store={store}>
+            <Sidebar userName="octocat" />
+          </Provider>,
+          { wrapper: pagesTurnedOff('focus', 'favorites') },
+        )
+
+        // Assert
+        expect(
+          within(screen.getByRole('navigation'))
+            .getAllByRole('link')
+            .map((link) => link.getAttribute('href')),
+        ).toEqual([
+          '/boards',
+          '/vigil',
+          '/inbox',
+          '/cockpit',
+          '/settings',
+          '/docs/mcp',
+        ])
+      },
+    )
   })
 
   describe('Navigation Dividers', () => {

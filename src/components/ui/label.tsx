@@ -14,6 +14,7 @@ import type React from 'react'
 import { memo, type Ref } from 'react'
 
 import { cn } from '@/lib/utils'
+import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 
 type Props = React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> &
   VariantProps<typeof labelVariants> & {
@@ -36,13 +37,16 @@ const labelVariants = cva(
  * const ref = useRef<HTMLLabelElement>(null)
  * <Label ref={ref}>Email</Label>
  */
-const Label = memo(({ className, ref, ...props }: Props) => (
-  <LabelPrimitive.Root
-    ref={ref}
-    className={cn(labelVariants(), className)}
-    {...props}
-  />
-))
+const Label = memo(
+  ({ className, ref, ...props }: Props) => (
+    <LabelPrimitive.Root
+      ref={ref}
+      className={cn(labelVariants(), className)}
+      {...props}
+    />
+  ),
+  areServerRenderedPropsEqual,
+)
 
 Label.displayName = 'Label'
 
