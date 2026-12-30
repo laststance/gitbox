@@ -914,8 +914,10 @@ export async function resetProjectInfoLinks(): Promise<void> {
 }
 
 /**
- * Reset user settings (boards page title/subtitle) to seed.sql values (NULL = defaults).
- * Call this in beforeEach for boards page header inline edit tests.
+ * Puts the settings of the test user back: the default texts of the boards page
+ * and every page of the sidebar on. Called in `beforeEach` by the specs of
+ * either, and in `afterAll` by those that turn pages off: the files of a shard
+ * share a database.
  *
  * @example
  * test.beforeEach(async () => {
@@ -931,6 +933,12 @@ export async function resetUserSettings(): Promise<void> {
       user_id: TEST_USER_ID,
       boards_page_title: null,
       boards_page_subtitle: null,
+      show_inbox: true,
+      show_focus: true,
+      show_cockpit: true,
+      show_vigil: true,
+      show_boards: true,
+      show_favorites: true,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },
