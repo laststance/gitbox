@@ -15,6 +15,8 @@ interface RepoPlacementsState {
   savedMemories: SavedRepositoryMemory[] | null
   /** Whether the fetch for the current picker opening has finished. */
   isSettled: boolean
+  /** Whether the user has allowed a repository on several boards. */
+  isAllowedOnSeveralBoards: boolean
 }
 
 interface UseRepoPlacementsReturn {
@@ -24,6 +26,11 @@ interface UseRepoPlacementsReturn {
    * still rejects a repository that is already placed.
    */
   placements: BoardPlacement[] | null
+  /**
+   * Whether a repository of another board can be added here too (`/settings`).
+   * `false` while it is not known: the server decides then.
+   */
+  isAllowedOnSeveralBoards: boolean
   /**
    * Repositories on no board whose note, links or comment are saved (issue
    * #216), or `null` while that request is still running or when it failed.
@@ -40,6 +47,7 @@ const INITIAL_PLACEMENTS_STATE: RepoPlacementsState = {
   placements: null,
   savedMemories: null,
   isSettled: false,
+  isAllowedOnSeveralBoards: false,
 }
 
 /**
@@ -98,10 +106,13 @@ export function useRepoPlacements(isOpen: boolean): UseRepoPlacementsReturn {
       )
 
     let placements: BoardPlacement[] | null = null
+    let isAllowedOnSeveralBoards = false
     try {
       const result = await placementsPromise
       // A failed lookup is logged server-side; the picker degrades to no held list
-      if (result.success) placements = result.data.placements
+      if (result.success) {
+        ;({ placements, isAllowedOnSeveralBoards } = result.data)
+      }
     } catch (error) {
       Sentry.captureException(error, {
         tags: { action: 'fetchRepoPlacements' },
@@ -110,7 +121,12 @@ export function useRepoPlacements(isOpen: boolean): UseRepoPlacementsReturn {
 
     // A newer request superseded this one, or the picker closed meanwhile
     if (requestId !== latestRequestId.current || !isOpenRef.current) return
-    setState((current) => ({ ...current, placements, isSettled: true }))
+    setState((current) => ({
+      ...current,
+      placements,
+      isAllowedOnSeveralBoards,
+      isSettled: true,
+    }))
 
     const savedMemories = await memoriesPromise
     if (requestId !== latestRequestId.current || !isOpenRef.current) return
@@ -145,6 +161,7 @@ export function useRepoPlacements(isOpen: boolean): UseRepoPlacementsReturn {
 
   return {
     placements: state.placements,
+    isAllowedOnSeveralBoards: state.isAllowedOnSeveralBoards,
     savedMemories: state.savedMemories,
     isLoadingPlacements: isOpen && !state.isSettled,
     refreshPlacements,

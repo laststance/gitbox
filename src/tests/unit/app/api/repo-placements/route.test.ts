@@ -35,6 +35,7 @@ describe('GET /api/repo-placements', () => {
             githubRepoId: null,
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
 
@@ -56,6 +57,7 @@ describe('GET /api/repo-placements', () => {
             githubRepoId: null,
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
   })

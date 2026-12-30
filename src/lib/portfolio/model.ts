@@ -140,12 +140,33 @@ export interface PortfolioRepository extends PortfolioEntry {
   websiteUrl: string | null
   openWork: OpenWork
   defaultBranch: DefaultBranch
-  /** The card that holds the repository, `null` when it is on no board. */
-  card: PortfolioCard | null
+  /**
+   * Its cards, one for each board it is on, in the order of `/boards`. Empty
+   * when it is on none. All show the same note, links and v1 plan, so what the
+   * page saves of these goes through the first.
+   */
+  cards: PortfolioCard[]
   /** Text of the note. `''` without one, and without a card. */
   note: string
   /** Links with an address that can be opened. Empty without a card. */
   links: ProjectLink[]
   /** `null` without one, and without a card. */
   v1Plan: V1Plan | null
+}
+
+/**
+ * Finds the repository a card belongs to. Called by {@link ProjectCockpit} and
+ * {@link useRepositoryNote}, which know the card whose note is open.
+ *
+ * @param repositories - Those of the page.
+ * @param cardId - Id of the card, on any of the boards of the repository.
+ * @returns The repository, `undefined` when none has that card.
+ * @example
+ * findRepositoryOfCard(repositories, 'card-1') // => { fullName: 'laststance/nsx', … }
+ */
+export function findRepositoryOfCard(
+  repositories: readonly PortfolioRepository[],
+  cardId: string,
+): PortfolioRepository | undefined {
+  return repositories.find(({ cards }) => cards.some(({ id }) => id === cardId))
 }

@@ -16,7 +16,11 @@ import { getUserPresets } from '@/lib/actions/user-presets'
 import { findPresetByValue } from '@/lib/constants/link-presets'
 import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
-import type { PortfolioCard, PortfolioRepository } from '@/lib/portfolio/model'
+import {
+  findRepositoryOfCard,
+  type PortfolioCard,
+  type PortfolioRepository,
+} from '@/lib/portfolio/model'
 import { toShownMemory } from '@/lib/portfolio/to-shown-memory'
 import {
   portfolioSaveDropped,
@@ -85,7 +89,7 @@ interface UseRepositoryNoteReturn {
  * @returns See {@link UseRepositoryNoteReturn}.
  * @example
  * const { openNote, noteDialog } = useRepositoryNote({ repositories, cardsWithoutRepository, customLinkTypes, userId, loadedAt })
- * openNote(repository.card.id)
+ * openNote(repository.cards[0].id)
  * {noteDialog && <NoteModal {...noteDialog} onReturnFocus={focusOpener} />}
  */
 export function useRepositoryNote({
@@ -117,7 +121,7 @@ export function useRepositoryNote({
   const repoCards = useMemo(
     () =>
       [
-        ...repositories.flatMap(({ card }) => card ?? []),
+        ...repositories.flatMap(({ cards }) => cards),
         ...cardsWithoutRepository,
       ].map(({ id, owner, name }) => ({
         id: toRepoCardId(id),
@@ -164,7 +168,7 @@ export function useRepositoryNote({
           (waiting) => waiting.cardId === cardId,
         )
         const read = await open(toRepoCardId(cardId))
-        const repository = repositories.find(({ card }) => card?.id === cardId)
+        const repository = findRepositoryOfCard(repositories, cardId)
         const savedAt = read?.updatedAt ? Date.parse(read.updatedAt) : 0
         // The page has it already, or shows what is on its way
         if (!read || !repository || isSaveWaiting || savedAt <= loadedAt) return
@@ -186,7 +190,7 @@ export function useRepositoryNote({
     links: ProjectLink[],
   ): ReturnType<typeof save> => {
     const cardId = noteModal.cardId ?? ''
-    const repository = repositories.find(({ card }) => card?.id === cardId)
+    const repository = findRepositoryOfCard(repositories, cardId)
     const saveId = nanoid()
     const change = toShownMemory({ note, links })
     dispatch(

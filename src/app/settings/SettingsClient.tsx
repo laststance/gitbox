@@ -1,8 +1,10 @@
 /**
  * Settings Client Component
  *
- * How GitBox looks in this browser: Compact Mode. Which pages the user has, for
- * the account ({@link PageSwitchList}). The theme is chosen in the sidebar.
+ * How GitBox looks in this browser: Compact Mode. For the account: whether a
+ * repository can be on several boards ({@link SeveralBoardsSwitch}) and which
+ * pages the user has ({@link PageSwitchList}). The theme is chosen in the
+ * sidebar.
  */
 
 'use client'
@@ -28,18 +30,26 @@ import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-pro
 
 import { PageSwitchList } from './PageSwitchList'
 import { SettingsHeader } from './SettingsHeader'
+import { SeveralBoardsSwitch } from './SeveralBoardsSwitch'
 
 const COMPACT_MODE_ID = 'compact-mode'
 const COMPACT_MODE_HINT_ID = 'compact-mode-hint'
+
+interface SettingsClientProps {
+  /** Read by the page, `null` when it could not be. */
+  isAllowedOnSeveralBoards: boolean | null
+}
 
 /**
  * The page `/settings`. A switch works and is stored the moment it is
  * pressed, so the page has no button to save.
  *
  * @example
- * <SettingsClient />
+ * <SettingsClient isAllowedOnSeveralBoards={false} />
  */
-export const SettingsClient = memo(function SettingsClient() {
+export const SettingsClient = memo(function SettingsClient({
+  isAllowedOnSeveralBoards,
+}: SettingsClientProps) {
   const dispatch = useAppDispatch()
   const isMounted = useMounted()
   const isCompactMode = useAppSelector(selectCompactMode)
@@ -74,6 +84,8 @@ export const SettingsClient = memo(function SettingsClient() {
             />
           </div>
         </section>
+
+        <SeveralBoardsSwitch isAllowedOnServer={isAllowedOnSeveralBoards} />
 
         <PageSwitchList />
 

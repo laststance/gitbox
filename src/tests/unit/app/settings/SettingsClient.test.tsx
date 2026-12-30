@@ -36,7 +36,7 @@ function settingsPage(isCompactMode: boolean) {
   store.dispatch(setCompactMode(isCompactMode))
   return (
     <Provider store={store}>
-      <SettingsClient />
+      <SettingsClient isAllowedOnSeveralBoards={false} />
     </Provider>
   )
 }

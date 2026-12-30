@@ -28,6 +28,7 @@ import {
   createServiceRoleSupabaseClient,
   createTestUserSupabaseClient,
   resetRepoCards,
+  resetUserSettings,
   TEST_USER_ID,
 } from '../helpers/db-query'
 
@@ -93,6 +94,7 @@ test.describe('Move to Another Board Feature', () => {
   test.afterEach(async () => {
     // Restore all cards to original board for test isolation
     await resetRepoCards()
+    await resetUserSettings()
     // One test drags a column of Work Projects; seed.sql has them in this order
     await placeWorkProjectsColumns({ backlog: 0, active: 1, complete: 2 })
 
@@ -128,6 +130,48 @@ test.describe('Move to Another Board Feature', () => {
       .locator('[data-testid^="move-to-another-board-"]')
       .first()
     await expect(moveMenuItem).toBeVisible()
+  })
+
+  // Value: protects=a board that has the repository already cannot be chosen, and the way out is a new board; fails_when=it is offered and the server refuses the move (issue #212); why_new=a repository can be on several boards (issue #461); seam=the second card is placed past the app; no_claim=the sentence of a move that is refused all the same, see repo-cards.placement.test.ts
+  test('does not offer a board that has the repository already', async ({
+    page,
+  }) => {
+    // Arrange: test-repo is on Test Board and on Work Projects, the only other
+    const supabase = createServiceRoleSupabaseClient()
+    await supabase
+      .from('user_settings')
+      .update({ allow_repository_on_several_boards: true })
+      .eq('user_id', TEST_USER_ID)
+      .throwOnError()
+    await supabase
+      .from('repocard')
+      .insert({
+        board_id: BOARD_IDS.workProjects,
+        status_id: WORK_PROJECTS_STATUS_IDS.backlog,
+        repo_owner: 'testuser',
+        repo_name: 'test-repo',
+        order: 0,
+        meta: {},
+      })
+      .throwOnError()
+    await page.goto(BOARD_URL)
+
+    // Act and assert: its card has no board to go to
+    const dialog = await openMoveDialog(page, CARD_IDS.card1)
+    await expect(
+      dialog.getByText('Every other board has this repository.'),
+    ).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Move' })).toBeDisabled()
+
+    // Act: a board made here can take it, and Work Projects still cannot
+    await dialog.getByRole('textbox').fill(BOARD_CREATED_IN_DIALOG)
+    await dialog.getByRole('button', { name: 'Create Board' }).click()
+    const boardSelect = dialog.getByRole('combobox', { name: 'Board' })
+    await expect(boardSelect).toHaveText(BOARD_CREATED_IN_DIALOG)
+    await boardSelect.click()
+    const taken = page.getByRole('option', { name: /Work Projects/ })
+    await expect(taken).toContainText('Already has this repository')
+    await expect(taken).toBeDisabled()
   })
 
   test('should open dialog with board list (current board excluded)', async ({

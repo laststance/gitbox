@@ -95,11 +95,12 @@ export const READING_TOOLS: readonly GuideRow[] = [
   {
     term: 'get_project_info',
     description:
-      'Reads the note, links, comment and v1 plan of a repository, and where its card is.',
+      'Reads the note, links, comment and v1 plan of a repository, and where its card is on each board.',
   },
   {
     term: 'list_v1_queue',
-    description: 'Lists the repositories with a v1 plan, closest to v1 first.',
+    description:
+      'Lists the repositories with a v1 plan, closest to v1 first, each once with its cards.',
   },
 ]
 
@@ -107,11 +108,13 @@ export const READING_TOOLS: readonly GuideRow[] = [
 export const WRITING_TOOLS: readonly GuideRow[] = [
   {
     term: 'add_repository_to_board',
-    description: 'Checks a public repository with GitHub and adds its card.',
+    description:
+      'Checks a public repository with GitHub and adds its card. One that is on another board is skipped, unless you allow repositories on several boards in the settings.',
   },
   {
     term: 'move_card',
-    description: 'Moves a card to the end of a column, also on another board.',
+    description:
+      'Moves a card to the end of a column, also on another board. `from_board` names the card of a repository on several boards.',
   },
   {
     term: 'add_project_links',

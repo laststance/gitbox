@@ -10,7 +10,7 @@
 
 import { ArrowUpRight } from 'lucide-react'
 import Link from 'next/link'
-import { memo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, memo, useRef, useState, type ReactNode } from 'react'
 
 import { LocalDate } from '@/components/LocalDate'
 import {
@@ -204,25 +204,27 @@ export const RepositoryDetailsPanel = memo(function RepositoryDetailsPanel({
               className="w-40"
               onStageChange={onStageChange}
             />
-            {repository.card ? (
-              <span>
-                On board{' '}
-                <Link
-                  href={linkedCardHref(
-                    repository.card.boardId,
-                    repository.card.id,
-                  )}
-                  // It leaves the page, and an unsaved text would go with it
-                  onClick={(event) => {
-                    if (!isSaving && !hasUnsavedEdit) return
-                    event.preventDefault()
-                    requestClose()
-                  }}
-                  // Underlined: it stands in a sentence, without an arrow
-                  className={`${PANEL_LINK_CLASS} underline`}
-                >
-                  {repository.card.boardName}
-                </Link>
+            {repository.cards.length > 0 ? (
+              <span className="wrap-anywhere">
+                {repository.cards.length === 1 ? 'On board' : 'On boards'}{' '}
+                {repository.cards.map((card, index) => (
+                  <Fragment key={card.id}>
+                    {index > 0 && ', '}
+                    <Link
+                      href={linkedCardHref(card.boardId, card.id)}
+                      // It leaves the page, and an unsaved text would go with it
+                      onClick={(event) => {
+                        if (!isSaving && !hasUnsavedEdit) return
+                        event.preventDefault()
+                        requestClose()
+                      }}
+                      // Underlined: it stands in a sentence, without an arrow
+                      className={`${PANEL_LINK_CLASS} underline`}
+                    >
+                      {card.boardName}
+                    </Link>
+                  </Fragment>
+                ))}
               </span>
             ) : (
               <span className="text-muted-foreground">On no board</span>

@@ -20,7 +20,8 @@ import type { MoveDestinations } from './useMoveDestinations'
  * What the body of the dialog shows. One value, so the states cannot mix.
  * - `loading`: the boards are on their way
  * - `load-failed`: they could not be loaded
- * - `create-board`: the form that makes a new destination board;
+ * - `create-board`: the form that makes a new destination board, also when every
+ *   other board has the repository already (`isOnEveryBoard`);
  *   `canChooseExisting` is `false` when the user has no other board
  * - `choose-destination`: the board and column selects, with the board and
  *   the column a move would go to right now (`selectedStatusId` is `''`
@@ -29,7 +30,12 @@ import type { MoveDestinations } from './useMoveDestinations'
 export type MoveDialogView =
   | { kind: 'loading' }
   | { kind: 'load-failed'; message: string }
-  | { kind: 'create-board'; canChooseExisting: boolean }
+  | {
+      kind: 'create-board'
+      canChooseExisting: boolean
+      /** There are other boards, and each has the repository already. */
+      isOnEveryBoard: boolean
+    }
   | {
       kind: 'choose-destination'
       boards: BoardOption[]
@@ -219,7 +225,8 @@ export function useMoveDialogState({
  * return of this function.
  *
  * The board is the one picked by hand, else the one the last move from this
- * board went to, else the first (the newest, the likeliest destination).
+ * board went to, else the first (the newest, the likeliest destination). One
+ * that has the repository already is never it.
  * The column is the one picked by hand when it belongs to that board, else
  * the board's first: the left-most column of its first row, because the
  * columns arrive in the order the board shows them.
@@ -235,7 +242,7 @@ export function useMoveDialogState({
  *   isCreateFormRequested: false,
  *   selection: null,
  *   rememberedBoardId: undefined,
- * }) // => { kind: 'create-board', canChooseExisting: false }
+ * }) // => { kind: 'create-board', canChooseExisting: false, isOnEveryBoard: false }
  */
 function toMoveDialogView({
   destinations,
@@ -254,15 +261,20 @@ function toMoveDialogView({
   }
 
   const { boards } = destinations
-  const [firstBoard] = boards
-  // Without another board there is nothing to choose: only the form is left
+  const openBoards = boards.filter(({ holdsRepository }) => !holdsRepository)
+  const [firstBoard] = openBoards
+  // Without a board to move to there is nothing to choose: only the form is left
   if (!firstBoard || isCreateFormRequested) {
-    return { kind: 'create-board', canChooseExisting: Boolean(firstBoard) }
+    return {
+      kind: 'create-board',
+      canChooseExisting: Boolean(firstBoard),
+      isOnEveryBoard: !firstBoard && boards.length > 0,
+    }
   }
 
   const selectedBoard =
-    boards.find((board) => board.id === selection?.boardId) ??
-    boards.find((board) => board.id === rememberedBoardId) ??
+    openBoards.find((board) => board.id === selection?.boardId) ??
+    openBoards.find((board) => board.id === rememberedBoardId) ??
     firstBoard
   const isPickedColumnOnBoard = selectedBoard.statusLists.some(
     (status) => status.id === selection?.statusId,

@@ -15,13 +15,22 @@ const nsx = buildRepository({
   topics: ['cli', 'monorepo'],
   stage: 'Active',
   nextAction: 'Publish the guide',
-  card: {
-    id: 'card-1',
-    boardId: 'board-1',
-    boardName: 'Side projects',
-    owner: 'laststance',
-    name: 'nsx',
-  },
+  cards: [
+    {
+      id: 'card-1',
+      boardId: 'board-1',
+      boardName: 'Side projects',
+      owner: 'laststance',
+      name: 'nsx',
+    },
+    {
+      id: 'card-2',
+      boardId: 'board-2',
+      boardName: 'This Week',
+      owner: 'laststance',
+      name: 'nsx',
+    },
+  ],
 })
 const dotfiles = buildRepository({
   id: 2,
@@ -41,6 +50,7 @@ describe('the search', () => {
     ['stage', 'active'],
     ['next action', 'guide'],
     ['board name', 'side projects'],
+    ['second board name', 'this week'],
   ])('finds a repository by its %s', (_field, searchText) => {
     expect(searchRepositories([nsx, dotfiles], searchText)).toEqual([nsx])
   })

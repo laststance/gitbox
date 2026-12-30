@@ -24,10 +24,11 @@ import {
 } from '@/lib/portfolio/cockpit-views'
 import { isNamed } from '@/lib/portfolio/is-named'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
-import type {
-  PortfolioCard,
-  PortfolioRepository,
-  Stage,
+import {
+  findRepositoryOfCard,
+  type PortfolioCard,
+  type PortfolioRepository,
+  type Stage,
 } from '@/lib/portfolio/model'
 import {
   matchesSearch,
@@ -170,7 +171,9 @@ export const ProjectCockpit = memo(function ProjectCockpit({
   const requestedName = params.get('repo') ?? ''
   const openRepository =
     repositories.find((other) => isNamed(other, requestedName)) ??
-    repositories.find(({ card }) => card && isNamed(card, requestedName))
+    repositories.find(({ cards }) =>
+      cards.some((card) => isNamed(card, requestedName)),
+    )
 
   /** Puts the focus on a card, or on the pressed view when none is shown. */
   const focusCard = useCallback(
@@ -227,7 +230,7 @@ export const ProjectCockpit = memo(function ProjectCockpit({
       editButton.focus()
       return
     }
-    const repository = repositories.find(({ card }) => card?.id === cardId)
+    const repository = findRepositoryOfCard(repositories, cardId)
     // -1 for a card that is not shown any more: the pressed view takes it
     const rowIndex = repository
       ? findRowIndex(listRef.current, repository.id)
@@ -365,9 +368,8 @@ export const ProjectCockpit = memo(function ProjectCockpit({
               repository={openRepository}
               customLinkTypes={customLinkTypes}
               onEdit={(opener) => {
-                if (openRepository.card) {
-                  openNoteFrom(openRepository.card.id, opener)
-                }
+                const [card] = openRepository.cards
+                if (card) openNoteFrom(card.id, opener)
               }}
             />
           }

@@ -18,9 +18,18 @@ import {
 } from '@/lib/actions/auth-guard'
 import type { GitHubRepository } from '@/lib/actions/github'
 import { createModuleLogger } from '@/lib/logger'
+import {
+  findIndexedPlacements,
+  indexBoardPlacements,
+} from '@/lib/utils/find-board-placement'
 import { readEveryRow } from '@/lib/utils/read-every-row'
+import { uuidSchema } from '@/lib/validations/common'
 
-import type { SkippedRepository } from './repo-card-duplicates'
+import {
+  lookupRepoPlacements,
+  type BoardPlacement,
+  type SkippedRepository,
+} from './repo-card-duplicates'
 import {
   addRepositoriesToBoardCore,
   moveCardToBoardCore,
@@ -38,7 +47,8 @@ const log = createModuleLogger('repo-cards')
 /**
  * Add multiple repositories to board
  *
- * A repository can sit on at most one of the user's boards (Issue #215).
+ * A repository can sit on at most one of the user's boards (Issue #215), unless
+ * the user allows several (Issue #461), and once on each board.
  * Repositories that are already placed are not an error: they come back in
  * `skipped`, each with the sentence to show. Called by the Add Repositories
  * picker.
@@ -113,11 +123,13 @@ export async function deleteRepoCard(
 }
 
 /**
- * Get all boards for the current user with their status lists
+ * Get all boards for the current user with their status lists, and mark those
+ * that have the repository of a card already
  *
  * Used by {@link MoveToAnotherBoardDialog}, through {@link useMoveDestinations},
  * to show the boards a card can be moved to and their columns.
  *
+ * @param cardId - The card that is moved.
  * @returns
  * - On success: `{ success: true, data: BoardOption[] }`, every board of the
  *   user, newest first, with its columns in the order the board page shows
@@ -127,26 +139,32 @@ export async function deleteRepoCard(
  * - On auth error: `{ success: false, error: 'Authentication required' }`
  *
  * @example
- * const result = await getUserBoardsWithStatusLists()
+ * const result = await getUserBoardsWithStatusLists(cardId)
  * if (result.success) {
  *   result.data.forEach(board => {
  *     console.log(board.name, board.statusLists.length, 'columns')
  *   })
  * }
  */
-export async function getUserBoardsWithStatusLists(): Promise<
-  ActionResult<BoardOption[]>
-> {
+export async function getUserBoardsWithStatusLists(
+  cardId: string,
+): Promise<ActionResult<BoardOption[]>> {
+  const parsedCardId = uuidSchema.safeParse(cardId)
+  if (!parsedCardId.success) return { success: false, error: 'Invalid card' }
+
   return withAuthResult(async (supabase, claims) => {
-    const boards = await readEveryRow((from, to) =>
-      supabase
-        .from('board')
-        .select('id, name')
-        .eq('user_id', claims.sub)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: true })
-        .range(from, to),
-    )
+    const [boards, placements] = await Promise.all([
+      readEveryRow((from, to) =>
+        supabase
+          .from('board')
+          .select('id, name')
+          .eq('user_id', claims.sub)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to),
+      ),
+      lookupRepoPlacements(supabase, claims.sub),
+    ])
 
     if (boards.length === 0) {
       return []
@@ -176,11 +194,19 @@ export async function getUserBoardsWithStatusLists(): Promise<
       statusListsByBoard.set(sl.board_id, existing)
     }
 
+    const boardIdsWithRepository = findBoardsWithRepositoryOf(
+      placements,
+      parsedCardId.data,
+    )
+
     // Build result
     return boards.map((board) => ({
       id: board.id,
       name: board.name,
       statusLists: statusListsByBoard.get(board.id) || [],
+      ...(boardIdsWithRepository.has(board.id) && {
+        holdsRepository: true as const,
+      }),
     }))
   })
 }
@@ -241,5 +267,20 @@ export async function moveCardToBoard(
       targetBoardId,
       targetStatusId,
     }),
+  )
+}
+
+/** The boards that have the repository of a card, its own board among them. */
+function findBoardsWithRepositoryOf(
+  placements: readonly BoardPlacement[],
+  cardId: string,
+): Set<string> {
+  const card = placements.find((placement) => placement.cardId === cardId)
+  if (!card) return new Set()
+  return new Set(
+    findIndexedPlacements(indexBoardPlacements(placements), {
+      identifier: card.identifier,
+      githubId: card.githubRepoId,
+    }).map(({ boardId }) => boardId),
   )
 }

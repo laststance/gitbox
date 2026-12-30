@@ -574,13 +574,15 @@ describe('Focus Board', () => {
         id: 1,
         name: 'nsx',
         stage: 'Polish',
-        card: {
-          id: 'card-1',
-          boardId: 'board-1',
-          boardName: 'Laststance',
-          owner: 'laststance',
-          name: 'nsx',
-        },
+        cards: [
+          {
+            id: 'card-1',
+            boardId: 'board-1',
+            boardName: 'Laststance',
+            owner: 'laststance',
+            name: 'nsx',
+          },
+        ],
         v1Plan,
       })
 
@@ -642,7 +644,7 @@ describe('Focus Board', () => {
       { what: 'a plan that is done', repository: buildPolished(donePlan) },
       {
         what: 'a plan and no card on a board',
-        repository: { ...buildPolished(readyPlan), card: null },
+        repository: { ...buildPolished(readyPlan), cards: [] },
       },
     ])('is not offered with $what', async ({ repository }) => {
       // Arrange
@@ -909,13 +911,15 @@ describe('Focus Board', () => {
           priority: 'High',
           nextAction: 'Write the README',
           openWork: { status: 'known', issues: 4, pullRequests: 1 },
-          card: {
-            id: 'card-1',
-            boardId: 'board-1',
-            boardName: 'Laststance',
-            owner: 'laststance',
-            name: 'nsx',
-          },
+          cards: [
+            {
+              id: 'card-1',
+              boardId: 'board-1',
+              boardName: 'Laststance',
+              owner: 'laststance',
+              name: 'nsx',
+            },
+          ],
           v1Plan: {
             definition: 'Runs a script.',
             steps: [

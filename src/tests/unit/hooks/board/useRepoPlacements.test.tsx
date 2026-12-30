@@ -47,7 +47,7 @@ describe('useRepoPlacements', () => {
       // Second opening: nothing is placed anymore
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
     const { result, rerender } = renderHook(
       ({ isOpen }) => useRepoPlacements(isOpen),
@@ -72,6 +72,7 @@ describe('useRepoPlacements', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
     })
@@ -97,6 +98,7 @@ describe('useRepoPlacements', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
       // Second opening: the server does not answer for the rest of this test
@@ -149,7 +151,7 @@ describe('useRepoPlacements', () => {
       // First opening
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
       // Refresh asked for after closing, e.g. by an add that was still running
       .mockResolvedValueOnce({
@@ -163,6 +165,7 @@ describe('useRepoPlacements', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
       // Second opening: the server does not answer for the rest of this test
@@ -192,7 +195,7 @@ describe('useRepoPlacements', () => {
     // Arrange
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const marks =
       Promise.withResolvers<
@@ -249,6 +252,7 @@ describe('useRepoPlacements', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
       .mockReturnValueOnce(new Promise(() => {}))
@@ -302,7 +306,7 @@ describe('useRepoPlacements', () => {
     // Arrange
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const marks =
       Promise.withResolvers<

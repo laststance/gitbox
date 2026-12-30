@@ -122,7 +122,7 @@ export const FocusCard = memo(function FocusCard({
           >
             {priority} priority
           </span>
-          {!repository.card && (
+          {repository.cards.length === 0 && (
             <span className="whitespace-nowrap">On no board</span>
           )}
         </div>

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { getUserBoardsWithStatusLists } from '@/lib/actions/repo-cards'
 import type { BoardOption } from '@/lib/actions/types'
+import type { RepoCardId } from '@/lib/types/brands'
 
 /**
  * What the dialog knows about the possible destinations.
@@ -35,6 +36,7 @@ const LOAD_FAILED_MESSAGE = 'Failed to load boards'
  * is mounted for each opening, so every opening starts with a fresh load.
  *
  * @param currentBoardId - Board the card is on; it is left out of the list.
+ * @param cardId - The card: a board that has its repository already is marked.
  * @returns
  * - `destinations`: the {@link MoveDestinations} to render
  * - `reloadDestinations`: loads the boards again, after a failed load
@@ -45,10 +47,13 @@ const LOAD_FAILED_MESSAGE = 'Failed to load boards'
  *   by a failed load that would hide it.
  * @example
  * const { destinations, reloadDestinations, addDestination } =
- *   useMoveDestinations('board-uuid-456')
+ *   useMoveDestinations('board-uuid-456', cardId)
  * // destinations => { status: 'ready', boards: [{ id: 'board-uuid-789', name: 'Work', statusLists: [...] }] }
  */
-export function useMoveDestinations(currentBoardId: string): {
+export function useMoveDestinations(
+  currentBoardId: string,
+  cardId: RepoCardId,
+): {
   destinations: MoveDestinations
   reloadDestinations: () => void
   addDestination: (board: BoardOption) => void
@@ -68,7 +73,7 @@ export function useMoveDestinations(currentBoardId: string): {
 
     const loadBoards = async (): Promise<void> => {
       try {
-        const result = await getUserBoardsWithStatusLists()
+        const result = await getUserBoardsWithStatusLists(cardId)
         if (isCancelled) return
 
         setLoadedBoards(
@@ -92,7 +97,7 @@ export function useMoveDestinations(currentBoardId: string): {
     return (): void => {
       isCancelled = true
     }
-  }, [loadAttempt])
+  }, [loadAttempt, cardId])
 
   // A card cannot be moved to the board it is already on
   const destinations = useMemo<MoveDestinations>(

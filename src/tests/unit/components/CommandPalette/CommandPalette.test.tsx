@@ -78,7 +78,7 @@ vi.mock('@/lib/actions/auth', () => ({
 vi.mock('@/lib/actions/board-data', () => ({
   getUserRepoPlacements: vi.fn(async () => ({
     success: true,
-    data: { placements: [] },
+    data: { placements: [], isAllowedOnSeveralBoards: false },
   })),
 }))
 
@@ -106,7 +106,7 @@ describe('CommandPalette', () => {
     vi.clearAllMocks()
     vi.mocked(getUserRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
   })
 
@@ -568,7 +568,7 @@ describe('CommandPalette', () => {
     beforeEach(() => {
       vi.mocked(getUserRepoPlacements).mockResolvedValue({
         success: true,
-        data: { placements: [gitbox] },
+        data: { placements: [gitbox], isAllowedOnSeveralBoards: false },
       })
     })
 
@@ -625,6 +625,7 @@ describe('CommandPalette', () => {
                 boardName: 'Settings Archive',
               },
             ],
+            isAllowedOnSeveralBoards: false,
           },
         })
       })
@@ -652,7 +653,7 @@ describe('CommandPalette', () => {
       await act(async () => {
         pending[0]?.({
           success: true,
-          data: { placements: [gitbox] },
+          data: { placements: [gitbox], isAllowedOnSeveralBoards: false },
         })
       })
       fireEvent.change(
@@ -759,6 +760,7 @@ describe('CommandPalette', () => {
           ].map((name, index) =>
             placeRepository(name as `${string}/${string}`, index),
           ),
+          isAllowedOnSeveralBoards: false,
         },
       })
       render(<CommandPalette />)
@@ -819,7 +821,10 @@ describe('CommandPalette', () => {
 
       // Act
       await act(async () => {
-        resolvePlacements({ success: true, data: { placements: [] } })
+        resolvePlacements({
+          success: true,
+          data: { placements: [], isAllowedOnSeveralBoards: false },
+        })
       })
 
       // Assert

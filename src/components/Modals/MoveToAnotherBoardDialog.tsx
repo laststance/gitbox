@@ -166,7 +166,7 @@ export const MoveToAnotherBoardDialog = memo(function MoveToAnotherBoardDialog({
     selectMoveDestination(state, currentBoardId),
   )
   const { destinations, reloadDestinations, addDestination } =
-    useMoveDestinations(currentBoardId)
+    useMoveDestinations(currentBoardId, cardId)
   const { rememberCardSuccessor, rememberCardMayLeave, handleCloseAutoFocus } =
     useCardDialogFocusReturn(cardId)
 
@@ -407,30 +407,34 @@ export const MoveToAnotherBoardDialog = memo(function MoveToAnotherBoardDialog({
               </Button>
             </div>
           ))
-          .with({ kind: 'create-board' }, ({ canChooseExisting }) => (
-            <div>
-              {!canChooseExisting && (
-                <p
-                  id={NO_OTHER_BOARD_TEXT_ID}
-                  className="text-muted-foreground pt-2 text-sm"
-                >
-                  You have no other board yet. Create one to move this
-                  repository to.
-                </p>
-              )}
-              <CreateDestinationBoardForm
-                isCreating={pendingRequest === 'board-creation'}
-                createBoardAction={createDestinationBoard}
-                onReloadBoards={handleReloadBoards}
-                onChooseExisting={
-                  canChooseExisting ? handleChooseExisting : undefined
-                }
-                introductionId={
-                  canChooseExisting ? undefined : NO_OTHER_BOARD_TEXT_ID
-                }
-              />
-            </div>
-          ))
+          .with(
+            { kind: 'create-board' },
+            ({ canChooseExisting, isOnEveryBoard }) => (
+              <div>
+                {!canChooseExisting && (
+                  <p
+                    id={NO_OTHER_BOARD_TEXT_ID}
+                    className="text-muted-foreground pt-2 text-sm"
+                  >
+                    {isOnEveryBoard
+                      ? 'Every other board has this repository.'
+                      : 'You have no other board yet. Create one to move this repository to.'}
+                  </p>
+                )}
+                <CreateDestinationBoardForm
+                  isCreating={pendingRequest === 'board-creation'}
+                  createBoardAction={createDestinationBoard}
+                  onReloadBoards={handleReloadBoards}
+                  onChooseExisting={
+                    canChooseExisting ? handleChooseExisting : undefined
+                  }
+                  introductionId={
+                    canChooseExisting ? undefined : NO_OTHER_BOARD_TEXT_ID
+                  }
+                />
+              </div>
+            ),
+          )
           .with(
             { kind: 'choose-destination' },
             ({ boards, selectedBoard, selectedStatusId }) => (
@@ -459,8 +463,17 @@ export const MoveToAnotherBoardDialog = memo(function MoveToAnotherBoardDialog({
                     </SelectTrigger>
                     <SelectContent>
                       {boards.map((board) => (
-                        <SelectItem key={board.id} value={board.id}>
+                        <SelectItem
+                          key={board.id}
+                          value={board.id}
+                          disabled={board.holdsRepository}
+                        >
                           {board.name}
+                          {board.holdsRepository && (
+                            <span className="block text-xs">
+                              Already has this repository
+                            </span>
+                          )}
                         </SelectItem>
                       ))}
                     </SelectContent>

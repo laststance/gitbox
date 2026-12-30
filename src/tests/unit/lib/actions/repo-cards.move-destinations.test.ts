@@ -1,5 +1,5 @@
 /**
- * Unit Tests: getUserBoardsWithStatusLists()
+ * Unit Tests: getUserBoardsWithStatusLists(CARD_ID)
  *
  * The action lists the boards a card can be moved to, with their columns, for
  * the Move to Another Board dialog. The order of the boards (newest first)
@@ -19,6 +19,9 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { getUserBoardsWithStatusLists } from '@/lib/actions/repo-cards'
 import { getCachedClaims } from '@/lib/auth/get-cached-claims'
+
+/** The card that is moved. */
+const CARD_ID = '00000000-0000-0000-0000-0000000000c1'
 
 vi.mock('@sentry/nextjs', () => ({
   captureException: vi.fn(),
@@ -57,15 +60,20 @@ function makeQuery(answer: QueryAnswer) {
 }
 
 /**
- * Signs in as `user-1` with a Supabase stub that answers the two reads of the
- * action: the boards of the user, then the columns of those boards.
- * @param answers - The answer of the `board` read and of the `statuslist` read.
+ * Signs in as `user-1` with a Supabase stub that answers the reads of the
+ * action: the boards and the cards of the user, then the columns of the boards.
+ * @param answers - The answer of the `board`, `statuslist` and `repocard` read.
  */
 function signInWithBoardsAndColumns(answers: {
   board: QueryAnswer
   statuslist: QueryAnswer
+  /** The cards of the user. Left out: none. */
+  repocard?: QueryAnswer
 }): void {
   const from = vi.fn((table: string) => {
+    if (table === 'repocard') {
+      return makeQuery(answers.repocard ?? { data: [], error: null })
+    }
     if (table === 'board') return makeQuery(answers.board)
     if (table === 'statuslist') return makeQuery(answers.statuslist)
     throw new Error(`Unexpected table read: ${table}`)
@@ -121,7 +129,7 @@ describe('getUserBoardsWithStatusLists()', () => {
     })
 
     // Act
-    const result = await getUserBoardsWithStatusLists()
+    const result = await getUserBoardsWithStatusLists(CARD_ID)
 
     // Assert
     expect(result).toEqual({
@@ -148,6 +156,85 @@ describe('getUserBoardsWithStatusLists()', () => {
           statusLists: [],
         },
       ],
+    })
+  })
+
+  // Value: protects=the dialog knows which boards have the repository of the card, by GitHub's id and not by the name; fails_when=a board that would refuse the move is offered, or one with a namesake is not; why_new=a repository can be on several boards; seam=the database is a stand-in; no_claim=that the dialog leaves them out, see MoveToAnotherBoardDialog.test.tsx
+  test('marks the boards that have the repository of the card already', async () => {
+    // Arrange: the card is on Work; Archive has it under its old name, and
+    // Inbox has another repository with the name the card has
+    const board = (id: string, name: string, position: number) => ({
+      id,
+      user_id: 'user-1',
+      name,
+      position,
+    })
+    signInWithBoardsAndColumns({
+      board: {
+        data: [
+          { id: 'board-work', name: 'Work' },
+          { id: 'board-archive', name: 'Archive' },
+          { id: 'board-inbox', name: 'Inbox' },
+        ],
+        error: null,
+      },
+      statuslist: { data: [], error: null },
+      repocard: {
+        data: [
+          {
+            id: CARD_ID,
+            repo_owner: 'laststance',
+            repo_name: 'nsx',
+            github_repo_id: 7,
+            board: board('board-work', 'Work', 0),
+          },
+          {
+            id: 'card-archive',
+            repo_owner: 'laststance',
+            repo_name: 'the-old-name',
+            github_repo_id: 7,
+            board: board('board-archive', 'Archive', 1),
+          },
+          {
+            id: 'card-inbox',
+            repo_owner: 'laststance',
+            repo_name: 'nsx',
+            github_repo_id: 8,
+            board: board('board-inbox', 'Inbox', 2),
+          },
+        ],
+        error: null,
+      },
+    })
+
+    // Act
+    const result = await getUserBoardsWithStatusLists(CARD_ID)
+
+    // Assert
+    expect(result).toEqual({
+      success: true,
+      data: [
+        {
+          id: 'board-work',
+          name: 'Work',
+          statusLists: [],
+          holdsRepository: true,
+        },
+        {
+          id: 'board-archive',
+          name: 'Archive',
+          statusLists: [],
+          holdsRepository: true,
+        },
+        { id: 'board-inbox', name: 'Inbox', statusLists: [] },
+      ],
+    })
+  })
+
+  test('refuses what is no id of a card', async () => {
+    expect(await getUserBoardsWithStatusLists("' or true --")).toEqual({
+      success: false,
+      error: 'Invalid card',
     })
   })
 
@@ -179,7 +266,7 @@ describe('getUserBoardsWithStatusLists()', () => {
       signInWithBoardsAndColumns({ board, statuslist })
 
       // Act
-      const result = await getUserBoardsWithStatusLists()
+      const result = await getUserBoardsWithStatusLists(CARD_ID)
 
       // Assert
       expect(result).toEqual({
@@ -231,13 +318,14 @@ describe('getUserBoardsWithStatusLists()', () => {
     vi.mocked(getCachedClaims).mockResolvedValue({
       supabase: {
         from: (table: string) =>
-          table === 'statuslist' ? statusQuery : boardQuery,
+          ({ statuslist: statusQuery, board: boardQuery })[table] ??
+          makeQuery({ data: [], error: null }),
       },
       claims: { sub: 'user-1' },
     } as unknown as Awaited<ReturnType<typeof getCachedClaims>>)
 
     // Act
-    const result = await getUserBoardsWithStatusLists()
+    const result = await getUserBoardsWithStatusLists(CARD_ID)
 
     // Assert
     expect(result.success).toBe(true)

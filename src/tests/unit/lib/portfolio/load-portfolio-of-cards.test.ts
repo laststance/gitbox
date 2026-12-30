@@ -98,7 +98,7 @@ function buildCard(id: string, fullName: string, gitHubId: number | null) {
     repo_owner,
     repo_name,
     github_repo_id: gitHubId,
-    board: { id: 'board-1', name: 'Work' },
+    board: { id: 'board-1', name: 'Work', position: 0 },
     projectinfo: null,
   }
 }
@@ -107,7 +107,7 @@ function buildCard(id: string, fullName: string, gitHubId: number | null) {
 async function loadOnBoards(): Promise<
   Extract<PortfolioLoad, { status: 'ready' }>
 > {
-  const load = await loadPortfolio(({ card }) => card !== null)
+  const load = await loadPortfolio(({ cards }) => cards.length > 0)
   if (load.status !== 'ready') throw new Error(`Not ready: ${load.status}`)
   return load
 }
@@ -156,14 +156,14 @@ describe('loadPortfolio for the repositories on a board', () => {
 
     // Act
     const load = await loadPortfolio(
-      ({ card, stage }) => card !== null || stage !== 'Inbox',
+      ({ cards, stage }) => cards.length > 0 || stage !== 'Inbox',
     )
 
     // Assert
     expect(load).toMatchObject({
       portfolio: {
         repositories: [
-          { fullName: 'laststance/nsx', stage: 'Active', card: null },
+          { fullName: 'laststance/nsx', stage: 'Active', cards: [] },
         ],
       },
     })
@@ -186,7 +186,7 @@ describe('loadPortfolio for the repositories on a board', () => {
 
     // Act
     const load = await loadPortfolio(
-      ({ card, stage }) => card !== null || stage !== 'Inbox',
+      ({ cards, stage }) => cards.length > 0 || stage !== 'Inbox',
     )
 
     // Assert
@@ -209,14 +209,14 @@ describe('loadPortfolio for the repositories on a board', () => {
 
     // Act
     const load = await loadPortfolio(
-      ({ card, stage }) => card !== null || stage !== 'Inbox',
+      ({ cards, stage }) => cards.length > 0 || stage !== 'Inbox',
     )
 
     // Assert
     expect(load).toMatchObject({
       portfolio: {
         repositories: [
-          { fullName: 'octocat/hello-world', stage: 'Active', card: null },
+          { fullName: 'octocat/hello-world', stage: 'Active', cards: [] },
         ],
       },
     })
@@ -246,7 +246,7 @@ describe('loadPortfolio for the repositories on a board', () => {
       { id: 99 },
     )
     expect(portfolio.repositories).toMatchObject([
-      { id: 99, fullName: 'octocat/hello-world', card: { id: 'card-1' } },
+      { id: 99, fullName: 'octocat/hello-world', cards: [{ id: 'card-1' }] },
     ])
     expect(harness.readOpenWorkCounts).toHaveBeenCalledWith('fake-token', [
       'R_99',
@@ -272,17 +272,39 @@ describe('loadPortfolio for the repositories on a board', () => {
       {
         id: 2,
         fullName: 'laststance/nsx',
-        card: { id: 'card-1', owner: 'laststance', name: 'old-name' },
+        cards: [{ id: 'card-1', owner: 'laststance', name: 'old-name' }],
       },
     ])
     expect(cardsWithoutRepository).toEqual([])
   })
 
-  test('two cards of one repository show it once', async () => {
-    // Arrange
+  // Value: protects=a repository on several boards is one entry that knows every card, in the order of /boards; fails_when=it is listed twice, a card is lost, or the order is that of the read; why_new=a repository can be on several boards; seam=the database is a stand-in; no_claim=what the pages show of it
+  test('the cards of one repository show it once, in the order of the boards', async () => {
+    // Arrange: read by id. The last one is from before a rename, and finds the
+    // note of the repository that has its name now
+    const onBoard = (
+      card: ReturnType<typeof buildCard>,
+      name: string,
+      position: number,
+    ) => ({ ...card, board: { id: `board-${name}`, name, position } })
     harness.rows.repocard = [
-      buildCard('card-new', 'laststance/nsx', 2),
-      buildCard('card-old', 'laststance/old-name', null),
+      {
+        ...onBoard(buildCard('card-a', 'laststance/nsx', 2), 'Work', 2),
+        projectinfo: {
+          github_repo_id: 2,
+          note: '[{"type":"p","children":[{"text":"The one note"}]}]',
+          links: [],
+        },
+      },
+      onBoard(buildCard('card-b', 'laststance/nsx', 2), 'Inbox', 0),
+      {
+        ...onBoard(
+          buildCard('card-c', 'laststance/old-name', null),
+          'Later',
+          1,
+        ),
+        projectinfo: { github_repo_id: 99, note: 'Not mine', links: [] },
+      },
     ]
     harness.getRepository.mockResolvedValue(
       buildGitHubRepository(2, 'laststance/nsx'),
@@ -293,7 +315,12 @@ describe('loadPortfolio for the repositories on a board', () => {
 
     // Assert
     expect(portfolio.repositories).toHaveLength(1)
-    expect(portfolio.repositories[0]?.card?.id).toBe('card-new')
+    expect(portfolio.repositories[0]?.cards.map(({ id }) => id)).toEqual([
+      'card-b',
+      'card-c',
+      'card-a',
+    ])
+    expect(portfolio.repositories[0]?.note).toBe('The one note')
     expect(cardsWithoutRepository).toEqual([])
   })
 

@@ -27,7 +27,7 @@ export default async function CockpitPage() {
 
   const { claims } = await requireClaims()
   const [load, presets] = await Promise.all([
-    loadPortfolio(({ card }) => card !== null),
+    loadPortfolio(({ cards }) => cards.length > 0),
     getUserPresets(),
   ])
 

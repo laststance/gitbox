@@ -151,7 +151,7 @@ function buildCard(name: string): PortfolioCard {
 function buildOnBoard(
   overrides: Partial<PortfolioRepository> & { id: number; name: string },
 ): PortfolioRepository {
-  return buildRepository({ card: buildCard(overrides.name), ...overrides })
+  return buildRepository({ cards: [buildCard(overrides.name)], ...overrides })
 }
 
 function renderCockpit(
@@ -610,7 +610,7 @@ describe('Project Cockpit', () => {
           buildOnBoard({
             id: 1,
             name: 'gitbox',
-            card: buildCard('the-old-name'),
+            cards: [buildCard('the-old-name')],
           }),
         ],
         { address: '/cockpit?repo=laststance/the-old-name' },

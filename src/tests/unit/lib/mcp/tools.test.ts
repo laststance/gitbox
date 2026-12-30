@@ -103,6 +103,7 @@ function makeQuery(result: QueryResult | QueryResult[]) {
   const query = {
     select: () => query,
     eq: () => query,
+    in: () => query,
     order: () => query,
     limit: () => query,
     range: async () => next(),
@@ -1170,11 +1171,64 @@ describe('get_project_info', () => {
       boardName: 'Work',
       columnId: 'column-1',
       columnName: 'v1 作業中',
+      cards: [
+        {
+          cardId: 'card-1',
+          boardId: 'board-1',
+          boardName: 'Work',
+          columnId: 'column-1',
+          columnName: 'v1 作業中',
+        },
+      ],
       note: 'the note that must survive',
       comment: '',
       links: [{ type: 'vercel', url: 'https://a.example.com' }],
       updatedAt: '2026-11-01T00:00:00Z',
       v1: null,
+    })
+  })
+
+  test('answers where the repository is on each of its boards', async () => {
+    // Arrange
+    vi.mocked(lookupRepoPlacements).mockResolvedValue([
+      GITBOX_PLACEMENT,
+      {
+        ...GITBOX_PLACEMENT,
+        boardId: 'board-2',
+        boardName: 'This Week',
+        cardId: 'card-2',
+      },
+    ])
+    const { from } = supabaseStub({
+      boards: { data: [], error: null },
+      repocard: [
+        GITBOX_CARD,
+        {
+          data: [
+            {
+              id: 'card-2',
+              board: { id: 'board-2', name: 'This Week' },
+              statuslist: { id: 'column-7', name: 'Doing' },
+            },
+          ],
+          error: null,
+        },
+      ],
+    })
+
+    // Act
+    const result = await getProjectInfo(ctxWith(from), {
+      repo: 'laststance/gitbox',
+    })
+
+    // Assert: the fields beside the list describe the first card
+    expect(result).toMatchObject({
+      cardId: 'card-1',
+      boardName: 'Work',
+      cards: [
+        { cardId: 'card-1', boardName: 'Work', columnName: 'v1 作業中' },
+        { cardId: 'card-2', boardName: 'This Week', columnName: 'Doing' },
+      ],
     })
   })
 
@@ -1343,6 +1397,114 @@ describe('move_card', () => {
       cardId: 'card-1',
       targetBoardId: 'board-1',
       targetStatusId: 'column-2',
+    })
+  })
+
+  describe('of a repository on several boards', () => {
+    /** laststance/gitbox on "Work" and on "This Week", not on "Archive". */
+    const ON_TWO_BOARDS = [
+      GITBOX_PLACEMENT,
+      {
+        ...GITBOX_PLACEMENT,
+        boardId: 'board-2',
+        boardName: 'This Week',
+        cardId: 'card-2',
+      },
+    ]
+    const BOTH = [
+      { cardId: 'card-1', boardId: 'board-1', boardName: 'Work' },
+      { cardId: 'card-2', boardId: 'board-2', boardName: 'This Week' },
+    ]
+    const boards: QueryResult = {
+      data: [
+        { id: 'board-1', name: 'Work' },
+        { id: 'board-2', name: 'This Week' },
+        { id: 'board-3', name: 'Archive' },
+      ],
+      error: null,
+    }
+    const moveWith = async (args: { board?: string; from_board?: string }) => {
+      const { from } = supabaseStub({
+        boards,
+        statuslist: COLUMNS,
+        repocard: CARD_IN_FIRST_COLUMN,
+      })
+      return moveCard(ctxWith(from), {
+        repo: 'laststance/gitbox',
+        column: 'Done',
+        ...args,
+      })
+    }
+
+    beforeEach(() => {
+      vi.mocked(lookupRepoPlacements).mockResolvedValue(ON_TWO_BOARDS)
+    })
+
+    // Value: protects=an agent never moves a card on a guess; fails_when=the first card is taken when nothing says which one is meant; why_new=a repository can be on several boards; seam=the move itself is a stand-in; no_claim=that the agent asks its user
+    test.each([
+      { name: 'no board is named', args: {} },
+      { name: 'the board named has none of them', args: { board: 'Archive' } },
+    ])('asks which card is meant when $name', async ({ args }) => {
+      expect(await moveWith(args)).toEqual({
+        ok: false,
+        code: 'AMBIGUOUS_CARD',
+        error:
+          '"laststance/gitbox" is on several boards — name the one its card should leave as from_board',
+        hints: { matches: BOTH },
+      })
+      expect(moveCardToBoardCore).not.toHaveBeenCalled()
+    })
+
+    // Value: protects=the card that is named is the one that moves; fails_when=from_board is not read, or the card of the target board is not the one meant; why_new=as above; seam=as above; no_claim=as above
+    test.each([
+      {
+        name: 'from_board and the board to go to',
+        args: { from_board: 'this week', board: 'Archive' },
+        cardId: 'card-2',
+        targetBoardId: 'board-3',
+      },
+      {
+        name: 'from_board alone: inside that board',
+        args: { from_board: 'board-2' },
+        cardId: 'card-2',
+        targetBoardId: 'board-2',
+      },
+      {
+        name: 'a board that has one of them: the card there',
+        args: { board: 'This Week' },
+        cardId: 'card-2',
+        targetBoardId: 'board-2',
+      },
+    ])('moves the card of $name', async ({ args, cardId, targetBoardId }) => {
+      expect(await moveWith(args)).toMatchObject({ ok: true, cardId })
+      expect(moveCardToBoardCore).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ cardId, targetBoardId }),
+      )
+    })
+
+    test('says where the cards are when from_board has none', async () => {
+      expect(await moveWith({ from_board: 'Archive' })).toEqual({
+        ok: false,
+        code: 'CARD_NOT_FOUND',
+        error: 'No card for "laststance/gitbox" on board "Archive"',
+        hints: { matches: BOTH },
+      })
+    })
+
+    // Value: protects=an agent hears why nothing moved, in words it can hand on; fails_when=the refusal of the core is told as "Failed to move the card"; why_new=a board can have the repository already; seam=the core is a stand-in; no_claim=the refusal of the database, see several-boards-data-access.spec.ts
+    test('says so when the board has the repository already', async () => {
+      vi.mocked(moveCardToBoardCore).mockRejectedValue(
+        new ActionUserError(
+          'laststance/gitbox is already on board "This Week"',
+        ),
+      )
+      expect(
+        await moveWith({ from_board: 'Work', board: 'This Week' }),
+      ).toMatchObject({
+        ok: false,
+        code: 'OPERATION_FAILED',
+        error: 'laststance/gitbox is already on board "This Week"',
+      })
     })
   })
 

@@ -92,6 +92,7 @@ describe('what a browser can call in src/lib/actions', () => {
         'updateBoardsPageTitle',
         'updateBoardsPageSubtitle',
         'setPageSwitch',
+        'setRepositoriesOnSeveralBoards',
       ],
     })
   })

@@ -287,6 +287,50 @@ describe('MoveToAnotherBoardDialog', () => {
       ).toHaveTextContent('Work Projects')
     })
 
+    // Value: protects=a move that would be refused cannot be sent: a board that has the repository is shown and cannot be chosen; fails_when=the dialog opens on it, also when the last move went there, or it can be picked; why_new=a repository can be on several boards; seam=the list of boards is a stand-in; no_claim=which boards have it, see repo-cards.move-destinations.test.ts
+    test('shows a board that has the repository already as disabled, and opens on another', async () => {
+      // Arrange
+      const user = userEvent.setup()
+      mockBoards([
+        { ...OTHER_BOARDS[0]!, holdsRepository: true },
+        OTHER_BOARDS[1]!,
+      ])
+      renderOpenDialog({ 'board-1': 'board-2' })
+
+      // Act
+      const boardSelect = await screen.findByRole('combobox', { name: 'Board' })
+      expect(boardSelect).toHaveTextContent('Side Projects')
+      await user.click(boardSelect)
+
+      // Assert
+      const taken = screen.getByRole('option', { name: /Work Projects/ })
+      expect(taken).toHaveTextContent('Already has this repository')
+      expect(taken).toHaveAttribute('aria-disabled', 'true')
+      expect(
+        screen.getByRole('option', { name: 'Side Projects' }),
+      ).not.toHaveAttribute('aria-disabled')
+    })
+
+    test('offers a new board when every other one has the repository', async () => {
+      // Arrange
+      mockBoards(
+        OTHER_BOARDS.map((board) => ({ ...board, holdsRepository: true })),
+      )
+
+      // Act
+      renderOpenDialog()
+
+      // Assert
+      expect(
+        await screen.findByText('Every other board has this repository.'),
+      ).toBeVisible()
+      expect(screen.getByRole('textbox')).toBeVisible()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Choose an existing board' }),
+      ).not.toBeInTheDocument()
+    })
+
     test('links to a destination board that has no column and keeps Move disabled', async () => {
       // Arrange
       mockBoards([

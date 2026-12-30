@@ -718,13 +718,15 @@ describe('Repository Inbox', () => {
       nextAction: 'Publish the guide',
       websiteUrl: 'https://nsx.dev/',
       openWork: { status: 'known', issues: 2, pullRequests: 0 },
-      card: {
-        id: 'card-1',
-        boardId: 'board-1',
-        boardName: 'Work',
-        owner: 'laststance',
-        name: 'nsx',
-      },
+      cards: [
+        {
+          id: 'card-1',
+          boardId: 'board-1',
+          boardName: 'Work',
+          owner: 'laststance',
+          name: 'nsx',
+        },
+      ],
       note: 'Ask about the license',
       links: [{ type: 'vercel', url: 'https://nsx.vercel.app/' }],
       v1Plan: {
@@ -769,6 +771,41 @@ describe('Repository Inbox', () => {
       expect(panel.getByText('Ask about the license')).toBeVisible()
       expect(panel.getByText('v1 · 1 left')).toBeVisible()
       expect(panel.getByText('CI passes')).toBeVisible()
+    })
+
+    // Value: protects=the user finds every place of a repository; fails_when=only the first board is named, or a link leads to the card of another board; why_new=a repository can be on several boards; seam=made-up data; no_claim=none beyond protects
+    test('of a repository on two boards lead to the card on each', async () => {
+      // Arrange
+      const cardOn = (boardId: string, boardName: string) => ({
+        id: `card-on-${boardId}`,
+        boardId,
+        boardName,
+        owner: 'laststance',
+        name: 'nsx',
+      })
+      const { user } = renderInbox([
+        buildRepository({
+          id: 1,
+          name: 'nsx',
+          cards: [cardOn('board-1', 'Work'), cardOn('board-2', 'This Week')],
+        }),
+      ])
+
+      // Act
+      const panel = within(await openDetails(user))
+
+      // Assert
+      expect(panel.getByText(/^On boards/)).toHaveTextContent(
+        'On boards Work, This Week',
+      )
+      expect(panel.getByRole('link', { name: 'Work' })).toHaveAttribute(
+        'href',
+        '/board/board-1?card=card-on-board-1',
+      )
+      expect(panel.getByRole('link', { name: 'This Week' })).toHaveAttribute(
+        'href',
+        '/board/board-2?card=card-on-board-2',
+      )
     })
 
     test('of a repository on no board say so, and show no note, links or plan', async () => {

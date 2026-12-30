@@ -53,7 +53,8 @@ interface HeldRepositoryListProps {
  * "Already placed elsewhere" list of the Add Repositories picker.
  *
  * Rendered by {@link AddRepositoryCombobox} as a sibling of the options
- * listbox. A repository may sit on only one board (Issue #215), so instead of
+ * listbox. A repository may sit on only one board (Issue #215) unless the user
+ * allows several (Issue #461), and the list is empty then. So instead of
  * hiding the ones the user cannot add, this list says where each one lives,
  * links there, and can move the card onto this board. Rows are deliberately
  * not `role="option"`: they are never selectable, and a link inside an option

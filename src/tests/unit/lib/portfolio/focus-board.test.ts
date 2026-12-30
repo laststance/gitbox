@@ -24,16 +24,16 @@ const CARD = {
 
 describe('which repositories are on Focus Board', () => {
   test('one on no board is there as soon as it has a stage', () => {
-    expect(isOnFocusBoard({ stage: 'Active', card: null })).toBe(true)
-    expect(isOnFocusBoard({ stage: 'Archived', card: null })).toBe(true)
+    expect(isOnFocusBoard({ stage: 'Active', cards: [] })).toBe(true)
+    expect(isOnFocusBoard({ stage: 'Archived', cards: [] })).toBe(true)
   })
 
   test('one on no board that is still in Inbox is not', () => {
-    expect(isOnFocusBoard({ stage: 'Inbox', card: null })).toBe(false)
+    expect(isOnFocusBoard({ stage: 'Inbox', cards: [] })).toBe(false)
   })
 
   test('one with a card is there without a stage too', () => {
-    expect(isOnFocusBoard({ stage: 'Inbox', card: CARD })).toBe(true)
+    expect(isOnFocusBoard({ stage: 'Inbox', cards: [CARD] })).toBe(true)
   })
 })
 

@@ -68,7 +68,9 @@ export const CockpitCard = memo(function CockpitCard({
   onOpenDetails,
   onOpenNote,
 }: CockpitCardProps) {
-  const { fullName, visibility, nextAction, v1Plan, card, links } = repository
+  const { fullName, visibility, nextAction, v1Plan, cards, links } = repository
+  // Its note is one, whichever card it is opened from
+  const [card] = cards
   const deploymentUrl = findDeploymentUrl(repository)
   // Read after the words of a control: a page has one of each per card
   const ofRepository = <span className="sr-only"> of {fullName}</span>

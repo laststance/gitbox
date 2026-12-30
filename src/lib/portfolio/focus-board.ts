@@ -24,18 +24,18 @@ export type FocusColumnName = (typeof FOCUS_COLUMNS)[number]['name']
  * Called on the server by {@link loadPortfolio}, before the open work is
  * counted, and in the browser by {@link FocusBoard} after each change.
  *
- * @param repository - Its stage and its card.
+ * @param repository - Its stage and its cards.
  * @returns Whether it belongs on the page. An archived one does: the page
  *   lists those under the columns.
  * @example
- * isOnFocusBoard({ stage: 'Active', card: null }) // => true
- * isOnFocusBoard({ stage: 'Inbox', card: null })  // => false
+ * isOnFocusBoard({ stage: 'Active', cards: [] }) // => true
+ * isOnFocusBoard({ stage: 'Inbox', cards: [] })  // => false
  */
 export function isOnFocusBoard({
   stage,
-  card,
-}: Pick<PortfolioRepository, 'stage' | 'card'>): boolean {
-  return card !== null || stage !== 'Inbox'
+  cards,
+}: Pick<PortfolioRepository, 'stage' | 'cards'>): boolean {
+  return cards.length > 0 || stage !== 'Inbox'
 }
 
 /**
