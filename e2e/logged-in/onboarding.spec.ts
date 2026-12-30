@@ -637,6 +637,12 @@ test.describe('Onboarding', () => {
       await page
         .getByRole('combobox', { name: 'Stage of your-name/weather-widget' })
         .tap()
+      // The text that says what to choose is not under the list
+      const options = await page
+        .locator('[data-radix-popper-content-wrapper]')
+        .boundingBox()
+      const popoverBox = await popoverOf(page).boundingBox()
+      expect(popoverBox!.y + popoverBox!.height).toBeLessThanOrEqual(options!.y)
       await page.getByRole('option', { name: 'Active' }).tap()
       await expectStep(page, 'See how much is left')
       await expect(page.getByText('4 of 8 out of Inbox')).toBeVisible()

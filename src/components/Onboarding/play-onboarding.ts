@@ -126,6 +126,7 @@ export function playOnboarding({
     popover: {
       title: toHtml(step.title),
       description: toHtml(step.text),
+      ...(step.handsOn === 'choose-stage' && { side: 'top' as const }),
       showButtons:
         index === 0 ? ['next', 'close'] : ['previous', 'next', 'close'],
       onNextClick: (): void => (steps[index + 1] ? goTo(index + 1) : end()),

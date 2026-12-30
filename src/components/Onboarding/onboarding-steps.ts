@@ -13,7 +13,8 @@ export interface OnboardingStep {
    * press on it does nothing.
    *
    * - `press`: moves on with the press
-   * - `choose-stage`: moves on when a stage is saved
+   * - `choose-stage`: moves on when a stage is saved. The popover stands above
+   *   the target, because the list of stages opens below it
    * - `try`: the user presses as often as they like, and the step stays
    */
   handsOn?: 'press' | 'choose-stage' | 'try'
