@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After an account is deleted, GitBox no longer says that the deletion failed.
 - Sign Out says so when it failed.
 - In a note, the menu that `/` opens can be used with a mouse and a finger, and scrolls.
+- What you type after choosing a quote in a note is in the quote, and no longer in the line above it.
 - ⌘K no longer opens the command palette over an open dialog, where it could not be used and Escape closed both.
 - After Rename or Delete on your boards the keyboard goes on where you were.
 - On a phone, the field for a link no longer pushes the text of a note aside, and the list of a repository's boards reads as one sentence.

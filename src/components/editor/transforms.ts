@@ -41,6 +41,16 @@ const insertInlineMap: Record<
   [KEYS.link]: (editor) => triggerFloatingLink(editor, { focused: true }),
 }
 
+/**
+ * Makes an empty block of a type. A quote gets a paragraph: it holds blocks, and
+ * one that is made with bare text is mended by its plugin, which loses the
+ * cursor. The next letters went into the block above.
+ */
+const createEmptyBlock = (editor: PlateEditor, type: string): TElement =>
+  type === KEYS.blockquote
+    ? { type, children: [editor.api.create.block({ type: KEYS.p })] }
+    : editor.api.create.block({ type })
+
 type InsertBlockOptions = {
   upsert?: boolean
 }
@@ -70,7 +80,7 @@ export const insertBlock = (
     if (type in insertBlockMap) {
       insertBlockMap[type]?.(editor, type)
     } else {
-      editor.tf.insertNodes(editor.api.create.block({ type }), {
+      editor.tf.insertNodes(createEmptyBlock(editor, type), {
         at: PathApi.next(path),
         select: true,
       })
@@ -132,6 +142,17 @@ export const setBlockType = (
   { at }: { at?: Path } = {},
 ): void => {
   editor.tf.withoutNormalizing(() => {
+    // A quote goes around the blocks, for the reason createEmptyBlock has
+    if (type === KEYS.blockquote) {
+      const target = at ?? editor.selection
+      const isInQuote =
+        target !== null && editor.api.some({ at: target, match: { type } })
+      if (!isInQuote) {
+        editor.tf.toggleBlock(type, { ...(at && { at }), wrap: true })
+      }
+      return
+    }
+
     const setEntry = (entry: NodeEntry<TElement>): void => {
       const [node, path] = entry
 

@@ -527,7 +527,8 @@ test.describe('NoteModal (Authenticated)', () => {
     await page.getByRole('option', { name: 'Blockquote' }).click()
 
     // Assert
-    await expect(editor.locator('blockquote')).toBeVisible()
+    await page.keyboard.type('A quote')
+    await expect(editor.locator('blockquote')).toHaveText('A quote')
     await expect(editor).toContainText('Plan of the week')
     await expect(page.getByRole('listbox')).toHaveCount(0)
   })
