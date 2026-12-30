@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.50.0] - 2026-12-30
+
+### Fixed
+
+- **Refresh from GitHub** says when your sign-in with GitHub has expired, and **Sign in again** brings you back to the board. Before, it said "No card could be read from GitHub."
+- With an expired sign-in the refresh of a board stops at once. Before, it asked GitHub for every card, and GitHub could turn down the new sign-in too for a while.
+- Two tabs that each delete one of the last two columns at the same moment leave one of them on the board. Before, the board could lose both, with all their cards.
+
 ## [0.7.49.0] - 2026-12-30
 
 ### Added
