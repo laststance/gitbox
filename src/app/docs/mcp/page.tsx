@@ -63,7 +63,8 @@ export default function McpGuidePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl space-y-12 px-6 py-12 leading-relaxed">
+      {/* 54ch: about 70 characters. The commands and the tables keep the width */}
+      <main className="mx-auto max-w-3xl space-y-12 px-6 py-12 leading-relaxed [&_p]:max-w-[54ch] [&_ul]:max-w-[54ch]">
         <div>
           <h1 className="text-foreground text-4xl font-bold">MCP Server</h1>
           <p className="mt-4 text-lg">

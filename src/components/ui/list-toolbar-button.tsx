@@ -39,13 +39,15 @@ export function BulletedListToolbarButton() {
   )
 
   return (
-    <ToolbarSplitButton pressed={open} aria-label="Bulleted list">
+    <ToolbarSplitButton pressed={open}>
       <ToolbarSplitButtonPrimary
+        aria-label="Bulleted list"
         className="data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
         onClick={() => {
           toggleList(editor, {
             listStyleType: ListStyleType.Disc,
           })
+          editor.tf.focus()
         }}
         data-state={pressed ? 'on' : 'off'}
       >
@@ -119,14 +121,16 @@ export function NumberedListToolbarButton() {
   )
 
   return (
-    <ToolbarSplitButton pressed={open} aria-label="Numbered list">
+    <ToolbarSplitButton pressed={open}>
       <ToolbarSplitButtonPrimary
+        aria-label="Numbered list"
         className="data-[state=on]:bg-accent data-[state=on]:text-accent-foreground"
-        onClick={() =>
+        onClick={() => {
           toggleList(editor, {
             listStyleType: ListStyleType.Decimal,
           })
-        }
+          editor.tf.focus()
+        }}
         data-state={pressed ? 'on' : 'off'}
       >
         <ListOrdered className="size-4" />

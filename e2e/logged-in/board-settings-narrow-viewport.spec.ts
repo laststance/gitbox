@@ -2,10 +2,9 @@
  * Board Settings Dialog on a Phone E2E Tests
  *
  * Below 512px the dialog is as wide as the screen. On a phone its three tabs
- * in one row are wider than that, and a row that is wider than the dialog
- * made the whole dialog scroll sideways. The tabs take a second row there:
- * at 375px General and Cards stay in the first one and Danger Zone stands
- * alone in the second (measured on 2026-10-16).
+ * with their icons are wider than that, and a row that is wider than the
+ * dialog made the whole dialog scroll sideways. They show their words alone
+ * there, and stand on one row at 375px.
  *
  * Only a browser lays the dialog out, so these tests measure it. What the
  * tabs and their panels are named is in the unit tests, and a board name
@@ -75,8 +74,8 @@ test.describe('Board Settings dialog on a 375px phone', () => {
     })
   }
 
-  // Value: protects=the arrow keys follow the order of the page when the tabs take two rows; fails_when=an arrow key goes by rows, or stops at the end of the first one; why_new=board-settings.spec.ts has all tabs in one row; seam=none; no_claim=none
-  test('Right goes from the last tab of the first row to the tab in the second', async ({
+  // Value: protects=the three tabs stand on one row of a phone, and the arrow keys go through them; fails_when=a tab is too wide again and Danger Zone stands alone below the others; why_new=issue #487; seam=none; no_claim=a screen narrower than 375px, where the tabs take a second row
+  test('the tabs stand on one row, and Right leads to the last of them', async ({
     page,
   }) => {
     // Arrange
@@ -86,9 +85,7 @@ test.describe('Board Settings dialog on a 375px phone', () => {
     const cards = dialog.getByRole('tab', { name: 'Cards' })
     const danger = dialog.getByRole('tab', { name: 'Danger Zone' })
     await cards.click()
-    const cardsBox = await cards.boundingBox()
-    const dangerBox = await danger.boundingBox()
-    expect(dangerBox?.y).toBeGreaterThan(cardsBox?.y ?? Infinity)
+    expect((await danger.boundingBox())?.y).toBe((await cards.boundingBox())?.y)
 
     // Act
     await page.keyboard.press('ArrowRight')

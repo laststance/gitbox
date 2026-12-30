@@ -58,7 +58,9 @@ export const ColumnInsertZone = memo<ColumnInsertZoneProps>(
           'min-h-[200px] rounded-xl transition-[color,background-color,border-color,transform] duration-200',
           'border-2 border-dashed',
           isOver
-            ? 'border-primary bg-primary/20 scale-105'
+            ? // z-50, as the column that is dragged and after it in the page: a
+              // column over its own place would hide the words
+              'border-primary bg-primary/20 z-50 scale-105'
             : 'border-muted-foreground/30 bg-muted/10 hover:border-muted-foreground/50 hover:bg-muted/20',
         )}
         style={{
@@ -71,8 +73,11 @@ export const ColumnInsertZone = memo<ColumnInsertZoneProps>(
         <div className="flex h-full items-center justify-center">
           <div
             className={cn(
-              'rounded-lg p-4 text-center transition-colors duration-200',
-              isOver ? 'text-link font-medium' : 'text-muted-foreground',
+              'text-center',
+              // On a fill of its own, or the cards below are seen through it
+              isOver
+                ? 'bg-popover text-popover-foreground rounded-md px-3 py-2 font-medium shadow-md'
+                : 'text-muted-foreground p-4',
             )}
           >
             {isOver ? (

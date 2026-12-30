@@ -245,7 +245,7 @@ The numbers of a count or a column of numbers have one width (`tabular-nums`). C
 
 ## Layout
 
-A page beside the sidebar is `PAGE_FRAME_CLASS`: at most 1536px wide, 24px from the sidebar and 16px on a phone, and not centered, so that a title stays where it is from page to page. Narrow content is `max-w-2xl` below the header. [`CLAUDE.md`](CLAUDE.md) has the rest under "Page header", "Sidebar rows and colors" and "Sidebar below 768px".
+A page beside the sidebar is `PAGE_FRAME_CLASS`: at most 1536px wide, 24px from the sidebar and 16px on a phone, and not centered, so that a title stays where it is from page to page. Narrow content is `max-w-2xl` below the header. Long text (the privacy policy, the terms, the MCP guide) has 75 characters in a line at most. [`CLAUDE.md`](CLAUDE.md) has the rest under "Page header", "Sidebar rows and colors" and "Sidebar below 768px".
 
 - **Breakpoints**: 640px (a header becomes a row), 768px (the sidebar stands beside the page)
 - **Between an icon and its word**: 8px. `Button` and `DropdownMenuItem` have it as their gap, so an icon in them has no margin of its own. The three buttons at the foot of a card have 6px (`CARD_ACTION_CLASS`), or they do not fit on one line of a 280px column

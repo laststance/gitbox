@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.59.0] - 2026-12-31
+
+### Changed
+
+- The privacy policy, the terms and the MCP guide have shorter lines, so they are easier to read.
+- On a phone the three tabs of Board Settings stand on one line, and Keyboard Shortcuts has room for what each key does.
+- "Drop here to insert" can be read when a column is dragged over its own place.
+
+### Fixed
+
+- The buttons for a bulleted and a numbered list in a note work with the keyboard, and the note has the focus after them.
+- A screen reader reads the name of a board as its title, and finds the menu, Comment and Note on a card.
+
 ## [0.7.58.0] - 2026-12-31
 
 ### Changed

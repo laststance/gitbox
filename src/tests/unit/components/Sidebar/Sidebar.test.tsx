@@ -544,8 +544,12 @@ describe('Sidebar', () => {
         userAvatar: 'https://avatars.githubusercontent.com/u/1?v=4',
       })
 
-      const avatar = screen.getByRole('img', { name: 'octocat' })
-      expect(avatar).toBeInTheDocument()
+      // The name is said once, by the text beside the picture
+      const account = screen.getByRole('link', { name: 'octocat' })
+      expect(within(account).getByRole('presentation')).toHaveAttribute(
+        'src',
+        expect.stringContaining('avatars.githubusercontent.com'),
+      )
     })
 
     test('should render fallback icon when no avatar provided', () => {

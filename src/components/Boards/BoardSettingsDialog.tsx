@@ -478,23 +478,22 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
             onValueChange={(tab) => setActiveTab(tab)}
             className="flex min-w-0 flex-col gap-4"
           >
-            {/* In one row the tabs are wider than a phone, so they take a second
-              row there (at 375px Danger Zone stands alone in it): a row that
-              does not wrap made the whole dialog scroll sideways. */}
+            {/* The words alone below 640px: with their icons the three are wider
+              than a phone, and Danger Zone stood alone in a second row */}
             <TabsList aria-label="Board settings">
               <TabsTrigger value="general">
-                <Settings className="h-4 w-4" />
+                <Settings className="h-4 w-4 max-sm:hidden" />
                 General
               </TabsTrigger>
               <TabsTrigger value="card-display" data-testid="tab-card-display">
-                <CreditCard className="h-4 w-4" />
+                <CreditCard className="h-4 w-4 max-sm:hidden" />
                 Cards
               </TabsTrigger>
               <TabsTrigger
                 value="danger"
                 className="data-[state=inactive]:hover:text-destructive"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-4 w-4 max-sm:hidden" />
                 Danger Zone
               </TabsTrigger>
             </TabsList>

@@ -153,33 +153,38 @@ export const ToolbarButton = withTooltip(function ToolbarButton({
   )
 })
 
+/**
+ * Two buttons that look like one: what it does, and an arrow that opens a menu
+ * of its kinds. Used by the two lists in `list-toolbar-button.tsx`.
+ */
 export function ToolbarSplitButton({
   className,
+  pressed,
   ...props
-}: React.ComponentPropsWithoutRef<typeof ToolbarButton>) {
+}: React.ComponentPropsWithoutRef<'div'> & {
+  /** The menu is open. */
+  pressed?: boolean
+}) {
   return (
-    <ToolbarButton
-      className={cn('group flex gap-0 px-0 hover:bg-transparent', className)}
+    <div
+      role="group"
+      data-pressed={pressed}
+      className={cn('group flex', className)}
       {...props}
     />
   )
 }
 
-type ToolbarSplitButtonPrimaryProps = Omit<
-  React.ComponentPropsWithoutRef<typeof ToolbarToggleItem>,
-  'value'
-> &
-  VariantProps<typeof toolbarButtonVariants>
-
 export function ToolbarSplitButtonPrimary({
-  children,
   className,
   size = 'sm',
   variant,
   ...props
-}: ToolbarSplitButtonPrimaryProps) {
+}: React.ComponentPropsWithoutRef<typeof ToolbarPrimitive.Button> &
+  VariantProps<typeof toolbarButtonVariants>) {
   return (
-    <span
+    <ToolbarPrimitive.Button
+      type="button"
       className={cn(
         toolbarButtonVariants({
           size,
@@ -190,38 +195,34 @@ export function ToolbarSplitButtonPrimary({
         className,
       )}
       {...props}
-    >
-      {children}
-    </span>
+    />
   )
 }
 
+/** The arrow. Rendered inside a `DropdownMenuTrigger`, which hands it a ref. */
 export function ToolbarSplitButtonSecondary({
   className,
   size,
   variant,
   ...props
-}: React.ComponentPropsWithoutRef<'span'> &
+}: React.ComponentProps<typeof ToolbarPrimitive.Button> &
   VariantProps<typeof dropdownArrowVariants>) {
   return (
-    <span
+    <ToolbarPrimitive.Button
+      type="button"
       className={cn(
         dropdownArrowVariants({
           size,
           variant,
         }),
+        'focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none',
         'group-data-[pressed=true]:bg-accent group-data-[pressed=true]:text-accent-foreground',
         className,
       )}
-      onClick={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation()
-      }}
-      role="button"
       {...props}
     >
       <ChevronDown className="text-muted-foreground size-3.5" data-icon />
-    </span>
+    </ToolbarPrimitive.Button>
   )
 }
 
