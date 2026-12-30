@@ -10,6 +10,7 @@ import {
 import {
   Search,
   Home,
+  Eye,
   Gauge,
   Inbox,
   Crosshair,
@@ -218,6 +219,13 @@ export const CommandPalette = memo(function CommandPalette() {
         label: 'Go to Project Cockpit',
         icon: <Gauge className="h-4 w-4" />,
         action: (): void => router.push(ROUTES.COCKPIT),
+        category: 'navigation',
+      },
+      {
+        id: 'vigil',
+        label: 'Go to Vigil',
+        icon: <Eye className="h-4 w-4" />,
+        action: (): void => router.push(ROUTES.VIGIL),
         category: 'navigation',
       },
       {

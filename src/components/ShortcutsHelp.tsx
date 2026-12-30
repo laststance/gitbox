@@ -1,11 +1,14 @@
 'use client'
 
 import {
+  ArrowDown,
+  ArrowUp,
   Bell,
   Keyboard,
   Command,
   CornerDownLeft,
   RotateCcw,
+  Eye,
   HelpCircle,
   LayoutGrid,
   MoreHorizontal,
@@ -47,6 +50,11 @@ function hasRepositorySearch(pathname: string | null): boolean {
   )
 }
 
+/** Whether the page has the rows J and K lead through ({@link useVigilKeys}). */
+function isVigil(pathname: string | null): boolean {
+  return pathname === ROUTES.VIGIL
+}
+
 /**
  * Keyboard shortcuts definition
  * Static data — no dependency on props or state
@@ -72,6 +80,20 @@ const shortcuts: ShortcutItem[] = [
     worksOn: hasRepositorySearch,
   },
   {
+    key: 'J',
+    description: 'Go to the next repository',
+    icon: <ArrowDown className="h-4 w-4" />,
+    category: 'Navigation',
+    worksOn: isVigil,
+  },
+  {
+    key: 'K',
+    description: 'Go to the previous repository',
+    icon: <ArrowUp className="h-4 w-4" />,
+    category: 'Navigation',
+    worksOn: isVigil,
+  },
+  {
     key: '⌥ T',
     description: 'Go to the notifications',
     icon: <Bell className="h-4 w-4" />,
@@ -82,6 +104,21 @@ const shortcuts: ShortcutItem[] = [
     description: 'Open card',
     icon: <CornerDownLeft className="h-4 w-4" />,
     category: 'Actions',
+    worksOn: (pathname) => !isVigil(pathname),
+  },
+  {
+    key: 'Enter',
+    description: 'Open the details of the repository',
+    icon: <CornerDownLeft className="h-4 w-4" />,
+    category: 'Actions',
+    worksOn: isVigil,
+  },
+  {
+    key: 'E',
+    description: 'Show or hide the quiet repositories',
+    icon: <Eye className="h-4 w-4" />,
+    category: 'Actions',
+    worksOn: isVigil,
   },
   {
     key: 'Z',

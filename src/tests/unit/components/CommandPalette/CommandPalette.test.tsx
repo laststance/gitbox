@@ -228,6 +228,19 @@ describe('CommandPalette', () => {
       expect(mockPush).toHaveBeenCalledExactlyOnceWith('/focus')
     })
 
+    // Value: protects=the palette leads to Vigil; fails_when=the command is missing or leads elsewhere; why_new=new page; seam=the router; no_claim=none beyond protects
+    test('"Go to Vigil" opens that page', () => {
+      // Arrange
+      render(<CommandPalette />)
+      openPalette()
+
+      // Act
+      fireEvent.click(screen.getByText('Go to Vigil'))
+
+      // Assert
+      expect(mockPush).toHaveBeenCalledExactlyOnceWith('/vigil')
+    })
+
     test('should display action commands', () => {
       render(<CommandPalette />)
 
@@ -374,7 +387,7 @@ describe('CommandPalette', () => {
       const allButtons = screen
         .getAllByRole('button')
         .filter((btn) => btn.hasAttribute('data-index'))
-      expect(allButtons).toHaveLength(9)
+      expect(allButtons).toHaveLength(10)
 
       // Press ArrowDown enough times to wrap around
       for (let i = 0; i < allButtons.length; i++) {
@@ -463,7 +476,8 @@ describe('CommandPalette', () => {
       openPalette()
       const input = screen.getByPlaceholderText('Find a repository or command')
 
-      // Fifth, after the boards and the three pages over all boards
+      // Sixth, after the boards and the four pages over all boards
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })
       fireEvent.keyDown(input, { key: 'ArrowDown' })

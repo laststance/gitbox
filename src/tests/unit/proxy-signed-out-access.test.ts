@@ -82,6 +82,11 @@ describe('proxy() for a signed-out visitor', () => {
       '/login?next=%2Fcockpit%3Frepo%3Dlaststance%252Fgitbox',
     ],
     ['Repository Inbox', '/inbox', '/login?next=%2Finbox'],
+    [
+      'a repository on Vigil',
+      '/vigil?repo=laststance%2Fgitbox',
+      '/login?next=%2Fvigil%3Frepo%3Dlaststance%252Fgitbox',
+    ],
     ['Settings', '/settings', '/login?next=%2Fsettings'],
   ])(
     'remembers a link to %s on the way to the login page',

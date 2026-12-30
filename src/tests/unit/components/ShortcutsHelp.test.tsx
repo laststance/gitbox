@@ -39,3 +39,33 @@ test.each(['/boards', '/board/board-1', '/'])(
     expect(screen.queryByText('Search repositories')).not.toBeInTheDocument()
   },
 )
+
+const VIGIL_KEYS = [
+  'Go to the next repository',
+  'Go to the previous repository',
+  'Open the details of the repository',
+  'Show or hide the quiet repositories',
+]
+
+// Value: protects=the keys of Vigil are named on that page and nowhere else, and Enter once; fails_when=a key is named where nothing listens for it; why_new=new keys; seam=the path is mocked; no_claim=that they work, see vigil.spec.ts
+test('names J, K, Enter and E of Vigil on that page only', () => {
+  // Arrange
+  currentPath = '/vigil'
+
+  // Act
+  const { unmount } = render(<ShortcutsHelp defaultOpen />)
+
+  // Assert
+  for (const text of VIGIL_KEYS) expect(screen.getByText(text)).toBeVisible()
+  expect(screen.queryByText('Open card')).not.toBeInTheDocument()
+  expect(screen.getByText('Go to Boards')).toBeVisible()
+
+  // Act & Assert
+  unmount()
+  currentPath = '/inbox'
+  render(<ShortcutsHelp defaultOpen />)
+  for (const text of VIGIL_KEYS) {
+    expect(screen.queryByText(text)).not.toBeInTheDocument()
+  }
+  expect(screen.getByText('Open card')).toBeVisible()
+})

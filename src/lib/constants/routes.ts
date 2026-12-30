@@ -11,6 +11,7 @@ export const ROUTES = {
   INBOX: '/inbox',
   FOCUS: '/focus',
   COCKPIT: '/cockpit',
+  VIGIL: '/vigil',
   ACCOUNT: '/account',
   SETTINGS: '/settings',
   TERMS: '/terms',

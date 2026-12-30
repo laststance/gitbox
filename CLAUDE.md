@@ -294,6 +294,7 @@ src/app/
 ├── inbox/                   # Repository Inbox: every GitHub repository and its stage
 ├── focus/                   # Focus Board: what to work on now, in four columns
 ├── cockpit/                 # Project Cockpit: next action, note and services of each repository on a board
+├── vigil/                   # Vigil: the repositories that need a look, in five lanes
 ├── boards/page.tsx          # Board list
 ├── boards/favorites/page.tsx # Favorite boards
 ├── boards/new/page.tsx      # New board creation
@@ -401,11 +402,11 @@ The owner and the name on a card are one link (`RepoCardTitle`, `href`). `findTi
 
 ### Repository Inbox and the portfolio
 
-`/inbox` lists every repository of the catalog with its stage (SPEC.md §3.14). The parts it is made of are shared: a page about stages takes them from `src/lib/portfolio/` and `src/components/Portfolio/`, and builds none of its own. `RepositoryInbox`, `RepositoryRow` with its skeletons, `InboxFilterSelect` and `views.ts` (but for `hasToWait`) belong to this page alone; Project Cockpit uses `row-focus.ts` too.
+`/inbox` lists every repository of the catalog with its stage (SPEC.md §3.14). The parts it is made of are shared: a page about stages takes them from `src/lib/portfolio/` and `src/components/Portfolio/`, and builds none of its own. `RepositoryInbox`, `RepositoryRow` with its skeletons, `InboxFilterSelect` and `views.ts` (but for `hasToWait`) belong to this page alone; Project Cockpit and Vigil use `row-focus.ts` too.
 
 `loadPortfolio` (`src/lib/portfolio/load-portfolio.ts`) joins the catalog of the picker with `repository_portfolio` and with the cards, by GitHub's id, and by name only for a card that has no id. Note, links and v1 plan come along for a repository with a card only. The counts of issues and pull requests are a promise in what it returns (`openWorkById`): hand it to the Client Component and never await it on the server, or the list waits for GitHub's GraphQL API again (11.7 s for 247 repositories, 2026-12-27). `readOpenWorkCounts` asks for 25 repositories in a request, 10 requests at once: that took 1.7 s, and 60 in a request, 3 at once, 5.6 s. A missing count is `{ status: 'unavailable' }`; a number exists in `known` alone.
 
-CI and the last human commit are a second promise (`defaultBranchById`, `readDefaultBranches` in `src/lib/github/default-branches.ts`), for the same reason: in the query of the counts they made it take 4.0 to 4.6 s in place of 1.6 s, beside it 1.6 s (247 repositories, 2026-12-28). It asks for 15 repositories in a request, 17 requests at once, so a page sends 27 GraphQL requests and spends 27 of the 5,000 points a user has in an hour; GitHub refuses more than 100 requests of one user at once. Both queries go through `readRepositoryNodes`, which hands on the paths of GitHub's `errors`: `statusCheckRollup: null` is "No CI" only without an error at that path, else `ci: 'unavailable'`. Nothing may read a missing answer as "No CI", or as a commit nobody made. `isWaitingFor(id)` of `usePortfolio` says what a view, a filter or an order still waits for (`hasToWait` in `views.ts`): Needs attention waits for both answers, Open PRs and Open issues for the counts. A list shows failing CI (`CiFailingBadge`) and a human commit that is older than the push (`OlderHumanCommit`), the details and `Compare` every state.
+CI and the last human commit are a second promise (`defaultBranchById`, `readDefaultBranches` in `src/lib/github/default-branches.ts`), for the same reason: in the query of the counts they made it take 4.0 to 4.6 s in place of 1.6 s, beside it 1.6 s (247 repositories, 2026-12-28). It asks for 15 repositories in a request, 17 requests at once, so a page sends 27 GraphQL requests and spends 27 of the 5,000 points a user has in an hour; GitHub refuses more than 100 requests of one user at once. Both queries, and those of [Vigil](#vigil), go through `readRepositoryNodes`, which hands on the paths of GitHub's `errors`: `statusCheckRollup: null` is "No CI" only without an error at that path, else `ci: 'unavailable'`. Nothing may read a missing answer as "No CI", or as a commit nobody made. `isWaitingFor(id)` of `usePortfolio` says what a view, a filter or an order still waits for (`hasToWait` in `views.ts`): Needs attention waits for both answers, Open PRs and Open issues for the counts. A list shows failing CI (`CiFailingBadge`) and a human commit that is older than the push (`OlderHumanCommit`), the details and `Compare` every state.
 
 What a page throws ends up in Sentry, and the error of Axios holds the GitHub token, so `readCatalog` throws one of its own.
 
@@ -417,7 +418,7 @@ A row that gets a stage can leave the list with the control that had the focus. 
 
 An `error.tsx` gets `reset` and `retry` from Next.js. `reset` draws the same answer again; only `retry` asks the server, so `RouteErrorFallback` takes `retry` and no `reset`.
 
-`loadPortfolio(isOnPage)` lists what the filter accepts, and counts the open work of that alone. With a filter it also asks GitHub for the repository of a card the catalog lacks (`getCachedGitHubRepository`: an AI agent can add a public repository of somebody else) and for one that has a stage and no card, and returns the cards GitHub has no repository for as `cardsWithoutRepository`. Without one it lists the catalog, as `/inbox` does.
+`loadPortfolio(isOnPage)` lists what the filter accepts, and counts the open work of that alone. With a filter it also asks GitHub for the repository of a card the catalog lacks (`getCachedGitHubRepository`: an AI agent can add a public repository of somebody else) and for one that has a stage and no card, and returns the cards GitHub has no repository for as `cardsWithoutRepository`. Without one it lists the catalog, as `/inbox` and `/vigil` do.
 
 ### Focus Board
 
@@ -446,6 +447,20 @@ The notes of a card are sent one after another (`lastSaves`), beside the queue o
 `toServiceGroup` (`src/lib/portfolio/service-groups.ts`) is the one rule for the group of a link, and so for what a deployment is: `findDeploymentUrl` asks it, and `findWebsiteUrl` when no link is one. A new category of link types does not compile until `GROUP_BY_CATEGORY` names it.
 
 `NoteModal` gives the focus to the card on the board when it closes. A page without such a card passes `onReturnFocus`.
+
+### Vigil
+
+`/vigil` (SPEC.md §3.17) sorts the repositories into five lanes. `src/lib/portfolio/vigil.ts` holds the rules the browser needs: `buildVigilLanes(repositories, factsById)` runs again after each new stage. `vigil-commits.ts` beside it says which commits are work. It belongs to the server, because `isBot` lives in a file that reads cookies through Axios: do not import it from a component, nor from `vigil.ts`.
+
+- **The facts are a promise** (`factsById` of `loadVigil`), like the counts: pass it on and never await it on the server. `useArrived` waits for it in the browser. `loadVigil` sends the browser no fork, no archived repository and no GraphQL id.
+- **Requests.** `readVigilFacts` sends three queries side by side, 9 requests at once for each, beside the 27 of `loadPortfolio`: 54 of the 100 GitHub allows a user at once. `VigilReplies` goes out after them, for the issues of outsiders only: the comments of every issue in one query cost 127 points instead of 1. A new query goes behind these too.
+- **One query, one part.** `VigilFacts` has a part for each of the three. An error anywhere in the answer about a repository makes that part `unavailable`. A missing part puts a repository into no lane and never into quiet, and an empty lane that is read from it (`PARTS_OF_LANE`) makes no claim. A new lane names its parts there.
+- **By date, not by place.** GitHub's commits follow their parents and its check suites are not always sorted, so the last real commit and the newest run of a workflow are found by date.
+- **An empty repository** has a `pushedAt`, the day it was made. `readCommitFacts` answers `pushedDaysAgo: null` for it, or it would look maintained.
+- **Two words for two things.** A real commit is stricter than the last human commit of the other pages: no dependency update, no release, no sweep. Do not make one of the other.
+- **Rows.** One ref is around all lanes and the quiet list, so `row-focus.ts` and the keys (`useVigilKeys`) see every row in the order of the page. When a new stage takes a row out of its lane, the focus goes to the row at its old position, also when the quiet list shows it further down.
+- **The 13 weeks** (`WeekBand`) are told apart by their height. The colors are `--link`, `--warning` and `--muted-foreground`, which `vigil-contrast.test.ts` holds at 3:1 on a row in every theme. `--success` is not defined in most themes.
+- The mock GitHub answers the four queries by their names, with the scenarios `vigil-lanes` and `vigil-unanswered`. It creates its dates when it starts, not for each request: one that is younger than the load of the page is a day off.
 
 ### ActionResult\<T\> Pattern
 
@@ -489,7 +504,7 @@ The check belongs to the element that owns the click or the drag, not to the men
 
 A page beside the sidebar is `PAGE_FRAME_CLASS` around a `PageHeader` (`src/components/Layout/PageHeader.tsx`): title, one line, one action. The frame is not centered, so a title stays where it is from page to page, and it has the place and the size of a board's title (24px; 20px below 640px). Narrow content (Settings, Account, `/boards/new`) is `max-w-2xl` below the header, not the page. The heading of a part of a page is `PAGE_SECTION_TITLE_CLASS`, without an icon. `/boards`, where the user edits the texts, puts them into `PageHeaderRow`. The board has a header of its own.
 
-A `loading.tsx` draws the same header with the same texts, from a component both files render when the page has one (`SettingsHeader`, `FavoritesHeader`, `NewBoardHeader`, `FocusBoardHeader`, `CockpitHeader`). A route without a `loading.tsx` shows the one of the segment above it: before `/boards/new` had its own, it showed a grid of boards. `e2e/logged-in/page-header.spec.ts` measures the titles of all pages and that the first board stands where its skeleton stood.
+A `loading.tsx` draws the same header with the same texts, from a component both files render when the page has one (`SettingsHeader`, `FavoritesHeader`, `NewBoardHeader`, `FocusBoardHeader`, `CockpitHeader`, `VigilHeader`). A route without a `loading.tsx` shows the one of the segment above it: before `/boards/new` had its own, it showed a grid of boards. `e2e/logged-in/page-header.spec.ts` measures the titles of all pages and that the first board stands where its skeleton stood.
 
 A setting that takes effect at once has a `Switch` and no button to save it.
 
@@ -535,7 +550,7 @@ The browser posts error reports to `/monitoring` (`SENTRY_TUNNEL_ROUTE`). `src/p
 
 ### Names of repositories in reports
 
-The address of `/inbox`, `/focus` and `/cockpit` can name a private repository, so no address leaves this app for Sentry or Vercel Web Analytics with its query. `removeNames` (`src/lib/telemetry/remove-names.ts`) cuts the query and the hash of every address in a text, writes `/repos/[owner]/[repo]` for a request to GitHub, and drops the label of a described element. The whole query goes, so a new parameter needs no change here. Do not send an address, an error text or a name to a service without it.
+The address of `/inbox`, `/focus`, `/cockpit` and `/vigil` can name a private repository, so no address leaves this app for Sentry or Vercel Web Analytics with its query. `removeNames` (`src/lib/telemetry/remove-names.ts`) cuts the query and the hash of every address in a text, writes `/repos/[owner]/[repo]` for a request to GitHub, and drops the label of a described element. The whole query goes, so a new parameter needs no change here. Do not send an address, an error text or a name to a service without it.
 
 - **Sentry**: the three init files pass `SENTRY_DATA_COLLECTION` and `removeNamesIntegration()` (`src/lib/telemetry/sentry-privacy.ts`), and `sentry-init.test.ts` fails for one that does not. The integration cleans each envelope on `beforeEnvelope`; a replay is sent without that hook, so it is cleaned on `postprocessEvent`. Do not clean in `processEvent` or `beforeBreadcrumb`: until Sentry has made its copy, a breadcrumb of `console.log` holds the objects of the app, and cleaning is done in place. Sentry 11 streams spans and never calls `beforeSendTransaction`.
 - **Replay**: `replayWithoutNames()`. `beforeAddRecordingEvent` sees Sentry's own events only; the address of the page and the links are in events of rrweb. A plugin, set through the private field `_recordingOptions`, cuts the address and empties every link. `replay-without-names.test.ts` fails when an update moves that field.
@@ -816,18 +831,19 @@ Compact Mode is `data-density="compact"` on `<html>`: the script in the root lay
 
 ### Shortcuts
 
-| Key             | Action                                     |
-| --------------- | ------------------------------------------ |
-| `⌘K` / `Ctrl+K` | Command Palette                            |
-| `.`             | Overflow menu                              |
-| `Enter`         | Open card                                  |
-| `Z`             | Undo                                       |
-| `G` then `B`    | Go to Boards                               |
-| `G` then `S`    | Go to Settings                             |
-| `N`             | New board                                  |
-| `/`             | Search, on the three pages over all boards |
-| `⌥T` / `Alt+T`  | The notifications                          |
-| `?`             | Help                                       |
+| Key             | Action                                    |
+| --------------- | ----------------------------------------- |
+| `⌘K` / `Ctrl+K` | Command Palette                           |
+| `.`             | Overflow menu                             |
+| `Enter`         | Open card                                 |
+| `Z`             | Undo                                      |
+| `G` then `B`    | Go to Boards                              |
+| `G` then `S`    | Go to Settings                            |
+| `N`             | New board                                 |
+| `/`             | Search, on Inbox, Focus Board and Cockpit |
+| `J` `K` `E`     | Next, previous, quiet list, on Vigil      |
+| `⌥T` / `Alt+T`  | The notifications                         |
+| `?`             | Help                                      |
 
 The command palette is the search over all boards. ⌘K opens it, and so does the row Search of the sidebar, through `openCommandPalette(findOpener)` (`src/lib/events.ts`). Every way of dismissing it hands the focus back (`dismiss`); a chosen command does not, because it leads elsewhere. The event carries a function that finds the opener, not the element: on a phone the open sidebar closes as the palette opens, and the rail mounts a button of its own. While that sidebar lies over the page it takes ⌘K itself: left open, it would keep the page `inert`, and the card a search leads to could not take the focus.
 

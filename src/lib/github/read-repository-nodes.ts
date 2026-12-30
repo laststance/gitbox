@@ -32,6 +32,8 @@ export interface RepositoryQuery {
   subject: string
   /** Takes `$ids: [ID!]!` and asks for `nodes(ids: $ids)`. */
   query: string
+  /** What the query takes besides the ids. */
+  variables?: Readonly<Record<string, string>>
   /** GitHub reads the repositories of one request one after another. */
   repositoriesPerRequest: number
   /**
@@ -45,8 +47,8 @@ export interface RepositoryQuery {
  * Sends a query for repositories and hands on each answer.
  *
  * Never rejects: a request that fails leaves its repositories out, and the
- * others are answered. Called by {@link readOpenWorkCounts} and
- * {@link readDefaultBranches}.
+ * others are answered. Called by {@link readOpenWorkCounts},
+ * {@link readDefaultBranches} and {@link readVigilFacts}.
  *
  * @param token - GitHub token of the signed-in user.
  * @param nodeIds - GraphQL ids (`node_id` of the REST API).
@@ -60,7 +62,13 @@ export interface RepositoryQuery {
 export async function readRepositoryNodes(
   token: string,
   nodeIds: readonly string[],
-  { subject, query, repositoriesPerRequest, requestsAtOnce }: RepositoryQuery,
+  {
+    subject,
+    query,
+    variables,
+    repositoriesPerRequest,
+    requestsAtOnce,
+  }: RepositoryQuery,
   onNode: (node: unknown, failedPaths: readonly string[]) => void,
 ): Promise<void> {
   const api = createGitHubAxios({
@@ -80,7 +88,7 @@ export async function readRepositoryNodes(
     try {
       const answer = await api.post<unknown>('/graphql', {
         query,
-        variables: { ids },
+        variables: { ...variables, ids },
       })
       const { data, errors } = repositoryNodesSchema.parse(answer.data)
       data.nodes.forEach((node, index) =>

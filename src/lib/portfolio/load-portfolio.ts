@@ -109,6 +109,11 @@ export type PortfolioLoad =
        * catalog only.
        */
       cardsWithoutRepository: PortfolioCard[]
+      /**
+       * GraphQL ids by GitHub's repository id, for a page that asks for more
+       * ({@link loadVigil}). The browser has no use for them: do not pass them on.
+       */
+      nodeIdById: Record<number, string>
     }
   | { status: 'sign-in-needed' }
   | { status: 'too-many-requests'; message: string }
@@ -131,7 +136,8 @@ export type IsOnPage = (
  * seconds: both are started here and not awaited, so pass the promises on as
  * they are.
  *
- * Called by the pages `/inbox`, `/focus` and `/cockpit`.
+ * Called by the pages `/inbox`, `/focus` and `/cockpit`, and by
+ * {@link loadVigil}.
  *
  * @param isOnPage - Leave it out for the catalog as it is. With it the list
  *   also holds the repositories of cards that the catalog lacks (an AI agent
@@ -222,6 +228,11 @@ export async function loadPortfolio(
     }))
     .filter(({ repository }) => isOnPage?.(repository) ?? true)
 
+  const nodeIdById = Object.fromEntries(
+    shown.flatMap(({ source }) =>
+      source.node_id ? [[source.id, source.node_id]] : [],
+    ),
+  )
   const nodeIds = shown.flatMap(({ source }) =>
     source.node_id ? [source.node_id] : [],
   )
@@ -234,6 +245,7 @@ export async function loadPortfolio(
       loadedAt,
     },
     cardsWithoutRepository,
+    nodeIdById,
   }
 }
 

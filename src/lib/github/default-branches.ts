@@ -55,7 +55,8 @@ const DEFAULT_BRANCHES: RepositoryQuery = {
 /** Path of the answer about CI. GitHub can refuse it and give the rest. */
 const CI_PATH = 'defaultBranchRef.target.statusCheckRollup'
 
-const authorSchema = z
+/** Who wrote a commit, as GitHub's `GitActor` says it. `null` when it does not. */
+export const commitAuthorSchema = z
   .object({
     name: z.string().nullish(),
     email: z.string().nullish(),
@@ -73,7 +74,7 @@ const defaultBranchNodeSchema = z.object({
         history: z.object({
           nodes: z.array(
             z
-              .object({ committedDate: z.string(), author: authorSchema })
+              .object({ committedDate: z.string(), author: commitAuthorSchema })
               // One commit GitHub could not read does not hide failing CI
               .nullable(),
           ),
@@ -158,8 +159,17 @@ function findLastHumanCommit(
     : { status: 'unavailable' }
 }
 
-/** GitHub's `StatusState`. A state it adds later is one nobody can name here. */
-function toCi(state: string): Ci {
+/**
+ * Turns GitHub's `StatusState` into the word of the pages. Called by
+ * {@link readDefaultBranches} and {@link readVigilFacts}.
+ *
+ * @param state - `statusCheckRollup.state`.
+ * @returns The state of CI. `unavailable` for one GitHub adds later, which
+ *   nobody can name here.
+ * @example
+ * toCi('ERROR') // => 'failing'
+ */
+export function toCi(state: string): Ci {
   switch (state) {
     case 'FAILURE':
     case 'ERROR':
@@ -189,12 +199,19 @@ const WORKFLOW_EMAILS: ReadonlySet<string> = new Set([
  * sign as `Devin AI` with `…+devin-ai-integration[bot]@users.noreply.github.com`.
  * A pull request of a bot that a person squashes stays a commit of the bot; the
  * merge commit of a person is one of a person.
+ *
+ * Called by {@link readDefaultBranches} and {@link readCommitFacts}.
+ *
+ * @param author - Name, address and login of the author.
+ * @returns Whether a bot wrote it.
+ * @example
+ * isBot({ name: 'dependabot[bot]' }) // => true
  */
-function isBot({
+export function isBot({
   name,
   email,
   user,
-}: NonNullable<z.infer<typeof authorSchema>>): boolean {
+}: NonNullable<z.infer<typeof commitAuthorSchema>>): boolean {
   return (
     [name, user?.login, email?.split('@')[0]].some((text) =>
       text?.endsWith(BOT_MARK),

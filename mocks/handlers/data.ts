@@ -547,6 +547,190 @@ export const mockFailingDefaultBranches: Record<string, MockDefaultBranch> = {
   },
 }
 
+/** What GitHub says about one repository to the queries of the page `/vigil`. */
+interface MockVigilAnswer {
+  statusCheckRollup: object | null
+  runs: {
+    name: string
+    event: string
+    conclusion: string
+    createdAt: string
+  }[]
+  commits: { committedDate: string; author: typeof mockHuman }[]
+  /** Open issues of a visitor, answered or not. */
+  issues: { id: string; createdAt: string; isAnswered: boolean }[]
+  outsidePullRequestCount: number
+}
+
+/** The checks of a last commit: how many there are, and which of them failed. */
+const toMockRollup = (checkCount: number, failed: string[] = []): object => ({
+  state: failed.length > 0 ? 'FAILURE' : 'SUCCESS',
+  contexts: {
+    totalCount: checkCount,
+    nodes: failed.map((name) => ({
+      __typename: 'CheckRun',
+      name,
+      conclusion: 'FAILURE',
+      status: 'COMPLETED',
+      startedAt: hoursAgo(24),
+    })),
+  },
+})
+
+/**
+ * A repository nobody waits in, whose last push was a commit of its owner. Like
+ * {@link toQuietDefaultBranch} it has no CI: every repository, unless the
+ * scenario `vigil-lanes` says otherwise.
+ *
+ * @param pushedAt - The last push.
+ * @returns The answers to the four queries of `src/lib/github/vigil-facts.ts`.
+ */
+export const toMockVigilAnswer = (pushedAt: string): MockVigilAnswer => ({
+  statusCheckRollup: null,
+  runs: [],
+  commits: [{ committedDate: pushedAt, author: mockHuman }],
+  issues: [],
+  outsidePullRequestCount: 0,
+})
+
+/**
+ * The repositories of the scenario `vigil-lanes`: one for each lane of the page
+ * `/vigil`, and two that are quiet. Beside them the account has those of
+ * {@link mockGitHubRepos}, which have no CI.
+ */
+const MOCK_VIGIL: {
+  name: string
+  pushedDaysAgo: number
+  answer: Partial<MockVigilAnswer>
+}[] = [
+  {
+    // Build red, and only a bot has worked on it
+    name: 'red-build',
+    pushedDaysAgo: 4,
+    answer: {
+      statusCheckRollup: toMockRollup(4, ['lint']),
+      commits: [{ committedDate: hoursAgo(4 * 24), author: mockBot }],
+    },
+  },
+  {
+    // Its checks pass. A run on a schedule failed, and "Build" passed again
+    name: 'red-schedule',
+    pushedDaysAgo: 5,
+    answer: {
+      statusCheckRollup: toMockRollup(2),
+      runs: [
+        {
+          name: 'Build',
+          event: 'push',
+          conclusion: 'FAILURE',
+          createdAt: hoursAgo(5 * 24),
+        },
+        {
+          name: 'Build',
+          event: 'push',
+          conclusion: 'SUCCESS',
+          createdAt: hoursAgo(4 * 24),
+        },
+        {
+          name: 'E2E',
+          event: 'schedule',
+          conclusion: 'FAILURE',
+          createdAt: hoursAgo(1 * 24),
+        },
+      ],
+    },
+  },
+  {
+    // A visitor waits in one of two issues
+    name: 'visited',
+    pushedDaysAgo: 30,
+    answer: {
+      statusCheckRollup: toMockRollup(2),
+      issues: [
+        { id: 'I_answered', createdAt: hoursAgo(900 * 24), isAnswered: true },
+        { id: 'I_waiting', createdAt: hoursAgo(857 * 24), isAnswered: false },
+      ],
+    },
+  },
+  {
+    name: 'broken-updates',
+    pushedDaysAgo: 40,
+    answer: {
+      statusCheckRollup: toMockRollup(2),
+      runs: [
+        {
+          name: 'Dependabot Updates',
+          event: 'dynamic',
+          conclusion: 'FAILURE',
+          createdAt: hoursAgo(14 * 24),
+        },
+      ],
+    },
+  },
+  {
+    name: 'bots-only',
+    pushedDaysAgo: 4,
+    answer: {
+      statusCheckRollup: toMockRollup(2),
+      commits: [
+        { committedDate: hoursAgo(4 * 24), author: mockBot },
+        { committedDate: hoursAgo(61 * 24), author: mockHuman },
+      ],
+    },
+  },
+  {
+    name: 'calm',
+    pushedDaysAgo: 3,
+    answer: { statusCheckRollup: toMockRollup(2) },
+  },
+  // Without CI too, but nobody has pushed to it in 90 days
+  { name: 'asleep', pushedDaysAgo: 120, answer: {} },
+]
+
+/** What GitHub lists in the scenario `vigil-lanes`: `testuser/red-build` and the others. */
+export const mockVigilRepos = MOCK_VIGIL.map(
+  ({ name, pushedDaysAgo }, index) => ({
+    id: 3001 + index,
+    node_id: `R_vigil_${name}`,
+    name,
+    full_name: `testuser/${name}`,
+    owner: {
+      login: 'testuser',
+      avatar_url: 'https://avatars.githubusercontent.com/u/12345?v=4',
+    },
+    description: null,
+    html_url: `https://github.com/testuser/${name}`,
+    homepage: null,
+    stargazers_count: 0,
+    watchers_count: 0,
+    language: 'Go',
+    topics: [],
+    visibility: 'public' as const,
+    updated_at: '2024-01-01T00:00:00.000Z',
+    created_at: '2023-01-01T00:00:00.000Z',
+    pushed_at: hoursAgo(pushedDaysAgo * 24),
+    fork: false,
+    archived: false,
+  }),
+)
+
+/** The answers about {@link mockVigilRepos} by `node_id`. */
+export const mockVigilAnswers: Record<
+  string,
+  Partial<MockVigilAnswer>
+> = Object.fromEntries(
+  MOCK_VIGIL.map(({ name, answer }) => [`R_vigil_${name}`, answer]),
+)
+
+/** Whether a maintainer has commented, by the id of a visitor's issue. */
+export const mockAnsweredIssueIds: ReadonlySet<string> = new Set(
+  MOCK_VIGIL.flatMap(({ answer }) =>
+    (answer.issues ?? [])
+      .filter(({ isAnswered }) => isAnswered)
+      .map(({ id }) => id),
+  ),
+)
+
 /**
  * Repositories an account with more than one page of rows has besides
  * {@link mockGitHubRepos}: `testuser/sample-01` to `testuser/sample-55`.

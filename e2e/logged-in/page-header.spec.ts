@@ -24,6 +24,7 @@ const PAGES = [
   { url: '/inbox', title: 'Repository Inbox' },
   { url: '/focus', title: 'Focus Board' },
   { url: '/cockpit', title: 'Project Cockpit' },
+  { url: '/vigil', title: 'Vigil' },
 ]
 
 /**

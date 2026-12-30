@@ -25,6 +25,7 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - Repository Inbox: every repository of your GitHub account with its stage, open issues and pull requests, and CI
 - Focus Board: what to work on now, in four columns
 - Project Cockpit: the next action, note and services of each repository on your boards
+- Vigil: the repositories that need a look, and those that only look maintained because bots push to them
 - Drag-and-drop organization (cards, columns, boards)
 - Move cards between boards
 - Set repositories aside on a board of their own, notes and links kept

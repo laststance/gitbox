@@ -1061,4 +1061,69 @@ test.describe('Names without a place to break', () => {
     // Assert
     expect((await measureTextLines(name)).lines).toBe(1)
   })
+
+  // Value: protects=a row of Vigil can be opened and read whatever the name of its repository; fails_when=one long word pushes the age or the button out of the row, or makes the page scroll sideways; why_new=new row; seam=the mock GitHub; no_claim=a long name of a check, which wraps in the same way
+  test('keeps a row of Vigil readable when the name of its repository is one word of 100 letters', async ({
+    page,
+  }) => {
+    // Arrange
+    await useGitHubScenario(page, 'long-name')
+    const row = page.locator('[data-repository-id="2001"]')
+
+    // Lines on a phone, columns on a wide window
+    for (const widthPx of [375, 1024, 1440]) {
+      await page.setViewportSize({ width: widthPx, height: 900 })
+
+      // Act
+      await page.goto('/vigil')
+      await row.scrollIntoViewIfNeeded()
+
+      // Assert
+      expect(
+        await measureControl(row, '[data-row-control="details"]'),
+        `${widthPx}px`,
+      ).toEqual({ beyondRightEdgePx: 0, isReachedByAPress: true })
+      expect(await measureTextBeyondItsBox(row), `${widthPx}px`).toBe(0)
+      expect(
+        await measureTextBeyondItsBox(page.getByRole('main')),
+        `${widthPx}px`,
+      ).toBe(0)
+    }
+  })
+
+  // Value: protects=an ordinary repository name in a row of Vigil is read in one piece; fails_when=the columns squeeze the name below the word; why_new=new row; seam=as above; no_claim=a name with hyphens on a phone, which takes two lines
+  test('leaves an ordinary repository name whole in a row of Vigil', async ({
+    page,
+  }) => {
+    // Arrange: the narrowest window with columns beside the sidebar
+    await page.setViewportSize({ width: 1280, height: 900 })
+
+    // Act
+    await page.goto('/vigil')
+    const name = page.getByRole('heading', { name: 'testuser/test-repo' })
+
+    // Assert
+    expect((await measureTextLines(name)).lines).toBe(1)
+  })
+
+  // Value: protects=on the narrowest phone a row of Vigil breaks behind the owner, not inside the name; fails_when=the slash is no place to break, and "corelive" ends as "coreli" and "ve"; why_new=seen with the repositories of the real account; seam=the mock GitHub; no_claim=a name that is wider than the line by itself
+  test('breaks a row of Vigil between the owner and an ordinary name on a phone, at every width', async ({
+    page,
+  }) => {
+    // Arrange
+    await useGitHubScenario(page, 'vigil-lanes')
+    await page.goto('/vigil')
+    const name = page
+      .getByRole('heading', { name: 'testuser/visited' })
+      .getByText('visited', { exact: true })
+
+    // At one width the line can end behind the slash by chance
+    for (const widthPx of [320, 335, 350, 375]) {
+      // Act
+      await page.setViewportSize({ width: widthPx, height: 812 })
+
+      // Assert
+      expect((await measureTextLines(name)).lines, `${widthPx}px`).toBe(1)
+    }
+  })
 })

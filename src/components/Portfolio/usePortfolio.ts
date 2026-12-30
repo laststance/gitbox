@@ -9,7 +9,7 @@
 
 import { nanoid } from '@reduxjs/toolkit'
 import * as Sentry from '@sentry/nextjs'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo } from 'react'
 import { toast, type ExternalToast } from 'sonner'
 
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
@@ -32,6 +32,8 @@ import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import { isStalePageAction } from '@/lib/utils/is-stale-page-action'
 import { reloadPage } from '@/lib/utils/reload-page'
 import { settleWithin } from '@/lib/utils/settle-within'
+
+import { useArrived } from './useArrived'
 
 /** How many toasts of {@link describeSavedToast} have left the page. */
 let closedSavedToastCount = 0
@@ -142,8 +144,8 @@ interface UsePortfolioReturn {
 
 /**
  * Holds the repositories of a page and saves what the user decides about
- * them. Called once by {@link RepositoryInbox}, {@link FocusBoard} and
- * {@link ProjectCockpit}.
+ * them. Called once by {@link RepositoryInbox}, {@link FocusBoard},
+ * {@link ProjectCockpit} and {@link VigilPage}.
  *
  * What the server sent and the changes since are kept apart
  * ({@link collectChanges}); the page shows the second over the first. So a
@@ -311,47 +313,6 @@ async function saveInOrder(
   const answer = previousSave.then(async () => saveRepositoryPortfolio(...save))
   previousSave = answer.catch(() => undefined)
   return answer
-}
-
-/** An answer that has arrived, and whether it is the one of this page. */
-interface Arrived<Facts> {
-  /** By GitHub's repository id. `null` until the first has arrived. */
-  byId: Record<number, Facts> | null
-  /**
-   * `false` while the server sent the page again and its answer is still on
-   * the way: the one of before stays on screen meanwhile.
-   */
-  isLatest: boolean
-}
-
-/**
- * Waits for an answer of GitHub that streams in behind the page. The counts
- * and the default branches each have one, and neither waits for the other.
- */
-function useArrived<Facts>(
-  answer: Promise<Record<number, Facts>>,
-): Arrived<Facts> {
-  const [arrived, setArrived] = useState<{
-    source: Promise<Record<number, Facts>>
-    byId: Record<number, Facts>
-  } | null>(null)
-
-  useEffect(() => {
-    let isCurrent = true
-    const show = (byId: Record<number, Facts>): void => {
-      if (isCurrent) setArrived({ source: answer, byId })
-    }
-    // The stream can break off with the connection: then nothing was read.
-    // Both handlers in one call: React's promise returns nothing from `then`
-    void answer.then(show, () => show({}))
-    return (): void => {
-      isCurrent = false
-    }
-  }, [answer])
-
-  const isLatest = arrived?.source === answer
-  const byId = arrived?.byId ?? null
-  return useMemo(() => ({ byId, isLatest }), [byId, isLatest])
 }
 
 /** `laststance/nsx moved to Active`, `51 repositories moved to Active`. */

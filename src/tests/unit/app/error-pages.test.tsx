@@ -22,6 +22,7 @@ import RootError from '@/app/error'
 import FocusError from '@/app/focus/error'
 import InboxError from '@/app/inbox/error'
 import SettingsError from '@/app/settings/error'
+import VigilError from '@/app/vigil/error'
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 
@@ -35,6 +36,7 @@ test.each([
   ['Repository Inbox', InboxError, 'Failed to load your repositories'],
   ['Focus Board', FocusError, 'Failed to load your repositories'],
   ['Project Cockpit', CockpitError, 'Failed to load your repositories'],
+  ['Vigil', VigilError, 'Failed to load your repositories'],
 ])(
   '"Try again" on the error page of %s asks the server again',
   async (_page, ErrorPage, title) => {
