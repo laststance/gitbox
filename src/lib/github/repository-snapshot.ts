@@ -13,10 +13,19 @@ import { createGitHubAxios, getGitHubToken } from '@/lib/axios-github'
 import type { Visibility } from '@/lib/types/domain-primitives'
 import type { GitHubRepository } from '@/lib/types/github'
 
-/** What GitHub returned for one owner and name, or why it did not. */
+/**
+ * What GitHub returned for one owner and name, or why it did not.
+ *
+ * - `gone`: GitHub has no such repository for this user
+ * - `sign-in-needed`: this session has no token, or GitHub refuses it. Every
+ *   other repository gets the same answer until the user signs in again
+ * - `unavailable`: a rate limit, a failed request or a body without the
+ *   fields a card needs. A later try can succeed
+ */
 export type RepositorySnapshotRead =
   | { outcome: 'read'; repository: GitHubRepository }
   | { outcome: 'gone' }
+  | { outcome: 'sign-in-needed' }
   | { outcome: 'unavailable' }
 
 /** The subset of a GitHub repository response this reader accepts. */
@@ -123,9 +132,11 @@ export function repositoryFromGitHubPayload(
  *
  * A rename answers with the same id and the current name, because the client
  * follows GitHub's redirect. Called by {@link refreshCardMetadataCore} and
- * {@link refreshBoardMetadataCore}. A missing token, a rate limit or a failed
- * request is `unavailable`: the card is left as it is and can be tried again.
- * 404 and 451 are `gone`.
+ * {@link refreshBoardMetadataCore}. A rate limit or a failed request is
+ * `unavailable`: the card is left as it is and can be tried again. 404 and 451
+ * are `gone`. A missing token and a 401 are `sign-in-needed`. The cookie with the
+ * refused token stays: the sign-in replaces it, and a cookie that changes in
+ * a Server Action has Next.js send the whole board again.
  *
  * @param owner - Owner login stored on the card.
  * @param name - Repository name stored on the card.
@@ -139,7 +150,7 @@ export async function readRepositorySnapshot(
   name: string,
 ): Promise<RepositorySnapshotRead> {
   const token = await getGitHubToken()
-  if (!token) return { outcome: 'unavailable' }
+  if (!token) return { outcome: 'sign-in-needed' }
 
   const api = createGitHubAxios({
     token,
@@ -156,6 +167,8 @@ export async function readRepositorySnapshot(
     const status = isAxiosError(error) ? error.response?.status : undefined
     // 404 and 451 are the only answers that mean the repository is gone
     if (status === 404 || status === 451) return { outcome: 'gone' }
+    // A 403 is a rate limit or a right that is missing, not the sign-in
+    if (status === 401) return { outcome: 'sign-in-needed' }
     return { outcome: 'unavailable' }
   }
 }

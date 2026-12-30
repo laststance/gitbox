@@ -283,6 +283,102 @@ describe('refreshCardMetadataCore', () => {
   })
 })
 
+describe('refreshCardMetadataCore, when GitHub refuses the token of the user', () => {
+  test('says that the sign-in has expired, with the code the board page reads, and marks nothing', async () => {
+    // Arrange
+    const supabase = fakeSupabase({ card: CARD_ROW })
+
+    // Act
+    const refresh = refreshCardMetadataCore(
+      supabase as unknown as SupabaseClient<Database>,
+      USER_ID,
+      'card-1',
+      readAs({ outcome: 'sign-in-needed' }),
+    )
+
+    // Assert
+    await expect(refresh).rejects.toThrow(
+      'Your GitHub sign-in has expired. Sign in again.',
+    )
+    await expect(refresh).rejects.toMatchObject({
+      errorCode: 'GITHUB_SIGN_IN_NEEDED',
+    })
+    expect(supabase.updates).toEqual([])
+  })
+})
+
+describe('refreshBoardMetadataCore, when GitHub refuses the token of the user', () => {
+  /** Thirty cards of a board, `repo-1` to `repo-30`. */
+  const THIRTY_CARDS = Array.from({ length: 30 }, (_, index) => ({
+    id: `card-${index + 1}`,
+    repo_owner: 'laststance',
+    repo_name: `repo-${index + 1}`,
+    github_repo_id: null,
+  }))
+
+  /** Answers after a turn of the event loop, as a request does. */
+  async function afterATurn(): Promise<void> {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0)
+    })
+  }
+
+  test('stops after the requests that are on their way, and marks no card', async () => {
+    // Arrange
+    const supabase = fakeSupabase({ cards: THIRTY_CARDS })
+    const read = vi.fn<ReadRepositorySnapshot>(async () => {
+      await afterATurn()
+      return { outcome: 'sign-in-needed' }
+    })
+
+    // Act
+    const result = await refreshBoardMetadataCore(
+      supabase as unknown as SupabaseClient<Database>,
+      USER_ID,
+      'board-1',
+      read,
+    )
+
+    // Assert: five go out together, the other 25 are not asked
+    expect(read).toHaveBeenCalledTimes(5)
+    expect(result.updated).toEqual([])
+    expect(result.failed).toHaveLength(30)
+    expect(new Set(result.failed.map(({ reason }) => reason))).toEqual(
+      new Set(['sign-in-needed']),
+    )
+    expect(supabase.updates).toEqual([])
+  })
+
+  test('keeps the cards that were read before the token was refused', async () => {
+    // Arrange: GitHub knows the token for the first three repositories only
+    const supabase = fakeSupabase({ cards: THIRTY_CARDS })
+    const read = vi.fn<ReadRepositorySnapshot>(async (_owner, name) => {
+      await afterATurn()
+      return ['repo-1', 'repo-2', 'repo-3'].includes(name)
+        ? { outcome: 'read', repository }
+        : { outcome: 'sign-in-needed' }
+    })
+
+    // Act
+    const result = await refreshBoardMetadataCore(
+      supabase as unknown as SupabaseClient<Database>,
+      USER_ID,
+      'board-1',
+      read,
+    )
+
+    // Assert
+    expect(result.updated.map(({ id }) => id).toSorted()).toEqual([
+      'card-1',
+      'card-2',
+      'card-3',
+    ])
+    expect(result.failed).toHaveLength(27)
+    expect(supabase.updates).toHaveLength(3)
+    expect(read.mock.calls.length).toBeLessThanOrEqual(8)
+  })
+})
+
 describe('refreshBoardMetadataCore', () => {
   // Value: protects=one missing repository does not stop the rest of the board from refreshing; fails_when=the first 404 rejects the whole request and every other card keeps its old snapshot; why_new=a board refresh asks GitHub once per card; seam=none; no_claim=the header toast
   test('refreshes the card GitHub still has and leaves the one it does not', async () => {

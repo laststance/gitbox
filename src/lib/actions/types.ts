@@ -39,6 +39,8 @@
  *
  * - `GITHUB_TOKEN_MISSING`: the GitHub token cookie is gone; the client signs
  *   in again without asking
+ * - `GITHUB_SIGN_IN_NEEDED`: there is no GitHub token, or GitHub refuses it;
+ *   the client says so and offers to sign in again
  * - `BOARD_CREATION_UNCONFIRMED`: {@link createBoard} got no answer it could
  *   read, so the board may exist; the client offers the boards and not a
  *   second try, which could make a second board
@@ -56,6 +58,8 @@
  * - `V1_PLAN_CHANGED`: the v1 plan the card drew is not the stored one any
  *   more, so nothing was written; the client says so and fetches the board
  *   again
+ * - `WEBSITE_CHANGED`: the websites the Set Website dialog knew are not the
+ *   stored ones any more, so nothing was written; the dialog says so
  *
  * @example
  * if (!result.success && result.errorCode === 'GITHUB_TOKEN_MISSING') {
@@ -64,6 +68,7 @@
  */
 export type ActionErrorCode =
   | 'GITHUB_TOKEN_MISSING'
+  | 'GITHUB_SIGN_IN_NEEDED'
   | 'BOARD_CREATION_UNCONFIRMED'
   | 'MOVE_UNCONFIRMED'
   | 'CARD_NOT_FOUND'

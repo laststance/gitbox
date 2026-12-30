@@ -34,6 +34,9 @@
 
 import { TOKEN_REFRESH_FAILED_ERROR } from '@/lib/utils/refresh-attempt-cookie'
 
+/** Route that signs the user in with GitHub again and leads back to `next`. */
+const GITHUB_REFRESH_ROUTE = '/api/auth/github/refresh'
+
 const REFRESH_ATTEMPTS_STORAGE_KEY = 'gh_refresh_attempts'
 
 /**
@@ -99,8 +102,28 @@ export function handleGitHubTokenMissing(currentPath: string): boolean {
   if (nextAttempt > 1) {
     params.set('attempt', String(nextAttempt))
   }
-  window.location.href = `/api/auth/github/refresh?${params.toString()}`
+  window.location.href = `${GITHUB_REFRESH_ROUTE}?${params.toString()}`
   return true
+}
+
+/**
+ * Leads the user through the sign-in with GitHub again, because they pressed
+ * a button that says so. Offered by {@link notifyGitHubSignInNeeded}.
+ *
+ * {@link handleGitHubTokenMissing} is for a sign-in nobody asked for, and
+ * counts in sessionStorage to end a loop. A press is no loop, and a count it
+ * left behind would refuse the next silent sign-in of this tab. The cookie of
+ * the route counts both: a second visit within ten minutes that brought no
+ * working token ends on the login page, which says why.
+ *
+ * @param returnPath - Path to come back to, without a query.
+ * @example
+ * signInToGitHubAgain('/board/abc')
+ * // opens /api/auth/github/refresh?next=%2Fboard%2Fabc
+ */
+export function signInToGitHubAgain(returnPath: string): void {
+  const params = new URLSearchParams({ next: returnPath })
+  window.location.href = `${GITHUB_REFRESH_ROUTE}?${params.toString()}`
 }
 
 /**

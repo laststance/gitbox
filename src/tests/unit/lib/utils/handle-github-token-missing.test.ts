@@ -207,6 +207,40 @@ describe('handleGitHubTokenMissing', () => {
   })
 })
 
+describe('signInToGitHubAgain', () => {
+  const originalLocation = window.location
+
+  beforeEach(() => {
+    window.sessionStorage.clear()
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { href: 'http://localhost/board/abc' },
+    })
+  })
+
+  afterEach(() => {
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: originalLocation,
+    })
+  })
+
+  test('opens the sign-in with GitHub that leads back to the board, and leaves the next silent sign-in its first try', async () => {
+    // Arrange
+    const { signInToGitHubAgain } =
+      await import('@/lib/utils/handle-github-token-missing')
+
+    // Act
+    signInToGitHubAgain('/board/abc')
+
+    // Assert
+    expect(window.location.href).toBe(
+      '/api/auth/github/refresh?next=%2Fboard%2Fabc',
+    )
+    expect(window.sessionStorage.getItem('gh_refresh_attempts')).toBeNull()
+  })
+})
+
 describe('clearGitHubRefreshAttempts', () => {
   beforeEach(() => {
     vi.resetModules()
