@@ -18,6 +18,7 @@ import type {
   StatusListDomain,
   V1Plan,
 } from '@/lib/models/domain'
+import { findWebsiteLinks } from '@/lib/portfolio/find-website-url'
 import type { Board, CommentColor, Tables } from '@/lib/supabase/types'
 import { toBoardId, toRepoCardId, toStatusListId } from '@/lib/types/brands'
 import {
@@ -25,7 +26,7 @@ import {
   storedV1StepsSchema,
 } from '@/lib/validations/project-info'
 
-import type { CommentData } from './project-info-core'
+import { normalizeLinks, type CommentData } from './project-info-core'
 
 export {
   BOARD_BUNDLE_SELECT,
@@ -38,6 +39,9 @@ type CommentRow = Pick<
   Tables<'projectinfo'>,
   'comment' | 'comment_color' | 'show_comment'
 >
+
+/** The `projectinfo` column of the saved links. */
+type LinksRow = Pick<Tables<'projectinfo'>, 'links'>
 
 /** The `projectinfo` columns of a v1 plan ({@link V1_PLAN_COLUMNS}). */
 type V1PlanRow = Pick<
@@ -113,6 +117,8 @@ export function toRepoCardDomain(row: RepoCardRow): RepoCardDomain {
       language: meta.language,
       topics: meta.topics,
       description: meta.description,
+      // Checked: every page that links to it reads a text
+      ...(typeof meta.homepage === 'string' ? { homepage: meta.homepage } : {}),
       // Left off when the card was saved before the id was stored
       ...(typeof meta.githubId === 'number' ? { githubId: meta.githubId } : {}),
     },
@@ -133,7 +139,7 @@ export type BoardBundleRow = Tables<'board'> & {
   statuslist: Tables<'statuslist'>[]
   repocard: Array<
     RepoCardRow & {
-      projectinfo: (CommentRow & V1PlanRow) | null
+      projectinfo: (CommentRow & LinksRow & V1PlanRow) | null
     }
   >
 }
@@ -157,6 +163,11 @@ export interface BoardBundle {
    * cleared from a card that left the board.
    */
   v1Plans: Record<string, V1Plan | null>
+  /**
+   * Map of cardId → addresses of its repository's links of the type Website,
+   * with one entry per card. The title of the card opens the first one.
+   */
+  websiteLinks: Record<string, string[]>
 }
 
 /**
@@ -164,18 +175,18 @@ export interface BoardBundle {
  * Pure/synchronous; exists so the embed read path produces the exact shape the
  * legacy per-table queries did. Called by `getBoardBundle` right after the
  * embed resolves. Sorts columns by gridRow then gridCol and cards by order
- * ascending, and builds a comments map and a v1 plan map with one entry per
- * card — filling `{ comment: '', color: DEFAULT_COMMENT_COLOR, showComment:
- * null }` and `null` whenever `projectinfo` is absent (the card has no info
- * yet).
+ * ascending, and builds a comments map, a v1 plan map and a map of website
+ * links with one entry per card — filling `{ comment: '', color:
+ * DEFAULT_COMMENT_COLOR, showComment: null }`, `null` and `[]` whenever
+ * `projectinfo` is absent (the card has no info yet).
  *
  * @param row - Raw board row with embedded `statuslist` + `repocard(+projectinfo)`.
- * @returns A {@link BoardBundle}: raw board, sorted columns/cards, comments and v1 plans by card.
+ * @returns A {@link BoardBundle}: raw board, sorted columns/cards, comments, v1 plans and website links by card.
  * @example
  * remapBoardEmbed({ id: 'b1', name: 'My Board', statuslist: [], repocard: [
  *   { id: 'c1', order: 0, projectinfo: { comment: 'hi', comment_color: 'blue' } },
  * ] })
- * // => { board, statusLists: [], repoCards: [card], comments: { c1: { comment: 'hi', color: 'blue', showComment: null } }, v1Plans: { c1: null } }
+ * // => { board, statusLists: [], repoCards: [card], comments: { c1: { comment: 'hi', color: 'blue', showComment: null } }, v1Plans: { c1: null }, websiteLinks: { c1: [] } }
  */
 export function remapBoardEmbed(row: BoardBundleRow): BoardBundle {
   // Separate the embedded children from the plain board columns.
@@ -195,12 +206,31 @@ export function remapBoardEmbed(row: BoardBundleRow): BoardBundle {
   // `comments[id].color` is never undefined downstream.
   const comments: Record<string, CommentData> = {}
   const v1Plans: Record<string, V1Plan | null> = {}
+  const websiteLinks: Record<string, string[]> = {}
   for (const card of repocard) {
     comments[card.id] = toCommentData(card.projectinfo)
     v1Plans[card.id] = toV1Plan(card.projectinfo)
+    websiteLinks[card.id] = toWebsiteLinks(card.projectinfo)
   }
 
-  return { board, statusLists, repoCards, comments, v1Plans }
+  return { board, statusLists, repoCards, comments, v1Plans, websiteLinks }
+}
+
+/**
+ * Turn the saved links of a repository into what the title of its card needs.
+ *
+ * The other links stay on the server: the board does not show them. Shared by
+ * {@link remapBoardEmbed} and {@link addRepositoriesToBoardCore} (a card added
+ * again opens the website its repository kept).
+ *
+ * @param projectInfo - The embedded row, or `null` when nothing is saved.
+ * @returns The addresses of the links of the type Website, the first one first.
+ * @example
+ * toWebsiteLinks({ links: [{ type: 'website', url: 'https://a.test' }] }) // => ['https://a.test/']
+ * toWebsiteLinks(null) // => []
+ */
+export function toWebsiteLinks(projectInfo: LinksRow | null): string[] {
+  return findWebsiteLinks(normalizeLinks(projectInfo?.links))
 }
 
 /**

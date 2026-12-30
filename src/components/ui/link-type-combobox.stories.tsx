@@ -2,7 +2,7 @@
  * Link Type Combobox Component Stories
  *
  * A searchable dropdown for selecting link types with:
- * - 55 built-in presets grouped by category
+ * - Built-in presets grouped by category
  * - User-defined custom presets
  * - Dynamic icon rendering from lucide-react
  * - Add custom type action

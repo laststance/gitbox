@@ -497,6 +497,65 @@ describe('addRepositoriesToBoard', () => {
     expect(insert).not.toHaveBeenCalled()
   })
 
+  test('puts the website GitHub answers with on the new card, not the one the browser names, and brings back the Website link the repository kept', async () => {
+    // Arrange
+    const { insert } = signInWithSupabaseStub({
+      repocard: { data: [], error: null },
+      insert: {
+        data: [
+          {
+            id: 'card-9',
+            board_id: 'board-1',
+            status_id: 'status-1',
+            repo_owner: 'laststance',
+            repo_name: 'free-repo',
+            order: 0,
+            meta: { homepage: 'https://free-repo.test/' },
+            created_at: '2026-10-11T00:00:00Z',
+            updated_at: '2026-10-11T00:00:00Z',
+            projectinfo: {
+              comment: null,
+              comment_color: null,
+              show_comment: null,
+              links: [{ type: 'website', url: 'https://kept.test' }],
+              v1_definition: null,
+            },
+          },
+        ],
+        error: null,
+      },
+    })
+    const answer = confirmedRepository('laststance', 'free-repo')
+    vi.mocked(verifyRepositoryIdentities).mockResolvedValueOnce([
+      {
+        ...answer,
+        repository: {
+          ...answer.repository,
+          homepage: 'https://free-repo.test',
+        },
+      },
+    ])
+
+    // Act
+    const result = await addRepositoriesToBoard('board-1', 'status-1', [
+      {
+        ...makeRepository('laststance', 'free-repo'),
+        homepage: 'https://browser-says.test',
+      },
+    ])
+
+    // Assert
+    expect(insert).toHaveBeenCalledWith([
+      expect.objectContaining({
+        meta: expect.objectContaining({ homepage: 'https://free-repo.test/' }),
+      }),
+    ])
+    expect(result).toMatchObject({
+      success: true,
+      data: { cards: [{ websiteLinks: ['https://kept.test/'] }] },
+    })
+  })
+
   // Value: protects=a mixed selection adds the free repository below the
   //   cards already in the column, remembers its GitHub id, and reports the
   //   held one;
@@ -585,6 +644,7 @@ describe('addRepositoriesToBoard', () => {
             updatedAt: '2026-10-11T00:00:00Z',
             comment: { comment: '', color: 'primary', showComment: null },
             v1Plan: null,
+            websiteLinks: [],
           },
         ],
         skipped: [

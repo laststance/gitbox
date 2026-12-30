@@ -60,6 +60,34 @@ export const Default: Story = {
   },
 }
 
+/**
+ * The owner and the name are one link, which opens beside the board. Its
+ * tooltip says where it leads.
+ */
+export const TitleOpensWebsite: Story = {
+  args: {
+    card: mockCard,
+    titleUrl: 'https://example-repo.dev/',
+  },
+  play: async ({ canvasElement }) => {
+    const heading = within(canvasElement).getByRole('heading', { level: 3 })
+    const title = within(heading).getByRole('link')
+    await expect(title).toHaveTextContent('octocat/example-repo')
+    await expect(title).toHaveAttribute('href', 'https://example-repo.dev/')
+    await expect(title).toHaveAttribute('target', '_blank')
+
+    // Act: the keyboard reaches it after the card
+    await userEvent.tab()
+    await userEvent.tab()
+
+    // Assert
+    await expect(title).toHaveFocus()
+    await waitFor(async () =>
+      expect(title).toHaveAccessibleDescription('example-repo.dev'),
+    )
+  },
+}
+
 export const WithoutDescription: Story = {
   args: {
     card: {

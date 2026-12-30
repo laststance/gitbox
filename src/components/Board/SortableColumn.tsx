@@ -69,6 +69,10 @@ interface SortableColumnProps {
   ) => void
   /** Callback when the v1 plan of a card is to be added or edited */
   onEditV1Plan?: (cardId: RepoCardId) => void
+  /** Map of cardId → saved websites of its repository; the title opens the first */
+  websiteLinks?: Record<string, string[]>
+  /** Callback when the website of a card is to be set */
+  onSetWebsite?: (cardId: RepoCardId) => void
   onEditStatus?: (status: StatusListDomain) => void
   onDeleteStatus?: (statusId: StatusListId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void
@@ -114,6 +118,8 @@ export const SortableColumn = memo<SortableColumnProps>(
     pendingV1PlanCardIds,
     onV1PlanAction,
     onEditV1Plan,
+    websiteLinks,
+    onSetWebsite,
     onEditStatus,
     onDeleteStatus,
     onAddCard,
@@ -170,6 +176,8 @@ export const SortableColumn = memo<SortableColumnProps>(
             pendingV1PlanCardIds={pendingV1PlanCardIds}
             onV1PlanAction={onV1PlanAction}
             onEditV1Plan={onEditV1Plan}
+            websiteLinks={websiteLinks}
+            onSetWebsite={onSetWebsite}
             onEditStatus={onEditStatus}
             onDeleteStatus={onDeleteStatus}
             onAddCard={onAddCard}

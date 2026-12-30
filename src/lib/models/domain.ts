@@ -150,6 +150,12 @@ export interface RepoCardMeta {
   /** Repository description from GitHub. */
   description?: string
   /**
+   * Website given on GitHub, as {@link toStoredHomepage} writes it. Missing
+   * when GitHub has none, and on a card that was not refreshed since the
+   * website is stored.
+   */
+  homepage?: string
+  /**
    * GitHub repository id from GitHub's own response.
    *
    * Written when a card is added, after GitHub confirms the repository, and

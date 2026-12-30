@@ -10,7 +10,7 @@
  * screen keeps what the save put there. A field that differs was saved after
  * that copy, in this tab or another, and the screen shows it.
  *
- * The comments and the v1 plans need no such comparison: their saves go
+ * The comments, the v1 plans and the website links need no such comparison: their saves go
  * through {@link trackBoardWrite} ({@link useServerValuesByCard}).
  */
 
@@ -39,11 +39,13 @@ export interface ShownBoardDetails {
 }
 
 /**
- * The board row, the comments and the v1 plans of one fetch that was applied.
+ * The board row, the comments, the v1 plans and the website links of one fetch
+ * that was applied.
  *
  * Passed by {@link useBoardServerSync} to the page, which hands the name and
  * the settings to {@link useBoardSettings}, the comments to
- * {@link useCommentState} and the v1 plans to {@link useV1PlanState}. A new
+ * {@link useCommentState}, the v1 plans to {@link useV1PlanState} and the
+ * website links to {@link useWebsiteLinks}. A new
  * object on every applied fetch. A fetch that was dropped never produces one.
  */
 export interface FetchedBoardDetails {
@@ -59,6 +61,8 @@ export interface FetchedBoardDetails {
   comments: Record<string, CommentData>
   /** V1 plans from that read, one entry per card, `null` without a plan. */
   v1Plans: Record<string, V1Plan | null>
+  /** Website links from that read, one entry per card, empty without one. */
+  websiteLinks: Record<string, string[]>
 }
 
 /**

@@ -69,6 +69,7 @@ export type ActionErrorCode =
   | 'CARD_NOT_FOUND'
   | 'MEMORY_NAME_TAKEN'
   | 'V1_PLAN_CHANGED'
+  | 'WEBSITE_CHANGED'
   | 'PORTFOLIO_SAVE_UNCONFIRMED'
 
 /**

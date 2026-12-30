@@ -115,7 +115,8 @@ export const WRITING_TOOLS: readonly GuideRow[] = [
   },
   {
     term: 'add_project_links',
-    description: 'Adds links to a repository and keeps the ones it has.',
+    description:
+      'Adds links to a repository and keeps the ones it has. The title of its card opens the first link of the type `website`.',
   },
   {
     term: 'append_project_note',

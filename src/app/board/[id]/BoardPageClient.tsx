@@ -49,7 +49,7 @@ import {
 } from '@/hooks/board'
 import { renameBoardDirect, updateBoardSubtitle } from '@/lib/actions/board'
 import type { BoardInitialData } from '@/lib/actions/board-data'
-import type { CommentData } from '@/lib/actions/project-info'
+import type { CommentData, ProjectLink } from '@/lib/actions/project-info'
 import {
   refreshBoardMetadata,
   refreshCardMetadata,
@@ -57,12 +57,19 @@ import {
 import { deleteRepoCard, type CreatedRepoCard } from '@/lib/actions/repo-cards'
 import type { RepoCardForRedux, V1Plan } from '@/lib/models/domain'
 import {
+  areSameWebsites,
+  findWebsiteLinks,
+} from '@/lib/portfolio/find-website-url'
+import {
   addRepoCards,
   applyRefreshedRepoCards,
   selectStatusLists,
   selectRepoCards,
 } from '@/lib/redux/slices/boardSlice'
-import { removeMovedRepoCard } from '@/lib/redux/slices/boardSyncSlice'
+import {
+  boardRefreshRequested,
+  removeMovedRepoCard,
+} from '@/lib/redux/slices/boardSyncSlice'
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import type { Board } from '@/lib/supabase/types'
 import { toBoardId, type RepoCardId } from '@/lib/types/brands'
@@ -101,7 +108,8 @@ export const BoardPageClient = memo(function BoardPageClient({
   const statusLists = useAppSelector(selectStatusLists)
   const repoCards = useAppSelector(selectRepoCards)
 
-  // Name, subtitle, settings, comments and v1 plans of a refetch that was applied.
+  // Name, subtitle, settings, comments, v1 plans and website links of a refetch
+  // that was applied.
   // The page props do not change on a refetch, so the hooks read these.
   const [fetchedDetails, setFetchedDetails] =
     useState<FetchedBoardDetails | null>(null)
@@ -183,6 +191,30 @@ export const BoardPageClient = memo(function BoardPageClient({
 
   // NoteModal (4 states extracted)
   const noteModal = useNoteModal({ repoCards })
+  const { save: saveNoteAndLinks, initialLinks: savedLinks } = noteModal
+  const saveNote = useCallback(
+    async (note: string, links: ProjectLink[]) => {
+      // What is saved now, as far as this page knows. A save that broke off may
+      // be stored all the same
+      let linksAfterSave = links
+      try {
+        const saved = await saveNoteAndLinks(note, links)
+        // The server adds what another tab saved meanwhile
+        linksAfterSave = saved?.links ?? links
+        return saved
+      } finally {
+        // The title of the card opens the first link of the type Website
+        const isSameWebsite = areSameWebsites(
+          findWebsiteLinks(linksAfterSave),
+          findWebsiteLinks(savedLinks),
+        )
+        if (!isSameWebsite) {
+          dispatch(boardRefreshRequested({ boardId, invalidateInFlight: true }))
+        }
+      }
+    },
+    [saveNoteAndLinks, savedLinks, dispatch, boardId],
+  )
 
   // AddRepositoryCombobox (2 states extracted)
   const addRepoCombobox = useAddRepositoryCombobox({ statusLists })
@@ -271,10 +303,10 @@ export const BoardPageClient = memo(function BoardPageClient({
   }, [boardId, dispatch])
 
   // ========================================
-  // Comments and v1 plans of repositories added on this page
+  // Comments, v1 plans and websites of repositories added on this page
   // ========================================
 
-  // Comments and v1 plans that repositories added on this page brought back
+  // Comments, v1 plans and websites that repositories added on this page brought back
   // (issue #216). A later load of this page wins: a restored value is only
   // for a card the server has not sent yet.
   const [restoredComments, setRestoredComments] = useState<
@@ -290,6 +322,13 @@ export const BoardPageClient = memo(function BoardPageClient({
   const boardV1Plans = useMemo(
     () => mergeRestoredValues(initialData.v1Plans, restoredV1Plans),
     [initialData.v1Plans, restoredV1Plans],
+  )
+  const [restoredWebsiteLinks, setRestoredWebsiteLinks] = useState<
+    Record<string, string[]>
+  >({})
+  const boardWebsiteLinks = useMemo(
+    () => mergeRestoredValues(initialData.websiteLinks, restoredWebsiteLinks),
+    [initialData.websiteLinks, restoredWebsiteLinks],
   )
   // The dialog compares its settings prop by identity, and parses a new object
   // on every render of this page. Pass the hook's copy, which changes only
@@ -440,7 +479,12 @@ export const BoardPageClient = memo(function BoardPageClient({
                 onRepositoriesAdded={(createdCards: CreatedRepoCard[]) => {
                   // Optimistic UI update: cards appear instantly without a reload.
                   const newCards: RepoCardForRedux[] = createdCards.map(
-                    ({ comment: _comment, v1Plan: _v1Plan, ...card }) => ({
+                    ({
+                      comment: _comment,
+                      v1Plan: _v1Plan,
+                      websiteLinks: _websiteLinks,
+                      ...card
+                    }) => ({
                       ...card,
                       title: `${card.repoOwner}/${card.repoName}`,
                       description:
@@ -450,7 +494,8 @@ export const BoardPageClient = memo(function BoardPageClient({
                   )
                   dispatch(addRepoCards(newCards))
                   // A repository added again shows the comment and the v1
-                  // plan it kept (issue #216)
+                  // plan it kept (issue #216), and its title opens the
+                  // website it kept
                   setRestoredComments((previous) => ({
                     ...previous,
                     ...Object.fromEntries(
@@ -461,6 +506,12 @@ export const BoardPageClient = memo(function BoardPageClient({
                     ...previous,
                     ...Object.fromEntries(
                       createdCards.map((card) => [card.id, card.v1Plan]),
+                    ),
+                  }))
+                  setRestoredWebsiteLinks((previous) => ({
+                    ...previous,
+                    ...Object.fromEntries(
+                      createdCards.map((card) => [card.id, card.websiteLinks]),
                     ),
                   }))
                 }}
@@ -514,6 +565,8 @@ export const BoardPageClient = memo(function BoardPageClient({
             fetchedComments={detailsForThisBoard?.comments}
             initialV1Plans={boardV1Plans}
             fetchedV1Plans={detailsForThisBoard?.v1Plans}
+            initialWebsiteLinks={boardWebsiteLinks}
+            fetchedWebsiteLinks={detailsForThisBoard?.websiteLinks}
             cardDisplaySettings={boardSettings.cardDisplaySettings}
             onMoveToAnotherBoard={handleMoveToAnotherBoard}
             onNote={noteModal.open}
@@ -543,7 +596,7 @@ export const BoardPageClient = memo(function BoardPageClient({
         <NoteModal
           isOpen={noteModal.isOpen}
           onClose={noteModal.close}
-          onSave={noteModal.save}
+          onSave={saveNote}
           cardId={noteModal.cardId}
           repoKey={noteModal.repoKey}
           userId={board.user_id}

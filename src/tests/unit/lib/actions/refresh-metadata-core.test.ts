@@ -31,6 +31,14 @@ const repository: GitHubRepository = {
   updated_at: '2026-10-16T00:00:00Z',
 }
 
+/** The card of {@link repository}. */
+const CARD_ROW = {
+  id: 'card-1',
+  repo_owner: 'laststance',
+  repo_name: 'gitbox',
+  github_repo_id: 42,
+}
+
 function readAs(
   result: Awaited<ReturnType<ReadRepositorySnapshot>>,
 ): ReadRepositorySnapshot {
@@ -130,6 +138,55 @@ describe('refreshCardMetadataCore', () => {
     })
     expect(supabase.updates).toEqual([{ meta: refreshed.meta }])
   })
+
+  test.each([
+    ['https://pandabrew.laststance.io', 'https://pandabrew.laststance.io/'],
+    [' https://a.test/docs ', 'https://a.test/docs'],
+  ])(
+    'stores the website given on GitHub: %s',
+    async (homepage, storedHomepage) => {
+      // Arrange
+      const supabase = fakeSupabase({ card: CARD_ROW })
+
+      // Act
+      const refreshed = await refreshCardMetadataCore(
+        supabase as unknown as SupabaseClient<Database>,
+        USER_ID,
+        'card-1',
+        readAs({ outcome: 'read', repository: { ...repository, homepage } }),
+      )
+
+      // Assert
+      expect(refreshed.meta.homepage).toBe(storedHomepage)
+    },
+  )
+
+  // A key that is left out takes the website of the refresh before off the card
+  test.each([
+    ['none', null],
+    ['an empty text', ''],
+    ['no scheme', 'example.com'],
+    ['a script', 'javascript:alert(1)'],
+    ['a password', 'https://me@a.test'],
+    ['more than the card has room for', `https://a.test/${'x'.repeat(2048)}`],
+  ])(
+    'leaves the website off when GitHub has %s',
+    async (_description, homepage) => {
+      // Arrange
+      const supabase = fakeSupabase({ card: CARD_ROW })
+
+      // Act
+      const refreshed = await refreshCardMetadataCore(
+        supabase as unknown as SupabaseClient<Database>,
+        USER_ID,
+        'card-1',
+        readAs({ outcome: 'read', repository: { ...repository, homepage } }),
+      )
+
+      // Assert
+      expect(refreshed.meta).not.toHaveProperty('homepage')
+    },
+  )
 
   test('keeps the card name when GitHub has renamed the repository', async () => {
     // Arrange

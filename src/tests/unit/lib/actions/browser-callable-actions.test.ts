@@ -78,6 +78,7 @@ describe('what a browser can call in src/lib/actions', () => {
         'checkV1Step',
         'markV1Done',
         'clearV1Plan',
+        'setWebsite',
       ],
       'repo-cards.ts': [
         'addRepositoriesToBoard',

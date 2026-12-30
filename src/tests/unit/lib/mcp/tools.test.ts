@@ -27,6 +27,7 @@ import {
   addRepositoryToBoardInputSchema,
   appendProjectNote,
   getProjectInfo,
+  listLinkPresets,
   moveCard,
   resolveBoard,
   runTool,
@@ -899,6 +900,50 @@ describe('add_project_links', () => {
     // Assert
     expect(result).toMatchObject({ ok: false, code: 'INVALID_LINK_URL' })
     expect(insert).not.toHaveBeenCalled()
+  })
+})
+
+describe('list_link_presets', () => {
+  test('names each type once: a type of the user that became a built-in one is left out', async () => {
+    // Arrange: the owner made a type WebSite before Website was built in
+    const query = {
+      select: () => query,
+      eq: () => query,
+      order: async () => ({
+        data: [
+          {
+            id: 'preset-1',
+            value: 'unsplash',
+            label: 'Unsplash',
+            icon: 'Link',
+          },
+          { id: 'preset-2', value: 'website', label: 'WebSite', icon: 'Link' },
+        ],
+        error: null,
+      }),
+    }
+    const supabase = {
+      from: () => query,
+    } as unknown as SupabaseClient<Database>
+
+    // Act
+    const result = await listLinkPresets({
+      supabase,
+      ownerId: 'user-1',
+      clientId: 'agent-1',
+    })
+
+    // Assert
+    expect(result).toMatchObject({
+      ok: true,
+      userPresets: [{ value: 'unsplash' }],
+    })
+    expect(result).toHaveProperty(
+      'presets',
+      expect.arrayContaining([
+        expect.objectContaining({ value: 'website', label: 'Website' }),
+      ]),
+    )
   })
 })
 

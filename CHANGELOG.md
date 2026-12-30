@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.49.0] - 2026-12-30
+
+### Added
+
+- The owner and the name on a card are a link now. It opens the website of the repository in a new tab: the one given on GitHub, or the GitHub page when there is none. A tooltip names the address.
+- **Set Website** in the menu of a card changes where the title leads. The address is saved as a link of the new type **Website**, so the note dialog lists the same one. An empty field goes back to the website on GitHub.
+
+### Changed
+
+- A card that was on a board before this version opens its GitHub page until you choose **Refresh from GitHub**, in **Board options** for the whole board or in the menu of a card.
+- The website in the details of Repository Inbox and Project Cockpit is the saved **Website** link when there is one. The view **No deployment** counts it too.
+- A link type of your own with the name of a built-in one is listed once.
+
+### Fixed
+
+- Links in an unknown form no longer keep the note dialog of a repository from opening.
+
 ## [0.7.48.3] - 2026-12-28
 
 ### Changed

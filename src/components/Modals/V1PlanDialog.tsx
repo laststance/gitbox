@@ -37,6 +37,7 @@ import {
   type V1PlanSaveOutcome,
 } from '@/hooks/board/useV1PlanForm'
 import { NEAR_LIMIT_COUNTER_TEXT_CLASS } from '@/lib/constants/character-counter'
+import { NO_AUTOFILL_PROPS } from '@/lib/constants/no-autofill'
 import { OUTCOME_UNKNOWN_TEXT_CLASS } from '@/lib/constants/outcome-unknown'
 import { COARSE_HIT_TARGET_CLASS } from '@/lib/constants/touch-target'
 import type { V1Plan, V1PlanEdit, V1StateChoice } from '@/lib/models/domain'
@@ -90,14 +91,6 @@ const V1_STATE_COPY: Record<
 
 /** A counter turns to the warning color at this share of the limit. */
 const DEFINITION_NEAR_LIMIT = Math.floor(V1_DEFINITION_MAX_LENGTH * 0.9)
-
-/** Keeps password managers and the browser's memory out of the inputs. */
-const NO_AUTOFILL_PROPS = {
-  autoComplete: 'off',
-  'data-1p-ignore': true,
-  'data-lpignore': 'true',
-  'data-form-type': 'other',
-} as const
 
 interface V1PlanDialogProps {
   /** Card the dialog was opened from; it takes the focus on close */

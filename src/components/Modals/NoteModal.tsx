@@ -74,7 +74,7 @@ const VERSION_NEWS = {
  *
  * A unified modal for editing project notes and links with:
  * - Rich text editor with PlateJS (NoteSection)
- * - Links section with 55 built-in presets + user-defined custom presets (LinkManager)
+ * - Links section with built-in presets + user-defined custom presets (LinkManager)
  * - Redux draft state persistence (useNoteModalDraft hook)
  * - Stays open while a save runs, and closes when the note is stored
  * - When the note was changed elsewhere meanwhile, the user chooses between the

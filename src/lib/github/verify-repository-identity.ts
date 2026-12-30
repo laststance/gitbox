@@ -59,6 +59,8 @@ export interface VerifiedRepository {
   visibility?: Visibility
   /** `updated_at` GitHub returned (ISO-8601). */
   updated_at?: string
+  /** Website GitHub has for the repository, as its owner typed it. */
+  homepage?: string | null
 }
 
 interface GitHubRepositoryResponse {
@@ -71,6 +73,7 @@ interface GitHubRepositoryResponse {
   stargazers_count?: number
   visibility?: Visibility
   updated_at?: string
+  homepage?: string | null
 }
 
 /**
@@ -96,6 +99,7 @@ function toVerifiedRepository(
     description: data.description,
     visibility: data.visibility,
     updated_at: data.updated_at,
+    homepage: data.homepage,
   }
 }
 

@@ -89,6 +89,7 @@ const createMockInitialData = (): BoardInitialData => ({
   repoCards: [],
   comments: {},
   v1Plans: {},
+  websiteLinks: {},
 })
 
 export const Default: Story = {
@@ -189,6 +190,7 @@ export const EmptyBoard: Story = {
       repoCards: [],
       comments: {},
       v1Plans: {},
+      websiteLinks: {},
     },
   },
 }

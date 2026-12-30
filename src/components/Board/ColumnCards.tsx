@@ -23,6 +23,7 @@ import type { CommentColor } from '@/lib/supabase/types'
 import type { CardDisplaySettings } from '@/lib/types/board-settings'
 import type { RepoCardId, StatusListId } from '@/lib/types/brands'
 
+import { findTitleUrl } from './find-title-url'
 import { RepoCard, RestingRepoCard } from './RepoCard'
 
 /** Marks what dnd-kit drags or drops on as a column; a card has no type. */
@@ -84,6 +85,10 @@ export interface ColumnCardsProps {
   ) => void
   /** Callback when the v1 plan of a card is to be added or edited */
   onEditV1Plan?: (cardId: RepoCardId) => void
+  /** Map of cardId → saved websites of its repository; the title opens the first */
+  websiteLinks?: Record<string, string[]>
+  /** Callback when the website of a card is to be set */
+  onSetWebsite?: (cardId: RepoCardId) => void
   onAddCard?: (statusId: StatusListId, opener?: HTMLElement) => void
   /**
    * The server and the first client render. Cards are not draggable yet:
@@ -135,6 +140,8 @@ export const ColumnCards = memo<ColumnCardsProps & { layout: CardLayout }>(
     pendingV1PlanCardIds,
     onV1PlanAction,
     onEditV1Plan,
+    websiteLinks,
+    onSetWebsite,
     onAddCard,
     resting = false,
   }) => {
@@ -181,6 +188,13 @@ export const ColumnCards = memo<ColumnCardsProps & { layout: CardLayout }>(
                   isV1PlanPending: pendingV1PlanCardIds?.has(card.id),
                   onV1PlanAction,
                   onEditV1Plan,
+                  titleUrl: findTitleUrl({
+                    repoOwner: card.repoOwner,
+                    repoName: card.repoName,
+                    meta: card.meta,
+                    websiteLinks: websiteLinks?.[card.id],
+                  }),
+                  onSetWebsite,
                 }
                 // No enter animation here: it reads reduced motion, which the
                 // server and the browser can disagree on
