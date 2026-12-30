@@ -1,8 +1,9 @@
 /**
  * Page Switches Data Access E2E Tests
  *
- * What the database itself does with the switches of the pages (issue #457),
- * asked through the REST API the way any signed-in browser can.
+ * What the database itself does with the switches of the pages (issue #457) and
+ * of their onboardings (issue #464), asked through the REST API the way any
+ * signed-in browser can.
  *
  * Each page has a column of its own in `user_settings`, so a save writes the
  * page it names and no other. The unit tests of the server action replace the
@@ -95,6 +96,52 @@ test('a row that is made for the title of the boards page has every page on', as
   // Assert
   expect(error).toBeNull()
   expect(await readSwitches(TEST_USER_ID)).toEqual(EVERY_PAGE_ON)
+})
+
+// Value: protects=everyone is offered every onboarding, and one that is finished in one tab does not bring another back; fails_when=a column has no default, the default is off, or the pages share a column; why_new=new columns; seam=the two saves come from one client, one after the other; no_claim=who may read and write them, which the test below shows for the whole row
+test('every onboarding is on in a new row, and each is turned off alone', async () => {
+  // Arrange
+  await removeRow(TEST_USER_ID)
+  const save = async (change: object): Promise<void> => {
+    const { error } = await createTestUserSupabaseClient()
+      .from('user_settings')
+      .upsert({ user_id: TEST_USER_ID, ...change }, { onConflict: 'user_id' })
+    expect(error).toBeNull()
+  }
+  const readOnboardings = async (): Promise<unknown> => {
+    const { data } = await createTestUserSupabaseClient()
+      .from('user_settings')
+      .select(
+        'show_onboarding_inbox, show_onboarding_focus, show_onboarding_cockpit, show_onboarding_vigil, show_onboarding_boards',
+      )
+      .eq('user_id', TEST_USER_ID)
+      .single()
+    return data
+  }
+
+  // Act
+  await save({ boards_page_title: 'My Projects' })
+
+  // Assert
+  const everyOnboarding = {
+    show_onboarding_inbox: true,
+    show_onboarding_focus: true,
+    show_onboarding_cockpit: true,
+    show_onboarding_vigil: true,
+    show_onboarding_boards: true,
+  }
+  expect(await readOnboardings()).toEqual(everyOnboarding)
+
+  // Act
+  await save({ show_onboarding_inbox: false })
+  await save({ show_onboarding_vigil: false })
+
+  // Assert
+  expect(await readOnboardings()).toEqual({
+    ...everyOnboarding,
+    show_onboarding_inbox: false,
+    show_onboarding_vigil: false,
+  })
 })
 
 // Value: protects=a user turns pages off for themselves only; fails_when=the policies do not cover the new columns; why_new=new columns; seam=none; no_claim=an agent's token, see agent-token-data-access.spec.ts
