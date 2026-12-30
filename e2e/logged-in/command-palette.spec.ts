@@ -59,6 +59,9 @@ test.describe('Command Palette (Authenticated)', () => {
     await page.getByRole('menuitem', { name: 'Board Settings' }).click()
     const dialog = page.getByRole('dialog', { name: 'Board Settings' })
     const name = dialog.getByRole('textbox').first()
+    // The menu takes the focus once more as it leaves, and the dialog takes it
+    // back with the text selected
+    await expect(page.locator('[role="menu"]')).toHaveCount(0)
     await name.fill('Home')
     const palette = page.getByTestId('command-palette-backdrop')
 
