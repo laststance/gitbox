@@ -206,6 +206,8 @@ setup() {
       GRANT EXECUTE ON FUNCTION public.ensure_default_status_lists(uuid, jsonb) TO authenticated, service_role;
       REVOKE ALL ON FUNCTION public.merge_board_settings(uuid, jsonb) FROM PUBLIC, anon, service_role;
       GRANT EXECUTE ON FUNCTION public.merge_board_settings(uuid, jsonb) TO authenticated;
+      REVOKE ALL ON FUNCTION public.delete_status_list(uuid, uuid) FROM PUBLIC, anon, service_role;
+      GRANT EXECUTE ON FUNCTION public.delete_status_list(uuid, uuid) TO authenticated;
       REVOKE ALL ON FUNCTION public.projectinfo(public.repocard) FROM PUBLIC, anon;
       GRANT EXECUTE ON FUNCTION public.projectinfo(public.repocard) TO authenticated, service_role;
       REVOKE ALL ON FUNCTION public.projectinfo_slate_text(jsonb, text) FROM PUBLIC, anon;

@@ -360,6 +360,10 @@ export type Database = {
         Args: { p_name: string; p_columns: Json }
         Returns: Json
       }
+      delete_status_list: {
+        Args: { p_board_id: string; p_status_list_id: string }
+        Returns: boolean
+      }
       ensure_default_status_lists: {
         Args: { p_board_id: string; p_columns: Json }
         Returns: Json
