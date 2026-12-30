@@ -138,8 +138,12 @@ export function playOnboarding({
       if (step.handsOn !== 'press' || !element) return
       element.addEventListener(
         'click',
-        // Once the page has handled it: the panel it opens is there then
-        () => setTimeout(() => goTo(index + 1)),
+        // Once the page has handled it: the panel it opens is there then. Not
+        // when Next pressed it, or Previous came meanwhile
+        () =>
+          setTimeout(() => {
+            if (shownIndex === index) goTo(index + 1)
+          }),
         { once: true, signal },
       )
     },

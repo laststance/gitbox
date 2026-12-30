@@ -450,22 +450,27 @@ test.describe('Onboarding', () => {
     await goOnTo(page, 'Its services in groups')
     await expect(panelOf(page)).toBeVisible()
 
-    // Act and assert: Next, and Previous before the panel is there
-    await press(page, 'Previous')
-    await expectStep(page, 'Open the details')
-    await popoverOf(page).evaluate((popover) => {
-      for (const name of ['next', 'prev']) {
-        popover
-          .querySelector<HTMLElement>(`.driver-popover-${name}-btn`)!
-          .click()
-      }
-    })
-    await expectStep(page, 'Open what is behind it')
-    await expect(panelOf(page)).toHaveCount(0)
-    // The first press does not come back later
-    await page.waitForTimeout(500)
-    await expectStep(page, 'Open what is behind it')
-    await goOnTo(page, 'Open the details', 'Its services in groups')
+    // Act and assert: Next, and Previous before the panel is there. Once at
+    // the same moment, once right after Next has pressed the button
+    for (const isButtonPressed of [false, true]) {
+      await press(page, 'Previous')
+      await expectStep(page, 'Open the details')
+      await popoverOf(page).evaluate(async (popover, isPressed) => {
+        const find = (name: string): HTMLElement =>
+          popover.querySelector(`.driver-popover-${name}-btn`)!
+        const previous = find('prev')
+        find('next').click()
+        // No timer runs between promises
+        for (let turn = 0; isPressed && turn < 10; turn += 1) await null
+        previous.click()
+      }, isButtonPressed)
+      await expectStep(page, 'Open what is behind it')
+      await expect(panelOf(page)).toHaveCount(0)
+      // The first press does not come back later
+      await page.waitForTimeout(500)
+      await expectStep(page, 'Open what is behind it')
+      await goOnTo(page, 'Open the details', 'Its services in groups')
+    }
 
     // Act and assert: a press on the text of the popover closes nothing
     await popoverOf(page).getByText('Its services in groups').click()
