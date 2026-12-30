@@ -2,8 +2,8 @@
  * HeldRepositoryList Component Stories
  *
  * The "Already placed elsewhere" list shown at the bottom of the Add
- * Repositories picker. A repository may sit on only one board (Issue #215), so
- * repositories the user cannot add are listed with a link to where they live.
+ * Repositories picker. A repository may sit on only one board (Issue #215)
+ * unless the user allows several (Issue #461), so repositories the user cannot add are listed with a link to where they live.
  */
 
 import type { Meta, StoryObj } from '@storybook/nextjs-vite'

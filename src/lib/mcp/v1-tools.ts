@@ -35,6 +35,7 @@ import { checkRateLimit } from '@/lib/rate-limit/check'
 import { countV1StepsLeft } from '@/lib/utils/count-v1-steps-left'
 import { readEveryRow } from '@/lib/utils/read-every-row'
 import { readV1State, type V1State } from '@/lib/utils/read-v1-state'
+import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
 import {
   V1_DEFINITION_MAX_LENGTH,
   V1_STEP_MAX_LENGTH,
@@ -240,7 +241,9 @@ export async function markV1Done(
  *
  * @param ctx - Per-request MCP context.
  * @returns `{ ok: true, queue }`: `ready` first, then `approved` with the
- *   fewest steps left, then `draft`, then `done`.
+ *   fewest steps left, then `draft`, then `done`. A repository on several
+ *   boards is listed once: `cards` holds the card of each, and the board and
+ *   the column beside it are those of the first.
  * @example
  * // tools/call params: { name: 'list_v1_queue', arguments: {} }
  * await listV1Queue(ctx)
@@ -250,15 +253,20 @@ export async function listV1Queue(ctx: McpToolContext): Promise<McpToolResult> {
     ctx.supabase
       .from('repocard')
       .select(
-        `id, repo_owner, repo_name, ${BOARD_OF_CARD_RELATION}!inner(id, name), ${COLUMN_OF_CARD_RELATION}(id, name), projectinfo(${V1_PLAN_COLUMNS})`,
+        `id, repo_owner, repo_name, ${BOARD_OF_CARD_RELATION}!inner(id, name, position), ${COLUMN_OF_CARD_RELATION}(id, name), projectinfo(${V1_PLAN_COLUMNS})`,
       )
       .eq('board.user_id', ctx.ownerId)
       .order('id', { ascending: true })
       .range(from, to),
   )
 
-  const queue = cards
-    .flatMap((card) => {
+  const queue = groupByRepository(
+    cards.toSorted(
+      (first, second) => first.board.position - second.board.position,
+    ),
+  )
+    .flatMap((cardsOfIt) => {
+      const [card] = cardsOfIt
       const plan = toV1Plan(card.projectinfo)
       const state = readV1State(plan)
       if (!plan || state === 'none') return []
@@ -268,6 +276,13 @@ export async function listV1Queue(ctx: McpToolContext): Promise<McpToolResult> {
         boardName: card.board.name,
         columnId: card.statuslist.id,
         columnName: card.statuslist.name,
+        cards: cardsOfIt.map((one) => ({
+          cardId: one.id,
+          boardId: one.board.id,
+          boardName: one.board.name,
+          columnId: one.statuslist.id,
+          columnName: one.statuslist.name,
+        })),
         state,
         stepsLeft: countV1StepsLeft(plan),
         definition: plan.definition,
@@ -281,6 +296,23 @@ export async function listV1Queue(ctx: McpToolContext): Promise<McpToolResult> {
     )
 
   return { ok: true, queue }
+}
+
+/**
+ * Puts the cards of a repository together, each list with one card at least. By
+ * name, as the tools find a repository: a name belongs to one of the user's.
+ */
+function groupByRepository<
+  Card extends { repo_owner: string; repo_name: string },
+>(cards: readonly Card[]): Array<[Card, ...Card[]]> {
+  const groups = new Map<string, [Card, ...Card[]]>()
+  for (const card of cards) {
+    const identifier = toRepoIdentifier(card.repo_owner, card.repo_name)
+    const group = groups.get(identifier)
+    if (group) group.push(card)
+    else groups.set(identifier, [card])
+  }
+  return [...groups.values()]
 }
 
 /** Names every argument a schema refused, so one more call can fix them all. */

@@ -146,4 +146,9 @@ export interface BoardOption {
     name: string
     color: string
   }>
+  /**
+   * Set on a board that has the repository of the card already: the card cannot
+   * move there. Only {@link getUserBoardsWithStatusLists} knows.
+   */
+  holdsRepository?: true
 }

@@ -29,6 +29,10 @@ import type {
   GitHubRepository,
   GitHubRepositoryCatalog,
 } from '@/lib/types/github'
+import {
+  findIndexedPlacements,
+  indexBoardPlacements,
+} from '@/lib/utils/find-board-placement'
 import { mapWithConcurrency } from '@/lib/utils/map-with-concurrency'
 import { readEveryRow } from '@/lib/utils/read-every-row'
 import { toRepoIdentifier } from '@/lib/utils/to-repo-identifier'
@@ -123,7 +127,7 @@ export type PortfolioLoad =
  * counts the open work, and the page may ask again after a change.
  */
 export type IsOnPage = (
-  repository: Pick<PortfolioRepository, 'stage' | 'card'>,
+  repository: Pick<PortfolioRepository, 'stage' | 'cards'>,
 ) => boolean
 
 /**
@@ -148,7 +152,7 @@ export type IsOnPage = (
  * @example
  * const load = await loadPortfolio()
  * if (load.status === 'ready') load.portfolio.repositories.length // => 247
- * await loadPortfolio(({ card }) => card !== null) // those on a board
+ * await loadPortfolio(({ cards }) => cards.length > 0) // those on a board
  */
 export async function loadPortfolio(
   isOnPage?: IsOnPage,
@@ -164,13 +168,13 @@ export async function loadPortfolio(
 
   // Before the reads: a save that lands during them counts as not read yet
   const loadedAt = Date.now()
-  const [catalog, cards, entries] = await Promise.all([
+  const [catalog, cardRows, entries] = await Promise.all([
     readCatalog(token),
     readEveryRow((from, to) =>
       supabase
         .from('repocard')
         .select(
-          `id, repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}!inner(id, name), projectinfo(github_repo_id, note, links, ${V1_PLAN_COLUMNS})`,
+          `id, repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}!inner(id, name, position), projectinfo(github_repo_id, note, links, ${V1_PLAN_COLUMNS})`,
         )
         .eq('board.user_id', claims.sub)
         .order('id')
@@ -187,10 +191,19 @@ export async function loadPortfolio(
   ])
   if (!catalog) return { status: 'sign-in-needed' }
 
-  const findCard = toCardLookup(cards)
+  // In the order of /boards; the read needs that of a unique column. One
+  // without an id last: what a page saves goes through the first card, and
+  // after a rename such a card leads to no row or to another one
+  const cards = cardRows.toSorted(
+    (first, second) =>
+      Number(first.github_repo_id === null) -
+        Number(second.github_repo_id === null) ||
+      first.board.position - second.board.position,
+  )
+  const findCards = toCardLookup(cards)
   const listed = catalog.repositories.map((repository) => ({
     repository,
-    card: findCard(repository),
+    cards: findCards(repository),
   }))
   const { found, cardsWithoutRepository } = isOnPage
     ? await addRepositoriesOfCards(token, listed, cards)
@@ -209,21 +222,21 @@ export async function loadPortfolio(
         entries.filter(
           (row) =>
             !askedIds.has(row.github_repo_id) &&
-            isOnPage({ stage: toEntry(row).stage, card: null }),
+            isOnPage({ stage: toEntry(row).stage, cards: [] }),
         ),
       )),
     )
   }
   const shown = found
-    .map(({ repository, card }) => ({
+    .map(({ repository, cards: cardsOfIt }) => ({
       source: repository,
       repository: {
         ...toRepositoryFacts(repository, loadedAt),
         ...toEntry(entryById.get(repository.id)),
-        ...toMemory(card?.projectinfo, repository.id),
+        ...toMemory(cardsOfIt, repository.id),
         openWork: { status: 'loading' },
         defaultBranch: { status: 'loading' },
-        card: card ? toPortfolioCard(card) : null,
+        cards: cardsOfIt.map(toPortfolioCard),
       } satisfies PortfolioRepository,
     }))
     .filter(({ repository }) => isOnPage?.(repository) ?? true)
@@ -249,10 +262,10 @@ export async function loadPortfolio(
   }
 }
 
-/** A repository on GitHub and the card that holds it, if any. */
+/** A repository on GitHub and its cards, in the order of the boards. */
 interface FoundRepository {
   repository: GitHubRepository
-  card: CardRow | undefined
+  cards: CardRow[]
 }
 
 /**
@@ -261,7 +274,7 @@ interface FoundRepository {
  *
  * @param token - GitHub token of the signed-in user.
  * @param listed - The catalog with the cards that were found for it.
- * @param cards - Every card of the user.
+ * @param cards - Every card of the user, in the order of the boards.
  * @returns The list with each repository once, and the cards GitHub returns no
  *   repository for.
  */
@@ -273,16 +286,10 @@ async function addRepositoriesOfCards(
   found: FoundRepository[]
   cardsWithoutRepository: PortfolioCard[]
 }> {
-  const matchedCardIds = new Set(listed.map(({ card }) => card?.id))
-  const listedRepositoryIds = new Set<number | null>(
-    listed.map(({ repository }) => repository.id),
+  const matchedCardIds = new Set(
+    listed.flatMap((one) => one.cards.map(({ id }) => id)),
   )
-  const otherCards = cards.filter(
-    ({ id, github_repo_id }) =>
-      !matchedCardIds.has(id) &&
-      // A second card of a repository that is listed with another one
-      !listedRepositoryIds.has(github_repo_id),
-  )
+  const otherCards = cards.filter(({ id }) => !matchedCardIds.has(id))
   const repositoryByCardId = new Map<string, GitHubRepository | null>()
   await mapWithConcurrency(otherCards, LOOKUPS_AT_ONCE, async (card) => {
     const repository = await getCachedGitHubRepository(
@@ -302,12 +309,13 @@ async function addRepositoriesOfCards(
       cardsWithoutRepository.push(toPortfolioCard(card))
       continue
     }
+    // Another card of it can be here: on another board, or this one is from
+    // before a rename
     const known = foundById.get(repository.id)
-    // Two cards of one repository, one of them from before a rename
-    if (known?.card) continue
+    const cardsOfIt = new Set([...(known?.cards ?? []), card])
     foundById.set(repository.id, {
       repository: known?.repository ?? repository,
-      card,
+      cards: cards.filter((one) => cardsOfIt.has(one)),
     })
   }
   return { found: [...foundById.values()], cardsWithoutRepository }
@@ -386,7 +394,7 @@ interface CardRow {
   repo_owner: string
   repo_name: string
   github_repo_id: number | null
-  board: { id: string; name: string }
+  board: { id: string; name: string; position: number }
   projectinfo: MemoryRow | null
 }
 
@@ -413,39 +421,34 @@ async function findRepositoriesOfEntries(
       const repository = await getCachedGitHubRepository(token, {
         id: github_repo_id,
       }).catch(() => null)
-      if (repository) found.push({ repository, card: undefined })
+      if (repository) found.push({ repository, cards: [] })
     },
   )
   return found
 }
 
 /**
- * Finds the card of a repository.
+ * Finds the cards of a repository, in the order they are given.
  *
- * By GitHub's id first: a repository that was renamed has another name than
- * its card. By name only for a card without an id. A card whose id is another
+ * By GitHub's id: a repository that was renamed has another name than its
+ * cards. By name only for a card without an id. A card whose id is another
  * repository's is not the card of a namesake.
  */
 function toCardLookup(
   cards: readonly CardRow[],
-): (repository: GitHubRepository) => CardRow | undefined {
-  const cardByGitHubId = new Map<number, CardRow>()
-  const unconfirmedCardByName = new Map<string, CardRow>()
-  for (const card of cards) {
-    if (card.github_repo_id !== null) {
-      cardByGitHubId.set(card.github_repo_id, card)
-    } else {
-      unconfirmedCardByName.set(
-        toRepoIdentifier(card.repo_owner, card.repo_name),
-        card,
-      )
-    }
-  }
+): (repository: GitHubRepository) => CardRow[] {
+  const indexes = indexBoardPlacements(
+    cards.map((card) => ({
+      card,
+      identifier: toRepoIdentifier(card.repo_owner, card.repo_name),
+      githubRepoId: card.github_repo_id,
+    })),
+  )
   return (repository) =>
-    cardByGitHubId.get(repository.id) ??
-    unconfirmedCardByName.get(
-      toRepoIdentifier(repository.owner.login, repository.name),
-    )
+    findIndexedPlacements(indexes, {
+      identifier: toRepoIdentifier(repository.owner.login, repository.name),
+      githubId: repository.id,
+    }).map(({ card }) => card)
 }
 
 function toPortfolioCard(card: CardRow): PortfolioCard {
@@ -515,19 +518,24 @@ function toEntry(
 }
 
 /**
- * Note, links and v1 plan of the repository. They are shown with a card only:
- * without one there is no way to edit them.
+ * What is saved for a repository: one row, whichever of its cards leads there.
+ *
+ * Not simply the row of the first card. One without an id finds a row by its
+ * name: none after a rename, or that of the repository that has the name now.
  */
 function toMemory(
-  memory: MemoryRow | null | undefined,
+  cards: readonly CardRow[],
   repositoryId: number,
 ): Pick<PortfolioRepository, 'note' | 'links' | 'v1Plan'> {
-  // Matched by name: it may be of a repository that had this name before
-  const isOfAnotherRepository =
-    typeof memory?.github_repo_id === 'number' &&
-    memory.github_repo_id !== repositoryId
-  if (!memory || isOfAnotherRepository) {
-    return { note: '', links: [], v1Plan: null }
-  }
-  return { ...toShownMemory(memory), v1Plan: toV1Plan(memory) }
+  const memory = cards
+    .map(({ projectinfo }) => projectinfo)
+    .find(
+      (row) =>
+        row &&
+        (typeof row.github_repo_id !== 'number' ||
+          row.github_repo_id === repositoryId),
+    )
+  return memory
+    ? { ...toShownMemory(memory), v1Plan: toV1Plan(memory) }
+    : { note: '', links: [], v1Plan: null }
 }

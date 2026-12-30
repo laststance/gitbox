@@ -128,7 +128,8 @@ const shortcuts: ShortcutItem[] = [
     description: 'Open card',
     icon: <CornerDownLeft className="h-4 w-4" />,
     category: 'Actions',
-    worksOn: (pathname, offPageIds) => !isVigil(pathname, offPageIds),
+    // Not on Vigil, also when that page is off: it has no card then
+    worksOn: (pathname) => pathname !== SIDEBAR_PAGES.vigil.route,
   },
   {
     key: 'Enter',

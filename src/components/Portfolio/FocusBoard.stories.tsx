@@ -42,7 +42,7 @@ const REPOSITORIES = [
         hoursAgo: 240 * 24,
       },
     },
-    card: { ...ON_BOARD, id: 'card-1', name: 'gitbox' },
+    cards: [{ ...ON_BOARD, id: 'card-1', name: 'gitbox' }],
     v1Plan: {
       definition: 'Every repository has a stage.',
       steps: [
@@ -61,7 +61,7 @@ const REPOSITORIES = [
     name: 'nsx',
     stage: 'Polish',
     nextAction: 'Write the README',
-    card: { ...ON_BOARD, id: 'card-2', name: 'nsx' },
+    cards: [{ ...ON_BOARD, id: 'card-2', name: 'nsx' }],
   }),
   buildRepository({ id: 3, name: 'create-react-app-vite', stage: 'Active' }),
   buildRepository({
@@ -75,7 +75,7 @@ const REPOSITORIES = [
   buildRepository({
     id: 5,
     name: 'a-repository-whose-name-goes-on-and-on-without-an-end-in-sight',
-    card: { ...ON_BOARD, id: 'card-5', name: 'long' },
+    cards: [{ ...ON_BOARD, id: 'card-5', name: 'long' }],
     visibility: 'private',
   }),
   buildRepository({
@@ -91,7 +91,7 @@ const REPOSITORIES = [
     id: 8,
     name: 'redux-storage-middleware',
     stage: 'Done',
-    card: { ...ON_BOARD, id: 'card-8', name: 'redux-storage-middleware' },
+    cards: [{ ...ON_BOARD, id: 'card-8', name: 'redux-storage-middleware' }],
   }),
   buildRepository({ id: 9, name: 'old-experiment', stage: 'Archived' }),
 ]
@@ -210,7 +210,9 @@ export const ShippedWithOpenV1Plan: Story = {
         id: 201,
         name: 'redux-storage-middleware',
         stage: 'Polish',
-        card: { ...ON_BOARD, id: 'card-201', name: 'redux-storage-middleware' },
+        cards: [
+          { ...ON_BOARD, id: 'card-201', name: 'redux-storage-middleware' },
+        ],
         v1Plan: {
           definition: 'Redux state survives a reload.',
           steps: [

@@ -1,9 +1,11 @@
 /**
- * Repo Card Duplicate Rules (Issue #215)
+ * Repo Card Duplicate Rules (Issues #215 and #461)
  *
- * One repository may sit on at most one board per user. This module holds
- * everything the server actions need to enforce and explain that rule:
- * - {@link lookupRepoPlacements}: which board holds each of the user's repositories
+ * One repository sits on one board of a user, unless the user has allowed it on
+ * several, and never twice on a board. This module holds everything the server
+ * actions need to enforce and explain that rule:
+ * - {@link lookupRepoPlacements}: which boards hold each of the user's repositories
+ * - {@link readIsAllowedOnSeveralBoards}: what the user has chosen
  * - {@link splitRequestedRepos}: which requested repositories can still be added
  * - {@link toUniqueViolationError}: the friendly error for a lost race
  *
@@ -22,7 +24,7 @@ import { createModuleLogger } from '@/lib/logger'
 import type { Database } from '@/lib/supabase/types'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import {
-  findIndexedPlacement,
+  findIndexedPlacements,
   indexBoardPlacements,
 } from '@/lib/utils/find-board-placement'
 import { readEveryRow } from '@/lib/utils/read-every-row'
@@ -111,7 +113,8 @@ interface RequestedRepository {
  *
  * @param supabase - Authenticated Supabase client (RLS applies).
  * @param userId - The current user's id (`claims.sub`).
- * @returns One {@link BoardPlacement} per card of the user.
+ * @returns One {@link BoardPlacement} per card of the user, in the order of the
+ *   boards on `/boards`. A repository on several boards is there several times.
  * @throws When the query fails. Callers that mutate must not continue without
  * this data (fail closed).
  * @example
@@ -130,7 +133,7 @@ export async function lookupRepoPlacements(
       supabase
         .from('repocard')
         .select(
-          `id, repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}!inner(id, user_id, name)`,
+          `id, repo_owner, repo_name, github_repo_id, ${BOARD_OF_CARD_RELATION}!inner(id, user_id, name, position)`,
         )
         .eq('board.user_id', userId)
         .order('id', { ascending: true })
@@ -141,13 +144,48 @@ export async function lookupRepoPlacements(
     throw new Error('Failed to look up repository placements')
   }
 
-  return cards.map((card) => ({
-    identifier: toRepoIdentifier(card.repo_owner, card.repo_name),
-    boardId: card.board.id,
-    boardName: card.board.name,
-    cardId: card.id,
-    githubRepoId: card.github_repo_id ?? null,
-  }))
+  // Sorted here: the pages of the read need the order of a unique column. Of
+  // one board the cards keep it, because `toSorted` moves no equal rows
+  return cards
+    .toSorted((first, second) => first.board.position - second.board.position)
+    .map((card) => ({
+      identifier: toRepoIdentifier(card.repo_owner, card.repo_name),
+      boardId: card.board.id,
+      boardName: card.board.name,
+      cardId: card.id,
+      githubRepoId: card.github_repo_id ?? null,
+    }))
+}
+
+/**
+ * Reads whether the user has allowed a repository on several boards
+ * (`/settings`, "Repositories on Several Boards").
+ *
+ * Called beside {@link lookupRepoPlacements} by an add and by the picker, and by
+ * the settings page.
+ *
+ * @param supabase - Client scoped to the user, or the service role.
+ * @param userId - The user the setting belongs to.
+ * @returns `false` for a user who has never saved a setting.
+ * @throws When the setting cannot be read: an add must not guess.
+ * @example
+ * await readIsAllowedOnSeveralBoards(supabase, claims.sub) // => false
+ */
+export async function readIsAllowedOnSeveralBoards(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('user_settings')
+    .select('allow_repository_on_several_boards')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) {
+    throw new Error('Failed to read allow_repository_on_several_boards', {
+      cause: error,
+    })
+  }
+  return data?.allow_repository_on_several_boards ?? false
 }
 
 /**
@@ -161,6 +199,8 @@ export async function lookupRepoPlacements(
  * @param requested - Repositories the user selected, in request order.
  * @param placements - Result of {@link lookupRepoPlacements}.
  * @param currentBoardId - Board the repositories are being added to.
+ * @param isAllowedOnSeveralBoards - Whether cards of other boards leave a
+ *   repository addable. A card on this board never does.
  * @returns
  * - `addable`: repositories to insert, in request order
  * - `skipped`: one {@link SkippedRepository} per repository already placed
@@ -169,6 +209,7 @@ export async function lookupRepoPlacements(
  *   [{ name: 'gitbox', owner: { login: 'laststance' } }],
  *   [{ identifier: 'laststance/gitbox', boardId: 'b2', boardName: 'Work' }],
  *   'b1',
+ *   false,
  * )
  * // => { addable: [], skipped: [{ fullName: 'laststance/gitbox', reason: 'other-board',
  * //      message: 'laststance/gitbox is already on board "Work"', boardId: 'b2', boardName: 'Work' }] }
@@ -177,6 +218,7 @@ export function splitRequestedRepos<Repository extends RequestedRepository>(
   requested: Repository[],
   placements: BoardPlacement[],
   currentBoardId: string,
+  isAllowedOnSeveralBoards: boolean,
 ): { addable: Repository[]; skipped: SkippedRepository[] } {
   // A confirmed GitHub id wins over the name, so a rename is the same card
   const indexes = indexBoardPlacements(placements)
@@ -198,13 +240,18 @@ export function splitRequestedRepos<Repository extends RequestedRepository>(
     if (typeof repository.id === 'number') seenGitHubIds.add(repository.id)
 
     const fullName = `${repository.owner.login}/${repository.name}`
-    const boardPlacement = findIndexedPlacement(indexes, {
+    const cards = findIndexedPlacements(indexes, {
       identifier,
       githubId: repository.id,
     })
+    const cardOnThisBoard = cards.find(
+      ({ boardId }) => boardId === currentBoardId,
+    )
+    const boardPlacement =
+      cardOnThisBoard ?? (isAllowedOnSeveralBoards ? undefined : cards[0])
 
     if (boardPlacement) {
-      const isOnCurrentBoard = boardPlacement.boardId === currentBoardId
+      const isOnCurrentBoard = boardPlacement === cardOnThisBoard
       skipped.push({
         fullName,
         reason: isOnCurrentBoard ? 'this-board' : 'other-board',
@@ -226,8 +273,8 @@ export function splitRequestedRepos<Repository extends RequestedRepository>(
 /**
  * Tells whether a Supabase / PostgREST error is a Postgres unique violation.
  *
- * Deliberately does not match on the constraint name, so it covers both
- * `unique_repo_per_board` (old schema) and `repocard_unique_repo_per_user`.
+ * Deliberately does not match on the constraint name: the indexes of a board
+ * and the trigger `check_other_cards_of_repository` answer with it too.
  *
  * @param error - The `error` returned by a Supabase insert or RPC call.
  * @returns `true` when the SQLSTATE is `23505`.
@@ -273,9 +320,12 @@ export function toUniqueViolationError(params: {
   action: string
   userId: string
 }): ActionUserError {
-  // e.g. duplicate key value violates unique constraint "repocard_unique_repo_per_user"
+  // The name of an index of the board, or the sentence of the trigger, which
+  // names no repository
   const constraint =
-    params.error.message?.match(/unique constraint "([^"]+)"/)?.[1] ?? 'unknown'
+    params.error.message?.match(/unique constraint "([^"]+)"/)?.[1] ??
+    params.error.message ??
+    'unknown'
 
   log.warn(
     { action: params.action, userId: params.userId, constraint },

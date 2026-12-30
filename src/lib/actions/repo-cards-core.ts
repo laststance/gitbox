@@ -57,6 +57,7 @@ import {
   ADD_RACE_MESSAGE,
   isUniqueViolation,
   lookupRepoPlacements,
+  readIsAllowedOnSeveralBoards,
   splitRequestedRepos,
   toUniqueViolationError,
   type BoardPlacement,
@@ -67,31 +68,32 @@ import { ActionUserError } from './types'
 const log = createModuleLogger('repo-cards-core')
 
 /**
- * Gives a card the name its repository has on GitHub now.
+ * Gives the cards of a repository the name it has on GitHub now: all of them in
+ * one statement, or a card on another board would show the old one.
  *
  * The database moves the repository's memory along in the same transaction
  * (trigger `keep_memory_with_card`), so the note, the links and the v1 plan
- * stay with the card. Called by {@link followRenamesOfPlacedCards} and
+ * stay with the cards. Called by {@link followRenamesOfPlacedCards} and
  * {@link releaseNamesHeldByAnotherRepository}.
  *
  * @param supabase - Authenticated client.
- * @param cardId - The card, with a confirmed GitHub id.
+ * @param cardIds - Every card of the repository, with its confirmed GitHub id.
  * @param repository - Owner and name as GitHub returned them for that id.
- * @returns `false` when another card or memory of the user has that name:
- *   nothing was changed.
+ * @returns `false` when the card or the memory of another repository of the
+ *   user has that name: nothing was changed.
  * @throws When the database fails for another reason.
  * @example
- * await renameCard(supabase, 'card-1', { owner: 'laststance', name: 'gitbox' })
+ * await renameCardsOfRepository(supabase, ['card-1'], { owner: 'laststance', name: 'gitbox' })
  */
-async function renameCard(
+async function renameCardsOfRepository(
   supabase: SupabaseClient<Database>,
-  cardId: string,
+  cardIds: string[],
   repository: { owner: string; name: string },
 ): Promise<boolean> {
   const { error } = await supabase
     .from('repocard')
     .update({ repo_owner: repository.owner, repo_name: repository.name })
-    .eq('id', cardId)
+    .in('id', cardIds)
   if (!error) return true
   if (isUniqueViolation(error)) return false
   throw new Error('Failed to update the repository name', { cause: error })
@@ -102,9 +104,9 @@ async function renameCard(
  *
  * Such a card was confirmed under its own GitHub id and still has the old name
  * of its repository. Called by {@link addRepositoriesToBoardCore} before it
- * uses the names GitHub just returned: the unique owner/name index would
- * refuse them, and an agent that asks for a name would get the card, the note
- * and the v1 plan of the wrong repository.
+ * uses the names GitHub just returned: the database keeps a name to one
+ * repository and would refuse them, and an agent that asks for a name would get
+ * the card, the note and the v1 plan of the wrong repository.
  *
  * @param supabase - Authenticated client.
  * @param repositories - Repositories GitHub just confirmed.
@@ -156,7 +158,12 @@ async function releaseNamesHeldByAnotherRepository(
       throw new ActionUserError(REPOSITORY_UNCONFIRMED_MESSAGE)
     }
 
-    if (!(await renameCard(supabase, held.cardId, current.repository))) {
+    const cardIds = placements
+      .filter(({ githubRepoId }) => githubRepoId === held.githubRepoId)
+      .map(({ cardId }) => cardId)
+    if (
+      !(await renameCardsOfRepository(supabase, cardIds, current.repository))
+    ) {
       throw new ActionUserError('Another repository already saved that name')
     }
   }
@@ -165,9 +172,10 @@ async function releaseNamesHeldByAnotherRepository(
 /**
  * Renames the cards whose repository was asked for under its new name.
  *
- * The user has a card of that repository, so nothing is added. Its card still
- * has the old name, and the MCP tools find a card by its name: without this an
- * agent hears "already on this board" and then finds no card. Called by
+ * The user has cards of that repository, and they still have the old name. The
+ * MCP tools find a card by its name: without this an agent hears "already on
+ * this board" and then finds no card, and a card that is added now would be
+ * the only one with the new name. Called by
  * {@link addRepositoriesToBoardCore}, after
  * {@link releaseNamesHeldByAnotherRepository} took other cards off the name.
  *
@@ -183,16 +191,21 @@ async function followRenamesOfPlacedCards(
   placements: BoardPlacement[],
 ): Promise<void> {
   for (const { id, name, owner } of repositories) {
-    const renamed = placements.find(
-      (placement) =>
-        typeof id === 'number' &&
-        placement.githubRepoId === id &&
-        placement.identifier !== toRepoIdentifier(owner.login, name),
-    )
+    const renamedCardIds = placements
+      .filter(
+        (placement) =>
+          typeof id === 'number' &&
+          placement.githubRepoId === id &&
+          placement.identifier !== toRepoIdentifier(owner.login, name),
+      )
+      .map(({ cardId }) => cardId)
     // The memory of a repository without a card can still have the name. The
-    // card keeps the old one then, and its repository is on the board all the same
-    if (renamed) {
-      await renameCard(supabase, renamed.cardId, { owner: owner.login, name })
+    // cards keep the old one then, and the repository is on its boards all the same
+    if (renamedCardIds.length > 0) {
+      await renameCardsOfRepository(supabase, renamedCardIds, {
+        owner: owner.login,
+        name,
+      })
     }
   }
 }
@@ -358,7 +371,8 @@ async function readColumnOnBoard(
  * same but for `isPublicOnly`: reject malformed payloads, check
  * the board is the user's, backfill unconfirmed ids, ask GitHub who each
  * repository is, skip the ones already
- * placed, free names held by renamed repositories, then append the cards at
+ * placed (on this board, or on any while the user has not allowed several),
+ * free names held by renamed repositories, then append the cards at
  * the end of the column. `meta` and `github_repo_id` are built from GitHub's
  * own answer, never from what the caller claimed.
  *
@@ -457,10 +471,14 @@ export async function addRepositoriesToBoardCore(params: {
     return lookupRepoPlacements(supabase, userId)
   })()
 
-  const [boardResult, placements] = await Promise.all([
-    boardQuery,
-    placementsQuery,
-  ])
+  const [boardResult, placements, isAllowedOnSeveralBoards] = await Promise.all(
+    [
+      boardQuery,
+      placementsQuery,
+      // Throws when it cannot be read: an add does not guess
+      readIsAllowedOnSeveralBoards(supabase, userId),
+    ],
+  )
   const { data: board, error: boardError } = boardResult
   if (boardError || !board) {
     throw new Error('Board not found')
@@ -486,6 +504,7 @@ export async function addRepositoriesToBoardCore(params: {
       (placement) => typeof placement.githubRepoId !== 'number',
     ),
     boardId,
+    isAllowedOnSeveralBoards,
   )
 
   if (namedAddable.length === 0) {
@@ -531,10 +550,21 @@ export async function addRepositoriesToBoardCore(params: {
             ],
             placements,
             boardId,
+            false,
           )
         : { skipped: [] }
       if (ownCards.length > 0) {
-        alreadyPlaced.push(...ownCards)
+        alreadyPlaced.push(
+          ...ownCards.map((card) =>
+            // The setting allows it, and only the token of the user can confirm it
+            isAllowedOnSeveralBoards && card.reason === 'other-board'
+              ? {
+                  ...card,
+                  message: `${card.message}. The user can add it to a second board in GitBox.`,
+                }
+              : card,
+          ),
+        )
         continue
       }
       throw new ActionUserError(REPOSITORY_UNCONFIRMED_MESSAGE)
@@ -570,6 +600,7 @@ export async function addRepositoriesToBoardCore(params: {
     confirmed,
     placements,
     boardId,
+    isAllowedOnSeveralBoards,
   )
   const skipped = [...namedSkipped, ...alreadyPlaced, ...confirmedSkipped]
 
@@ -686,9 +717,10 @@ export async function addRepositoriesToBoardCore(params: {
  * @param params.cardId - The card to move.
  * @param params.targetBoardId - Destination board.
  * @param params.targetStatusId - Destination column, on that board.
- * @throws {@link ActionUserError} with the code `MOVE_UNCONFIRMED` when the
- *   database gave no answer, so the card may have moved; a plain `Error` when
- *   a check failed or the database refused the move.
+ * @throws {@link ActionUserError} when the target board has the repository
+ *   already, and with the code `MOVE_UNCONFIRMED` when the database gave no
+ *   answer, so the card may have moved; a plain `Error` when a check failed or
+ *   the database refused the move for another reason.
  * @example
  * await moveCardToBoardCore({
  *   supabase, ownerId: claims.sub, cardId, targetBoardId, targetStatusId,
@@ -723,7 +755,7 @@ export async function moveCardToBoardCore(params: {
   // Verify target board exists and user owns it
   const { data: targetBoard, error: targetBoardError } = await supabase
     .from('board')
-    .select('id')
+    .select('id, name')
     .eq('id', targetBoardId)
     .eq('user_id', ownerId)
     .single()
@@ -744,12 +776,9 @@ export async function moveCardToBoardCore(params: {
     throw new Error('Status column does not belong to target board')
   }
 
-  // No look into the target board for the same repository, and no answer
-  // of its own for a unique violation: a user has one card per repository
-  // (repocard_unique_repo_per_user) and the card stays with its owner, so
-  // the only card of this repository the target board can hold is this one,
-  // already moved by a request whose answer was lost. The function below
-  // moves it again without harm.
+  // No look into the target board for the same repository: its unique indexes
+  // refuse a second card below. When the card there is this one, moved by a
+  // request whose answer was lost, the function moves it again without harm.
 
   // Atomic move via RPC (calculates next order position)
   const failure = await supabase
@@ -760,12 +789,25 @@ export async function moveCardToBoardCore(params: {
     })
     .then(
       ({ error }) =>
-        error && { cause: error, isRefusal: didDatabaseRefuse(error) },
+        error && {
+          cause: error,
+          isRefusal: didDatabaseRefuse(error),
+          isBoardTaken: isUniqueViolation(error),
+        },
       // The client answers with an error and does not throw. If something
       // throws all the same, the request may be on its way.
-      (thrown: unknown) => ({ cause: thrown, isRefusal: false }),
+      (thrown: unknown) => ({
+        cause: thrown,
+        isRefusal: false,
+        isBoardTaken: false,
+      }),
     )
 
+  if (failure?.isBoardTaken) {
+    throw new ActionUserError(
+      `${card.repo_owner}/${card.repo_name} is already on board "${targetBoard.name}"`,
+    )
+  }
   if (failure) {
     log.error({ error: failure.cause }, 'move_card_to_board RPC error')
     Sentry.captureException(failure.cause, {

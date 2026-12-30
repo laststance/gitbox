@@ -108,9 +108,9 @@ export const CompareTable = memo(function CompareTable({
 })
 
 /** `2 of 3 steps done`, or why there is nothing to count. */
-function describeV1Steps({ card, v1Plan }: PortfolioRepository): string {
+function describeV1Steps({ cards, v1Plan }: PortfolioRepository): string {
   // Without a card the plan is not read: "No v1 plan" could be wrong
-  if (!card) return 'On no board'
+  if (cards.length === 0) return 'On no board'
   if (!v1Plan) return 'No v1 plan'
   const { steps } = v1Plan
   if (steps.length === 0) return 'No steps'

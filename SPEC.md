@@ -17,7 +17,7 @@
 - **Vigil** (`/vigil`) — Which repositories need a look and why, in five lanes (§3.17)
 - **Command Palette (⌘K, or Search in the sidebar)** — Finds a repository on any board, and a command (§4.2)
 - **Favorites** (`/boards/favorites`) — The boards with a star (§3.2)
-- **Settings** (`/settings`) — Compact Mode, and which pages of the sidebar are on (§5.4)
+- **Settings** (`/settings`) — Compact Mode, repositories on several boards, and which pages of the sidebar are on (§5.4)
 - **Shortcuts (?)**
 - **Account** — Profile, statistics, connected AI agents, account deletion
 - **Privacy Policy** (`/privacy`) — GDPR-compliant privacy policy
@@ -121,7 +121,8 @@
 - Combobox search (owner/repo, description), with a visibility filter (All, Public, Private)
 - Batch addition / duplicate detection
 - **Organization Filter**: Filter repositories by user/org (persisted to Redux/localStorage)
-- **One repository, one card per user** ([#215](https://github.com/laststance/gitbox/issues/215)): a repository can sit on at most one of a user's boards. Identity is GitHub's repository id, and `owner/name` without regard to letter case. The database enforces both.
+- **One repository, one card per user** ([#215](https://github.com/laststance/gitbox/issues/215)): a repository can sit on at most one of a user's boards, unless the user allows several. Identity is GitHub's repository id, and `owner/name` without regard to letter case. The database enforces both.
+- **Repositories on Several Boards** ([#461](https://github.com/laststance/gitbox/issues/461)): a switch in the settings (5.4), off at first. With it on, the combobox offers the repositories of other boards among the rest, each with the names of its boards (`On Work, This Week`), and lists none as placed elsewhere. A board still holds a repository once. Each card has its own column and place; the note, links, comment and v1 plan are those of the repository, on every board. Removing a card, its column or its board leaves the other cards. Off again, all cards stay and can be dragged, moved and removed: only a new second card is refused. A repository with several cards is then listed once, for the first of its boards on `/boards`.
 - **Already placed elsewhere**: the combobox lists repos held by another board (`On <board name>`) under their own heading, each with a link to its card there and **Move Here**, which moves the card to this board, instead of offering them. Repos on the current board stay hidden. Placements are fetched every time the combobox opens.
 - **Repository memory** ([#216](https://github.com/laststance/gitbox/issues/216)): a repository keeps its note, links, comment and v1 plan when its card leaves the board (Remove from Board, Delete Column, Delete Board), and whether its card shows the comment. Added again, to any board, the card shows them at once. The combobox marks a repository on no board that has something saved: `Saved: note, 3 links, comment`, naming only the parts that exist ("1 link" in the singular). A note or a comment counts when it holds more than whitespace, a link when it has a URL; a comment color or a hidden comment alone does not, and a v1 plan is not named. The marks are looked up with the placements; when that lookup fails the combobox shows no mark and still lists the placements. There is no screen that deletes a memory: to clear one, add the repository again, empty its note, links and comment, and press Clear v1 Plan in the card's menu. Deleting the account deletes every memory.
   - The card and its memory follow their repository through a rename or a transfer on GitHub ([#347](https://github.com/laststance/gitbox/issues/347), [#368](https://github.com/laststance/gitbox/issues/368)). They are known by GitHub's repository id. The card gets the new name when its repository is added under that name, or when another repository is added that has the old name now, and its memory gets the name in the same step. A card from before 2026-10-16 can be without an id: it gets the id and the new name once GitHub redirects its name, which GitBox asks for when the combobox opens or a repository is added, at most once an hour for each card GitHub finds a repository for
@@ -135,7 +136,8 @@
 - No delay displaying candidates with 100+ repos
 - D&D/Undo works smoothly
 - Organization selection persists across sessions
-- A repo held by another board cannot be added or moved in as a duplicate; the UI names the holding board
+- A repo held by another board cannot be added or moved in as a duplicate while Repositories on Several Boards is off; the UI names the holding board
+- A board never holds two cards of one repository
 - A repository removed from a board, or whose column or board was deleted, comes back with its note, links, comment and v1 plan when it is added again, whatever the letter case GitHub spells it in; the combobox marks it before that
 
 ### 3.2 Board (Kanban)
@@ -181,6 +183,7 @@
 - **Move to Another Board**: Move repo cards between boards via dialog (DB RPC `move_card_to_board`). The card keeps its note, links, comment and v1 plan
   - The dialog can create the destination board: **New Board…** under the board selector, or the create form directly when the user has no other board. A board made there is one without columns
   - The dialog opens on the board the last move from this board went to, when that board is still offered (remembered in this browser). Without one it opens on the newest board
+  - A board that has the repository already cannot be chosen and says "Already has this repository". When every other board has it, the dialog says so above the create form
   - The columns of the destination are listed in the order its board shows them, and the first one (the left-most of the first row) is selected until another is picked
   - While the move or a board creation waits for the server the dialog stays open and its controls are disabled. After 15 seconds without an answer it says that the outcome could not be confirmed and can be closed again. After every move that was not confirmed the board is fetched again, and the same move can be sent a second time without harm. That fetch does not wait for the request and can be too early to show the move, so the dialog offers **Reload page** next to the message of a move with an unknown outcome. A move the server itself could not confirm (the database gave it no answer) is shown the same way
   - A board creation that could not be confirmed is not sent a second time from the dialog, because the board may exist: **Reload boards** loads the list again and shows it. When the creation got no answer in 15 seconds its request is still running and that load would wait behind it, so **Reload page** takes the place of Reload boards
@@ -591,9 +594,9 @@ The id of a request goes into a path at Supabase Auth, and the client library do
 | `add_repository_to_board` | Verify a public repository via GitHub, then insert through `addRepositoriesToBoardCore`.                                                            |
 | `add_project_links`       | Merge `{type,url}` links into project memory (dedupe by url, note preserved). The first of the type `website` is where the title of the card leads. |
 | `append_project_note`     | Add plain paragraphs to the end of a repository's note.                                                                                             |
-| `get_project_info`        | Read note, comment, links, v1 plan, card/board/column of a repository.                                                                              |
-| `move_card`               | Put a card at the end of a column (name or id), on its board or a named one.                                                                        |
-| `list_v1_queue`           | Every repository with a card and a v1 plan, closest to v1 first, done last.                                                                         |
+| `get_project_info`        | Read note, comment, links, v1 plan of a repository, and the board and column of each of its cards.                                                  |
+| `move_card`               | Put a card at the end of a column (name or id), on its board or a named one. `from_board` picks the card of a repository on several.                |
+| `list_v1_queue`           | Every repository with a card and a v1 plan, once, with its cards, closest to v1 first, done last.                                                   |
 | `set_v1_definition`       | Write or clear the draft of a v1 plan.                                                                                                              |
 | `check_v1_step`           | Tick or untick a step of an approved v1 plan.                                                                                                       |
 | `mark_v1_done`            | Close a repository with no step left, with the link to its closing release.                                                                         |
@@ -624,7 +627,7 @@ A **v1 plan** says when a repository is finished: a **v1 definition** (one sente
 
 #### Error Envelope
 
-Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND`, `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `INVALID_NOTE_TEXT`, `NOTE_TOO_LONG` (with `charactersLeft`), `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
+Tool failures answer `{ ok: false, code, error, hints? }` with `isError` set, so an agent self-corrects: `BOARD_NOT_FOUND` (with `availableBoards`), `AMBIGUOUS_BOARD` (with `matches`), `COLUMN_NOT_FOUND` (with `availableColumns`), `AMBIGUOUS_COLUMN` (with `matches`), `CARD_NOT_FOUND` (with `matches` when only `from_board` has no card), `AMBIGUOUS_CARD` (with `matches`), `INVALID_REPO`, `INVALID_LINK_TYPE`, `INVALID_LINK_URL`, `INVALID_NOTE_TEXT`, `NOTE_TOO_LONG` (with `charactersLeft`), `CONFLICT`, `RATE_LIMITED`, `OPERATION_FAILED`, `INTERNAL`.
 
 `INTERNAL` and `CONFLICT` ask for the same call again. `OPERATION_FAILED` does not: a value, a constraint or a missing right that makes the database refuse a write would do so again. The reason goes to Sentry, not to the agent. Three exceptions say so in their hint: a move that could not be confirmed can be sent again, a repository GitHub did not confirm can be tried once more, and a name that is taken (below) can be freed by the user first. Text that PostgreSQL cannot store (U+0000, half of a surrogate pair) is refused before that, with the name of the argument.
 
@@ -660,7 +663,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 - **Progress**: "6 of 240 out of Inbox", with a bar
 - **Views** with counts: Inbox, Needs attention (a signal, and not in `Someday`, `Paused`, `Done` or `Archived`), All repositories, Active this month (a push in 30 days), Sleeping 90d+, No deployment, Maintenance. Another view ends the search and the filter
-- **Search** over owner, name, description, language, topics, stage, next action and the name of the board. Every word has to match. `/` leads to the field
+- **Search** over owner, name, description, language, topics, stage, next action and the names of its boards. Every word has to match. `/` leads to the field
 - **Filter**: open PRs, open issues, forks, archived on GitHub, no description, private, public, or a stage (in All repositories). **Sort**: recently pushed, oldest push, needs attention, priority, name
 - **Address**: `view`, `q`, `filter`, `sort` and `repo` (the open repository, `owner/name`). A reload and a shared link show the same
 - **Rows**: 50, then "Show 50 more", which puts the focus on the first new row. The whole row opens the details
@@ -670,7 +673,7 @@ The v1 tools add `INVALID_V1_PLAN` (names every wrong argument), `V1_PROOF_REQUI
 
 #### Details Panel
 
-Opens at the right edge, 576px wide, and covers a phone: stage, board ("On no board" without a card), health with its signals, counts, CI in every state, last push, last human commit, links to GitHub, README, Issues, Pull requests and the website (its first link of the type `website`, else the one given on GitHub), a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
+Opens at the right edge, 576px wide, and covers a phone: stage, its boards with a link to the card on each ("On no board" without a card), health with its signals, counts, CI in every state, last push, last human commit, links to GitHub, README, Issues, Pull requests and the website (its first link of the type `website`, else the one given on GitHub), a form with next action and priority, and the v1 plan, links and note of the card. A repository without a card shows none of the last three, also when an earlier card left some behind. Escape, a press outside, Close and the link to the board ask "Discard your changes?" while the form holds something that is not saved. While it is being saved they do nothing: a refusal would find the typed text gone.
 
 #### Loading
 
@@ -751,7 +754,7 @@ Back shows the page with the data it had before, and a visit can begin before a 
 - **Views** with counts: Active (`Active`, `Polish`, `Waiting`, `Maintenance`), Needs attention, All cards. The page opens on Active, or on All cards when nothing is active. That is decided once: a repository that is done leaves the view, and the view stays
 - **Search** and **Sort** as in Repository Inbox, `Compare` as on Focus Board. `view`, `q`, `sort` and `repo` stand in the address
 - **A card** for each repository: name, health, priority and next action or "Set next action", the state and the steps of the v1 plan (the state alone when it is done), the badge "CI failing", open issues and PRs, last push, the last human commit where a row of Repository Inbox has it, stage, `Compare`, **GitHub**, **Deploy** (or **Add deploy**) and **Note & links (2)**, the number of links. The whole card opens the details; "Set next action" and "Note & links" open them at that place
-- **A card whose repository GitHub does not return** (deleted, out of the user's reach, or no answer) stands in All cards too: its name, the board it is on, and **Edit Note & Links**. So All cards has the number of the cards on the boards. Nothing else is known, so it has no stage
+- **A card whose repository GitHub does not return** (deleted, out of the user's reach, or no answer) stands in All cards too: its name, the board it is on, and **Edit Note & Links**. So All cards leaves no card out. One of these stands there for each of its boards, any other repository once. Nothing else is known, so it has no stage
 - **`?repo=<owner>/<name>`** opens the details, by the name GitHub uses now or the one the card has, in any letter case. A repository on no board gets a message with a link to Repository Inbox, and one GitHub does not return a message with a link to its card
 
 #### Services
@@ -975,6 +978,14 @@ There is no dialog of this name. The note and the links are edited in NoteModal 
 │ │ Compact Mode                         (●  )│ │  ← Works the moment it is pressed
 │ │ Reduce spacing and card sizes for more    │ │
 │ │ content on screen. In this browser only.  │ │
+│ └───────────────────────────────────────────┘ │
+│ Boards                                        │
+│ ┌───────────────────────────────────────────┐ │
+│ │ Repositories on Several Boards       (●  )│ │  ← For the account (3.1)
+│ │ Add a repository that is on another board │ │
+│ │ already. Its note, links, comment and v1  │ │
+│ │ plan are the same on every board. Turning │ │
+│ │ this off keeps the cards you have.        │ │
 │ └───────────────────────────────────────────┘ │
 │ Pages                                         │
 │ Turn off what you do not use. Saved for your  │
@@ -1829,6 +1840,7 @@ export async function cdpBoardDragAndDrop(
 | Repo       | `remove-from-board.spec.ts`                | Remove card from board                       |
 | Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)                     |
 | Board      | `several-boards-data-access.spec.ts`       | A repository on several boards (database)    |
+| Board      | `repository-on-several-boards.spec.ts`     | A repository on several boards               |
 | Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)             |
 | Repo       | `move-to-another-board.spec.ts`            | Move card between boards                     |
 | Repo       | `memory-follows-card.spec.ts`              | Note, links, v1 plan after a rename          |

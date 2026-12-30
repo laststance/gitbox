@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 
 import { PageSwitchSection } from './PageSwitchSection'
 import { SettingsHeader } from './SettingsHeader'
+import { SeveralBoardsSection } from './SeveralBoardsSection'
 
 /** Skeleton of `/settings`, in the shape of {@link SettingsClient}. */
 const Loading = memo(function Loading() {
@@ -28,6 +29,9 @@ const Loading = memo(function Loading() {
             <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
           </div>
         </section>
+        <SeveralBoardsSection>
+          <Skeleton className="h-5 w-9 shrink-0 rounded-full" />
+        </SeveralBoardsSection>
         <PageSwitchSection
           renderSwitch={() => (
             <Skeleton className="h-5 w-9 shrink-0 rounded-full" />

@@ -250,19 +250,30 @@ async function requireBoard(
   return { board: resolved.board }
 }
 
-/** Find the owner's placement of `owner/name`, or the CARD_NOT_FOUND envelope. */
+/**
+ * Finds the owner's cards of `owner/name`, or the CARD_NOT_FOUND envelope.
+ *
+ * A repository can be on several boards. What is saved for it is one and the
+ * same on each, so a tool that reads or writes that takes `placement`, the
+ * first in the order of the boards. A tool that moves a card has to ask which
+ * one of `placements` is meant.
+ */
 export async function requirePlacement(
   ctx: McpToolContext,
   owner: string,
   name: string,
 ): Promise<
-  | { placement: BoardPlacement; error?: undefined }
-  | { placement?: undefined; error: McpErrorEnvelope }
+  | {
+      placement: BoardPlacement
+      placements: BoardPlacement[]
+      error?: undefined
+    }
+  | { placement?: undefined; placements?: undefined; error: McpErrorEnvelope }
 > {
-  const placements = await lookupRepoPlacements(ctx.supabase, ctx.ownerId)
-  const placement = placements.find(
-    (entry) => entry.identifier === toRepoIdentifier(owner, name),
-  )
+  const placements = (
+    await lookupRepoPlacements(ctx.supabase, ctx.ownerId)
+  ).filter((entry) => entry.identifier === toRepoIdentifier(owner, name))
+  const [placement] = placements
   if (!placement) {
     return {
       error: mcpError(
@@ -274,7 +285,64 @@ export async function requirePlacement(
       ),
     }
   }
-  return { placement }
+  return { placement, placements }
+}
+
+/** A card as a tool names it to the agent that has to choose one. */
+const toCardChoice = ({ cardId, boardId, boardName }: BoardPlacement) => ({
+  cardId,
+  boardId,
+  boardName,
+})
+
+/**
+ * Finds the card a move means: the one on `from_board`, else the one on the
+ * board it goes to, else the only one.
+ *
+ * @param ctx - Per-request MCP context.
+ * @param repo - `owner/name`, for the sentences.
+ * @param placements - Every card of the repository, one at least.
+ * @param boards.from - Board the agent named with `from_board`.
+ * @param boards.target - Board the agent named with `board`.
+ * @returns The card, or `AMBIGUOUS_CARD` and `CARD_NOT_FOUND` with every card
+ *   as `matches`: nothing is moved on a guess.
+ */
+function chooseCardToMove(
+  repo: string,
+  placements: readonly BoardPlacement[],
+  boards: { from: BoardRow | undefined; target: BoardRow | undefined },
+):
+  | { placement: BoardPlacement; error?: undefined }
+  | { placement?: undefined; error: McpErrorEnvelope } {
+  const findOn = (board: BoardRow | undefined): BoardPlacement | undefined =>
+    placements.find(({ boardId }) => boardId === board?.id)
+  const matches = placements.map(toCardChoice)
+
+  if (boards.from) {
+    const placement = findOn(boards.from)
+    return placement
+      ? { placement }
+      : {
+          error: mcpError(
+            'CARD_NOT_FOUND',
+            `No card for "${repo}" on board "${boards.from.name}"`,
+            { matches },
+          ),
+        }
+  }
+
+  const [onlyCard] = placements
+  const placement =
+    findOn(boards.target) ?? (placements.length === 1 ? onlyCard : undefined)
+  return placement
+    ? { placement }
+    : {
+        error: mcpError(
+          'AMBIGUOUS_CARD',
+          `"${repo}" is on several boards — name the one its card should leave as from_board`,
+          { matches },
+        ),
+      }
 }
 
 /**
@@ -438,13 +506,15 @@ export async function listLinkPresets(
 
 /**
  * `get_project_info` — what is saved for a repository (note, comment, links
- * and v1 plan) and where its card sits.
+ * and v1 plan) and where its cards sit.
  *
  * @param ctx - Per-request MCP context.
  * @param args.repo - `owner/name`.
  * @returns `{ ok: true, repo, cardId, boardId, boardName, columnId,
- *   columnName, note, comment, links, updatedAt, v1 }` or CARD_NOT_FOUND when
- *   the repository sits on no board. `v1` is `null` without a plan, else what
+ *   columnName, cards, note, comment, links, updatedAt, v1 }` or
+ *   CARD_NOT_FOUND when the repository sits on no board. `cards` holds the card
+ *   of each board; the fields before it describe the first one. `v1` is `null`
+ *   without a plan, else what
  *   {@link describeV1Plan} answers.
  * @example
  * // tools/call params: { name: 'get_project_info', arguments: { repo: 'laststance/gitbox' } }
@@ -463,9 +533,7 @@ export async function getProjectInfo(
   const info = await readCardProjectInfo(ctx, found.placement.cardId)
   if ('ok' in info) return info
 
-  return {
-    ok: true,
-    repo: args.repo,
+  const firstPlace = {
     cardId: found.placement.cardId,
     // Board and column of one read: a move between the placement lookup and
     // that read must not answer the old board with the new column
@@ -473,6 +541,16 @@ export async function getProjectInfo(
     boardName: info.board.name,
     columnId: info.column.id,
     columnName: info.column.name,
+  }
+
+  return {
+    ok: true,
+    repo: args.repo,
+    ...firstPlace,
+    cards: [
+      firstPlace,
+      ...(await readPlacesOfCards(ctx, found.placements.slice(1))),
+    ],
     note: info.note,
     comment: info.comment,
     links: info.links,
@@ -482,9 +560,55 @@ export async function getProjectInfo(
 }
 
 /**
+ * Reads the board and the column of the further cards of a repository, in the
+ * order of the boards. Most repositories have none.
+ */
+async function readPlacesOfCards(
+  ctx: McpToolContext,
+  placements: readonly BoardPlacement[],
+): Promise<
+  Array<{
+    cardId: string
+    boardId: string
+    boardName: string
+    columnId: string
+    columnName: string
+  }>
+> {
+  if (placements.length === 0) return []
+  const { data, error } = await ctx.supabase
+    .from('repocard')
+    .select(
+      `id, ${BOARD_OF_CARD_RELATION}(id, name), ${COLUMN_OF_CARD_RELATION}(id, name)`,
+    )
+    .in(
+      'id',
+      placements.map(({ cardId }) => cardId),
+    )
+  if (error) {
+    throw new Error('Failed to read where the cards are', { cause: error })
+  }
+  return placements.flatMap(({ cardId }) => {
+    const card = data.find(({ id }) => id === cardId)
+    // Removed since the placements were read
+    if (!card) return []
+    return [
+      {
+        cardId,
+        boardId: card.board.id,
+        boardName: card.board.name,
+        columnId: card.statuslist.id,
+        columnName: card.statuslist.name,
+      },
+    ]
+  })
+}
+
+/**
  * `move_card` — put a repository's card at the end of a column.
  *
- * On the card's own board, or on the one `board` names. The move is
+ * On the card's own board, or on the one `board` names. Of a repository on
+ * several boards {@link chooseCardToMove} says which card is meant. The move is
  * {@link moveCardToBoardCore}, the one the Move to Another Board dialog runs.
  * A card that already is in the column stays where it is: the database
  * function always takes the last place, so a repeated call would undo the
@@ -494,6 +618,8 @@ export async function getProjectInfo(
  * @param args.repo - `owner/name`.
  * @param args.column - Column name (any case) or id, on the target board.
  * @param args.board - Optional board name (any case) or id.
+ * @param args.from_board - Optional board name (any case) or id: the board the
+ *   card is on now, for a repository that is on several.
  * @returns `{ ok: true, repo, cardId, moved, boardId, boardName, columnId,
  *   columnName }` or the refusal envelope.
  * @example
@@ -502,7 +628,7 @@ export async function getProjectInfo(
  */
 export async function moveCard(
   ctx: McpToolContext,
-  args: { repo: string; column: string; board?: string },
+  args: { repo: string; column: string; board?: string; from_board?: string },
 ): Promise<McpToolResult> {
   const rateLimit = checkRateLimit('boardCrud', ctx.ownerId)
   if (!rateLimit.allowed) {
@@ -517,14 +643,24 @@ export async function moveCard(
 
   const found = await requirePlacement(ctx, parsed.owner, parsed.name)
   if (found.error) return found.error
-  const { cardId, boardId, boardName } = found.placement
 
-  const target =
-    args.board === undefined
-      ? { board: { id: boardId, name: boardName } }
-      : await requireBoard(ctx, args.board)
+  const findBoard = async (
+    query: string | undefined,
+  ): Promise<{ board?: BoardRow; error?: McpErrorEnvelope }> =>
+    query === undefined ? {} : requireBoard(ctx, query)
+  const [from, target] = await Promise.all([
+    findBoard(args.from_board),
+    findBoard(args.board),
+  ])
+  if (from.error) return from.error
   if (target.error) return target.error
-  const { board } = target
+  const chosen = chooseCardToMove(args.repo, found.placements, {
+    from: from.board,
+    target: target.board,
+  })
+  if (chosen.error) return chosen.error
+  const { cardId, boardId, boardName } = chosen.placement
+  const board = target.board ?? { id: boardId, name: boardName }
 
   const [columnsOfBoard, card] = await Promise.all([
     ctx.supabase
@@ -593,7 +729,13 @@ export async function moveCard(
         },
       )
     }
-    return mcpError('OPERATION_FAILED', 'Failed to move the card')
+    // A refusal in the words of the core: the board has the repository already
+    return mcpError(
+      'OPERATION_FAILED',
+      error instanceof ActionUserError
+        ? error.message
+        : 'Failed to move the card',
+    )
   }
   return { ok: true, repo: args.repo, cardId, moved: true, ...place }
 }
@@ -1056,7 +1198,7 @@ export function registerGitboxTools(
     {
       title: 'Get project info',
       description:
-        'Read what is saved for a repository (project memory): note, comment, links and its v1 plan with state and stepsLeft (v1 is null without a plan). Also answers the board and the column of its card. repo is "owner/name".',
+        'Read what is saved for a repository (project memory): note, comment, links and its v1 plan with state and stepsLeft (v1 is null without a plan). Also answers the board and the column of its card, and as cards those of each board the repository is on. repo is "owner/name".',
       inputSchema: z.object({ repo: repoInput }),
     },
     async (args) =>
@@ -1068,7 +1210,7 @@ export function registerGitboxTools(
     {
       title: 'Add repository to board',
       description:
-        'Add a GitHub repository to a GitBox board. repo is "owner/name"; board is a board name (any case) or id. The card lands in the first column unless statusId names another. The repository is verified against GitHub before inserting.',
+        'Add a GitHub repository to a GitBox board. repo is "owner/name"; board is a board name (any case) or id. The card lands in the first column unless statusId names another. The repository is verified against GitHub before inserting. A repository that is on another board is skipped, unless the user has allowed repositories on several boards in the settings.',
       inputSchema: addRepositoryToBoardInputSchema,
     },
     async (args) =>
@@ -1110,11 +1252,12 @@ export function registerGitboxTools(
     {
       title: 'Move card',
       description:
-        "Move a repository's card to the end of a column. column is a column name (any case) or id — see list_columns. The card stays on its board unless board, a board name (any case) or id, names another. A card that already is in that column keeps its place (moved: false).",
+        "Move a repository's card to the end of a column. column is a column name (any case) or id — see list_columns. The card stays on its board unless board, a board name (any case) or id, names another. A card that already is in that column keeps its place (moved: false). When the repository is on several boards, from_board names the one the card should leave; without it the answer can be AMBIGUOUS_CARD with the boards to choose from.",
       inputSchema: z.object({
         repo: repoInput,
         column: z.string().min(1),
         board: z.string().min(1).optional(),
+        from_board: z.string().min(1).optional(),
       }),
     },
     async (args) => runTool(ctx, 'move_card', async () => moveCard(ctx, args)),

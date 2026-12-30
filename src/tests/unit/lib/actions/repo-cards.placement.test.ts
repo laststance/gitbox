@@ -114,6 +114,7 @@ function makeQuery(
   const query = {
     select: () => query,
     eq: () => query,
+    in: () => query,
     order: () => query,
     limit: () => query,
     single: async () => answers.single ?? result,
@@ -146,6 +147,8 @@ function signInWithSupabaseStub(tables: {
   repocardUpdate?: QueryResult
   insert?: QueryResult
   rpc?: QueryResult
+  /** What the user has chosen. Left out: a repository on one board only. */
+  isAllowedOnSeveralBoards?: boolean
 }) {
   const cardUpdate = vi.fn()
   const insert = vi.fn(() =>
@@ -179,6 +182,15 @@ function signInWithSupabaseStub(tables: {
         return makeQuery(tables.repocardUpdate ?? { data: null, error: null })
       }
       return query
+    }
+    if (table === 'user_settings') {
+      return makeQuery({
+        data: {
+          allow_repository_on_several_boards:
+            tables.isAllowedOnSeveralBoards ?? false,
+        },
+        error: null,
+      })
     }
     throw new Error(`Unexpected table read: ${table}`)
   })
@@ -317,6 +329,14 @@ describe('addRepositoriesToBoard', () => {
             }),
           }),
         }
+      }
+      if (table === 'user_settings') {
+        return makeQuery({
+          data: {
+            allow_repository_on_several_boards: false,
+          },
+          error: null,
+        })
       }
       throw new Error(`Unexpected table read: ${table}`)
     })
@@ -837,6 +857,38 @@ describe('addRepositoriesToBoard', () => {
     })
   })
 
+  // Value: protects=a repository that is added to a second board has one name on both; fails_when=the add is refused, or only one of the cards is renamed; why_new=a repository can be on several boards; seam=the database is a stand-in; no_claim=that the statement names both cards, see several-boards-data-access.spec.ts
+  test('adds a renamed repository to a further board and gives its other cards the new name in one update', async () => {
+    // Arrange: 1001 was old-name when it was added to two boards
+    const cardOn = (id: string, name: string, position: number) => ({
+      id: `card-on-${id}`,
+      repo_owner: 'laststance',
+      repo_name: 'old-name',
+      github_repo_id: 1001,
+      board: { id, user_id: 'user-1', name, position },
+    })
+    const { insert, cardUpdate } = signInWithSupabaseStub({
+      repocard: {
+        data: [cardOn('board-2', 'Work', 0), cardOn('board-3', 'Inbox', 1)],
+        error: null,
+      },
+      isAllowedOnSeveralBoards: true,
+    })
+
+    // Act
+    const result = await addRepositoriesToBoard('board-1', 'status-1', [
+      makeRepository('laststance', 'free-repo'),
+    ])
+
+    // Assert
+    expect(result.success).toBe(true)
+    expect(cardUpdate).toHaveBeenCalledExactlyOnceWith({
+      repo_owner: 'laststance',
+      repo_name: 'free-repo',
+    })
+    expect(insert).toHaveBeenCalledOnce()
+  })
+
   test('adds nothing and says so when two repositories have exchanged their names on GitHub', async () => {
     // Arrange: 1001 was other-repo and 99 was free-repo when they were added.
     // Neither card can take its new name first
@@ -1109,6 +1161,14 @@ describe('addRepositoriesToBoard', () => {
       if (table === 'repocard') {
         return makeQuery({ data: [], error: null }, { insert })
       }
+      if (table === 'user_settings') {
+        return makeQuery({
+          data: {
+            allow_repository_on_several_boards: false,
+          },
+          error: null,
+        })
+      }
       throw new Error(`Unexpected table read: ${table}`)
     })
     vi.mocked(getCachedClaims).mockResolvedValue({
@@ -1274,6 +1334,38 @@ describe('addRepositoriesToBoardCore for an agent', () => {
     expect(result.addedCount).toBe(0)
     expect(result.skipped).toMatchObject([
       { fullName: 'octocat/secret-plans', reason: 'this-board' },
+    ])
+    expect(insert).not.toHaveBeenCalled()
+  })
+
+  // Value: protects=the user hears how a private repository gets on a second board: the token of the server cannot confirm it; fails_when=it is added unconfirmed, or refused in the words of one that does not exist; why_new=a repository can be on several boards; seam=GitHub is a stand-in; no_claim=none beyond protects
+  test('says who can add a private repository to a second board', async () => {
+    // Arrange
+    const { from, insert } = signInWithSupabaseStub({
+      repocard: {
+        data: [
+          {
+            id: 'card-2',
+            repo_owner: 'octocat',
+            repo_name: 'secret-plans',
+            github_repo_id: 77,
+            board: { id: 'board-2', name: 'Work', position: 0 },
+          },
+        ],
+        error: null,
+      },
+      isAllowedOnSeveralBoards: true,
+    })
+    vi.mocked(verifyRepositoryIdentities).mockResolvedValueOnce([
+      { outcome: 'gone' },
+    ])
+
+    // Act
+    const result = await addAsAgent(from, 'secret-plans')
+
+    // Assert
+    expect(result.skipped.map(({ message }) => message)).toEqual([
+      'octocat/secret-plans is already on board "Work". The user can add it to a second board in GitBox.',
     ])
     expect(insert).not.toHaveBeenCalled()
   })
@@ -1479,6 +1571,53 @@ describe('moveCardToBoard', () => {
         targetBoardId: '00000000-0000-0000-0000-000000000102',
       },
     })
+  })
+
+  // Value: protects=who moves a card to a board that has its repository hears that, and we hear of no error; fails_when=it says "An unexpected error occurred" (issue #212), or Sentry gets a report for it; why_new=a repository can be on several boards; seam=the database is a stand-in; no_claim=that the board is not offered, see MoveToAnotherBoardDialog.test.tsx
+  test('names the board that has the repository already', async () => {
+    // Arrange
+    signInWithSupabaseStub({
+      board: {
+        data: { id: '00000000-0000-0000-0000-000000000102', name: 'Work' },
+        error: null,
+      },
+      statuslist: {
+        data: { id: '00000000-0000-0000-0000-000000000211' },
+        error: null,
+      },
+      repocard: { data: [], error: null },
+      repocardSingle: {
+        data: {
+          id: '00000000-0000-0000-0000-000000000301',
+          repo_owner: 'laststance',
+          repo_name: 'gitbox',
+          board: { user_id: 'user-1' },
+        },
+        error: null,
+      },
+      rpc: {
+        data: null,
+        error: {
+          code: '23505',
+          message:
+            'duplicate key value violates unique constraint "repocard_unique_github_repo_per_board"',
+        },
+      },
+    })
+
+    // Act
+    const result = await moveCardToBoard(
+      '00000000-0000-0000-0000-000000000301',
+      '00000000-0000-0000-0000-000000000102',
+      '00000000-0000-0000-0000-000000000211',
+    )
+
+    // Assert
+    expect(result).toEqual({
+      success: false,
+      error: 'laststance/gitbox is already on board "Work"',
+    })
+    expect(Sentry.captureException).not.toHaveBeenCalled()
   })
 
   // Value: protects=a move whose answer from the database was lost is not reported as refused: the card may be on the other board; fails_when=every error of the database function is answered as a refusal; why_new=the test above has the database refuse with a code of its own; seam=none; no_claim=which codes count as an answer of the database (did-database-refuse.test.ts)

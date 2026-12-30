@@ -537,6 +537,15 @@ test.describe('MCP endpoint', REAL_AUTH, () => {
           boardName: BOARD_NAME,
           columnId: STATUS_IDS.pending,
           columnName: 'Pending',
+          cards: [
+            {
+              cardId: expect.any(String),
+              boardId: '00000000-0000-0000-0000-000000000100',
+              boardName: BOARD_NAME,
+              columnId: STATUS_IDS.pending,
+              columnName: 'Pending',
+            },
+          ],
           state: 'draft',
           stepsLeft: 2,
           definition: 'A user can open the project.',

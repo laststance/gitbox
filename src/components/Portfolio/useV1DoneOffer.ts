@@ -60,7 +60,9 @@ export function useV1DoneOffer(): (
 
   return useCallback(
     (repository) => {
-      const { card, v1Plan } = repository
+      const { cards, v1Plan } = repository
+      // The plan is that of the repository, whichever card it goes through
+      const [card] = cards
       const state = readV1State(v1Plan)
       if (!card || !v1Plan || (state !== 'approved' && state !== 'ready')) {
         return undefined

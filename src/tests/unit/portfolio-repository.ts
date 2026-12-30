@@ -42,7 +42,7 @@ export function buildRepository(
     stage: 'Inbox',
     priority: 'Normal',
     nextAction: '',
-    card: null,
+    cards: [],
     note: '',
     links: [],
     v1Plan: null,

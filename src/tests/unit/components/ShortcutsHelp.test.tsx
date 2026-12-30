@@ -92,7 +92,7 @@ test('names no key of a page that is turned off, and those that lead away from i
   })
 
   // Assert
-  for (const text of VIGIL_KEYS) {
+  for (const text of [...VIGIL_KEYS, 'Open card']) {
     expect(screen.queryByText(text)).not.toBeInTheDocument()
   }
   expect(screen.getByText('Go to Boards')).toBeVisible()

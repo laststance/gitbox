@@ -20,7 +20,7 @@ export type RepositorySortId = (typeof REPOSITORY_SORTS)[number]['id']
  * Finds the repositories that hold every word of a search, in any letter case.
  *
  * Looks at owner, name, description, language, topics, stage, next action and
- * the name of the board. Called by {@link RepositoryInbox}, {@link FocusBoard}
+ * the names of its boards. Called by {@link RepositoryInbox}, {@link FocusBoard}
  * and {@link ProjectCockpit}.
  *
  * @param repositories - What to search.
@@ -41,7 +41,7 @@ export function searchRepositories(
       ...repository.topics,
       repository.stage,
       repository.nextAction,
-      repository.card?.boardName,
+      ...repository.cards.map(({ boardName }) => boardName),
     ]),
   )
 }

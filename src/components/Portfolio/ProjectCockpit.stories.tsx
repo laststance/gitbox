@@ -46,13 +46,15 @@ const createRepository = (
   stage: 'Active',
   priority: 'Normal',
   nextAction: '',
-  card: {
-    id: `card-${overrides.id}`,
-    boardId: 'board-1',
-    boardName: 'Side projects',
-    owner: 'octocat',
-    name: overrides.name,
-  },
+  cards: [
+    {
+      id: `card-${overrides.id}`,
+      boardId: 'board-1',
+      boardName: 'Side projects',
+      owner: 'octocat',
+      name: overrides.name,
+    },
+  ],
   note: '',
   links: [],
   v1Plan: null,

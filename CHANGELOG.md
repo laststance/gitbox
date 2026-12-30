@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.54.0] - 2026-12-30
+
+### Added
+
+- **Repositories on Several Boards** in the settings: turn it on, and a repository can be on more than one board. Add Repositories then offers those of your other boards too, each with the names of its boards. The note, the links, the comment and the v1 plan are the same on every board; column and place are each card's own. It is off at first, and turning it off again keeps the cards you have.
+- **Move to Another Board** shows a board that has the repository already, and says so in place of an error.
+- The details of a repository on Repository Inbox, Focus Board, Project Cockpit and Vigil lead to its card on each board, and a search finds it by any of their names.
+- AI agents: `move_card` takes `from_board`, and `get_project_info` and `list_v1_queue` answer the card of each board.
+
+### Fixed
+
+- The shortcuts do not name **Enter** for a card on Vigil when that page is turned off.
+
 ## [0.7.53.0] - 2026-12-30
 
 ### Added

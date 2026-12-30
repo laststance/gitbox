@@ -183,7 +183,7 @@ describe('loadPortfolio', () => {
       stage: 'Inbox',
       priority: 'Normal',
       nextAction: '',
-      card: null,
+      cards: [],
       note: '',
       links: [],
       v1Plan: null,
@@ -237,7 +237,7 @@ describe('loadPortfolio', () => {
 
     // Assert
     expect(await loadFirst()).toMatchObject({
-      card: { id: 'card-1', boardId: 'board-1', boardName: 'Work' },
+      cards: [{ id: 'card-1', boardId: 'board-1', boardName: 'Work' }],
       note: 'Ask about the license',
       links: [{ type: 'vercel', url: 'https://nsx.vercel.app/' }],
       v1Plan: {
@@ -252,7 +252,7 @@ describe('loadPortfolio', () => {
     harness.rows.set('repocard', [buildCard({ repo_name: 'the-old-name' })])
 
     // Assert
-    expect((await loadFirst()).card?.id).toBe('card-1')
+    expect((await loadFirst()).cards[0]?.id).toBe('card-1')
   })
 
   test('a card without a GitHub id is found by its name in any letter case', async () => {
@@ -262,7 +262,7 @@ describe('loadPortfolio', () => {
     ])
 
     // Assert
-    expect((await loadFirst()).card?.id).toBe('card-1')
+    expect((await loadFirst()).cards[0]?.id).toBe('card-1')
   })
 
   test('a card of another repository that had this name before is not taken', async () => {
@@ -270,7 +270,7 @@ describe('loadPortfolio', () => {
     harness.rows.set('repocard', [buildCard({ github_repo_id: 99 })])
 
     // Assert
-    expect(await loadFirst()).toMatchObject({ card: null, note: '' })
+    expect(await loadFirst()).toMatchObject({ cards: [], note: '' })
   })
 
   test('the note of another repository that had this name before is not shown', async () => {
@@ -284,7 +284,7 @@ describe('loadPortfolio', () => {
 
     // Assert
     expect(await loadFirst()).toMatchObject({
-      card: { id: 'card-1' },
+      cards: [{ id: 'card-1' }],
       note: '',
       v1Plan: null,
     })

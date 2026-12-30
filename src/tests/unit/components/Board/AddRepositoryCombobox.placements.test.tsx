@@ -277,7 +277,7 @@ describe('AddRepositoryCombobox with a selected repository', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     renderOpenPicker()
     const [freeRepoOption] = await findRepositoryOptions()
@@ -333,7 +333,7 @@ describe('AddRepositoryCombobox panel and the place of its button', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const store = configureStore({
       reducer: { board: boardReducer, settings: settingsReducer },
@@ -407,7 +407,7 @@ describe('AddRepositoryCombobox as a layer over the board', () => {
     mockCatalog([])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const store = configureStore({
       reducer: { board: boardReducer, settings: settingsReducer },
@@ -445,7 +445,7 @@ describe('AddRepositoryCombobox and the Escape key', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const { onOpenChange } = renderOpenPicker()
     await findRepositoryOptions()
@@ -473,7 +473,7 @@ describe('AddRepositoryCombobox and the Escape key', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const { onOpenChange } = renderOpenPicker()
     await findRepositoryOptions()
@@ -501,7 +501,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo'), makeRepository(2, 'NSX')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     vi.mocked(fetchSavedRepositoryMemories).mockResolvedValue({
       success: true,
@@ -539,7 +539,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(2, 'NSX')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const marks =
       Promise.withResolvers<
@@ -593,6 +593,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
     vi.mocked(fetchSavedRepositoryMemories).mockRejectedValue(
@@ -621,7 +622,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog(repositories)
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     vi.mocked(fetchSavedRepositoryMemories).mockResolvedValue({
       success: true,
@@ -664,6 +665,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
 
@@ -695,6 +697,80 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     expect(options[0]).toHaveTextContent('laststance/free-repo')
   })
 
+  // Value: protects=who allows it finds a repository of another board among the others, sees where it is and can choose it; fails_when=it is listed as placed elsewhere all the same, one on this board is offered, or a board is not named; why_new=a repository can be on several boards; seam=the placements are a stand-in; no_claim=the add itself
+  test('offers a repository of other boards, with their names, when the user allows several', async () => {
+    // Arrange
+    const placement = (name: string, boardId: string, boardName: string) => ({
+      identifier: `laststance/${name}` as const,
+      boardId,
+      boardName,
+      cardId: `card-${name}-${boardId}`,
+    })
+    mockCatalog([
+      makeRepository(1, 'free-repo'),
+      makeRepository(2, 'gitbox'),
+      makeRepository(3, 'nsx'),
+    ])
+    vi.mocked(fetchRepoPlacements).mockResolvedValue({
+      success: true,
+      data: {
+        placements: [
+          placement('gitbox', 'board-2', 'Work'),
+          placement('gitbox', 'board-3', 'This Week'),
+          placement('nsx', 'board-2', 'Work'),
+          placement('nsx', 'board-1', 'Test Board'),
+        ],
+        isAllowedOnSeveralBoards: true,
+      },
+    })
+
+    // Act
+    renderOpenPicker()
+
+    // Assert
+    const options = await screen.findAllByRole('option')
+    expect(options).toHaveLength(2)
+    expect(options[0]).not.toHaveTextContent('On ')
+    expect(options[1]).toHaveTextContent('laststance/gitbox')
+    expect(within(options[1]!).getByText('On Work, This Week')).toBeVisible()
+    expect(
+      screen.queryByRole('list', { name: 'Already placed elsewhere' }),
+    ).not.toBeInTheDocument()
+
+    // Act and assert: both can be chosen
+    await userEvent.click(options[0]!)
+    await userEvent.click(options[1]!)
+    expect(screen.getByRole('button', { name: 'Add (2)' })).toBeEnabled()
+  })
+
+  test('names one board for a repository with several cards when the user allows one only', async () => {
+    // Arrange: the setting was on, and is off again
+    mockCatalog([makeRepository(2, 'gitbox')])
+    vi.mocked(fetchRepoPlacements).mockResolvedValue({
+      success: true,
+      data: {
+        placements: ['Work', 'This Week'].map((boardName, index) => ({
+          identifier: 'laststance/gitbox',
+          boardId: `board-${index + 2}`,
+          boardName,
+          cardId: `card-${index}`,
+        })),
+        isAllowedOnSeveralBoards: false,
+      },
+    })
+
+    // Act
+    renderOpenPicker()
+
+    // Assert
+    const held = await screen.findByRole('list', {
+      name: 'Already placed elsewhere',
+    })
+    expect(within(held).getAllByRole('listitem')).toHaveLength(1)
+    expect(held).toHaveTextContent('Work')
+    expect(held).not.toHaveTextContent('This Week')
+  })
+
   test('moves a held repository onto the column the picker was opened for', async () => {
     // Arrange
     const user = userEvent.setup()
@@ -710,6 +786,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
     vi.mocked(moveCardToBoard).mockResolvedValue({
@@ -764,6 +841,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
     renderOpenPicker()
@@ -807,6 +885,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
     renderOpenPicker()
@@ -857,7 +936,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
       // On open: this picker does not know about the placement yet
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
       // Refetch after the skipped result
       .mockResolvedValue({
@@ -871,6 +950,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
     vi.mocked(addRepositoriesToBoard).mockResolvedValue({
@@ -925,7 +1005,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo'), makeRepository(2, 'gitbox')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const createdCard = makeCreatedFreeRepoCard()
     vi.mocked(addRepositoriesToBoard).mockResolvedValue({
@@ -985,7 +1065,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     vi.mocked(addRepositoriesToBoard).mockResolvedValue({
       success: true,
@@ -1025,6 +1105,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
     renderOpenPicker()
@@ -1091,7 +1172,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     // The server does not answer for the duration of this test
     vi.mocked(addRepositoriesToBoard).mockReturnValue(new Promise(() => {}))
@@ -1130,7 +1211,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
       // On open: this picker does not know about the placement yet
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
       // Refetch after the skipped result
       .mockResolvedValue({
@@ -1144,6 +1225,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
     vi.mocked(addRepositoriesToBoard)
@@ -1222,6 +1304,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
 
@@ -1265,6 +1348,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: false,
       },
     })
 
@@ -1309,7 +1393,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
       // On open: this picker does not know about the placement yet
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
       // Refetch after the lost race
       .mockResolvedValue({
@@ -1323,6 +1407,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
     vi.mocked(addRepositoriesToBoard).mockResolvedValue({
@@ -1368,7 +1453,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo'), makeRepository(2, 'gitbox')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     renderOpenPicker()
     await findRepositoryOptions()
@@ -1398,7 +1483,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([{ ...makeRepository(1, 'free-repo'), stargazers_count: 42 }])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     renderOpenPicker()
     await findRepositoryOptions()
@@ -1429,7 +1514,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const { onOpenChange } = renderOpenPicker()
     const [onlyOption] = await findRepositoryOptions()
@@ -1462,7 +1547,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
       // First opening
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
       // Second opening: the server does not answer for the rest of this test
       .mockReturnValueOnce(new Promise(() => {}))
@@ -1516,7 +1601,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     vi.mocked(fetchRepoPlacements)
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
       .mockReturnValueOnce(new Promise(() => {}))
     const store = configureStore({
@@ -1614,7 +1699,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(2, 'gitbox')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     vi.mocked(addRepositoriesToBoard).mockResolvedValue({
       success: true,
@@ -1665,7 +1750,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(2, 'gitbox')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const onRepositoriesAdded = vi.fn()
     render(<ColumnReopenedPicker onRepositoriesAdded={onRepositoriesAdded} />)
@@ -1724,15 +1809,16 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
       cardId: '00000000-0000-4000-8000-0000000000c2',
     }
     const answers = [
-      { placements: [] },
-      { placements: [] },
-      {
-        placements: [held],
-      },
+      { placements: [], isAllowedOnSeveralBoards: false },
+      { placements: [], isAllowedOnSeveralBoards: false },
+      { placements: [held], isAllowedOnSeveralBoards: false },
     ]
     vi.mocked(fetchRepoPlacements).mockImplementation(async () => ({
       success: true as const,
-      data: answers.shift() ?? { placements: [held] },
+      data: answers.shift() ?? {
+        placements: [held],
+        isAllowedOnSeveralBoards: false,
+      },
     }))
     render(<ColumnReopenedPicker onRepositoriesAdded={vi.fn()} />)
     const [onlyOption] = await findRepositoryOptions()
@@ -1791,7 +1877,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(2, 'gitbox')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     render(<ColumnReopenedPicker onRepositoriesAdded={vi.fn()} />)
     const [onlyOption] = await findRepositoryOptions()
@@ -1831,7 +1917,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(2, 'gitbox')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     render(<ColumnReopenedPicker onRepositoriesAdded={vi.fn()} />)
     const [onlyOption] = await findRepositoryOptions()
@@ -1868,7 +1954,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     const onRepositoriesAdded = vi.fn()
     render(<ColumnReopenedPicker onRepositoriesAdded={onRepositoriesAdded} />)
@@ -1910,7 +1996,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     mockCatalog([makeRepository(1, 'free-repo')])
     vi.mocked(fetchRepoPlacements).mockResolvedValue({
       success: true,
-      data: { placements: [] },
+      data: { placements: [], isAllowedOnSeveralBoards: false },
     })
     vi.mocked(addRepositoriesToBoard).mockResolvedValue({
       success: true,
@@ -1950,7 +2036,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
     vi.mocked(fetchRepoPlacements)
       .mockResolvedValueOnce({
         success: true,
-        data: { placements: [] },
+        data: { placements: [], isAllowedOnSeveralBoards: false },
       })
       .mockResolvedValueOnce({
         success: true,
@@ -1963,6 +2049,7 @@ describe('AddRepositoryCombobox with repositories placed elsewhere', () => {
               cardId: '00000000-0000-4000-8000-0000000000c2',
             },
           ],
+          isAllowedOnSeveralBoards: false,
         },
       })
     render(<ColumnReopenedPicker onRepositoriesAdded={vi.fn()} />)

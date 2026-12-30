@@ -1,20 +1,9 @@
 /**
- * Finds the card that already holds a GitHub repository.
+ * Finds the cards that already hold a GitHub repository.
  *
  * A confirmed GitHub id wins over `owner/name`, so a rename or a transfer
- * still finds the card. Called by the Add Repositories picker and by
- * {@link splitRequestedRepos}.
- *
- * @param placements - Cards the user already has, first card wins on a tie.
- * @param repository - The repository being classified. `githubId` is omitted
- *   when it has not been confirmed.
- * @returns The placement, or `undefined` when the repository is on no board.
- * @example
- * findBoardPlacement(
- *   [{ identifier: 'old/name', githubRepoId: 42, boardId: 'b', boardName: 'Work', cardId: 'c' }],
- *   { identifier: 'new/name', githubId: 42 },
- * )
- * // => the placement whose githubRepoId is 42
+ * still finds the card. Called by the Add Repositories picker, by
+ * {@link splitRequestedRepos} and by the list of boards a card can move to.
  */
 
 export interface PlacementIdentity {
@@ -31,37 +20,43 @@ export interface RepositoryIdentity {
   githubId?: number | null
 }
 
+/** The cards of a user by name and by confirmed GitHub id, in one order. */
+export interface PlacementIndexes<Placement extends PlacementIdentity> {
+  byIdentifier: Map<string, Placement[]>
+  byGitHubId: Map<number, Placement[]>
+  /** Where each card stands in the list the maps were built from. */
+  placeOf: Map<Placement, number>
+}
+
 /**
  * Indexes placements once so each repository is classified without scanning
  * the list again.
  *
  * @param placements - Cards the user already has.
- * @returns Maps from lowercase `owner/name` and from a confirmed GitHub id.
- *   The first card wins when legacy data has two.
+ * @returns Maps from lowercase `owner/name` and from a confirmed GitHub id to
+ *   every card that has it: a repository can be on several boards.
  * @example
  * indexBoardPlacements([{ identifier: 'a/b', githubRepoId: 7, boardId: 'b', boardName: 'Work', cardId: 'c' }])
  */
 export function indexBoardPlacements<Placement extends PlacementIdentity>(
   placements: readonly Placement[],
-): {
-  byIdentifier: Map<string, Placement>
-  byGitHubId: Map<number, Placement>
-} {
-  const byIdentifier = new Map<string, Placement>()
-  const byGitHubId = new Map<number, Placement>()
+): PlacementIndexes<Placement> {
+  const byIdentifier = new Map<string, Placement[]>()
+  const byGitHubId = new Map<number, Placement[]>()
   for (const placement of placements) {
-    if (!byIdentifier.has(placement.identifier)) {
-      byIdentifier.set(placement.identifier, placement)
-    }
+    const namesakes = byIdentifier.get(placement.identifier) ?? []
+    byIdentifier.set(placement.identifier, [...namesakes, placement])
     // Null means the id is not confirmed yet, so the name is the only key
-    if (
-      typeof placement.githubRepoId === 'number' &&
-      !byGitHubId.has(placement.githubRepoId)
-    ) {
-      byGitHubId.set(placement.githubRepoId, placement)
+    if (typeof placement.githubRepoId === 'number') {
+      const others = byGitHubId.get(placement.githubRepoId) ?? []
+      byGitHubId.set(placement.githubRepoId, [...others, placement])
     }
   }
-  return { byIdentifier, byGitHubId }
+  return {
+    byIdentifier,
+    byGitHubId,
+    placeOf: new Map(placements.map((placement, place) => [placement, place])),
+  }
 }
 
 /**
@@ -69,30 +64,26 @@ export function indexBoardPlacements<Placement extends PlacementIdentity>(
  *
  * @param indexes - The maps that function built.
  * @param repository - The repository being classified.
- * @returns The placement, preferring a confirmed GitHub id over the name.
- *   A name match is used only when this repository has no id, or the card
- *   that has the name has none yet. A card with a different confirmed id is
- *   a different repository that used to have this name.
+ * @returns Every card of the repository, in the order of the indexed list. By
+ *   its confirmed GitHub id, and by name for a card that has no id yet. A card
+ *   with a different confirmed id is a different repository that used to have
+ *   this name. A repository without an id is looked up by name alone.
  * @example
- * findIndexedPlacement(indexBoardPlacements([]), { identifier: 'a/b' })
- * // => undefined
+ * findIndexedPlacements(indexBoardPlacements([]), { identifier: 'a/b' })
+ * // => []
  */
-export function findIndexedPlacement<Placement extends PlacementIdentity>(
-  indexes: {
-    byIdentifier: Map<string, Placement>
-    byGitHubId: Map<number, Placement>
-  },
+export function findIndexedPlacements<Placement extends PlacementIdentity>(
+  indexes: PlacementIndexes<Placement>,
   repository: RepositoryIdentity,
-): Placement | undefined {
-  if (typeof repository.githubId === 'number') {
-    const byId = indexes.byGitHubId.get(repository.githubId)
-    if (byId) return byId
+): Placement[] {
+  const namesakes = indexes.byIdentifier.get(repository.identifier) ?? []
+  if (typeof repository.githubId !== 'number') return namesakes
+
+  const placeOf = (placement: Placement): number =>
+    indexes.placeOf.get(placement) ?? 0
+  return [
+    ...(indexes.byGitHubId.get(repository.githubId) ?? []),
     // The name may belong to a card whose id is not confirmed yet
-    const byIdentifier = indexes.byIdentifier.get(repository.identifier)
-    if (byIdentifier && typeof byIdentifier.githubRepoId !== 'number') {
-      return byIdentifier
-    }
-    return undefined
-  }
-  return indexes.byIdentifier.get(repository.identifier)
+    ...namesakes.filter(({ githubRepoId }) => typeof githubRepoId !== 'number'),
+  ].sort((first, second) => placeOf(first) - placeOf(second))
 }

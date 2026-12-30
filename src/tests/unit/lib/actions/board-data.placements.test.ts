@@ -16,7 +16,10 @@ import {
   getSavedRepositoryMemories,
   getUserRepoPlacements,
 } from '@/lib/actions/board-data'
-import { lookupRepoPlacements } from '@/lib/actions/repo-card-duplicates'
+import {
+  lookupRepoPlacements,
+  readIsAllowedOnSeveralBoards,
+} from '@/lib/actions/repo-card-duplicates'
 import { lookupSavedRepositoryMemories } from '@/lib/actions/saved-repository-memories'
 import { getCachedClaims } from '@/lib/auth/get-cached-claims'
 
@@ -35,6 +38,7 @@ vi.mock('@/lib/actions/board-creation', () => ({
 
 vi.mock('@/lib/actions/repo-card-duplicates', () => ({
   lookupRepoPlacements: vi.fn(),
+  readIsAllowedOnSeveralBoards: vi.fn(async () => true),
 }))
 
 vi.mock('@/lib/actions/saved-repository-memories', () => ({
@@ -81,7 +85,22 @@ describe('getUserRepoPlacements()', () => {
             cardId: '00000000-0000-4000-8000-0000000000c2',
           },
         ],
+        isAllowedOnSeveralBoards: true,
       },
+    })
+  })
+
+  // Value: protects=the picker does not offer a second card on a guess; fails_when=a setting that cannot be read counts as on or off; why_new=the picker asks for the setting; seam=the read is a stand-in; no_claim=what the picker shows then
+  test('fails when the setting about several boards cannot be read', async () => {
+    // Arrange
+    vi.mocked(readIsAllowedOnSeveralBoards).mockRejectedValueOnce(
+      new Error('Failed to read allow_repository_on_several_boards'),
+    )
+
+    // Act and assert
+    expect(await getUserRepoPlacements()).toEqual({
+      success: false,
+      error: 'An unexpected error occurred',
     })
   })
 

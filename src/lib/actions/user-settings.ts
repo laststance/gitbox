@@ -2,6 +2,7 @@
 
 import * as Sentry from '@sentry/nextjs'
 import { refresh } from 'next/cache'
+import { z } from 'zod'
 
 import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
 import {
@@ -153,5 +154,50 @@ export async function setPageSwitch(
     const at = Date.now()
     refresh()
     return { offPageIds: readOffPageIds(data), at }
+  })
+}
+
+/**
+ * Allows the current user a repository on several boards, or on one only. Called
+ * by {@link SeveralBoardsSwitch}.
+ *
+ * Off again keeps the cards that are there: the database asks for this setting
+ * when a card is added, and at no other time.
+ *
+ * @param isAllowed - The choice. A browser can send anything, so it is checked.
+ * @returns What is stored now, with the time after the write.
+ * @example
+ * await setRepositoriesOnSeveralBoards(true)
+ * // => { success: true, data: { isAllowed: true, at: 1798628400000 } }
+ */
+export async function setRepositoriesOnSeveralBoards(
+  isAllowed: boolean,
+): Promise<ActionResult<{ isAllowed: boolean; at: number }>> {
+  const parsed = z.boolean().safeParse(isAllowed)
+  if (!parsed.success) return { success: false, error: 'Invalid setting' }
+
+  return withAuthResultRateLimit('userSettings', async (supabase, claims) => {
+    const { error } = await supabase.from('user_settings').upsert(
+      {
+        user_id: claims.sub,
+        allow_repository_on_several_boards: parsed.data,
+      },
+      { onConflict: 'user_id' },
+    )
+
+    if (error) {
+      Sentry.captureException(error, {
+        extra: {
+          context: 'Set repositories on several boards',
+          userId: claims.sub,
+        },
+      })
+      throw new ActionUserError('The change could not be saved. Try again.')
+    }
+
+    // After the write: a read that began before it is older
+    const at = Date.now()
+    refresh()
+    return { isAllowed: parsed.data, at }
   })
 }

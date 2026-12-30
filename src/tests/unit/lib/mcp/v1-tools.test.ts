@@ -711,7 +711,7 @@ describe('list_v1_queue', () => {
     id: `card-${repoName}`,
     repo_owner: 'laststance',
     repo_name: repoName,
-    board: { id: 'board-1', name: 'v1完成トリアージ' },
+    board: { id: 'board-1', name: 'v1完成トリアージ', position: 1 },
     statuslist: { id: 'column-1', name: 'v1 作業中' },
     projectinfo: plan && { ...GITBOX_MEMORY, ...plan },
   })
@@ -784,9 +784,61 @@ describe('list_v1_queue', () => {
       boardName: 'v1完成トリアージ',
       columnId: 'column-1',
       columnName: 'v1 作業中',
+      cards: [
+        {
+          cardId: 'card-releasable',
+          boardId: 'board-1',
+          boardName: 'v1完成トリアージ',
+          columnId: 'column-1',
+          columnName: 'v1 作業中',
+        },
+      ],
       state: 'ready',
       stepsLeft: 0,
       definition: 'releasable',
     })
+  })
+
+  // Value: protects=an agent works on a repository once, and knows every board it is on; fails_when=a repository on two boards is two entries, or the second board is left out; why_new=a repository can be on several boards; seam=the database is a stand-in; no_claim=none beyond protects
+  test('lists a repository on two boards once, with both cards', async () => {
+    // Arrange: the board that comes first on /boards has the card read last
+    const plan = {
+      v1_definition: 'on two boards',
+      v1_steps: [{ text: 'a', done: false }],
+    }
+    const onWork = cardOf('nsx', plan)
+    const onThisWeek = {
+      ...cardOf('nsx', plan),
+      id: 'card-this-week',
+      board: { id: 'board-2', name: 'This Week', position: 0 },
+      statuslist: { id: 'column-2', name: 'Doing' },
+    }
+
+    // Act
+    const query = {
+      select: () => query,
+      eq: () => query,
+      order: () => query,
+      range: async () => ({ data: [onWork, onThisWeek], error: null }),
+    }
+    const result = await listV1Queue(
+      contextWith({ from: () => query } as unknown as SupabaseClient<Database>),
+    )
+
+    // Assert
+    expect(result).toMatchObject({
+      queue: [
+        {
+          repo: 'laststance/nsx',
+          boardName: 'This Week',
+          columnName: 'Doing',
+          cards: [
+            { cardId: 'card-this-week', boardName: 'This Week' },
+            { cardId: 'card-nsx', boardName: 'v1完成トリアージ' },
+          ],
+        },
+      ],
+    })
+    expect(result).toHaveProperty('queue.length', 1)
   })
 })

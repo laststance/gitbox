@@ -18,6 +18,7 @@ export type McpErrorCode =
   | 'COLUMN_NOT_FOUND'
   | 'AMBIGUOUS_COLUMN'
   | 'CARD_NOT_FOUND'
+  | 'AMBIGUOUS_CARD'
   | 'CONFLICT'
   | 'INVALID_LINK_TYPE'
   | 'INVALID_LINK_URL'

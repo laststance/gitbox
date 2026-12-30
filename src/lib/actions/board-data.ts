@@ -41,6 +41,7 @@ import {
 } from './mappers'
 import {
   lookupRepoPlacements,
+  readIsAllowedOnSeveralBoards,
   type BoardPlacement,
 } from './repo-card-duplicates'
 import {
@@ -64,11 +65,19 @@ export type BoardInitialData = Omit<BoardBundle, 'board'>
  * They are not part of this result, so a slow mark query cannot hold the list.
  *
  * @example
- * { placements: [{ identifier: 'laststance/gitbox', boardId: '…', boardName: 'Work' }] }
+ * {
+ *   placements: [{ identifier: 'laststance/gitbox', boardId: '…', boardName: 'Work' }],
+ *   isAllowedOnSeveralBoards: false,
+ * }
  */
 export interface RepoPlacementsLookup {
   /** Every card of the user, with the board that holds it. */
   placements: BoardPlacement[]
+  /**
+   * Whether the user has allowed a repository on several boards. Read with the
+   * placements, so the picker knows it each time it opens.
+   */
+  isAllowedOnSeveralBoards: boolean
 }
 
 /**
@@ -78,7 +87,8 @@ export interface RepoPlacementsLookup {
  * Called by `GET /api/repo-placements` (the picker) and by the command
  * palette. The picker uses the route so the request is not queued behind the
  * catalog Server Action. The picker lists repositories that are already
- * placed elsewhere instead of offering them (Issue #215). The Saved marks
+ * placed elsewhere instead of offering them (Issue #215), unless the user
+ * allows several boards (Issue #461). The Saved marks
  * (Issue #216) are {@link getSavedRepositoryMemories}, fetched beside this
  * one so the list does not wait for them. Fetched on open rather than with
  * the page so Back / Forward navigation and moves made in other tabs never
@@ -112,8 +122,11 @@ export async function getUserRepoPlacements(): Promise<
       })
     }
 
-    const placements = await lookupRepoPlacements(supabase, claims.sub)
-    return { placements }
+    const [placements, isAllowedOnSeveralBoards] = await Promise.all([
+      lookupRepoPlacements(supabase, claims.sub),
+      readIsAllowedOnSeveralBoards(supabase, claims.sub),
+    ])
+    return { placements, isAllowedOnSeveralBoards }
   })
 }
 

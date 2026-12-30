@@ -213,7 +213,7 @@ describe('splitRequestedRepos', () => {
     const placements: BoardPlacement[] = []
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result).toEqual({
@@ -235,7 +235,7 @@ describe('splitRequestedRepos', () => {
     ]
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result).toEqual({
@@ -268,7 +268,7 @@ describe('splitRequestedRepos', () => {
     ]
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result.addable).toEqual([])
@@ -300,7 +300,7 @@ describe('splitRequestedRepos', () => {
     ]
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result.skipped).toEqual([])
@@ -323,7 +323,7 @@ describe('splitRequestedRepos', () => {
     ]
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result.addable).toEqual([])
@@ -351,7 +351,7 @@ describe('splitRequestedRepos', () => {
     ]
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result).toEqual({
@@ -381,7 +381,7 @@ describe('splitRequestedRepos', () => {
     ]
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result.addable).toEqual([])
@@ -405,7 +405,7 @@ describe('splitRequestedRepos', () => {
     const placements: BoardPlacement[] = []
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result).toEqual({
@@ -437,7 +437,7 @@ describe('splitRequestedRepos', () => {
     ]
 
     // Act
-    const result = splitRequestedRepos(requested, placements, 'board-1')
+    const result = splitRequestedRepos(requested, placements, 'board-1', false)
 
     // Assert
     expect(result.addable).toEqual([
@@ -505,5 +505,53 @@ describe('unique violation mapping', () => {
       },
       'Repo placement rejected by unique constraint (concurrent placement)',
     )
+  })
+})
+
+describe('splitRequestedRepos with a repository on several boards', () => {
+  const REQUESTED = [{ id: 7, name: 'nsx', owner: { login: 'laststance' } }]
+  const onBoard = (boardId: string, boardName: string) => ({
+    identifier: 'laststance/nsx' as const,
+    boardId,
+    boardName,
+    cardId: `card-on-${boardId}`,
+    githubRepoId: 7,
+  })
+
+  // Value: protects=a user who allows it can add a repository of another board, and never twice to one; fails_when=the setting is not asked, or lets the board take it again; why_new=the rule of #215 is a choice now; seam=none; no_claim=what the database does
+  test.each([
+    {
+      name: 'on, and on another board: it can be added',
+      placements: [onBoard('b2', 'Work')],
+      isAllowed: true,
+      reasons: [],
+    },
+    {
+      name: 'on, and on this board too: it is there',
+      placements: [onBoard('b2', 'Work'), onBoard('b1', 'Inbox')],
+      isAllowed: true,
+      reasons: ['laststance/nsx is already on this board'],
+    },
+    {
+      name: 'off, and on this board and another: this board counts first',
+      placements: [onBoard('b2', 'Work'), onBoard('b1', 'Inbox')],
+      isAllowed: false,
+      reasons: ['laststance/nsx is already on this board'],
+    },
+    {
+      name: 'off, and on two others: the first of the boards is named',
+      placements: [onBoard('b2', 'Work'), onBoard('b3', 'This Week')],
+      isAllowed: false,
+      reasons: ['laststance/nsx is already on board "Work"'],
+    },
+  ])('$name', ({ placements, isAllowed, reasons }) => {
+    const { addable, skipped } = splitRequestedRepos(
+      REQUESTED,
+      placements,
+      'b1',
+      isAllowed,
+    )
+    expect(skipped.map(({ message }) => message)).toEqual(reasons)
+    expect(addable).toHaveLength(reasons.length === 0 ? 1 : 0)
   })
 })

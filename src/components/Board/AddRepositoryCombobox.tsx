@@ -38,7 +38,7 @@ import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import type { BoardId, StatusListId } from '@/lib/types/brands'
 import type { RepoIdentifier } from '@/lib/types/domain-primitives'
 import {
-  findIndexedPlacement,
+  findIndexedPlacements,
   indexBoardPlacements,
 } from '@/lib/utils/find-board-placement'
 import { formatSavedMemoryLabel } from '@/lib/utils/saved-memory-label'
@@ -150,7 +150,8 @@ export const SelectedRepositoryBadge = memo(function SelectedRepositoryBadge({
  * - WCAG AA accessibility compliance
  * - One repository per user (Issue #215): repositories already on another
  *   board are listed under "Already placed elsewhere" with a link to where
- *   they live, instead of being offered
+ *   they live, instead of being offered. A user who allows several boards
+ *   (Issue #461) finds them among the others, with the names of their boards
  */
 export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
   boardId,
@@ -249,8 +250,13 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
   } = useRepositoryCatalog(isOpen, statusId)
 
   // Where the user's repositories already live; fetched on every opening
-  const { placements, savedMemories, isLoadingPlacements, refreshPlacements } =
-    useRepoPlacements(isOpen)
+  const {
+    placements,
+    isAllowedOnSeveralBoards,
+    savedMemories,
+    isLoadingPlacements,
+    refreshPlacements,
+  } = useRepoPlacements(isOpen)
 
   // Repository (lowercase owner/name) → what comes back when it is added
   // again: "Saved: note, 3 links, comment" (issue #216)
@@ -346,15 +352,26 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
   }, [userRepos, deferredSearchQuery, organizationFilter, visibilityFilter])
 
   // Split into what can be added and what is already placed elsewhere
-  const { addable: filteredRepositories, held: heldRepositories } = useMemo(
+  const {
+    addable: filteredRepositories,
+    boardsLabelById,
+    held: heldRepositories,
+  } = useMemo(
     () =>
       classifyRepositories({
         repositories: matchingRepositories,
         currentBoardId: boardId,
         currentBoardIdentifiers: existingRepoIdentifiers,
         placements,
+        isAllowedOnSeveralBoards,
       }),
-    [matchingRepositories, boardId, existingRepoIdentifiers, placements],
+    [
+      matchingRepositories,
+      boardId,
+      existingRepoIdentifiers,
+      placements,
+      isAllowedOnSeveralBoards,
+    ],
   )
 
   // The catalog spinner, and "Adding repositories…", replace the lists.
@@ -527,6 +544,7 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
       boardId,
       existingRepoIdentifiers,
       placements,
+      isAllowedOnSeveralBoards,
     )
     if (unavailable.length > 0) {
       dropSelectedRepos(unavailable.map((repository) => repository.id))
@@ -778,9 +796,6 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
                     const isSelected = selectedRepos.some(
                       (r) => r.id === repo.id,
                     )
-                    const savedLabel = savedMemoryLabels.get(
-                      repo.full_name.toLowerCase(),
-                    )
                     return (
                       <div
                         key={repo.id}
@@ -806,39 +821,14 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
                           transform: `translateY(${virtualItem.start}px)`,
                         }}
                       >
-                        <div className="min-w-0 flex-1">
-                          <p className="text-foreground truncate font-medium">
-                            {repo.full_name}
-                          </p>
-                          {repo.description && (
-                            <p className="mt-0.5 truncate text-sm">
-                              {repo.description}
-                            </p>
+                        <RepositoryOptionDetails
+                          repository={repo}
+                          isSelected={isSelected}
+                          boardsLabel={boardsLabelById.get(repo.id)}
+                          savedLabel={savedMemoryLabels.get(
+                            repo.full_name.toLowerCase(),
                           )}
-                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                            <span
-                              className="inline-flex items-center gap-1"
-                              data-testid="repo-star-count"
-                            >
-                              <Star className="h-3 w-3" aria-hidden="true" />
-                              {repo.stargazers_count}
-                            </span>
-                            {repo.language && (
-                              <span className="bg-muted rounded px-1.5 py-0.5">
-                                {repo.language}
-                              </span>
-                            )}
-                            {savedLabel && (
-                              <span
-                                data-testid="saved-memory-label"
-                                className="border-border rounded border border-dashed px-1.5 py-0.5 whitespace-nowrap"
-                              >
-                                {savedLabel}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {isSelected && <span className="ml-2">✓</span>}
+                        />
                       </div>
                     )
                   })}
@@ -846,9 +836,6 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
               ) : (
                 filteredRepositories.map((repo) => {
                   const isSelected = selectedRepos.some((r) => r.id === repo.id)
-                  const savedLabel = savedMemoryLabels.get(
-                    repo.full_name.toLowerCase(),
-                  )
                   return (
                     <div
                       key={repo.id}
@@ -865,39 +852,14 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
                         }
                       }}
                     >
-                      <div className="min-w-0 flex-1">
-                        <p className="text-foreground truncate font-medium">
-                          {repo.full_name}
-                        </p>
-                        {repo.description && (
-                          <p className="mt-0.5 truncate text-sm">
-                            {repo.description}
-                          </p>
+                      <RepositoryOptionDetails
+                        repository={repo}
+                        isSelected={isSelected}
+                        boardsLabel={boardsLabelById.get(repo.id)}
+                        savedLabel={savedMemoryLabels.get(
+                          repo.full_name.toLowerCase(),
                         )}
-                        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                          <span
-                            className="inline-flex items-center gap-1"
-                            data-testid="repo-star-count"
-                          >
-                            <Star className="h-3 w-3" aria-hidden="true" />
-                            {repo.stargazers_count}
-                          </span>
-                          {repo.language && (
-                            <span className="bg-muted rounded px-1.5 py-0.5">
-                              {repo.language}
-                            </span>
-                          )}
-                          {savedLabel && (
-                            <span
-                              data-testid="saved-memory-label"
-                              className="border-border rounded border border-dashed px-1.5 py-0.5 whitespace-nowrap"
-                            >
-                              {savedLabel}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      {isSelected && <span className="ml-2">✓</span>}
+                      />
                     </div>
                   )
                 })
@@ -985,6 +947,63 @@ export const AddRepositoryCombobox = memo(function AddRepositoryCombobox({
   )
 })
 
+/** What a row of the picker says about its repository, and whether it is chosen. */
+const RepositoryOptionDetails = memo(function RepositoryOptionDetails({
+  repository,
+  isSelected,
+  boardsLabel,
+  savedLabel,
+}: {
+  repository: GitHubRepository
+  isSelected: boolean
+  /** "On Work", when the repository is on other boards already. */
+  boardsLabel: string | undefined
+  /** What comes back with it: "Saved: note, 3 links". */
+  savedLabel: string | undefined
+}) {
+  return (
+    <>
+      <div className="min-w-0 flex-1">
+        <p className="text-foreground truncate font-medium">
+          {repository.full_name}
+        </p>
+        {repository.description && (
+          <p className="mt-0.5 truncate text-sm">{repository.description}</p>
+        )}
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+          <span
+            className="inline-flex items-center gap-1"
+            data-testid="repo-star-count"
+          >
+            <Star className="h-3 w-3" aria-hidden="true" />
+            {repository.stargazers_count}
+          </span>
+          {repository.language && (
+            <span className="bg-muted rounded px-1.5 py-0.5">
+              {repository.language}
+            </span>
+          )}
+          {boardsLabel && (
+            // wrap-anywhere: the name of a board can be one long word
+            <span data-testid="boards-label" className="min-w-0 wrap-anywhere">
+              {boardsLabel}
+            </span>
+          )}
+          {savedLabel && (
+            <span
+              data-testid="saved-memory-label"
+              className="border-border rounded border border-dashed px-1.5 py-0.5 whitespace-nowrap"
+            >
+              {savedLabel}
+            </span>
+          )}
+        </div>
+      </div>
+      {isSelected && <span className="ml-2">✓</span>}
+    </>
+  )
+})
+
 /**
  * Ref callback of the picker's panel: tells the panel how far down its button
  * ends (`--button-bottom`), which its class turns into its top edge and its
@@ -1036,8 +1055,8 @@ function trackButtonBottom(
  * Called by {@link AddRepositoryCombobox} on every filter or placement change.
  * - Hidden (in neither list): on the current board, according to the live
  *   Redux cards or to the fetched placements.
- * - Held: on another board of the user.
- * - Addable: everything else.
+ * - Held: on another board of the user, who has not allowed several.
+ * - Addable: everything else. One that is on other boards is labelled with them.
  *
  * When `placements` is `null` (the fetch failed) nothing is listed as held and
  * only repositories on the current board are hidden. The server still rejects
@@ -1047,70 +1066,93 @@ function trackButtonBottom(
  * @param params.currentBoardId - Board the picker adds to.
  * @param params.currentBoardIdentifiers - Lowercase `owner/name` of cards on the current board (Redux).
  * @param params.placements - Fetched placements, or `null` when unknown.
- * @returns `{ addable, held }`, both in catalog order.
+ * @param params.isAllowedOnSeveralBoards - What the user has chosen in the settings.
+ * @returns `{ addable, held }`, both in catalog order, and `boardsLabelById`:
+ *   "On Work" for each addable repository that is on another board.
  * @example
  * classifyRepositories({
  *   repositories: [repoA, repoB],
  *   currentBoardId: 'b1',
  *   currentBoardIdentifiers: new Set(),
  *   placements: [{ identifier: 'o/b', boardId: 'b2', boardName: 'Work', cardId: 'c' }],
+ *   isAllowedOnSeveralBoards: false,
  * })
- * // => { addable: [repoA], held: [{ id: repoB.id, fullName: 'o/b', boardId: 'b2', boardName: 'Work', cardId: 'c' }] }
+ * // => { addable: [repoA], boardsLabelById: Map {}, held: [{ id: repoB.id, fullName: 'o/b', boardId: 'b2', boardName: 'Work', cardId: 'c' }] }
  */
 function classifyRepositories(params: {
   repositories: GitHubRepository[]
   currentBoardId: string
   currentBoardIdentifiers: Set<RepoIdentifier>
   placements: BoardPlacement[] | null
-}): { addable: GitHubRepository[]; held: HeldRepository[] } {
-  const { repositories, currentBoardId, currentBoardIdentifiers, placements } =
-    params
+  isAllowedOnSeveralBoards: boolean
+}): {
+  addable: GitHubRepository[]
+  boardsLabelById: Map<number, string>
+  held: HeldRepository[]
+} {
+  const {
+    repositories,
+    currentBoardId,
+    currentBoardIdentifiers,
+    placements,
+    isAllowedOnSeveralBoards,
+  } = params
 
   // A confirmed GitHub id wins over the name, so a rename stays on its card
   const indexes = indexBoardPlacements(placements ?? [])
 
   const addable: GitHubRepository[] = []
+  const boardsLabelById = new Map<number, string>()
   const held: HeldRepository[] = []
 
   for (const repository of repositories) {
     // GitHub's own `owner/name`, lowercased: the same string toRepoIdentifier
     // builds, and it survives a repository with missing owner data (GITBOX-1)
     const identifier = repository.full_name.toLowerCase()
-    const boardPlacement = findIndexedPlacement(indexes, {
+    const cards = findIndexedPlacements(indexes, {
       identifier,
       githubId: repository.id,
     })
 
-    // The card that has this name can be the one of a repository that was
+    // The cards that have this name can be those of a repository that was
     // renamed since: this one took the name and is on no board
-    const namesake = indexes.byIdentifier.get(identifier)
-    const isNameOfAnotherRepository =
-      typeof namesake?.githubRepoId === 'number' &&
-      namesake.githubRepoId !== repository.id
+    const isNameOfAnotherRepository = (
+      indexes.byIdentifier.get(identifier) ?? []
+    ).some(
+      ({ githubRepoId }) =>
+        typeof githubRepoId === 'number' && githubRepoId !== repository.id,
+    )
 
     // Already on this board: hidden, as before
     if (
       (currentBoardIdentifiers.has(identifier) && !isNameOfAnotherRepository) ||
-      boardPlacement?.boardId === currentBoardId
+      cards.some((card) => card.boardId === currentBoardId)
     ) {
       continue
     }
 
-    if (boardPlacement) {
+    const [firstCard] = cards
+    if (firstCard && !isAllowedOnSeveralBoards) {
       held.push({
         id: repository.id,
         fullName: repository.full_name,
-        boardId: boardPlacement.boardId,
-        boardName: boardPlacement.boardName,
-        cardId: boardPlacement.cardId,
+        boardId: firstCard.boardId,
+        boardName: firstCard.boardName,
+        cardId: firstCard.cardId,
       })
       continue
     }
 
     addable.push(repository)
+    if (firstCard) {
+      boardsLabelById.set(
+        repository.id,
+        `On ${cards.map(({ boardName }) => boardName).join(', ')}`,
+      )
+    }
   }
 
-  return { addable, held }
+  return { addable, boardsLabelById, held }
 }
 
 /**
@@ -1124,7 +1166,8 @@ function classifyRepositories(params: {
  * @param currentBoardId - Board the picker adds to.
  * @param currentBoardIdentifiers - Lowercase `owner/name` of cards on that board.
  * @param placements - This opening's placements, or `null` when the fetch failed.
- * @returns The selected repositories that are on a board now. Empty when every
+ * @param isAllowedOnSeveralBoards - What the user has chosen in the settings.
+ * @returns The selected repositories that cannot be added now. Empty when every
  * selected repository can still be added.
  */
 function selectedRepositoriesThatCannotBeAdded(
@@ -1132,12 +1175,14 @@ function selectedRepositoriesThatCannotBeAdded(
   currentBoardId: string,
   currentBoardIdentifiers: Set<RepoIdentifier>,
   placements: BoardPlacement[] | null,
+  isAllowedOnSeveralBoards: boolean,
 ): GitHubRepository[] {
   const { addable } = classifyRepositories({
     repositories: selected,
     currentBoardId,
     currentBoardIdentifiers,
     placements,
+    isAllowedOnSeveralBoards,
   })
   if (addable.length === selected.length) return []
   const addableIds = new Set(addable.map((repository) => repository.id))
