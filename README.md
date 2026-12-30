@@ -41,7 +41,7 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 - Inline editable board title and subtitle
 - Private boards: a board opens only for the account that owns it
 - 14 themes (7 light + 7 dark) + system preference
-- Collapsible sidebar with state persistence
+- Sidebar that collapses, with its page links in an order of your own
 - Command palette (⌘K)
 - Rate limiting and security headers
 - PWA-friendly experience
@@ -62,11 +62,12 @@ When you have dozens (or hundreds) of repos from side projects, experiments, and
 
 ### Prerequisites
 
-- Node.js >=24.12.0
+- Node.js 24 (24.12.0 or newer) or 26. CI runs 26.12.1
 - pnpm, at the version in the `packageManager` field of `package.json`
 - Docker Desktop or OrbStack, running (it hosts the local Supabase)
 - [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started). Use the version the workflows pin, 3.8.0 (`version:` in `.github/workflows/supabase-production.yml`)
-- For the E2E tests only: Bun 1.5.0, which the Playwright test runner runs on, and the browser of Playwright (`pnpm exec playwright install chromium`)
+- For `pnpm test` and the E2E tests: the browser of Playwright (`pnpm exec playwright install chromium`)
+- For the E2E tests only: Bun 1.5.0, which the Playwright test runner runs on
 - A GitHub account, to register the OAuth App that signs you in
 
 ### Setup
@@ -87,7 +88,7 @@ Follow the steps in this order. `pnpm db:start` reads `supabase/.env`, so the OA
 
    Then copy its client ID and generate a client secret.
 
-3. Create `supabase/.env` with that client ID and secret. The Supabase CLI reads OAuth credentials from this file, not from the root `.env`:
+3. Create `supabase/.env` with that client ID and secret. The Supabase CLI reads the OAuth credentials from this file:
 
    ```bash
    GITHUB_CLIENT_ID="your-github-oauth-client-id"
@@ -161,17 +162,18 @@ The MCP server runs only when `GITBOX_MCP_GITHUB_TOKEN` is set. `/docs/mcp` says
 
 **Vercel Environment Variables:**
 
-When deploying to Vercel, the following are auto-injected:
+Vercel sets these itself:
 
-- `VERCEL_ENV` - Current deployment environment
-- `VERCEL_URL` - Deployment URL
+- `VERCEL` - The build stops when a flag of the tests is on
+- `VERCEL_ENV` - The server reports to Sentry when it is `production`. A production build without it, on your computer, does so too
+- `NEXT_PUBLIC_VERCEL_ENV` - The same for the browser
 
 ### Running the Local Supabase
 
 Run the local stack through the package scripts, never a bare `supabase start` or `supabase stop`: `pnpm db:start` and `pnpm db:reset` load `supabase/.env` first.
 
 ```bash
-# Start (applies every migration)
+# Start (a new database gets every migration; later ones need pnpm db:reset)
 pnpm db:start
 
 # Stop when done

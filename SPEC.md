@@ -1,4 +1,4 @@
-# GitBox — Specification v1.5 (2026-12-28)
+# GitBox — Specification v1.6 (2026-12-30)
 
 ## 1) Product Overview
 
@@ -66,8 +66,7 @@
 #### Typography
 
 - **Base font**: **16px**
-- Step: 1px increments (minimum 12px to recommended 28px)
-- Source of truth: OKLCH palette (Tailwind tokens)
+- Sizes: the text classes of Tailwind, `text-xs` (12px) to `text-2xl` (24px) in the app, up to `text-7xl` on the landing page
 
 ### 2.2 Design Tokens (14 Themes)
 
@@ -191,10 +190,10 @@
   - The keyboard focus is on the Board select once the boards are loaded, and after a request that did not go through on the control needed next (Move, the name field, Reload boards, Reload page)
 - **Remove from Board**: Deletes the card after a confirmation. Its note, links, comment and v1 plan are kept and come back when the repository is added to a board again (see Repository memory in 3.1). The repository on GitHub is not affected
 - **Delete Column**: Deletes the column and its cards after a confirmation that counts them. The notes, links, comments and v1 plans of their repositories are kept
-- **Board list**: a board on `/boards` and `/boards/favorites` says how many repositories it holds, the day a card or a column last changed, and how many stand in each column (six columns at most, the rest as a number; empty ones are left out, and a board without columns names none). When the counts cannot be read it says the day it was made
+- **Board list**: a board on `/boards` and `/boards/favorites` says how many repositories it holds, the day a card or a column last changed, and how many stand in each column (six columns at most, the rest as a number; empty ones are left out, and a board without columns names none). A board without repositories says "No repositories yet" and no day. When the counts cannot be read it says the day it was made
 - **Board D&D Reorder**: Drag & drop board cards on `/boards` page to reorder (position persisted to DB)
   - GripVertical drag handle, in the left padding of the card (visible on hover and on focus, always on a touch screen)
-  - Optimistic UI with `useOptimistic` + `useState` dual pattern
+  - The new order shows at once (`useState`) and goes back when the save is refused. `useOptimistic` serves rename, delete and favorite
   - DragOverlay for visual feedback during drag
   - Disabled on `/boards/favorites` (filtered view)
 
@@ -255,7 +254,7 @@ Full-featured WYSIWYG editor accessible from each RepoCard's Note button.
 - Format preserved after save and reopen
 - Data persists after page refresh
 
-### 3.4 Project Info (Modal)
+### 3.4 Project Info
 
 Accessible from all RepoCards. What it holds belongs to the repository, not to the card: it outlives the card and comes back with the repository (see Repository memory in 3.1).
 
@@ -464,7 +463,7 @@ interface BoardSettings {
 - **Server Actions**: `withAuthResultRateLimit(key, action)` wrapper
 - **Edge**: `allowSharedEdgeRequest(request, key, max, window, ruleId)` → HTTP 429, with `Retry-After: 60` from `proxy.ts`
 - **Identifier**: User ID, or the client IP for a sign-in, the edge limits and the repository catalog of the combobox
-- **Error**: `"Too many {description} requests. Please try again later."`
+- **Error** of a Server Action: `"Too many {description} requests. Please try again later."` The sign-in leads to `/login?error=rate_limited` instead, `/auth/callback` answers 429 with a sentence of its own, and a refused error or CSP report 429 without one
 
 ### 3.11 Security
 
@@ -504,15 +503,15 @@ upgrade-insecure-requests; report-uri /api/csp-report
 
 Sentry-based audit trail via `logSecurityEvent()` (`src/lib/security-events.ts`).
 
-| Event Type            | Level   | Trigger                                 |
-| --------------------- | ------- | --------------------------------------- |
-| `login_success`       | log     | Successful OAuth                        |
-| `mcp_tool_call`       | log     | A tool of the MCP endpoint ran (§3.13)  |
-| `login_failure`       | warning | Failed OAuth (code exchange error)      |
-| `logout`              | info    | User-initiated sign out                 |
-| `account_deleted`     | info    | Account permanently deleted             |
-| `unauthorized_access` | warning | Unauthenticated route access (proxy.ts) |
-| `rate_limited`        | warning | Request blocked by rate limiter         |
+| Event Type            | Level   | Trigger                                                                |
+| --------------------- | ------- | ---------------------------------------------------------------------- |
+| `login_success`       | log     | Successful OAuth                                                       |
+| `mcp_tool_call`       | log     | A tool of the MCP endpoint ran (§3.13)                                 |
+| `login_failure`       | warning | Failed OAuth (code exchange error)                                     |
+| `logout`              | info    | User-initiated sign out                                                |
+| `account_deleted`     | info    | Account permanently deleted                                            |
+| `unauthorized_access` | warning | Unauthenticated route access (proxy.ts)                                |
+| `rate_limited`        | warning | Request blocked by rate limiter, but for a refused error or CSP report |
 
 The level `log` is a Sentry log, found under Logs. The others are messages, which Sentry groups into issues. An event that happens each time the app works as intended is a log: as a message it makes an issue that grows with use.
 
@@ -567,7 +566,7 @@ type ActionErrorCode =
 - **Check**: `verifyAgentToken` (`src/lib/mcp/auth.ts`) looks at the token before MCP initialization, on every request. `getClaims` checks signature and expiry without asking Auth, and refuses a token without `client_id`, which is a browser's. `GET /oauth/userinfo` asks Auth whether the connection still stands, so Disconnect works at once and not when the token expires after an hour. `getUser()` would do today, but Auth has announced that `GET /user` will refuse agents.
 - **Refusals**: 401 with `WWW-Authenticate: Bearer … resource_metadata="…"` when the caller has to sign in. 500 when Auth does not answer within 5 seconds: a 401 would make the agent drop its sign-in and ask its user again. 503 `MCP_DISABLED` when `GITBOX_MCP_GITHUB_TOKEN` is unset. Responses carry `Cache-Control: no-store`.
 - **Metadata**: `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728) names Supabase Auth as the place to sign in. Readable without a session and from other origins.
-- **Client**: every call sends `Accept: application/json, text/event-stream`; the response frames the JSON-RPC result as SSE `data:`.
+- **Client**: every call sends `Accept: application/json, text/event-stream`; the response frames the JSON-RPC result as SSE `data:`, or as plain JSON for a client of the newer MCP spec.
 - **Identity**: all operations run as the user of the token on the service-role client — RLS does not apply, so every query re-applies the owner filter in code (`src/lib/mcp/tools.ts`, `src/lib/mcp/v1-tools.ts`). The token opens nothing else: tables, pages and Server Actions refuse it (§10, Row Level Security).
 - **GitHub**: repositories are verified with `GITBOX_MCP_GITHUB_TOKEN` (a PAT of the server, shared by all users), never the cookie token. An agent adds **public repositories only**. A private one is refused in the words of one that does not exist, unless the user has a card of it already. Private repositories are added in the app; the other tools work on their cards.
 - **Rate limiting**: `mcpCall` counts every tool call of a user over all agents. The write tools have the limits of the actions besides: `addReposToBoard` (add a repository), `projectInfo` (links, notes and the v1 plan), `boardCrud` (move a card). A hit answers `RATE_LIMITED`.
@@ -731,7 +730,7 @@ A repository can ship without a v1 plan, and one that reached v1 can stay active
 
 - After `Ship` or a drag to Shipped, the message "… moved to Done" offers **Mark v1 Done** beside "Undo" when the repository has a card and its v1 plan is approved, with steps left or ready. Without a plan, with a draft, with a done plan and on no board it offers "Undo" only
 - The message comes when the server has stored the move. A move that was refused or got no answer offers nothing
-- The message of the next save takes its place, and the offer goes with it. The card on the board has the button too
+- The message of the next save takes its place, and the offer goes with it. The card on the board has the button once no step is left
 - Mark v1 Done saves the plan as the v1 plan dialog does with the state v1 done: every step counts as done. "… marked v1 done" confirms it, and the stage stays
 - A plan that changed since the move is refused: "The v1 plan has changed". Nothing is marked, the stage stays `Done`, and the page loads the current plan
 - `Reopen` and "Undo" leave the plan alone.
@@ -760,7 +759,7 @@ Back shows the page with the data it had before, and a visit can begin before a 
 
 #### Services
 
-The details panel of Repository Inbox shows the links in groups, and the note, under "Note & links":
+The details panel (3.14) shows the links in groups here, and the note, under "Note & links":
 
 | Group      | Link types                                                                 |
 | ---------- | -------------------------------------------------------------------------- |
@@ -791,13 +790,13 @@ The catalog of Repository Inbox (3.14) without forks and without those archived 
 
 A repository stands in the first lane it matches. Its row names the others: "Also: CI blind".
 
-| Lane                     | A repository matches when                                                                                           | Reason in the row                                                                      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Build red                | The checks of the last commit failed, or the newest completed run of a workflow that is no automation did           | "1 of 4 checks failing: lint", "E2E failing (schedule)"                                |
-| Someone is waiting       | An open issue of an outsider has no comment of a maintainer, or an outsider has an open pull request                | "@somebody waiting 857d, 2 more", "1 outside pull request open"                        |
-| Automation broken        | The newest completed run of a workflow GitHub starts itself (the event `dynamic`: Dependabot, for one) failed       | "Dependabot Updates failing 14d"                                                       |
-| CI blind                 | Pushed to less than 90 days ago, and nothing checks the last commit, or a check has been pending for 2 days or more | "No CI", "Chromatic pending 284d"                                                      |
-| Looks maintained — isn't | Pushed to less than 21 days ago, and the last real commit is 21 days old or older, or there is none in 13 weeks     | "Pushed 4d ago, last real commit 2mo ago", "Pushed 4d ago, no real commit in 13 weeks" |
+| Lane                     | A repository matches when                                                                                                                                | Reason in the row                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Build red                | The checks of the last commit failed, or the newest completed run of a workflow that is no automation did                                                | "1 of 4 checks failing: lint", "E2E failing (schedule)"                                |
+| Someone is waiting       | An open issue of an outsider has no comment of a maintainer, or an outsider has an open pull request                                                     | "@somebody waiting 857d, 2 more", "1 outside pull request open"                        |
+| Automation broken        | The newest completed run of a workflow GitHub starts itself (the event `dynamic`: Dependabot, for one) failed                                            | "Dependabot Updates failing 14d"                                                       |
+| CI blind                 | Pushed to less than 90 days ago, and nothing checks the last commit, or a check has been pending for 2 days or more                                      | "No CI", "Chromatic pending 284d"                                                      |
+| Looks maintained — isn't | Pushed to less than 21 days ago, and the last real commit is 21 days old or older, or none of the commits that were read (13 weeks, 100 at most) is real | "Pushed 4d ago, last real commit 2mo ago", "Pushed 4d ago, no real commit in 13 weeks" |
 
 - **Days** are full 24 hours before the page began to load
 - **Failed**: the conclusion `FAILURE`, `TIMED_OUT` or `STARTUP_FAILURE`. When GitHub calls the checks failed and none of the first 100 has, the reason is "CI failing"
@@ -811,7 +810,7 @@ A repository stands in the first lane it matches. Its row names the others: "Als
 
 - **Header**: "53 need attention · 171 quiet"
 - **A row**: a mark for CI, owner and name, the 13 weeks, the reason, and the age of the last real commit or "No real commit". On a narrow page the weeks and the reason stand under the name. The whole row opens the details
-- **13 weeks**: the oldest left, this week right. High for a week with a real commit, half as high for weeks in which only bots kept the repository alive, a thin line for weeks without work, nothing for weeks before the 100 commits that were read. A screen reader hears one sentence
+- **13 weeks**: the oldest left, this week right. High for a week with a real commit, half as high for the weeks after the last real commit up to the last push, when that push came 7 days later or more, a thin line for the other weeks, nothing for weeks before the 100 commits that were read. A screen reader hears one sentence
 - **An empty lane** stays and says what that means: "Every build is green". When a repository in a lane above matches it too, it says so in place of the good news: "The repository that matches is listed above"
 - **Quiet**: one button under the lanes opens the list, by name
 - **Details**: the panel of Repository Inbox with a part "Vigil", which names every lane the repository matches and why. A workflow that failed on a schedule leaves "CI passing" in the part "Health". A new stage moves the row at once. The focus then goes to the row that took its place
@@ -1198,7 +1197,7 @@ projectinfo {
   -- RLS: a user reads and writes their own rows, and writes one without a GitHub id only for a repository that has a card of theirs.
   github_repo_id bigint,  -- The id of its card, unique per user where it is set. The trigger keep_memory_with_card
   -- keeps it and the name equal to those of the card (#347)
-  links jsonb DEFAULT '{}',  -- {type, url}[] - 59 built-in types
+  links jsonb DEFAULT '{}',  -- {type, url}[] - 60 built-in types
   note text,  -- Rich text (Plate Editor): text max 20,000 chars, stored document max 2,000,000 (CHECK note_length_check)
   comment text,  -- Inline comment (max 2,000 chars)
   comment_color text DEFAULT 'primary',  -- CHECK IN ('primary','blue','green','amber','purple','rose','cyan','neutral')
@@ -1315,6 +1314,7 @@ interface RepoCardMeta {
   language?: string
   topics?: string[]
   description?: string
+  homepage?: string // Website given on GitHub. Missing when GitHub has none, and on a card from before 2026-12-30 until it is refreshed
   githubId?: number // GitHub repo id from GitHub's own answer. Older cards can lack it
 }
 ```
@@ -1344,7 +1344,7 @@ interface RepoCardMeta {
 - Storybook for component-level testing & visual review
 - `failOnFlakyTests: true` in Playwright config (strict reliability enforcement)
 - E2E timeout: 30 seconds for a test (the default of Playwright); a few slow ones ask for more
-- Assertion-based waits in E2E tests. `waitForTimeout` is left in four specs (a resting finger, a touch drag, the note editor, the link check)
+- Assertion-based waits in E2E tests. `waitForTimeout` is for time that passes on purpose: a finger or a mouse that rests, a touch drag, and the check that nothing comes later
 
 ### 7.4 Security
 
@@ -1372,53 +1372,7 @@ interface RepoCardMeta {
 
 ## 9) Implementation Phases
 
-### Phase 1: Basic Features (MVP) ✅
-
-- Board/Kanban basic features
-- GitHub OAuth & Repository addition
-- Project Info (Notes, Links)
-
-### Phase 2: Full Version ✅
-
-- 14 theme support (Light 7 + Dark 7)
-- Comment on RepoCard feature
-- Account management (profile, stats, deletion)
-- Favorites feature
-- Sidebar collapse
-
-### Phase 3: Polish & Infrastructure
-
-- Navigation progress bar ✅
-- Error boundaries & loading states ✅
-- Column width constraint ✅
-- Dark theme neutral color fix (OKLCH CSS variables) ✅
-- Hydration safety (useMounted pattern) ✅
-- E2E migration to real Supabase DB ✅
-- Dead code cleanup (Knip) ✅
-- noUncheckedIndexedAccess strict typing ✅
-- Board D&D reorder on /boards page ✅
-- Theme CSS variables validation script ✅
-- RLS re-enabled with optimized policies ✅
-- Rate limiting on auth and API endpoints ✅
-- Security headers (CSP, HSTS, Permissions-Policy) ✅
-- Security event logging via Sentry ✅
-- ActionResult\<T\> discriminated union for Server Actions ✅
-- Per-route loading.tsx and error.tsx boundaries ✅
-- CalVer release workflow (GitHub Releases) ✅
-- failOnFlakyTests enforcement in Playwright ✅
-- Component decomposition (Landing, AddRepositoryCombobox) ✅
-- Inline editable board title and subtitle ✅
-- Board subtitle edit form and visibility toggle in Board Settings ✅
-- XSS prevention (http(s) links only, open redirect protection) ✅
-- Inline editable boards page header with DB persistence ✅
-- user_settings table for per-user page customization ✅
-- Move to Another Board feature (dialog with board selector) ✅
-- Auth guard unification (withAuth removed, 3 wrappers remain) ✅
-- NoteModal decomposition (NoteSection, LinkManager, useNoteModalDraft) ✅
-- KanbanBoard God Component decomposition into focused hooks ✅
-- Postgres best practices hardening migration ✅
-- 404 page, empty states, and hover state UX improvements ✅
-- Toast feedback for silent success operations ✅
+`CHANGELOG.md` lists what was built and when.
 
 ---
 
@@ -1558,7 +1512,7 @@ The board's sensors listen for mouse, touch and key events, not for pointer even
 A card and a column header are picked up by a press or a key on themselves: a mouse that moves more than 8px while it is down, a finger that rests 200ms, or a key: Space on a card, Space or Enter on a column. The keys of a column belong to the handle in its header, a button of its own. A card is one stop of the Tab key, and Enter there opens the note. Two things take presses and keys of their own and never pick them up:
 
 - A menu or a dialog of the card or the column. It is drawn elsewhere on the page, and React hands its events up to the element that rendered it all the same.
-- A button, a link or a field inside the card or the header, such as "Open note" and "Column options". With @dnd-kit's own sensors a mouse that slipped more than 8px on "Open note", a finger that rested 200ms on it and Enter on it picked the card up, and the note did not open. The open comment editor counts as a whole (`data-no-drag`): its counter and the space around its field are neither a field nor a button.
+- A button, a link or a field inside the card or the header, such as "Open note" and "Column options". The title of a card is the one link that does: a plain press moves the card. With @dnd-kit's own sensors a mouse that slipped more than 8px on "Open note", a finger that rested 200ms on it and Enter on it picked the card up, and the note did not open. The open comment editor counts as a whole (`data-no-drag`): its counter and the space around its field are neither a field nor a button.
 
 The three sensors of the board ask `mayStartDrag` (`src/lib/utils/may-start-drag.ts`) before they start. A comment is no button in this sense, although a click opens its editor: it is most of a card's surface, and a card is picked up there as anywhere else.
 
@@ -1726,9 +1680,7 @@ Row 1: [   ] [   ] [ B ]   →     Row 1: [ A ] [   ] [   ]
 | State         | `useState`, put back on an error (`useOptimistic` serves rename, delete, favorite) |
 | Note          | Disabled on `/boards/favorites` (filtered view)                                    |
 
-### 11.5 Previously Unimplemented Features
-
-#### 11.5.1 Column Auto-Height (Height Auto-Expansion)
+### 11.5 Column Auto-Height
 
 | Item         | Value                                                                           |
 | ------------ | ------------------------------------------------------------------------------- |
@@ -1810,7 +1762,7 @@ export async function cdpBoardDragAndDrop(
 - **Workers**: 1 (for database state consistency)
 - **Timeout**: 30 seconds for a test, 5 seconds for an expect (the default)
 - **Flaky Tests**: `failOnFlakyTests: true` (strict enforcement; 2 retries in CI, none locally)
-- **Waits**: assertion-based patterns (`expect().toPass()`, `waitFor`); `waitForTimeout` in four specs only
+- **Waits**: assertion-based patterns (`expect().toPass()`, `waitFor`); `waitForTimeout` only for time that passes on purpose (7.3)
 
 ### 12.3 Storybook
 
