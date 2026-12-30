@@ -1111,8 +1111,10 @@ repocard {
   github_identity_checked_at timestamptz,  -- When GitHub last confirmed a card without an id, or a refresh of any card last brought no new data
   created_at, updated_at,
   UNIQUE (board_id, repo_owner, repo_name),                  -- unique_repo_per_board
-  UNIQUE (user_id, lower(repo_owner), lower(repo_name)),     -- repocard_unique_repo_per_user (#215)
-  UNIQUE (user_id, github_repo_id)                           -- repocard_unique_github_repo_per_user, where the id is set
+  UNIQUE (board_id, lower(repo_owner), lower(repo_name)),    -- repocard_unique_repo_name_per_board
+  UNIQUE (board_id, github_repo_id)                          -- repocard_unique_github_repo_per_board, where the id is set
+  -- One board for a repository of a user, until user_settings.allow_repository_on_several_boards is on (#461):
+  -- the trigger check_other_cards_of_repository refuses a second card with 23505. It also keeps a name to one repository
 }
 
 -- ProjectInfo: Extended Project Details
@@ -1173,6 +1175,7 @@ user_settings {
   boards_page_subtitle text,  -- Custom /boards page subtitle (NULL = default)
   show_inbox, show_focus, show_cockpit, show_vigil, show_boards, show_favorites
     boolean NOT NULL DEFAULT true,  -- Which pages of the sidebar are on. One column each, so two tabs do not undo each other
+  allow_repository_on_several_boards boolean NOT NULL DEFAULT false,  -- Whether a repository may have a card on several boards
   created_at, updated_at
 }
 
@@ -1789,6 +1792,7 @@ export async function cdpBoardDragAndDrop(
 | Repo       | `repo-card-description.spec.ts`            | Card description                             |
 | Repo       | `remove-from-board.spec.ts`                | Remove card from board                       |
 | Repo       | `one-repo-across-boards.spec.ts`           | One repo per user (#215)                     |
+| Board      | `several-boards-data-access.spec.ts`       | A repository on several boards (database)    |
 | Repo       | `repository-memory.spec.ts`                | Note, links, comment kept (#216)             |
 | Repo       | `move-to-another-board.spec.ts`            | Move card between boards                     |
 | Repo       | `memory-follows-card.spec.ts`              | Note, links, v1 plan after a rename          |

@@ -92,6 +92,8 @@ BEGIN
       AND EXISTS (
         SELECT 1 FROM public.repocard other
         WHERE other.user_id = v_owner
+          -- An upsert of a card that is there comes by here too
+          AND other.id <> NEW.id
           AND (
             other.github_repo_id = NEW.github_repo_id
             OR (

@@ -147,6 +147,25 @@ test('the setting of another user does not count', async () => {
   expect(cleanupError).toBeNull()
 })
 
+// Value: protects=a card that is written again is no second card of its repository; fails_when=the trigger counts the card itself; why_new=an upsert passes the triggers of an insert; seam=none, the app itself sends no upsert of a card; no_claim=none beyond protects
+test('off: an upsert of a card that is there changes it', async () => {
+  // Arrange
+  const added = await addCards({ ...ON_TEST_BOARD, ...REPOSITORY })
+  const [card] = added.data ?? []
+  if (!card) throw new Error('The card of this test was not added')
+
+  // Act
+  const { error } = await createTestUserSupabaseClient()
+    .from('repocard')
+    .upsert({ id: card.id, ...ON_TEST_BOARD, ...REPOSITORY, order: 5 })
+
+  // Assert
+  expect(error).toBeNull()
+  expect(
+    await querySupabase('repocard', { repo_name: 'on-several-boards' }),
+  ).toEqual([expect.objectContaining({ id: card.id, order: 5 })])
+})
+
 // Value: protects=two tabs that add the same repository to two boards at the same moment end with one card while the setting is off; fails_when=the trigger looks before the other transaction has committed: the lock for the user is gone; why_new=an index did this, and a trigger does not by itself; seam=ten requests at once stand in for two tabs; no_claim=an order between them
 test('off: of ten adds at the same moment one is stored', async () => {
   // Act
@@ -315,10 +334,13 @@ test('off again: both cards stay and can be changed, a third one is refused', as
   expect(renamed.data).toHaveLength(2)
   const { data: board, error: boardError } = await supabase.rpc(
     'create_board_with_status_lists',
-    { p_name: 'Third Board', p_columns: [{ name: 'Backlog', color: null }] },
+    {
+      p_name: 'Third Board',
+      p_columns: [{ name: 'Backlog', color: '#8b7355' }],
+    },
   )
   expect(boardError).toBeNull()
-  const third = board as { id: string; statusLists?: Array<{ id: string }> }
+  const third = board as { id: string }
   const [column] = await querySupabase<{ id: string }>('statuslist', {
     board_id: third.id,
   })
