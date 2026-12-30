@@ -34,7 +34,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   )
 
   return (
-    <main className="bg-background flex min-h-screen items-center justify-center">
+    <main className="bg-background flex min-h-screen items-center justify-center p-4">
       <ClearFailedRefreshAttempts />
       <div className="bg-card w-full max-w-md space-y-8 rounded-xl p-8 shadow-lg">
         {/* Logo / Title */}
@@ -63,14 +63,14 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
             By signing in, you agree to our{' '}
             <Link
               href="/terms"
-              className={`${LINK_TEXT_CLASS} hover:text-link hover:underline`}
+              className={`${LINK_TEXT_CLASS} underline underline-offset-4`}
             >
               Terms of Use
             </Link>{' '}
             and{' '}
             <Link
               href="/privacy"
-              className={`${LINK_TEXT_CLASS} hover:text-link hover:underline`}
+              className={`${LINK_TEXT_CLASS} underline underline-offset-4`}
             >
               Privacy Policy
             </Link>

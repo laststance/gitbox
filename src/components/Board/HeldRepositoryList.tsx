@@ -110,7 +110,7 @@ export const HeldRepositoryList = memo(function HeldRepositoryList({
                   // text-foreground + underline: text-primary is below AA contrast
                   // in most themes. relative: the coarse-pointer stretch covers
                   // the link, not the Move Here button beside it.
-                  className={`text-foreground focus-visible:ring-primary inline-flex min-w-0 items-center gap-1 rounded-sm text-sm underline underline-offset-4 hover:decoration-2 focus-visible:ring-2 focus-visible:outline-none ${COARSE_HIT_TARGET_CLASS}`}
+                  className={`text-foreground focus-visible:ring-ring inline-flex min-w-0 items-center gap-1 rounded-sm text-sm underline underline-offset-4 hover:decoration-2 focus-visible:ring-2 focus-visible:outline-none ${COARSE_HIT_TARGET_CLASS}`}
                 >
                   <span className="truncate">{destination.label}</span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden />

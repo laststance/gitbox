@@ -81,9 +81,10 @@ Do not use the E2E fixture session for this. Its GitHub cookie is the literal st
 
 ## Documentation
 
-| Document | Path      | Description                                                                                           |
-| -------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| **SPEC** | `SPEC.md` | Complete specification: features, UI wireframes, data models, platform requirements (Vercel/Supabase) |
+| Document   | Path        | Description                                                                                           |
+| ---------- | ----------- | ----------------------------------------------------------------------------------------------------- |
+| **SPEC**   | `SPEC.md`   | Complete specification: features, UI wireframes, data models, platform requirements (Vercel/Supabase) |
+| **DESIGN** | `DESIGN.md` | Colors, type, spacing, surfaces and labels. Read it before any change of the UI                       |
 
 **🗄️ Plans and designs** go into the GitHub Issue they belong to, in its body or a comment, also when a skill names a file. Do not create `docs/` or `TODOS.md`. `git log -- docs TODOS.md` finds the old files.
 
@@ -461,7 +462,7 @@ The notes of a card are sent one after another (`lastSaves`), beside the queue o
 - **An empty repository** has a `pushedAt`, the day it was made. `readCommitFacts` answers `pushedDaysAgo: null` for it, or it would look maintained.
 - **Two words for two things.** A real commit is stricter than the last human commit of the other pages: no dependency update, no release, no sweep. Do not make one of the other.
 - **Rows.** One ref is around all lanes and the quiet list, so `row-focus.ts` and the keys (`useVigilKeys`) see every row in the order of the page. When a new stage takes a row out of its lane, the focus goes to the row at its old position, also when the quiet list shows it further down.
-- **The 13 weeks** (`WeekBand`) are told apart by their height. The colors are `--link`, `--warning` and `--muted-foreground`, which `vigil-contrast.test.ts` holds at 3:1 on a row in every theme. `--success` is not defined in most themes.
+- **The 13 weeks** (`WeekBand`) are told apart by their height. The colors are `--link`, `--warning` and `--muted-foreground`, which `vigil-contrast.test.ts` holds at 3:1 on a row in every theme. `--success` is for a save that went through, and no theme gives it a color of its own.
 - The mock GitHub answers the four queries by their names, with the scenarios `vigil-lanes` and `vigil-unanswered`. It creates its dates when it starts, not for each request: one that is younger than the load of the page is a day off.
 
 ### ActionResult\<T\> Pattern
@@ -814,24 +815,6 @@ agent-browser --session local-auth open http://localhost:3008/boards
 - `no-use-reducer` - Use Redux instead
 - `no-set-state-prop-drilling` - Avoid passing setState as props
 
-### Button labels
-
-A command that names a thing of the app is in Title Case: Create Board, Add Column, New Board…, Move to Another Board. So is a command of the app itself: Sign Out. A phrase that recovers or leads somewhere is in sentence case: Try again, Reload page, Reload boards, Open your boards, Choose an existing board.
-
-### Names that cannot break
-
-A board name, a column name and the title of the boards page may have 50 characters, a subtitle 100 and a repository name 100, and none of them needs a space or a hyphen. Left to itself a flex item does not get narrower than its longest word (its automatic minimum width), so a name of one word pushed the control beside it out of reach: the menu of a card, "Column options", "Create Board", the buttons of a board's header. Two classes break such a word, and they differ in what they do to an ordinary one.
-
-`wrap-anywhere` breaks the word where the line ends and lets the box get narrower than the word. The title of a card (a repository name) and the title of a column have it, and so do the definition and the steps of a card's v1 plan (`V1Block`), which an agent may write as one long word. A mark of a fixed size beside it (a color dot) needs `shrink-0`, or it gives way with the name: the dot of a column was 3px wide. `DialogContent` and `AlertDialogContent` carry the class for what is drawn inside the dialog's own element, which scrolled sideways on a phone. A list that Radix draws in a portal does not inherit it: `SelectContent` carries the class itself and ends where the screen does (`max-w-(--radix-select-content-available-width)`). The select of a dialog shows one line of the chosen name and cuts the rest (`line-clamp-1`).
-
-In a row that gets tight, a box with `wrap-anywhere` is squeezed below an ordinary word and breaks it: a board name of eleven letters lost its last two to a second line in a board card of 216px, and a title of ten letters broke beside "Create Board" on a phone (both seen on the boards of the real account). There the word keeps its width up to a limit and breaks beyond it, with `wrap-break-word`, which does not lower the least width of the box:
-
-- The name of a board card may run on under the card's buttons, as far as the card's padding: `max-w-[calc(100%+4rem)]` on the box of the name, `min-w-0` on the name.
-- The title block of a board's header shares the row with the buttons while it has 16rem there (`flex-1 basis-64 min-w-0`). Else the group of buttons goes below it as a whole (`shrink-0`): with a cap on the title instead, a long name left the last button alone on a second line.
-- The header of the boards page is a column below 640px, with "Create Board" under the texts, as the header of a board is. From 640px on its text block gives way (`min-w-0`) in a row that leaves it 320px at least.
-
-`e2e/logged-in/names-that-cannot-break.spec.ts` measures each place with a name of one long word, and holds a board name of fifteen letters and a title of ten on one line. A new place that shows a name beside a control gets one of the two classes and a test there, for the long word and for an ordinary one.
-
 ### Redux Storage Middleware
 
 Uses `@laststance/redux-storage-middleware` (npm) for localStorage persistence of Redux state.
@@ -847,34 +830,13 @@ The middleware reads once for each page load and writes both slices as one text,
 
 `useNoteModal` calls `readDraftsOfOtherTabs` before it opens a dialog. Do not read `state.draft` for a dialog without it: the first key typed there would write over a draft the user never saw.
 
-### 14 Theme System
+### Columns of the board page
 
-Light: default, sunrise, sandstone, mint, sky, lavender, rose
-Dark: dark, midnight, graphite, forest, ocean, plum, rust
-
-The label on a destructive fill is `text-destructive-foreground`, never `text-white`: the token is near-white in the light themes and black in the dark ones, whose reds are too light for a white label (2.9:1 on the default dark theme). `src/tests/unit/styles/destructive-color-contrast.test.ts` computes the contrast of `--destructive` for every theme: the label at rest and on hover (`/90`), red text on each surface and on its own 5% and 10% tint. Change a red, or the opacity of a hover or a tint, only together with that test.
-
-What stands on the accent fill (`bg-accent`: a row under the pointer, a selected row, a menu item under the pointer or the keyboard) is `text-accent-foreground`, set on the row so that its lines inherit it (`OPTION_ROW_COLOR_CLASS` of the Add Repositories picker). On that fill `text-muted-foreground` is between 1.9:1 and 2.5:1 in six dark themes and `text-primary` between 1.3:1 and 1.8:1. A check mark in a menu item has no color of its own. `src/tests/unit/styles/accent-fill-contrast.test.ts` computes the pairs; a browser test of the picker and the stories of `ThemeToggle` and `CommentActionsMenu` ask the browser which color is painted.
-
-The gap between a control and its focus ring (`ring-offset-*`) has the color of the page unless a class names another one: globals.css sets `--tw-ring-offset-color` for every element, because Tailwind draws the gap white. A control on another surface names its color (`ring-offset-card`) or leaves the gap out, as `RepoCard` does. A line that is the text color at a part of its opacity (a swatch of the theme menu, a board card under the pointer) is computed in `hairline-contrast.test.ts`.
-
-A label on the theme tint (`bg-primary/10`) keeps the text color of the surface it stands on: `text-foreground` for the badge of a selected repository and the chosen Font Size and Font Weight. `text-primary` is below 4.5:1 on that tint in 12 of the 14 themes on the page and in 11 on a dialog. A character counter near its limit is `text-warning` (`NEAR_LIMIT_COUNTER_TEXT_CLASS`). The favorite star is `text-favorite`. An alert whose write may have happened is `text-warning`, not red. Theme-colored text on the page, a card, muted, or the 10% / 20% primary tint is `text-link` (`LINK_TEXT_CLASS`). Save on a comment tint is `text-foreground`. System light `--muted-foreground` is `oklch(0.54 0 0)` so it is 4.5:1 on muted and accent. `comment-counter-contrast.test.ts`, `board-card-star-contrast.test.ts`, `warning-color-contrast.test.ts` and `link-color-contrast.test.ts` compute those tokens on every theme. A focus ring is `ring-ring`, and an element without a ring of its own gets the browser's outline in the same color (`outline-ring` on `*`): `focus-ring-contrast.test.ts` holds `--ring` at 3:1 on a card, a column, a menu and the page. Do not give either a part of its opacity. An unticked tick box of the v1 block is only its border in `--primary` on the card: `v1-block-contrast.test.ts` holds it at 3:1, and the steps (`text-foreground`, done ones `text-muted-foreground`) at 4.5:1, on every theme.
-
-### Surfaces, spacing and Compact Mode
-
-A board is three surfaces: the page (`bg-background`), a column (`bg-column`) and a card (`bg-card`). A column has no border, so its fill has to differ from both: `surface-steps.test.ts` holds the steps in every theme, and `--popover` equals `--card`, so that a menu is not darker than the card it covers. A light theme takes `--muted` for its columns; a dark theme sets `--column`. A dialog is `bg-popover` too (`DialogContent`, `AlertDialogContent`, the Add Repositories panel), and sets `--background` to the same color for what is inside: a field on `bg-background` and the gap of a focus ring then match the dialog. Do not give a dialog a fill of its own.
-
-One filled button for each header: the main action (Add Repositories, Create Board). One for each dialog, and in Board Settings one for each tab: the chosen tab is `bg-accent`, not a filled button. What is needed now and then goes into a "…" menu. An icon is 8px from its word: `Button` and `DropdownMenuItem` have `gap-2`, so an icon in them has no margin of its own (`mr-2` on top of it made 16px). The three small buttons at the foot of a card share `CARD_ACTION_CLASS` (6px, or they do not fit on one line of a 280px column). An icon trigger that is no `Button` needs `inline-flex items-center justify-center`: without it the icon falls to the left edge of its 36px box, as the menu of every card did.
-
-The handle of a column is a `<button>` of its own, in the padding beside the color, so it takes no room from the name: it has the keys and what dnd-kit says about dragging. The rest of the header listens for the mouse and the finger only and has no role, because a button must not hold a heading and the menu. An item of a menu is 44px high where the main pointer is a finger (`pointer-coarse:min-h-11` in `ui/dropdown-menu.tsx`).
+The handle of a column is a `<button>` of its own, in the padding beside the color, so it takes no room from the name: it has the keys and what dnd-kit says about dragging. The rest of the header listens for the mouse and the finger only and has no role, because a button must not hold a heading and the menu.
 
 The name of a column is `sticky` inside its lane. Its negative margins reach over the padding of the lane, and `StatusColumn` is as high as the lane (`flex-1`), or the name of a short column would leave with its last card. Three things follow from a name that stays: the board scrolls with `scroll-pt-24`, or Shift+Tab puts the focus behind the name; a dragged column only collides with what a column can be dropped on (`forgivingCollisionDetection`), or the card under the name is found first; and its copy is measured from where the column is in sight (`measureDraggable`), or it hangs at the top edge, away from the pointer.
 
 A board with one column is drawn without it: `KanbanBoard` renders `CardGrid` in place of the columns, and the number of columns is the only thing that decides. No setting says so and the database knows nothing of it: the cards belong to that one `statuslist` row, whose name shows again with a second column. `ColumnCards` is the list of cards for both, with a `layout`. In the grid only cards are drop targets (the list is a disabled droppable), and `cardGridCollisionDetection` takes the card nearest to the pointer, because a grid of cards of different heights has much room between them. A place that names a column (a select, a summary) leaves the only column of a board out. `delete_status_list` refuses the last column and moves the one that is left alone to the first cell, or the next column would stand beside a place nobody sees.
-
-Hover and drop fills inside a column are `bg-foreground/10` and `/5`, not `bg-accent`: in the system light theme the accent is the fill of the column.
-
-Compact Mode is `data-density="compact"` on `<html>`: the script in the root layout sets it before the first paint, `useCompactMode` (called by `ThemeApplicator`) keeps it, and the variant `compact:` (globals.css) reads it. Give a new card or lane its `compact:` padding there; no component asks the store. `e2e/logged-in/board-surfaces.spec.ts` measures all of this in a browser.
 
 ### Shortcuts
 

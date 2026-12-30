@@ -282,7 +282,7 @@ export const Sidebar = memo(function Sidebar({
             data-testid="sidebar-backdrop"
             aria-hidden="true"
             onClick={closeOverPage}
-            className="fixed inset-0 z-40 bg-black/50 md:hidden"
+            className="fixed inset-0 z-40 bg-black/80 md:hidden"
           />
         )}
         <aside

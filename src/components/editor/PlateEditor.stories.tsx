@@ -245,6 +245,34 @@ export const FixedToolbar: Story = {
 }
 
 /**
+ * Test: Names of the toolbar buttons
+ *
+ * Most of them show an icon only, and a tooltip is no name: a screen reader
+ * said what kind of button they are and not what they do. Those that can be
+ * pressed in are of the role radio.
+ */
+export const ToolbarButtonsHaveNames: Story = {
+  args: { minHeight: '200px' },
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByRole('radio', { name: 'Bold (⌘+B)' }),
+    ).toBeVisible()
+    await expect(
+      canvas.getByRole('radio', { name: 'Turn into: Text' }),
+    ).toBeVisible()
+    await expect(
+      canvas.getByRole('button', { name: 'Bulleted list styles' }),
+    ).toBeVisible()
+    for (const button of [
+      ...canvas.getAllByRole('button'),
+      ...canvas.getAllByRole('radio'),
+    ]) {
+      await expect(button).toHaveAccessibleName()
+    }
+  },
+}
+
+/**
  * Test: Text formatting via keyboard
  *
  * Verifies bold, italic, and underline formatting work

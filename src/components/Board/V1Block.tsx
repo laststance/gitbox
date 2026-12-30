@@ -250,7 +250,7 @@ const PlanLink = memo(function PlanLink({
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`${LINK_TEXT_CLASS} focus-visible:ring-ring rounded-sm underline underline-offset-4 focus-visible:ring-1 focus-visible:outline-none`}
+      className={`${LINK_TEXT_CLASS} focus-visible:ring-ring rounded-sm underline underline-offset-4 focus-visible:ring-2 focus-visible:outline-none`}
     >
       {children}
     </a>

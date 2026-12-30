@@ -22,7 +22,7 @@ const Checkbox = memo(function Checkbox({
     <CheckboxPrimitive.Root
       ref={ref}
       className={cn(
-        "peer group border-primary focus-visible:ring-ring data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground relative grid h-4 w-4 shrink-0 place-content-center rounded-sm border shadow after:absolute after:-inset-[14px] after:content-[''] focus-visible:ring-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        "peer group border-primary focus-visible:ring-ring data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=indeterminate]:bg-primary data-[state=indeterminate]:text-primary-foreground relative grid h-4 w-4 shrink-0 place-content-center rounded-sm border shadow after:absolute after:-inset-[14px] after:content-[''] focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
         className,
       )}
       {...props}

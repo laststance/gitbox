@@ -450,7 +450,7 @@ export const KanbanPreview = memo(function KanbanPreview() {
                       {column.title}
                     </span>
                     <span
-                      className="text-muted-foreground/60 text-xs"
+                      className="text-muted-foreground text-xs"
                       data-testid={`column-count-${column.id}`}
                     >
                       {column.cards.length}

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.58.0] - 2026-12-31
+
+### Changed
+
+- The privacy policy and the terms have the colors of your theme.
+- Every control shows the same ring when you reach it with the keyboard: 2px, in the color of the ring. Some had 1px, 3px or another color.
+- The page behind the command palette, and behind the sidebar on a phone, is as dark as behind every dialog, and no longer blurred.
+- Small text that was hard to read has its full color: the line below the buttons of the landing page, the placeholder of a note, an empty slot for a column. The address of a link that was just saved is a darker green in the light themes.
+- On a phone the sign-in has a margin, and the buttons of a note stand below each other as in every other dialog.
+- The headings in Board Settings are smaller than the title of the dialog.
+
+### Fixed
+
+- The preset you choose for a new board is no longer darker than the others in a dark theme.
+- The buttons above a note have names, so a screen reader says what they do.
+
 ## [0.7.57.0] - 2026-12-31
 
 ### Fixed

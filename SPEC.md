@@ -48,67 +48,7 @@
 
 ## 2) Design System
 
-### 2.1 Color & Typography Guide
-
-#### Color System
-
-- **OKLCH-based** scale with aligned lightness (L) values
-- **Dark/Light mirror mapping** for consistent contrast
-- **CSS variables** from shadcn/ui theme system (no hardcoded gray-\* classes in dark mode)
-- Reference: [Harmonizer](https://harmonizer.evilmartians.com/)
-
-#### Contrast Requirements
-
-- **Body text**: **4.5:1 or higher** (WCAG AA compliant)
-- **UI components/icons**: **3:1 or higher**
-- Reference: [W3C WCAG 2.1](https://www.w3.org/TR/WCAG21/)
-
-#### Typography
-
-- **Base font**: **16px**
-- Sizes: the text classes of Tailwind, `text-xs` (12px) to `text-2xl` (24px) in the app, up to `text-7xl` on the landing page
-
-### 2.2 Design Tokens (14 Themes)
-
-#### Token Set (Common Keys — CSS Variables)
-
-```
---background              // Base layer
---column                  // The fill of a board's column, between the page and its cards
---card / --popover        // Elevated surfaces; a menu has the color of a card
---muted                   // Subtle backgrounds for secondary content
---border / --input        // Default borders / form input borders
---ring                    // Focus ring
-
---foreground              // Primary text
---muted-foreground        // Secondary text
-
---primary / --primary-foreground
---secondary / --secondary-foreground
---accent / --accent-foreground
---destructive / --destructive-foreground
---warning / --warning-foreground
---favorite / --favorite-foreground
---link                    // Text in the color of the theme
-```
-
-#### Light Theme (Recommended OKLCH Range)
-
-- background L≈0.94, card L≈0.97, muted L≈0.91 (the theme Default: 0.95, 0.98, 0.92). A column takes the muted fill
-- foreground contrast **4.5:1+**, muted-foreground **4.5:1+**
-- primary/secondary/accent with saturation, **primary-foreground** always AA compliant (each theme sets its own)
-
-#### Dark Theme (Recommended OKLCH Range)
-
-- background L≈0.12, column L≈0.17, card L≈0.20, muted L≈0.24 (the theme Dark: 0.145, 0.185, 0.235, 0.30). A column has no border: its fill tells it from the page, and `surface-steps.test.ts` holds the steps
-- foreground with **4.5:1+ contrast** via lightness difference
-- primary with **elevated luminance** for button/selection visibility
-
-#### Theme Names
-
-- **Light:** Default / Sunrise / Sandstone / Mint / Sky / Lavender / Rose
-- **Dark:** Dark / Midnight / Graphite / Forest / Ocean / Plum / Rust
-- **System** (the default): follows the light or dark setting of the OS
+[`DESIGN.md`](DESIGN.md) says how GitBox looks: the colors and the 14 themes, type, spacing, surfaces, motion, labels and the parts.
 
 ---
 

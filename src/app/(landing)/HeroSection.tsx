@@ -113,7 +113,7 @@ export const HeroSection = memo(function HeroSection() {
           </Button>
         </div>
 
-        <p className="text-muted-foreground/70 text-sm">
+        <p className="text-muted-foreground text-sm">
           Free and open source. Your data stays with you.
         </p>
       </div>

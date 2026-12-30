@@ -504,7 +504,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
             <div className="py-4 sm:min-h-137">
               {/* General Tab: Rename */}
               <TabsContent value="general">
-                <h3 className="mb-4 text-lg font-semibold">Rename Board</h3>
+                <h3 className="mb-4 text-sm font-semibold">Rename Board</h3>
                 <form action={renameFormAction} className="space-y-4">
                   <input type="hidden" name="boardId" value={boardId} />
 
@@ -558,7 +558,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
 
                 {/* Subtitle Edit Section */}
                 <div className="mt-8">
-                  <h3 className="mb-4 text-lg font-semibold">Board Subtitle</h3>
+                  <h3 className="mb-4 text-sm font-semibold">Board Subtitle</h3>
                   <div className="space-y-4">
                     <div className="space-y-2">
                       <Input
@@ -779,7 +779,7 @@ export const BoardSettingsDialog = memo(function BoardSettingsDialog({
               {/* Danger Zone Tab: Delete */}
               <TabsContent value="danger" className="space-y-4">
                 <div className="border-destructive/30 bg-destructive/5 rounded-lg border p-4">
-                  <h3 className="text-destructive mb-2 text-lg font-semibold">
+                  <h3 className="text-destructive mb-2 text-sm font-semibold">
                     Delete Board
                   </h3>
                   <p className="text-muted-foreground mb-4 text-sm">

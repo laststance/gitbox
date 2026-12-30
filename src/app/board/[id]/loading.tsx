@@ -41,8 +41,9 @@ const ColumnSkeleton = memo(function ColumnSkeleton({
     >
       {/* Column header */}
       <div className="mb-3 flex items-center justify-between">
-        <Skeleton className="h-5 w-24" />
-        <Skeleton className="size-6 rounded" />
+        {/* Not the fill of a skeleton: in a light theme the column has it */}
+        <Skeleton className="bg-foreground/10 h-5 w-24" />
+        <Skeleton className="bg-foreground/10 size-6 rounded" />
       </div>
       {/* Cards */}
       <div className="space-y-2">

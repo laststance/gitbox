@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
  */
 const NotFound = memo(function NotFound() {
   return (
-    <div className="bg-background flex min-h-screen flex-col items-center justify-center gap-8 p-4">
+    <main className="bg-background flex min-h-screen flex-col items-center justify-center gap-8 p-4">
       {/* Faded brand icon */}
       <div className="text-muted-foreground/20">
         <Columns3 className="h-24 w-24" strokeWidth={1} />
@@ -34,7 +34,7 @@ const NotFound = memo(function NotFound() {
           <Link href="/">Back to Home</Link>
         </Button>
       </div>
-    </div>
+    </main>
   )
 })
 

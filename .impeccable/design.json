@@ -1,0 +1,1076 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T00:00:00Z",
+  "title": "Design System: GitBox",
+  "extensions": {
+    "colorMeta": {
+      "background": {
+        "role": "The page",
+        "displayName": "Background, System light",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "foreground": {
+        "role": "What is read first",
+        "displayName": "Foreground, System light",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "card": {
+        "role": "A card",
+        "displayName": "Card, System light",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "card-foreground": {
+        "role": "Text on a card",
+        "displayName": "Card foreground, System light",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "popover": {
+        "role": "A menu and a dialog",
+        "displayName": "Popover, System light",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "popover-foreground": {
+        "role": "Text in a menu and a dialog",
+        "displayName": "Popover foreground, System light",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "primary": {
+        "role": "The filled button of the main action",
+        "displayName": "Primary, System light",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "The label on it",
+        "displayName": "Primary foreground, System light",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "secondary": {
+        "role": "A second action",
+        "displayName": "Secondary, System light",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "secondary-foreground": {
+        "role": "The label on it",
+        "displayName": "Secondary foreground, System light",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "muted": {
+        "role": "A fill for what is secondary, and a column in a light theme",
+        "displayName": "Muted, System light",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "What is read second",
+        "displayName": "Muted foreground, System light",
+        "canonical": "oklch(0.54 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "accent": {
+        "role": "The row under the pointer",
+        "displayName": "Accent, System light",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "accent-foreground": {
+        "role": "Text on that row",
+        "displayName": "Accent foreground, System light",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "destructive": {
+        "role": "Deletes something",
+        "displayName": "Destructive, System light",
+        "canonical": "oklch(0.5 0.2 27)",
+        "tonalRamp": [
+          "oklch(0.15 0.12 27)",
+          "oklch(0.27 0.17 27)",
+          "oklch(0.38 0.2 27)",
+          "oklch(0.5 0.2 27)",
+          "oklch(0.61 0.2 27)",
+          "oklch(0.73 0.2 27)",
+          "oklch(0.84 0.17 27)",
+          "oklch(0.95 0.12 27)"
+        ]
+      },
+      "destructive-foreground": {
+        "role": "The label on it",
+        "displayName": "Destructive foreground, System light",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "border": {
+        "role": "A border",
+        "displayName": "Border, System light",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "input": {
+        "role": "The border of a field",
+        "displayName": "Input, System light",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "ring": {
+        "role": "The focus ring",
+        "displayName": "Ring, System light",
+        "canonical": "oklch(0.63 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "highlight": {
+        "role": "A mark in a text",
+        "displayName": "Highlight, System light",
+        "canonical": "oklch(0.852 0.199 91.936)",
+        "tonalRamp": [
+          "oklch(0.15 0.119 91.936)",
+          "oklch(0.27 0.169 91.936)",
+          "oklch(0.38 0.199 91.936)",
+          "oklch(0.5 0.199 91.936)",
+          "oklch(0.61 0.199 91.936)",
+          "oklch(0.73 0.199 91.936)",
+          "oklch(0.84 0.169 91.936)",
+          "oklch(0.95 0.119 91.936)"
+        ]
+      },
+      "brand": {
+        "role": "The blue of the logo and of pictures",
+        "displayName": "Brand, System light",
+        "canonical": "oklch(0.623 0.214 259.815)",
+        "tonalRamp": [
+          "oklch(0.15 0.128 259.815)",
+          "oklch(0.27 0.182 259.815)",
+          "oklch(0.38 0.214 259.815)",
+          "oklch(0.5 0.214 259.815)",
+          "oklch(0.61 0.214 259.815)",
+          "oklch(0.73 0.214 259.815)",
+          "oklch(0.84 0.182 259.815)",
+          "oklch(0.95 0.128 259.815)"
+        ]
+      },
+      "success": {
+        "role": "A save that went through",
+        "displayName": "Success, System light",
+        "canonical": "oklch(0.48 0.13 145)",
+        "tonalRamp": [
+          "oklch(0.15 0.078 145)",
+          "oklch(0.27 0.111 145)",
+          "oklch(0.38 0.13 145)",
+          "oklch(0.5 0.13 145)",
+          "oklch(0.61 0.13 145)",
+          "oklch(0.73 0.13 145)",
+          "oklch(0.84 0.111 145)",
+          "oklch(0.95 0.078 145)"
+        ]
+      },
+      "success-foreground": {
+        "role": "The label on it",
+        "displayName": "Success foreground, System light",
+        "canonical": "oklch(0.98 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "warning": {
+        "role": "A write that may have happened, a counter near its limit",
+        "displayName": "Warning, System light",
+        "canonical": "oklch(0.47 0.157 37.304)",
+        "tonalRamp": [
+          "oklch(0.15 0.094 37.304)",
+          "oklch(0.27 0.133 37.304)",
+          "oklch(0.38 0.157 37.304)",
+          "oklch(0.5 0.157 37.304)",
+          "oklch(0.61 0.157 37.304)",
+          "oklch(0.73 0.157 37.304)",
+          "oklch(0.84 0.133 37.304)",
+          "oklch(0.95 0.094 37.304)"
+        ]
+      },
+      "warning-foreground": {
+        "role": "The label on it",
+        "displayName": "Warning foreground, System light",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "favorite": {
+        "role": "The star of a board",
+        "displayName": "Favorite, System light",
+        "canonical": "oklch(0.555 0.163 48.998)",
+        "tonalRamp": [
+          "oklch(0.15 0.098 48.998)",
+          "oklch(0.27 0.139 48.998)",
+          "oklch(0.38 0.163 48.998)",
+          "oklch(0.5 0.163 48.998)",
+          "oklch(0.61 0.163 48.998)",
+          "oklch(0.73 0.163 48.998)",
+          "oklch(0.84 0.139 48.998)",
+          "oklch(0.95 0.098 48.998)"
+        ]
+      },
+      "favorite-foreground": {
+        "role": "The label on it",
+        "displayName": "Favorite foreground, System light",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "link": {
+        "role": "Text in the color of the theme",
+        "displayName": "Link, System light",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "beacon": {
+        "role": "The dot that plays an onboarding",
+        "displayName": "Beacon, System light",
+        "canonical": "oklch(0.546 0.215 262.881)",
+        "tonalRamp": [
+          "oklch(0.15 0.129 262.881)",
+          "oklch(0.27 0.183 262.881)",
+          "oklch(0.38 0.215 262.881)",
+          "oklch(0.5 0.215 262.881)",
+          "oklch(0.61 0.215 262.881)",
+          "oklch(0.73 0.215 262.881)",
+          "oklch(0.84 0.183 262.881)",
+          "oklch(0.95 0.129 262.881)"
+        ]
+      },
+      "dark-background": {
+        "role": "The page",
+        "displayName": "Background, System dark",
+        "canonical": "oklch(0.145 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-foreground": {
+        "role": "What is read first",
+        "displayName": "Foreground, System dark",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-card": {
+        "role": "A card",
+        "displayName": "Card, System dark",
+        "canonical": "oklch(0.235 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-card-foreground": {
+        "role": "Text on a card",
+        "displayName": "Card foreground, System dark",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-popover": {
+        "role": "A menu and a dialog",
+        "displayName": "Popover, System dark",
+        "canonical": "oklch(0.235 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-popover-foreground": {
+        "role": "Text in a menu and a dialog",
+        "displayName": "Popover foreground, System dark",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-primary": {
+        "role": "The filled button of the main action",
+        "displayName": "Primary, System dark",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-primary-foreground": {
+        "role": "The label on it",
+        "displayName": "Primary foreground, System dark",
+        "canonical": "oklch(0.205 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-secondary": {
+        "role": "A second action",
+        "displayName": "Secondary, System dark",
+        "canonical": "oklch(0.3 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-secondary-foreground": {
+        "role": "The label on it",
+        "displayName": "Secondary foreground, System dark",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-muted": {
+        "role": "A fill for what is secondary, and a column in a light theme",
+        "displayName": "Muted, System dark",
+        "canonical": "oklch(0.3 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-muted-foreground": {
+        "role": "What is read second",
+        "displayName": "Muted foreground, System dark",
+        "canonical": "oklch(0.708 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-accent": {
+        "role": "The row under the pointer",
+        "displayName": "Accent, System dark",
+        "canonical": "oklch(0.3 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-accent-foreground": {
+        "role": "Text on that row",
+        "displayName": "Accent foreground, System dark",
+        "canonical": "oklch(0.985 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-destructive": {
+        "role": "Deletes something",
+        "displayName": "Destructive, System dark",
+        "canonical": "oklch(0.704 0.191 22.216)",
+        "tonalRamp": [
+          "oklch(0.15 0.115 22.216)",
+          "oklch(0.27 0.162 22.216)",
+          "oklch(0.38 0.191 22.216)",
+          "oklch(0.5 0.191 22.216)",
+          "oklch(0.61 0.191 22.216)",
+          "oklch(0.73 0.191 22.216)",
+          "oklch(0.84 0.162 22.216)",
+          "oklch(0.95 0.115 22.216)"
+        ]
+      },
+      "dark-destructive-foreground": {
+        "role": "The label on it",
+        "displayName": "Destructive foreground, System dark",
+        "canonical": "oklch(0 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-border": {
+        "role": "A border",
+        "displayName": "Border, System dark",
+        "canonical": "oklch(1 0 0 / 10%)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-input": {
+        "role": "The border of a field",
+        "displayName": "Input, System dark",
+        "canonical": "oklch(1 0 0 / 15%)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-ring": {
+        "role": "The focus ring",
+        "displayName": "Ring, System dark",
+        "canonical": "oklch(0.556 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-highlight": {
+        "role": "A mark in a text",
+        "displayName": "Highlight, System dark",
+        "canonical": "oklch(0.852 0.199 91.936)",
+        "tonalRamp": [
+          "oklch(0.15 0.119 91.936)",
+          "oklch(0.27 0.169 91.936)",
+          "oklch(0.38 0.199 91.936)",
+          "oklch(0.5 0.199 91.936)",
+          "oklch(0.61 0.199 91.936)",
+          "oklch(0.73 0.199 91.936)",
+          "oklch(0.84 0.169 91.936)",
+          "oklch(0.95 0.119 91.936)"
+        ]
+      },
+      "dark-brand": {
+        "role": "The blue of the logo and of pictures",
+        "displayName": "Brand, System dark",
+        "canonical": "oklch(0.707 0.165 254.624)",
+        "tonalRamp": [
+          "oklch(0.15 0.099 254.624)",
+          "oklch(0.27 0.14 254.624)",
+          "oklch(0.38 0.165 254.624)",
+          "oklch(0.5 0.165 254.624)",
+          "oklch(0.61 0.165 254.624)",
+          "oklch(0.73 0.165 254.624)",
+          "oklch(0.84 0.14 254.624)",
+          "oklch(0.95 0.099 254.624)"
+        ]
+      },
+      "dark-success": {
+        "role": "A save that went through",
+        "displayName": "Success, System dark",
+        "canonical": "oklch(0.7 0.12 145)",
+        "tonalRamp": [
+          "oklch(0.15 0.072 145)",
+          "oklch(0.27 0.102 145)",
+          "oklch(0.38 0.12 145)",
+          "oklch(0.5 0.12 145)",
+          "oklch(0.61 0.12 145)",
+          "oklch(0.73 0.12 145)",
+          "oklch(0.84 0.102 145)",
+          "oklch(0.95 0.072 145)"
+        ]
+      },
+      "dark-success-foreground": {
+        "role": "The label on it",
+        "displayName": "Success foreground, System dark",
+        "canonical": "oklch(0.15 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-warning": {
+        "role": "A write that may have happened, a counter near its limit",
+        "displayName": "Warning, System dark",
+        "canonical": "oklch(0.837 0.128 66.29)",
+        "tonalRamp": [
+          "oklch(0.15 0.077 66.29)",
+          "oklch(0.27 0.109 66.29)",
+          "oklch(0.38 0.128 66.29)",
+          "oklch(0.5 0.128 66.29)",
+          "oklch(0.61 0.128 66.29)",
+          "oklch(0.73 0.128 66.29)",
+          "oklch(0.84 0.109 66.29)",
+          "oklch(0.95 0.077 66.29)"
+        ]
+      },
+      "dark-warning-foreground": {
+        "role": "The label on it",
+        "displayName": "Warning foreground, System dark",
+        "canonical": "oklch(0 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-favorite": {
+        "role": "The star of a board",
+        "displayName": "Favorite, System dark",
+        "canonical": "oklch(0.828 0.189 84.429)",
+        "tonalRamp": [
+          "oklch(0.15 0.113 84.429)",
+          "oklch(0.27 0.161 84.429)",
+          "oklch(0.38 0.189 84.429)",
+          "oklch(0.5 0.189 84.429)",
+          "oklch(0.61 0.189 84.429)",
+          "oklch(0.73 0.189 84.429)",
+          "oklch(0.84 0.161 84.429)",
+          "oklch(0.95 0.113 84.429)"
+        ]
+      },
+      "dark-favorite-foreground": {
+        "role": "The label on it",
+        "displayName": "Favorite foreground, System dark",
+        "canonical": "oklch(0 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-link": {
+        "role": "Text in the color of the theme",
+        "displayName": "Link, System dark",
+        "canonical": "oklch(0.922 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      },
+      "dark-beacon": {
+        "role": "The dot that plays an onboarding",
+        "displayName": "Beacon, System dark",
+        "canonical": "oklch(0.707 0.165 254.624)",
+        "tonalRamp": [
+          "oklch(0.15 0.099 254.624)",
+          "oklch(0.27 0.14 254.624)",
+          "oklch(0.38 0.165 254.624)",
+          "oklch(0.5 0.165 254.624)",
+          "oklch(0.61 0.165 254.624)",
+          "oklch(0.73 0.165 254.624)",
+          "oklch(0.84 0.14 254.624)",
+          "oklch(0.95 0.099 254.624)"
+        ]
+      },
+      "dark-column": {
+        "role": "A column of a board and the sidebar",
+        "displayName": "Column, System dark",
+        "canonical": "oklch(0.185 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0.0 0)",
+          "oklch(0.27 0.0 0)",
+          "oklch(0.38 0.0 0)",
+          "oklch(0.5 0.0 0)",
+          "oklch(0.61 0.0 0)",
+          "oklch(0.73 0.0 0)",
+          "oklch(0.84 0.0 0)",
+          "oklch(0.95 0.0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Title of a page",
+        "purpose": "One on each page and board. 20px below 640px."
+      },
+      "name": {
+        "displayName": "Name",
+        "purpose": "A board in a list, a heading of a text page."
+      },
+      "lead": {
+        "displayName": "Title of a step",
+        "purpose": "The popover of an onboarding."
+      },
+      "section-title": {
+        "displayName": "Heading of a part",
+        "purpose": "A part of a page."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Text, fields, menus."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons, rows of the sidebar, names of fields."
+      },
+      "caption": {
+        "displayName": "Small text",
+        "purpose": "Counts, dates, badges, the buttons at the foot of a card."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)",
+        "purpose": "A card at rest, a field, a button with an outline"
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
+        "purpose": "A card under the pointer, a menu, a list of options"
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
+        "purpose": "A dialog; a card under the pointer in a dark theme"
+      },
+      {
+        "name": "shadow-2xl",
+        "value": "0 25px 50px -12px rgb(0 0 0 / 0.25)",
+        "purpose": "What is dragged"
+      }
+    ],
+    "motion": [
+      {
+        "name": "color",
+        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
+        "purpose": "The color of a control under the pointer"
+      },
+      {
+        "name": "open",
+        "value": "200ms",
+        "purpose": "A menu or a dialog opens and closes, the shadow of a card, the drop fill"
+      },
+      {
+        "name": "sidebar",
+        "value": "300ms ease-out",
+        "purpose": "The width of the sidebar and the parts of the landing page"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Main action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one filled button of a header or a dialog.",
+      "html": "<button class=\"ds-btn-main\">Add Repositories</button>",
+      "css": ".ds-btn-main { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-btn-main:hover { background: color-mix(in oklab, var(--primary) 90%, transparent); } .ds-btn-main:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); } .ds-btn-main:active { background: color-mix(in oklab, var(--primary) 90%, transparent); } .ds-btn-main:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Second action",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Every other action beside it.",
+      "html": "<button class=\"ds-btn-outline\">Add Column</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--background); color: var(--foreground); font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; transition: background-color 150ms; border: 1px solid var(--input); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); } .ds-btn-outline:hover { background: var(--accent); } .ds-btn-outline:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); } .ds-btn-outline:active { background: var(--accent); } .ds-btn-outline:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Deletion",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "The last step of a deletion.",
+      "html": "<button class=\"ds-btn-delete\">Delete Board</button>",
+      "css": ".ds-btn-delete { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 8px 16px; border: 0; border-radius: 8px; background: var(--destructive); color: var(--destructive-foreground); font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; cursor: pointer; transition: background-color 150ms; } .ds-btn-delete:hover { background: color-mix(in oklab, var(--destructive) 90%, transparent); } .ds-btn-delete:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); } .ds-btn-delete:active { background: color-mix(in oklab, var(--destructive) 90%, transparent); } .ds-btn-delete:disabled { opacity: 0.5; pointer-events: none; }"
+    },
+    {
+      "name": "Text field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A field with its label above it.",
+      "html": "<label class=\"ds-field\">Board name<input class=\"ds-input\" placeholder=\"Side projects\"></label>",
+      "css": ".ds-field { display: grid; gap: 8px; color: var(--foreground); font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-input { height: 36px; padding: 4px 12px; border: 1px solid var(--input); border-radius: 8px; background: transparent; color: var(--foreground); font: inherit; font-weight: 400; } .ds-input::placeholder { color: var(--muted-foreground); } .ds-input:hover { border-color: var(--input); } .ds-input:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }"
+    },
+    {
+      "name": "Repository card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A repository in a column: its owner and name, what it is, and three small actions.",
+      "html": "<article class=\"ds-card\" tabindex=\"0\"><span class=\"ds-card-owner\">laststance</span><strong class=\"ds-card-name\">gitbox</strong><p class=\"ds-card-text\">Kanban boards for GitHub repositories</p></article>",
+      "css": ".ds-card { display: grid; gap: 2px; width: 248px; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--card-foreground); box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); transition: box-shadow 200ms; font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-card:hover { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); } .ds-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); } .ds-card-owner { color: var(--muted-foreground); font-size: 12px; font-weight: 400; } .ds-card-name { font-weight: 600; } .ds-card-text { margin: 6px 0 0; color: var(--muted-foreground); font-weight: 400; }"
+    },
+    {
+      "name": "Column",
+      "kind": "custom",
+      "description": "A column of a board: a fill, no border, and its name with a color and a count.",
+      "html": "<section class=\"ds-column\"><header class=\"ds-column-head\"><i class=\"ds-column-dot\"></i>Ideas <span>2</span></header></section>",
+      "css": ".ds-column { width: 280px; min-height: 96px; padding: 12px 16px 16px; border-radius: 14px; background: var(--column); font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; } .ds-column-head { display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); } .ds-column-head span { font-size: 12px; font-weight: 400; } .ds-column-dot { width: 12px; height: 12px; flex-shrink: 0; border-radius: 9999px; background: #8b7355; }"
+    },
+    {
+      "name": "Item of a menu",
+      "kind": "custom",
+      "refersTo": "menu-item",
+      "description": "An icon, 8px, a word. The fill comes with the pointer or the keyboard.",
+      "html": "<button class=\"ds-item\"><svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>Add Column</button>",
+      "css": ".ds-item { display: flex; align-items: center; gap: 8px; width: 160px; padding: 6px 8px; border: 0; border-radius: 6px; background: var(--popover); color: var(--popover-foreground); font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; font-weight: 400; text-align: left; } .ds-item:hover, .ds-item:focus-visible, .ds-item:active { outline: none; background: var(--accent); color: var(--accent-foreground); }"
+    },
+    {
+      "name": "Row of the sidebar",
+      "kind": "nav",
+      "description": "A page of the app. The current one has the text color at 10% as its fill.",
+      "html": "<nav><a class=\"ds-row\" aria-current=\"page\" href=\"#\">Boards</a></nav>",
+      "css": ".ds-row { display: flex; align-items: center; gap: 12px; width: 232px; height: 36px; padding: 0 12px; box-sizing: border-box; border-radius: 8px; color: var(--muted-foreground); text-decoration: none; font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; transition: background-color 150ms; } .ds-row:hover { background: color-mix(in oklab, var(--foreground) 5%, transparent); color: var(--foreground); } .ds-row[aria-current], .ds-row:active { background: color-mix(in oklab, var(--foreground) 10%, transparent); color: var(--foreground); } .ds-row:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--ring); }"
+    },
+    {
+      "name": "Switch",
+      "kind": "input",
+      "description": "A setting that takes effect at once.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Compact Mode\"><i></i></button>",
+      "css": ".ds-switch { width: 36px; height: 20px; padding: 2px; border: 0; border-radius: 9999px; background: var(--input); cursor: pointer; transition: background-color 150ms; } .ds-switch i { display: block; width: 16px; height: 16px; border-radius: 9999px; background: var(--background); transition: transform 150ms; } .ds-switch[aria-checked='true'] { background: var(--primary); } .ds-switch[aria-checked='true'] i { transform: translateX(16px); } .ds-switch:hover, .ds-switch:active { opacity: 1; } .ds-switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--background), 0 0 0 4px var(--ring); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "GitBox is a work screen: calm, dense and quick to scan.",
+    "overview": "GitBox is a work screen: calm, dense and quick to scan. The user's theme sets the color. The page, a column and a card are told apart by their fill. One filled button marks the main action of a header or a dialog. The landing page is the one exception: it has a display font of its own.",
+    "keyCharacteristics": [
+      "16 color schemes: System light and dark, and 14 themes",
+      "Small text (14px, 12px) at 4.5:1 or more in every one of them",
+      "No border where a fill says it",
+      "The same place for a title on every page"
+    ],
+    "rules": [],
+    "dos": [
+      "Do take every color from a token of the theme.",
+      "Do give one filled button to a header or a dialog, for its main action.",
+      "Do draw a focus ring of 2px in `ring-ring`.",
+      "Do leave 8px between an icon and its word.",
+      "Do give a button without a word a name (`aria-label`).",
+      "Do underline a link that stands inside a sentence.",
+      "Do give a control 44px where a finger is the pointer.",
+      "Do try one word of 100 letters wherever a name stands beside a control."
+    ],
+    "donts": [
+      "Don't give muted text or a focus ring a part of its opacity.",
+      "Don't use `text-primary` or `text-white` for text: `text-link` and the foreground of the fill are for that.",
+      "Don't give a column a border or a dialog a fill of its own.",
+      "Don't let a page move when its data arrives."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "9bf9839b56a436af64c9dc62c61e10bd4e047a6763172a9fed7dacf9617ff4af"
+  }
+}

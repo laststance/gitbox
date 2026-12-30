@@ -9,6 +9,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 
+import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
+
+const TEXT_LINK_CLASS = `${LINK_TEXT_CLASS} underline underline-offset-4`
+
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'Privacy Policy for GitBox application',
@@ -16,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <main className="min-h-screen bg-linear-to-br from-gray-50 to-gray-100 px-4 py-12 dark:from-gray-900 dark:to-gray-800">
+    <main className="bg-background min-h-screen px-4 py-12">
       <article className="bg-card mx-auto max-w-3xl rounded-xl p-8 shadow-lg">
         <header className="mb-8">
           <Link
@@ -33,12 +37,12 @@ export default function PrivacyPage() {
           </p>
         </header>
 
-        <div className="prose prose-gray dark:prose-invert max-w-none">
+        <div>
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               1. Introduction
             </h2>
-            <p className="mb-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mb-4">
               GitBox (&quot;we&quot;, &quot;our&quot;, or &quot;us&quot;) is a
               personal project that helps you organize GitHub repositories in
               Kanban format. This Privacy Policy explains how we collect, use,
@@ -47,13 +51,13 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               2. Data We Collect
             </h2>
-            <p className="mb-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mb-4">
               We collect minimal data necessary to provide our service:
             </p>
-            <ul className="list-disc space-y-2 pl-6 text-gray-600 dark:text-gray-300">
+            <ul className="text-muted-foreground list-disc space-y-2 pl-6">
               <li>
                 <strong>GitHub Profile Information:</strong> Username, email,
                 and avatar URL (provided via GitHub OAuth)
@@ -79,19 +83,19 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               3. How We Use Your Data
             </h2>
-            <ul className="list-disc space-y-2 pl-6 text-gray-600 dark:text-gray-300">
+            <ul className="text-muted-foreground list-disc space-y-2 pl-6">
               <li>To authenticate you via GitHub OAuth</li>
               <li>To display and manage your Kanban boards</li>
               <li>To save your preferences and settings</li>
             </ul>
-            <p className="mt-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mt-4">
               We do <strong>not</strong> sell your data, use it for advertising,
               or share it with third parties for marketing purposes.
             </p>
-            <p className="mt-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mt-4">
               If you connect an AI agent, it can read and change your boards,
               notes, links and plans until you disconnect it on your account
               page. What the agent does with this data is up to its provider.
@@ -99,19 +103,19 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               4. Data Storage
             </h2>
-            <p className="mb-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mb-4">
               Your data is stored securely using:
             </p>
-            <ul className="list-disc space-y-2 pl-6 text-gray-600 dark:text-gray-300">
+            <ul className="text-muted-foreground list-disc space-y-2 pl-6">
               <li>
                 <strong>Supabase:</strong> For database storage and
                 authentication (
                 <a
                   href="https://supabase.com/privacy"
-                  className="text-blue-600 hover:underline dark:text-blue-400"
+                  className={TEXT_LINK_CLASS}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -125,7 +129,7 @@ export default function PrivacyPage() {
                 repositories (
                 <a
                   href="https://vercel.com/legal/privacy-policy"
-                  className="text-blue-600 hover:underline dark:text-blue-400"
+                  className={TEXT_LINK_CLASS}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -139,7 +143,7 @@ export default function PrivacyPage() {
                 addresses before a report is sent (
                 <a
                   href="https://sentry.io/privacy/"
-                  className="text-blue-600 hover:underline dark:text-blue-400"
+                  className={TEXT_LINK_CLASS}
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -155,13 +159,13 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               5. Your Rights (GDPR)
             </h2>
-            <p className="mb-4 text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground mb-4">
               Under GDPR, you have the following rights:
             </p>
-            <ul className="list-disc space-y-2 pl-6 text-gray-600 dark:text-gray-300">
+            <ul className="text-muted-foreground list-disc space-y-2 pl-6">
               <li>
                 <strong>Right to Access:</strong> Request a copy of your data
               </li>
@@ -183,24 +187,24 @@ export default function PrivacyPage() {
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               6. Cookies
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               We use essential cookies only for authentication. We do not use
               tracking cookies or analytics that require consent.
             </p>
           </section>
 
           <section className="mb-8">
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               7. Contact
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               For privacy-related inquiries, please open an issue on our{' '}
               <a
                 href="https://github.com/laststance/gitbox/issues"
-                className="text-blue-600 hover:underline dark:text-blue-400"
+                className={TEXT_LINK_CLASS}
                 target="_blank"
                 rel="noopener noreferrer"
               >
@@ -211,10 +215,10 @@ export default function PrivacyPage() {
           </section>
 
           <section>
-            <h2 className="mb-4 text-xl font-semibold text-gray-900 dark:text-white">
+            <h2 className="text-foreground mb-4 text-xl font-semibold">
               8. Changes to This Policy
             </h2>
-            <p className="text-gray-600 dark:text-gray-300">
+            <p className="text-muted-foreground">
               We may update this Privacy Policy from time to time. We will
               notify you of any changes by posting the new Privacy Policy on
               this page and updating the &quot;Last updated&quot; date.
@@ -223,10 +227,7 @@ export default function PrivacyPage() {
         </div>
 
         <footer className="border-border mt-8 border-t pt-8">
-          <Link
-            href="/terms"
-            className="text-blue-600 hover:underline dark:text-blue-400"
-          >
+          <Link href="/terms" className={TEXT_LINK_CLASS}>
             View Terms of Use →
           </Link>
         </footer>
