@@ -264,6 +264,10 @@ describe('buildVigilLanes', () => {
       "Looks maintained — isn't",
     ])
     expect(quiet).toEqual([])
+    // Else the page would say "No automation is failing" under it
+    expect(lanes.map(({ listedAboveCount }) => listedAboveCount)).toEqual([
+      0, 0, 1, 0, 1,
+    ])
   })
 
   // Value: protects=what needs the owner most stands first, over all lanes a repository matches; fails_when=the points or their limits change, or equal ones jump around; why_new=new order; seam=none; no_claim=whether the points are wise

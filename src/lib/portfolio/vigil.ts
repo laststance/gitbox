@@ -28,7 +28,7 @@ const NAMED_CHECKS = 2
 
 /**
  * The lanes in the order of the page. A repository stands in the first that it
- * matches. `emptyText` is what an empty lane says.
+ * matches. `emptyText` is what a lane says that no repository matches.
  */
 const VIGIL_LANES = [
   {
@@ -165,8 +165,10 @@ export interface VigilLanes {
   lanes: {
     id: VigilLaneId
     title: string
-    /** What the lane says when no repository stands in it. */
+    /** What the lane says when no repository matches it. */
     emptyText: string
+    /** Repositories that match it too and stand in a lane above. */
+    listedAboveCount: number
     /** The one with the most points first. */
     entries: VigilEntry[]
     /** `false` when GitHub left out an answer this lane is read from. */
@@ -282,6 +284,7 @@ export function buildVigilLanes(
   factsById: VigilFactsById,
 ): VigilLanes {
   const entriesByLane = new Map<VigilLaneId, VigilEntry[]>()
+  const listedAboveCounts = new Map<VigilLaneId, number>()
   const missingParts = new Set<keyof VigilFacts>()
   const quiet: PortfolioRepository[] = []
   let unansweredCount = 0
@@ -306,6 +309,9 @@ export function buildVigilLanes(
         also: others.map(({ title }) => title),
       })
       entriesByLane.set(match.id, entries)
+      for (const { id } of others) {
+        listedAboveCounts.set(id, (listedAboveCounts.get(id) ?? 0) + 1)
+      }
     } else if (isAnswered(facts)) {
       quiet.push(repository)
     } else {
@@ -317,6 +323,7 @@ export function buildVigilLanes(
     lanes: VIGIL_LANES.map((lane) => ({
       ...lane,
       entries: sortByPoints(entriesByLane.get(lane.id) ?? []),
+      listedAboveCount: listedAboveCounts.get(lane.id) ?? 0,
       isCertain: !PARTS_OF_LANE[lane.id].some((part) => missingParts.has(part)),
     })),
     quiet: quiet.sort(compareNames),
