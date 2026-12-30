@@ -19,6 +19,8 @@ import { OverflowMenu } from '@/components/Board/OverflowMenu'
 import type { V1Plan, V1PlanAction } from '@/lib/models/domain'
 import { toRepoCardId, type RepoCardId } from '@/lib/types/brands'
 
+import { pagesTurnedOff } from '../../pages-turned-off'
+
 /** A plan an agent wrote and nobody approved. */
 const DRAFT: V1Plan = {
   definition: 'A user can sort repositories on a board.',
@@ -103,6 +105,22 @@ describe('OverflowMenu', () => {
     expect(
       screen.getByRole('menuitem', { name: 'Open in Project Cockpit' }),
     ).toHaveAttribute('href', '/cockpit?repo=laststance%2Fgitbox')
+  })
+
+  // Value: protects=no link leads to a page the user has turned off; fails_when=the menu forgets to ask; why_new=pages can be turned off; seam=the provider is given by hand; no_claim=that a layout renders it, see page-switches.spec.ts
+  test('has no Open in Project Cockpit when that page is turned off', () => {
+    // Act
+    render(<OverflowMenu {...defaultProps} open />, {
+      wrapper: pagesTurnedOff('cockpit'),
+    })
+
+    // Assert
+    expect(
+      screen.getByRole('menuitem', { name: 'Open on GitHub' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open in Project Cockpit' }),
+    ).not.toBeInTheDocument()
   })
 
   describe('Menu Trigger', () => {

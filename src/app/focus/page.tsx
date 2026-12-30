@@ -8,9 +8,11 @@
 
 import type { Metadata } from 'next'
 
+import { PageTurnedOff } from '@/components/PageSwitches'
 import { FocusBoard } from '@/components/Portfolio/FocusBoard'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
 import { ROUTES } from '@/lib/constants/routes'
+import { isPageOff } from '@/lib/page-switches/load-page-switches'
 import { isOnFocusBoard } from '@/lib/portfolio/focus-board'
 import { loadPortfolio } from '@/lib/portfolio/load-portfolio'
 
@@ -20,6 +22,8 @@ export const metadata: Metadata = {
 }
 
 export default async function FocusPage() {
+  if (await isPageOff('focus')) return <PageTurnedOff pageId="focus" />
+
   const load = await loadPortfolio(isOnFocusBoard)
   return load.status === 'ready' ? (
     <FocusBoard

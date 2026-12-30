@@ -1,14 +1,23 @@
 'use server'
 
 import * as Sentry from '@sentry/nextjs'
+import { refresh } from 'next/cache'
 
+import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
+import {
+  PAGE_SWITCH_COLUMNS,
+  readOffPageIds,
+  type PageSwitchColumn,
+  type PageSwitches,
+} from '@/lib/page-switches/model'
 import {
   boardsPageSubtitleSchema,
   boardsPageTitleSchema,
+  pageSwitchSchema,
 } from '@/lib/validations/user-settings'
 
 import { withAuthResultRateLimit } from './auth-guard'
-import type { ActionResult } from './types'
+import { ActionUserError, type ActionResult } from './types'
 
 /**
  * Updates the boards page title for the current user.
@@ -95,5 +104,54 @@ export async function updateBoardsPageSubtitle(
     }
 
     return { subtitle: parsed.data }
+  })
+}
+
+/**
+ * Turns a page of the sidebar on or off for the current user. Called by
+ * {@link PageSwitchList}.
+ *
+ * Writes the column of that page alone, so two tabs that turn off two pages do
+ * not undo each other, and answers with all of them.
+ *
+ * `refresh()` and not `revalidatePath`: that one would empty the cached list of
+ * the repositories on GitHub too.
+ *
+ * @param pageId - The page. A browser can send anything, so it is checked.
+ * @param isOn - Whether its links are shown and its address works.
+ * @returns The pages that are off now, with the time after the write.
+ * @example
+ * await setPageSwitch('focus', false)
+ * // => { success: true, data: { offPageIds: ['focus'], at: 1798628400000 } }
+ */
+export async function setPageSwitch(
+  pageId: SidebarPageId,
+  isOn: boolean,
+): Promise<ActionResult<PageSwitches>> {
+  const parsed = pageSwitchSchema.safeParse({ pageId, isOn })
+  if (!parsed.success) return { success: false, error: 'Unknown page' }
+
+  const change: Partial<Record<PageSwitchColumn, boolean>> = {
+    [`show_${parsed.data.pageId}`]: parsed.data.isOn,
+  }
+
+  return withAuthResultRateLimit('userSettings', async (supabase, claims) => {
+    const { data, error } = await supabase
+      .from('user_settings')
+      .upsert({ user_id: claims.sub, ...change }, { onConflict: 'user_id' })
+      .select(PAGE_SWITCH_COLUMNS)
+      .single()
+
+    if (error) {
+      Sentry.captureException(error, {
+        extra: { context: 'Set page switch', userId: claims.sub },
+      })
+      throw new ActionUserError('The change could not be saved. Try again.')
+    }
+
+    // After the write: a read that began before it is older
+    const at = Date.now()
+    refresh()
+    return { offPageIds: readOffPageIds(data), at }
   })
 }

@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { SIDEBAR_PAGE_IDS } from '@/lib/constants/sidebar-pages'
+
 /**
  * Default values for the boards page header.
  * Used as fallback when user_settings row has NULL values.
@@ -50,3 +52,14 @@ export const boardsPageSubtitleSchema = z
     BOARDS_PAGE_SUBTITLE_MAX_LENGTH,
     `Subtitle must be ${BOARDS_PAGE_SUBTITLE_MAX_LENGTH} characters or less`,
   )
+
+/**
+ * Schema for the switch of a page: only a page of the sidebar has one.
+ * @example
+ * pageSwitchSchema.safeParse({ pageId: 'focus', isOn: false })    // => { success: true }
+ * pageSwitchSchema.safeParse({ pageId: 'calendar', isOn: false }) // => { success: false }
+ */
+export const pageSwitchSchema = z.object({
+  pageId: z.enum(SIDEBAR_PAGE_IDS),
+  isOn: z.boolean(),
+})

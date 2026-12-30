@@ -33,6 +33,7 @@ import {
 } from '@/lib/actions/project-info'
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
 import { getUserPresets } from '@/lib/actions/user-presets'
+import type { SidebarPageId } from '@/lib/constants/sidebar-pages'
 import type { V1Plan } from '@/lib/models/domain'
 import type {
   DefaultBranchById,
@@ -46,6 +47,8 @@ import {
   buildRepository,
   toDefaultBranches,
 } from '@/tests/unit/portfolio-repository'
+
+import { pagesTurnedOff } from '../../pages-turned-off'
 
 /** What the replaced dialog saves. A test sets it before it presses Save. */
 const typed = vi.hoisted(() => ({
@@ -159,7 +162,9 @@ function renderCockpit(
     defaultBranchById = Promise.resolve(toDefaultBranches(repositories)),
     cardsWithoutRepository = [],
     customLinkTypes = [],
+    offPageIds = [],
   }: {
+    offPageIds?: SidebarPageId[]
     address?: string
     openWorkById?: Promise<OpenWorkById>
     defaultBranchById?: Promise<DefaultBranchById>
@@ -186,6 +191,7 @@ function renderCockpit(
         userId="user-1"
       />
     </Provider>,
+    { wrapper: pagesTurnedOff(...offPageIds) },
   )
   return { user: userEvent.setup() }
 }
@@ -627,6 +633,21 @@ describe('Project Cockpit', () => {
       ).toHaveAttribute('href', '/inbox?repo=laststance%2Fnsx')
       expect(cardNames()).toEqual(['laststance/gitbox'])
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    // Value: protects=no link leads to a page the user has turned off, and the message is still there; fails_when=the message forgets to ask; why_new=Repository Inbox can be turned off; seam=the provider is given by hand; no_claim=none beyond protects
+    test('that message leads to no Repository Inbox that is turned off', () => {
+      // Act
+      renderCockpit([buildOnBoard({ id: 1, name: 'gitbox' })], {
+        address: '/cockpit?repo=laststance/nsx',
+        offPageIds: ['inbox'],
+      })
+
+      // Assert
+      expect(screen.getByText(/laststance\/nsx is on no board/)).toBeVisible()
+      expect(
+        screen.queryByRole('link', { name: 'Open it in Repository Inbox' }),
+      ).not.toBeInTheDocument()
     })
 
     test('a repository GitHub does not return gets a message that leads to its card', () => {

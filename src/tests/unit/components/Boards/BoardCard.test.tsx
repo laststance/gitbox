@@ -154,6 +154,8 @@ import { BoardCard } from '@/components/Boards/BoardCard'
 import type { BoardSummary } from '@/components/Boards/summarize-boards'
 import type { Tables } from '@/lib/supabase/types'
 
+import { pagesTurnedOff } from '../../pages-turned-off'
+
 type Board = Tables<'board'>
 
 const createMockBoard = (overrides: Partial<Board> = {}): Board => ({
@@ -419,6 +421,28 @@ describe('BoardCard', () => {
       })
       expect(star).toHaveClass('text-muted-foreground')
       expect(star).not.toHaveClass('opacity-70')
+    })
+
+    // Value: protects=no star without the page that lists them, and the menu of the board stays; fails_when=the card forgets to ask, or loses more than the star; why_new=Favorites can be turned off; seam=the provider is given by hand; no_claim=that the favorite is kept, which is not touched
+    test('is gone when Favorites is turned off', () => {
+      // Act
+      render(
+        <BoardCard
+          board={createMockBoard({ name: 'Side Projects', is_favorite: true })}
+          onRename={mockOnRename}
+          onDelete={mockOnDelete}
+          onToggleFavorite={mockOnToggleFavorite}
+        />,
+        { wrapper: pagesTurnedOff('favorites') },
+      )
+
+      // Assert
+      expect(
+        screen.queryByRole('button', { name: /favorites$/ }),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('button', { name: 'Open menu for Side Projects' }),
+      ).toBeVisible()
     })
 
     test('the star of a favorite uses the favorite token', () => {

@@ -17,7 +17,7 @@
 - **Vigil** (`/vigil`) — Which repositories need a look and why, in five lanes (§3.17)
 - **Command Palette (⌘K, or Search in the sidebar)** — Finds a repository on any board, and a command (§4.2)
 - **Favorites** (`/boards/favorites`) — The boards with a star (§3.2)
-- **Settings** (`/settings`) — Compact Mode (§5.4)
+- **Settings** (`/settings`) — Compact Mode, and which pages of the sidebar are on (§5.4)
 - **Shortcuts (?)**
 - **Account** — Profile, statistics, connected AI agents, account deletion
 - **Privacy Policy** (`/privacy`) — GDPR-compliant privacy policy
@@ -167,7 +167,7 @@
 - **A save without an answer**: a drag, an undo, a removal or a comment edit that gets no answer from the server within 15 seconds stays on screen until the board has been fetched again, which happens at once and a second time when the answer comes late. A notice says that the change could not be confirmed and offers **Reload page**
 - **Back and Forward**: a board that the browser's Back or Forward button brings shows the cards, comments and v1 plans as they are stored. The page opens at once with what the app still has, and the board is read again behind it
 - **Notifications**: a notification lies above an open dialog and can be used there: its buttons take a press of the mouse or a finger, and Alt+T leads the keyboard to it. A press on it and Escape on it leave the dialog open; after Escape the focus is back in the dialog
-- **Favorites**: Add board to favorites (star icon on its card). **Favorites** in the sidebar opens `/boards/favorites`, which lists them
+- **Favorites**: Add board to favorites (star icon on its card). **Favorites** in the sidebar opens `/boards/favorites`, which lists them. With Favorites turned off (5.4) the star is gone too, and the boards keep it
 - **Board Subtitle**: Optional description below board title (max 100 chars, inline editable)
 - **Inline Editable Header**: Board title and subtitle are click-to-edit (`InlineEditableText` component)
 - **Names without a space**: a board name, a column name, a repository name, a subtitle or the title of the boards page that is one long word (snake_case, no hyphen) breaks where its line ends: in the header of a board, in a column header, on a card, on a board's card in the boards list, in a dialog and in the lists of boards and columns of the move dialog. The controls beside it stay in reach (the buttons of the board header, "Board options" among them, "Column options", the menu of a card, "Create Board"), and a dialog and its lists stay as wide as the screen on a phone. A select shows one line of the chosen name. An ordinary word is not broken to make room: a board name of one word that fits its card stays on one line there (it may run on under the star and the menu of the card), and so does a title of the boards page that fits the line
@@ -930,6 +930,7 @@ Remove from Board       // Destructive, confirmation dialog; deletes the card, k
 - **Order of the page links**: Repository Inbox to Favorites, dragged into the order the user wants. A mouse presses a row and moves 8px, a finger rests on it for 200ms. With the keyboard Space lifts the row, `↑` and `↓` move it, Space or Enter drops it, Escape or Tab puts it back. It works in the open sidebar, in the rail and in the sidebar over the page on a phone. Search stays first, and the rows below the divider stay where they are
   - A click opens the page as before, and a press that became a drag opens none. Enter on a row at rest opens it
   - The order is kept in this browser, stays after a sign-out, as the theme does, and is there before the first paint. A page that came later stands behind the one it follows by default
+- **Pages that are off** (5.4) have no row, and keep their place in the order for the day they are on again
 - **Logo**: a link to the boards
 - **Search**: the first row, a button. It opens the command palette (4.2) and shows `⌘K`, except on a touch screen
 - **Colors**: those of the theme. The sidebar has the fill of a column
@@ -967,13 +968,27 @@ There is no dialog of this name. The note and the links are edited in NoteModal 
 ```
 ┌───────────────────────────────────────────────┐
 │ Settings                                      │
-│ Each change is saved at once, in this browser.│
+│ Each change is saved at once.                 │
 │                                               │
 │ Display                                       │
 │ ┌───────────────────────────────────────────┐ │
 │ │ Compact Mode                         (●  )│ │  ← Works the moment it is pressed
 │ │ Reduce spacing and card sizes for more    │ │
-│ │ content on screen                         │ │
+│ │ content on screen. In this browser only.  │ │
+│ └───────────────────────────────────────────┘ │
+│ Pages                                         │
+│ Turn off what you do not use. Saved for your  │
+│ account.                                      │
+│ ┌───────────────────────────────────────────┐ │
+│ │ Repository Inbox                     (  ●)│ │
+│ │ Focus Board                          (  ●)│ │
+│ │ Project Cockpit                      (  ●)│ │
+│ │ Vigil                                (  ●)│ │
+│ │ Boards                               (  ●)│ │
+│ │ Hides the link only. Sign-in still ends   │ │
+│ │ there.                                    │ │
+│ │ Favorites                            (  ●)│ │
+│ │ Also hides the star on your boards.       │ │
 │ └───────────────────────────────────────────┘ │
 │ [ Back to Boards ]                            │
 └───────────────────────────────────────────────┘
@@ -991,7 +1006,17 @@ Every page beside the sidebar begins like this one: the title at the place and i
 
 - **Compact Mode**: less space in and around the cards of a board, of the board list, of Focus Board and of Project Cockpit and in the rows of Repository Inbox and of Vigil, one line of the description instead of two, and the v1 plan as one button (3.2). It holds for this browser and is on the page before the first paint (`data-density` on `<html>`)
 
-**Persistence**: Redux + localStorage (`@laststance/redux-storage-middleware`)
+It is kept in Redux and localStorage (`@laststance/redux-storage-middleware`).
+
+**Pages**: a switch for each page of the sidebar. Every page is on at first.
+
+- **Off** takes every way to the page away: its row in the sidebar, its command in the palette, and the links to it (Open in Project Cockpit in the menu of a card, Open Repository Inbox on an empty Focus Board, Open it in Repository Inbox on Project Cockpit). `ShortcutsHelp` names no key of it
+- **Its address** says "Focus Board is turned off. What you saved is kept." and leads to the settings. Nothing is loaded for it
+- **Boards** loses its row only: `/boards`, the logo, `G` `B`, Go to Boards and the end of a sign-in stay
+- **Nothing is deleted**: stages, notes and favorites are there again with the page. All six can be off; Search and Settings stay
+- **Saved for the account** (`user_settings`, 6.1). The switch moves at once, the links follow when the server has answered. A refused save puts it back and says why. After 15 seconds without an answer: "Could not confirm that the change was saved", with Reload page. Another tab or browser shows the change after its next load
+- When the settings cannot be read, every page is on
+- On a page without the sidebar (the landing page, the documents) that is the first one of the visit, the palette knows no switches and names every page
 
 ### 5.5 NoteModal (Rich Text Editor)
 
@@ -1204,6 +1229,11 @@ interface BoardState {
 }
 
 // Board Sync Slice (not persisted: pending saves and refetches of the board on screen, src/lib/redux/slices/boardSyncSlice.ts)
+
+// Page Switches Slice (not persisted: the pages that are off, as the server last said)
+interface PageSwitchesState {
+  latest: { offPageIds: string[]; at: number } | null // The answer with the later time counts
+}
 
 // Portfolio Slice (not persisted: changes since the app was loaded, drawn over what the server sent)
 interface PortfolioState {
@@ -1820,6 +1850,7 @@ export async function cdpBoardDragAndDrop(
 | Portfolio  | `vigil.spec.ts`                            | Vigil: lanes, a new stage, keys, no answer   |
 | MCP        | `mcp-api.spec.ts`                          | Agent tools through the real route           |
 | Settings   | `settings.spec.ts`                         | Settings page                                |
+| Settings   | `page-switches.spec.ts`                    | Pages turned off                             |
 | Settings   | `persisted-save.spec.ts`                   | What writes the stored settings              |
 | Page       | `page-header.spec.ts`                      | One header for every page, skeletons         |
 | Theme      | `sidebar-theme-toggle.spec.ts`             | Theme toggle                                 |

@@ -13,6 +13,7 @@ import { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 
 import { PAGE_FRAME_CLASS } from '@/components/Layout/PageHeader'
+import { useOffPageIds } from '@/components/PageSwitches'
 import { Button } from '@/components/ui/button'
 import { LINK_TEXT_CLASS } from '@/lib/constants/link-text'
 import { ROUTES } from '@/lib/constants/routes'
@@ -398,6 +399,7 @@ const NoDetailsNotice = memo(function NoDetailsNotice({
   lostCard: PortfolioCard | undefined
 }) {
   const linkClass = `${LINK_TEXT_CLASS} underline underline-offset-4`
+  const isInboxOn = !useOffPageIds().includes('inbox')
   return (
     <p
       role="status"
@@ -417,12 +419,14 @@ const NoDetailsNotice = memo(function NoDetailsNotice({
       ) : (
         <>
           {fullName} is on no board, so it has no note and no links here.{' '}
-          <Link
-            href={toRepositoryHref(ROUTES.INBOX, fullName)}
-            className={linkClass}
-          >
-            Open it in Repository Inbox
-          </Link>
+          {isInboxOn && (
+            <Link
+              href={toRepositoryHref(ROUTES.INBOX, fullName)}
+              className={linkClass}
+            >
+              Open it in Repository Inbox
+            </Link>
+          )}
         </>
       )}
     </p>

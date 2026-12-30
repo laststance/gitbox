@@ -88,7 +88,11 @@ describe('what a browser can call in src/lib/actions', () => {
       ],
       'repository-portfolio.ts': ['saveRepositoryPortfolio'],
       'user-presets.ts': ['getUserPresets', 'createUserPreset'],
-      'user-settings.ts': ['updateBoardsPageTitle', 'updateBoardsPageSubtitle'],
+      'user-settings.ts': [
+        'updateBoardsPageTitle',
+        'updateBoardsPageSubtitle',
+        'setPageSwitch',
+      ],
     })
   })
 })

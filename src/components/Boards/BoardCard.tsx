@@ -13,6 +13,7 @@ import Link from 'next/link'
 import { memo, useCallback, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 
+import { useOffPageIds } from '@/components/PageSwitches'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -65,6 +66,7 @@ export const BoardCard = memo(function BoardCard({
   onDelete,
   onToggleFavorite,
 }: BoardCardProps) {
+  const isFavoritesOn = !useOffPageIds().includes('favorites')
   const [isRenameOpen, setIsRenameOpen] = useState(false)
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isPending, startTransition] = useTransition()
@@ -158,29 +160,32 @@ export const BoardCard = memo(function BoardCard({
           {/* Favorite star button. The outline (`text-favorite`) is what
               has to stand out from the card: 3:1 or more on every theme.
               `hover:text-favorite` keeps the ghost Button from painting
-              accent-foreground. Checked in board-card-star-contrast.test.ts. */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className={`h-8 w-8 transition-[opacity,color] ${
-              localIsFavorite
-                ? 'text-favorite hover:text-favorite opacity-100'
-                : 'text-muted-foreground hover:text-favorite focus-visible:opacity-100 md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100'
-            }`}
-            aria-label={
-              localIsFavorite
-                ? `Remove ${board.name} from favorites`
-                : `Add ${board.name} to favorites`
-            }
-            onClick={handleToggleFavorite}
-            disabled={isPending}
-          >
-            <Star
-              className={`h-4 w-4 transition-transform ${isPending ? 'animate-pulse' : ''} ${
-                localIsFavorite ? 'fill-favorite' : ''
+              accent-foreground. Checked in board-card-star-contrast.test.ts.
+              Without the page Favorites there is nowhere to see it. */}
+          {isFavoritesOn && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={`h-8 w-8 transition-[opacity,color] ${
+                localIsFavorite
+                  ? 'text-favorite hover:text-favorite opacity-100'
+                  : 'text-muted-foreground hover:text-favorite focus-visible:opacity-100 md:pointer-fine:opacity-0 md:pointer-fine:group-hover:opacity-100'
               }`}
-            />
-          </Button>
+              aria-label={
+                localIsFavorite
+                  ? `Remove ${board.name} from favorites`
+                  : `Add ${board.name} to favorites`
+              }
+              onClick={handleToggleFavorite}
+              disabled={isPending}
+            >
+              <Star
+                className={`h-4 w-4 transition-transform ${isPending ? 'animate-pulse' : ''} ${
+                  localIsFavorite ? 'fill-favorite' : ''
+                }`}
+              />
+            </Button>
+          )}
 
           {/* Menu trigger */}
           <DropdownMenu>

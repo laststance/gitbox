@@ -10,6 +10,7 @@
  */
 
 import { requireClaims } from '@/lib/auth/require-claims'
+import { loadPageSwitches } from '@/lib/page-switches/load-page-switches'
 import { getClaimsDisplayInfo } from '@/lib/utils/get-claims-display-info'
 
 import { BoardLayoutClient } from './BoardLayoutClient'
@@ -19,11 +20,18 @@ export default async function BoardLayout({
 }: {
   children: React.ReactNode
 }) {
-  const { claims } = await requireClaims()
+  const [{ claims }, pageSwitches] = await Promise.all([
+    requireClaims(),
+    loadPageSwitches(),
+  ])
   const { userName, userAvatar } = getClaimsDisplayInfo(claims)
 
   return (
-    <BoardLayoutClient userName={userName} userAvatar={userAvatar}>
+    <BoardLayoutClient
+      userName={userName}
+      userAvatar={userAvatar}
+      pageSwitches={pageSwitches}
+    >
       {children}
     </BoardLayoutClient>
   )

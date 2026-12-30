@@ -44,7 +44,8 @@ import {
   type OpenCommandPaletteDetail,
 } from '@/lib/events'
 import { forgetAccountOnThisBrowser } from '@/lib/redux/forget-account-on-this-browser'
-import { store } from '@/lib/redux/store'
+import { selectOffPageIds } from '@/lib/redux/slices/pageSwitchesSlice'
+import { store, useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { hasNavigationShortcuts } from '@/lib/utils/has-navigation-shortcuts'
 import { linkedCardHref } from '@/lib/utils/linked-card'
@@ -189,7 +190,7 @@ export const CommandPalette = memo(function CommandPalette() {
   const areKeysShown = hasNavigationShortcuts(usePathname())
   useNavigationShortcuts()
 
-  const commands: Command[] = useMemo(
+  const allCommands: Command[] = useMemo(
     () => [
       // Navigation
       {
@@ -282,6 +283,13 @@ export const CommandPalette = memo(function CommandPalette() {
       },
     ],
     [router, areKeysShown],
+  )
+  // A page that is turned off has no command: they carry the id of their page.
+  // "Go to Boards" has another one, because /boards is there all the same
+  const offPageIds = useAppSelector(selectOffPageIds)
+  const commands = useMemo(
+    () => allCommands.filter(({ id }) => !offPageIds.some((off) => off === id)),
+    [allCommands, offPageIds],
   )
 
   // Where each repository sits. Loaded when the palette opens. The previous

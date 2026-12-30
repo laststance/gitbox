@@ -124,7 +124,9 @@ test.describe('Page header', () => {
       )
     })
     await page.goto('/settings')
-    await expect(page.getByRole('switch')).toBeVisible()
+    await expect(
+      page.getByRole('switch', { name: 'Compact Mode' }),
+    ).toBeVisible()
     await (await skeletonLoaded).finished()
     // Only the answer to the click itself is held, which brings the boards
     let releaseBoards = (): void => {}

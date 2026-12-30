@@ -1,8 +1,8 @@
 /**
  * Settings Client Component
  *
- * How GitBox looks in this browser: Compact Mode. The theme is chosen in the
- * sidebar.
+ * How GitBox looks in this browser: Compact Mode. Which pages the user has, for
+ * the account ({@link PageSwitchList}). The theme is chosen in the sidebar.
  */
 
 'use client'
@@ -26,6 +26,7 @@ import {
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 
+import { PageSwitchList } from './PageSwitchList'
 import { SettingsHeader } from './SettingsHeader'
 
 const COMPACT_MODE_ID = 'compact-mode'
@@ -33,7 +34,7 @@ const COMPACT_MODE_HINT_ID = 'compact-mode-hint'
 
 /**
  * The page `/settings`. A switch works and is stored the moment it is
- * pressed (Redux, then localStorage), so the page has no button to save.
+ * pressed, so the page has no button to save.
  *
  * @example
  * <SettingsClient />
@@ -57,7 +58,8 @@ export const SettingsClient = memo(function SettingsClient() {
                 id={COMPACT_MODE_HINT_ID}
                 className="text-muted-foreground text-sm"
               >
-                Reduce spacing and card sizes for more content on screen
+                Reduce spacing and card sizes for more content on screen. In
+                this browser only.
               </p>
             </div>
             <Switch
@@ -72,6 +74,8 @@ export const SettingsClient = memo(function SettingsClient() {
             />
           </div>
         </section>
+
+        <PageSwitchList />
 
         {/* One link that looks like a button: a button inside a link is two
             stops for the Tab key that do the same thing */}

@@ -7,9 +7,11 @@
 
 import type { Metadata } from 'next'
 
+import { PageTurnedOff } from '@/components/PageSwitches'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
 import { VigilPage } from '@/components/Portfolio/VigilPage'
 import { ROUTES } from '@/lib/constants/routes'
+import { isPageOff } from '@/lib/page-switches/load-page-switches'
 import { loadVigil } from '@/lib/portfolio/load-vigil'
 
 export const metadata: Metadata = {
@@ -18,6 +20,8 @@ export const metadata: Metadata = {
 }
 
 export default async function VigilRoute() {
+  if (await isPageOff('vigil')) return <PageTurnedOff pageId="vigil" />
+
   const load = await loadVigil()
 
   return load.status === 'ready' ? (

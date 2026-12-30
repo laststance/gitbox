@@ -8,11 +8,13 @@
 
 import type { Metadata } from 'next'
 
+import { PageTurnedOff } from '@/components/PageSwitches'
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
 import { ProjectCockpit } from '@/components/Portfolio/ProjectCockpit'
 import { getUserPresets } from '@/lib/actions/user-presets'
 import { requireClaims } from '@/lib/auth/require-claims'
 import { ROUTES } from '@/lib/constants/routes'
+import { isPageOff } from '@/lib/page-switches/load-page-switches'
 import { loadPortfolio } from '@/lib/portfolio/load-portfolio'
 
 export const metadata: Metadata = {
@@ -21,6 +23,8 @@ export const metadata: Metadata = {
 }
 
 export default async function CockpitPage() {
+  if (await isPageOff('cockpit')) return <PageTurnedOff pageId="cockpit" />
+
   const { claims } = await requireClaims()
   const [load, presets] = await Promise.all([
     loadPortfolio(({ card }) => card !== null),

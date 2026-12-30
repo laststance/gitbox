@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.53.0] - 2026-12-30
+
+### Added
+
+- **Settings** has a switch for each page of the sidebar: Repository Inbox, Focus Board, Project Cockpit, Vigil, Boards and Favorites. Turn off what you do not use, and its links are gone from the sidebar, the command palette, the menu of a card and the other pages.
+- The address of a page that is off says so and leads to the settings. What you saved is kept, and is there again with the page.
+- Without **Boards** only the link goes: the logo, `G` `B` and the end of a sign-in still lead there. Without **Favorites** the star on a board goes too.
+- The switches are saved for your account, so another browser shows the same.
+
+### Changed
+
+- The text of Compact Mode says that it holds for this browser only.
+
 ## [0.7.52.0] - 2026-12-30
 
 ### Added
