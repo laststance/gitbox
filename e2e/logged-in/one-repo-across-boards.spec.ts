@@ -10,7 +10,9 @@
  * - Another user's cards never restrict this user
  *
  * Database rules (asserted directly against PostgREST):
- * - Unique index per (user, lower(owner), lower(name))
+ * - A second card of a repository is refused, in any letter case, while the
+ *   user has not turned repositories on several boards on (issue #461). With it
+ *   on, see `several-boards-data-access.spec.ts`
  * - `repocard.user_id` always equals the board owner and cannot be forged
  * - An insert into another user's board is refused (23503: that board
  *   is not visible, so the owner trigger cannot copy its user)
@@ -37,6 +39,7 @@ import {
   querySingle,
   querySupabase,
   resetRepoCards,
+  resetUserSettings,
 } from '../helpers/db-query'
 
 const TEST_BOARD_URL = `/board/${BOARD_IDS.testBoard}`
@@ -376,11 +379,13 @@ test.describe('One repository per user - picker and dialogs', () => {
 test.describe('One repository per user - database rules', () => {
   test.beforeEach(async () => {
     await resetRepoCards()
+    await resetUserSettings()
   })
 
   test.afterEach(async () => {
     await resetRepoCards()
     await restoreOtherUserPrivateProjectCard()
+    await resetUserSettings()
   })
 
   test('rejects a second card for the same repository on another board of the same user', async () => {
@@ -399,7 +404,9 @@ test.describe('One repository per user - database rules', () => {
 
     // Assert
     expect(error?.code).toBe('23505')
-    expect(error?.message).toContain('repocard_unique_repo_per_user')
+    expect(error?.message).toContain(
+      'allow_repository_on_several_boards is off',
+    )
   })
 
   test('rejects a second card that differs only in letter case', async () => {
@@ -418,7 +425,9 @@ test.describe('One repository per user - database rules', () => {
 
     // Assert
     expect(error?.code).toBe('23505')
-    expect(error?.message).toContain('repocard_unique_repo_per_user')
+    expect(error?.message).toContain(
+      'allow_repository_on_several_boards is off',
+    )
   })
 
   test('lets two different users each hold the same repository', async () => {
@@ -509,32 +518,32 @@ test.describe('One repository per user - database rules', () => {
     expect(card).toMatchObject({ order: 7, user_id: TEST_USER_ID })
   })
 
-  test('re-checks uniqueness for the new owner when a card changes boards', async () => {
-    // Arrange: the test user holds testuser/private-project on Work Projects.
-    // Test Board holds no private-project, so the older per-board constraint
-    // cannot be what rejects the move below: only the per-user index can.
-    await placeOnWorkProjects('testuser', 'private-project')
-    const supabase = createServiceRoleSupabaseClient()
+  test('refuses a move to a board that has the repository already', async () => {
+    // Arrange: the user has turned repositories on several boards on, and
+    // testuser/test-repo is on Test Board (card-1) and on Work Projects
+    const { error: settingError } = await createServiceRoleSupabaseClient()
+      .from('user_settings')
+      .update({ allow_repository_on_several_boards: true })
+      .eq('user_id', TEST_USER_ID)
+    expect(settingError).toBeNull()
+    await placeOnWorkProjects('testuser', 'test-repo')
 
-    // Act: the other user's private-project card is moved onto Test Board,
-    // which would make the test user its owner
-    const { error } = await supabase.rpc('move_card_to_board', {
-      p_card_id: OTHER_USER.privateProjectCardId,
-      p_target_board_id: BOARD_IDS.testBoard,
-      p_target_status_id: STATUS_IDS.planning,
-    })
-
-    // Assert: rejected by the per-user index, the card stays with its owner
-    expect(error?.code).toBe('23505')
-    expect(error?.message).toContain('repocard_unique_repo_per_user')
-    const card = await querySingle<{ board_id: string; user_id: string }>(
-      'repocard',
-      { id: OTHER_USER.privateProjectCardId },
+    // Act
+    const { error } = await createTestUserSupabaseClient().rpc(
+      'move_card_to_board',
+      {
+        p_card_id: CARD_IDS.card1,
+        p_target_board_id: BOARD_IDS.workProjects,
+        p_target_status_id: WORK_PROJECTS_STATUS_IDS.backlog,
+      },
     )
-    expect(card).toMatchObject({
-      board_id: '00000000-0000-0000-0000-000000000110',
-      user_id: '00000000-0000-0000-0000-000000000002',
+
+    // Assert: refused, and the card is where it was
+    expect(error?.code).toBe('23505')
+    const card = await querySingle<{ board_id: string }>('repocard', {
+      id: CARD_IDS.card1,
     })
+    expect(card?.board_id).toBe(BOARD_IDS.testBoard)
   })
 
   test('a move to another board that is sent a second time keeps one card, at the end of the chosen column', async () => {

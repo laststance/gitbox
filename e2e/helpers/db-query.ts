@@ -914,10 +914,10 @@ export async function resetProjectInfoLinks(): Promise<void> {
 }
 
 /**
- * Puts the settings of the test user back: the default texts of the boards page
- * and every page of the sidebar on. Called in `beforeEach` by the specs of
- * either, and in `afterAll` by those that turn pages off: the files of a shard
- * share a database.
+ * Puts the settings of the test user back: the default texts of the boards page,
+ * every page of the sidebar on, and a repository on one board only. Called in
+ * `beforeEach` by the specs of each, and in `afterAll` by those that change
+ * more than the texts: the files of a shard share a database.
  *
  * @example
  * test.beforeEach(async () => {
@@ -939,6 +939,7 @@ export async function resetUserSettings(): Promise<void> {
       show_vigil: true,
       show_boards: true,
       show_favorites: true,
+      allow_repository_on_several_boards: false,
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'user_id' },
