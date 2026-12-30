@@ -9,8 +9,7 @@
 # just built. An E2E shard is the wrong database: shards are loaded with
 # pg_dump --no-privileges, so every function there looks executable by PUBLIC.
 #
-# The count is the anon_definer_functions column of the verification query in
-# docs/plans/2026-10-16-remove-public-board.md. Expected: 0.
+# Expected: 0.
 #
 # Usage: bash scripts/check-anon-definer-functions.sh
 #

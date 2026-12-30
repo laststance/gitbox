@@ -293,7 +293,7 @@ describe('board data from the server', () => {
     expect(store.getState().board.repoCards).toEqual([makeCard('status-done')])
   })
 
-  // Value: protects=a refetch shows the name, subtitle, settings and comments it read (TODOS.md board settings refetch); fails_when=the page is told only about the columns and cards; why_new=those four used to be dropped; seam=none; no_claim=the header rendering (useBoardSettings.test.ts)
+  // Value: protects=a refetch shows the name, subtitle, settings and comments it read; fails_when=the page is told only about the columns and cards; why_new=those four used to be dropped; seam=none; no_claim=the header rendering (useBoardSettings.test.ts)
   test('hands the fetched name, subtitle, settings, comments and v1 plans to the page', async () => {
     // Arrange
     const onAppliedDetails = vi.fn()
@@ -333,7 +333,7 @@ describe('board data from the server', () => {
     })
   })
 
-  // Value: protects=a name read before a drag was saved is not shown over the board (TODOS.md board settings refetch); fails_when=the dropped fetch still hands its name to the page; why_new=the name rides along with the cards, which this fetch must not replace; seam=none; no_claim=the header (useBoardSettings.test.ts)
+  // Value: protects=a name read before a drag was saved is not shown over the board; fails_when=the dropped fetch still hands its name to the page; why_new=the name rides along with the cards, which this fetch must not replace; seam=none; no_claim=the header (useBoardSettings.test.ts)
   test('does not hand over a name read before a drag was saved', async () => {
     // Arrange: a fetch is on its way
     const onAppliedDetails = vi.fn()

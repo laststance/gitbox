@@ -22,7 +22,7 @@
  * user, and the MCP tools call it with the service-role client, where row
  * level security does not apply, so every query names the owner itself.
  *
- * @see docs/designs/GitBox v1完成トリアージ（Vigil統合）.md
+ * @see SPEC.md §3.13, "V1 Plan"
  */
 
 import type { SupabaseClient } from '@supabase/supabase-js'

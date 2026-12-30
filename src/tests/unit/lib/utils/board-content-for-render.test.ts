@@ -17,7 +17,7 @@ const storeColumns = ['In progress']
 const storeCards = ['other']
 
 describe('boardContentForRender', () => {
-  // Value: protects=the server HTML is the board the page already loaded (TODOS.md server render); fails_when=an empty store hides those columns behind the skeleton; why_new=the first render read the store only; seam=none; no_claim=the hydration of the column markup (kanban-board-first-render.test.tsx)
+  // Value: protects=the server HTML is the board the page already loaded; fails_when=an empty store hides those columns behind the skeleton; why_new=the first render read the store only; seam=none; no_claim=the hydration of the column markup (kanban-board-first-render.test.tsx)
   test('the page columns are shown while the store holds no board', () => {
     // Arrange
     const input = {

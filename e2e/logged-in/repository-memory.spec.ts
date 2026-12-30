@@ -235,7 +235,7 @@ test.describe('Repository memory', () => {
     )
   })
 
-  // Value: protects=a repository whose stored letter case differs from GitHub's spelling still gets its memory back after Delete Column; fails_when=the column cascade reaches projectinfo, or the key or the card's lookup compares raw case; why_new=no spec deletes a column with cards and adds one again; seam=MSW GitHub catalog, memory renamed by the service role; no_claim=a GitHub rename or transfer (TODOS.md)
+  // Value: protects=a repository whose stored letter case differs from GitHub's spelling still gets its memory back after Delete Column; fails_when=the column cascade reaches projectinfo, or the key or the card's lookup compares raw case; why_new=no spec deletes a column with cards and adds one again; seam=MSW GitHub catalog, memory renamed by the service role; no_claim=a GitHub rename or transfer
   test('a repository whose column was deleted comes back with its comment, also when it was saved in another letter case', async ({
     page,
   }) => {

@@ -269,7 +269,7 @@ describe('useBoardSettings', () => {
       fetchedDetails: null,
     }
 
-    // Value: protects=a rename stays when a refetch was read before it was saved, and a subtitle saved in another tab shows up (TODOS.md board settings refetch); fails_when=the fetch puts the previous name back, or the header keeps the subtitle this tab had; why_new=the hook used to keep its first props; seam=none; no_claim=the fetch itself (useBoardServerSync.test.tsx)
+    // Value: protects=a rename stays when a refetch was read before it was saved, and a subtitle saved in another tab shows up; fails_when=the fetch puts the previous name back, or the header keeps the subtitle this tab had; why_new=the hook used to keep its first props; seam=none; no_claim=the fetch itself (useBoardServerSync.test.tsx)
     test('shows a subtitle saved in another tab and keeps a rename the fetch still has as the previous name', () => {
       // Arrange
       const { result, rerender } = renderHook(
