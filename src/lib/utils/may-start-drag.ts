@@ -12,10 +12,11 @@ const NO_DRAG_SELECTOR =
   'button, a[href], input, select, textarea, [contenteditable]:not([contenteditable="false"]), [data-no-drag]'
 
 /**
- * Marks a link that is a place the card is dragged by all the same: the title
- * of a card. {@link ignoreClickAfterLift} keeps it from opening after a drag.
+ * Marks a link that is a place to drag by all the same: the title of a card,
+ * and a page link of the sidebar. {@link ignoreClickAfterLift} keeps it from
+ * opening after a drag.
  */
-export const LIFTS_CARD_SELECTOR = '[data-lifts-card]'
+export const DRAG_LINK_SELECTOR = '[data-drag-link]'
 
 /**
  * Tells whether a press or a key may pick up the element that listens for it.
@@ -35,9 +36,10 @@ export const LIFTS_CARD_SELECTOR = '[data-lifts-card]'
  * card is picked up there as anywhere else. Its keys stay its own because it
  * prevents their default, which dnd-kit takes for "handled".
  *
- * The title of a card is a link and a place the card is dragged by
- * ({@link LIFTS_CARD_SELECTOR}). A plain press on it may start a drag; a key
- * and a press that is a command to the link do not.
+ * The title of a card is a link and a place the card is dragged by, and a page
+ * link of the sidebar is dragged itself ({@link DRAG_LINK_SELECTOR}). A plain
+ * press on either may start a drag; a key and a press that is a command to the
+ * link do not.
  *
  * @param event - The press or the key as React hands it to the element that has the drag listeners.
  * @returns
@@ -55,7 +57,7 @@ export function mayStartDrag(event: SyntheticEvent): boolean {
   const { target, currentTarget } = event
   const noDragElement =
     target instanceof Element ? target.closest(NO_DRAG_SELECTOR) : null
-  if (noDragElement?.matches(LIFTS_CARD_SELECTOR)) {
+  if (noDragElement?.matches(DRAG_LINK_SELECTOR)) {
     return isPlainPress(event.nativeEvent)
   }
   // A button that has the drag listeners is the handle itself, and a control
@@ -72,7 +74,8 @@ export function mayStartDrag(event: SyntheticEvent): boolean {
  *
  * Another button and a held key are commands to a link: a new tab, a new
  * window, a download, and with Ctrl on a Mac its context menu, which dnd-kit
- * prevents from the press on. Called by {@link mayStartDrag} for the title.
+ * prevents from the press on. Called by {@link mayStartDrag} for a link that
+ * is dragged by.
  */
 function isPlainPress(event: Event): boolean {
   if (event.type === 'touchstart') return true

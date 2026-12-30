@@ -19,24 +19,11 @@ import { CommandPalette } from '@/components/CommandPalette/CommandPalette'
 import { ShortcutsHelp } from '@/components/ShortcutsHelp'
 import { ThemedToaster } from '@/components/ThemedToaster'
 import { WebAnalytics } from '@/components/WebAnalytics'
-import { DARK_THEME_IDS } from '@/lib/constants/themes'
 import { ReduxProvider } from '@/lib/redux/reduxProvider'
 import '@/styles/globals.css'
 
 import { MSWProvider } from './msw-provider'
-
-// Inline script injected into <head> to apply the persisted theme BEFORE
-// React hydrates. Without this, the default light theme paints first, then
-// `<ThemeApplicator />` swaps to the user's chosen theme after mount —
-// causing a visible FOUC (white → dark theme) on every navigation.
-// Reads the same `gitbox-state` key used by @laststance/redux-storage-middleware
-// (shape: { version: 0, state: { settings: { theme } } }) and applies the
-// `data-theme` attribute + `.dark` class directly to <html> synchronously.
-// Compact Mode (`settings.compactMode`) becomes `data-density` the same way,
-// so the cards do not shrink after the first paint.
-// `suppressHydrationWarning` on <html> covers React re-applying the same
-// attributes after hydration (idempotent — no visible change).
-const themeInitScript = `(function(){try{var raw=localStorage.getItem('gitbox-state');var root=document.documentElement;var theme;if(raw){var parsed=JSON.parse(raw);var settings=parsed&&parsed.state&&parsed.state.settings;theme=settings&&settings.theme;if(settings&&settings.compactMode===true)root.setAttribute('data-density','compact');}if(!theme||theme==='system'){var prefersDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;root.classList.toggle('dark',prefersDark);return;}var darkThemes=${JSON.stringify(DARK_THEME_IDS)};root.setAttribute('data-theme',theme);root.classList.toggle('dark',darkThemes.indexOf(theme)!==-1);}catch(e){}})();`
+import { themeInitScript } from './theme-init-script'
 
 /**
  * Metadata Configuration

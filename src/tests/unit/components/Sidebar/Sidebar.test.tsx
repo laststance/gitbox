@@ -24,7 +24,9 @@ import { describe, test, expect, vi, beforeEach } from 'vitest'
 
 import { Sidebar } from '@/components/Sidebar/Sidebar'
 import { openCommandPalette } from '@/lib/events'
-import settingsReducer from '@/lib/redux/slices/settingsSlice'
+import settingsReducer, {
+  setSidebarPageOrder,
+} from '@/lib/redux/slices/settingsSlice'
 
 /** Path of the page the sidebar stands beside. A test sets another one. */
 const currentPage = vi.hoisted(() => ({ pathname: '/boards' }))
@@ -374,6 +376,46 @@ describe('Sidebar', () => {
         }
       },
     )
+  })
+
+  describe('Order of the page links', () => {
+    // Value: protects=the order the user made is the one on the page, and a page that came later has a link; fails_when=the stored order is not read, or a page is lost; why_new=the order was fixed; seam=the store is filled by hand; no_claim=dragging, see sidebar-page-order.spec.ts
+    test('is the stored one, with a new page behind the page it follows by default', () => {
+      // Arrange: stored before Vigil
+      const store = createTestStore()
+      store.dispatch(
+        setSidebarPageOrder([
+          'boards',
+          'cockpit',
+          'inbox',
+          'focus',
+          'favorites',
+        ]),
+      )
+
+      // Act
+      render(
+        <Provider store={store}>
+          <Sidebar userName="octocat" />
+        </Provider>,
+      )
+
+      // Assert
+      expect(
+        within(screen.getByRole('navigation'))
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual([
+        'Boards',
+        'Project Cockpit',
+        'Vigil',
+        'Repository Inbox',
+        'Focus Board',
+        'Favorites',
+        'Settings',
+        'MCP Server',
+      ])
+    })
   })
 
   describe('Navigation Dividers', () => {

@@ -25,7 +25,7 @@ const pressDown = (): boolean =>
 
 beforeEach(() => {
   document.body.innerHTML = `
-    <a href="#website" data-lifts-card><span data-testid="title">pandabrew</span></a>
+    <a href="#website" data-drag-link><span data-testid="title">pandabrew</span></a>
     <a href="#proof" data-testid="other-link">Proof</a>`
 })
 
@@ -40,6 +40,29 @@ test('keeps the title closed for the click of the press that lifted the card', (
 
   // Act and assert
   expect(click('title')).toBe(false)
+})
+
+// Value: protects=nobody hears the click of a drag: not the bar at the top of the page, which would run for a page that never comes, and not the sidebar, which would close; fails_when=only its default is prevented; why_new=a page link of the sidebar is under the pointer when it is dropped; seam=the click is made up; no_claim=that nothing else starts the bar, see sidebar-page-order.spec.ts
+test('lets nobody hear that click', () => {
+  // Arrange
+  const heard: string[] = []
+  const link = document.querySelector('a')!
+  const listenAt = (target: EventTarget, name: string): void =>
+    target.addEventListener('click', () => heard.push(name), { once: true })
+  listenAt(link, 'link')
+  listenAt(document, 'document')
+  ignoreClickAfterLift()
+
+  // Act
+  click('title')
+
+  // Assert
+  expect(heard).toEqual([])
+
+  // Act and assert: the next one is heard
+  pressDown()
+  click('title')
+  expect(heard).toEqual(['link', 'document'])
 })
 
 test('opens the title again with the next press', () => {

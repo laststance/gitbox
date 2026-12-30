@@ -6,6 +6,7 @@ import { memo } from 'react'
 
 import { COARSE_HIT_TARGET_AFTER_CLASS } from '@/lib/constants/touch-target'
 import { cn } from '@/lib/utils'
+import { cancelKeyboardDrag } from '@/lib/utils/cancel-keyboard-drag'
 
 import type { FocusCardDragData } from './focus-board-drag'
 import { FocusCard, type FocusCardProps } from './FocusCard'
@@ -65,11 +66,3 @@ export const DraggableFocusCard = memo(function DraggableFocusCard({
     </li>
   )
 })
-
-/**
- * Ends a drag as Escape does. dnd-kit has no function for it and reads the
- * `code` alone; without a `key` no layer takes it for an Escape of its own.
- */
-function cancelKeyboardDrag(): void {
-  document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }))
-}
