@@ -307,6 +307,11 @@ export type Database = {
           boards_page_title: string | null
           boards_page_subtitle: string | null
           show_inbox: boolean
+          show_onboarding_boards: boolean
+          show_onboarding_cockpit: boolean
+          show_onboarding_focus: boolean
+          show_onboarding_inbox: boolean
+          show_onboarding_vigil: boolean
           show_focus: boolean
           show_cockpit: boolean
           show_vigil: boolean
@@ -321,6 +326,11 @@ export type Database = {
           boards_page_title?: string | null
           boards_page_subtitle?: string | null
           show_inbox?: boolean
+          show_onboarding_boards?: boolean
+          show_onboarding_cockpit?: boolean
+          show_onboarding_focus?: boolean
+          show_onboarding_inbox?: boolean
+          show_onboarding_vigil?: boolean
           show_focus?: boolean
           show_cockpit?: boolean
           show_vigil?: boolean
@@ -335,6 +345,11 @@ export type Database = {
           boards_page_title?: string | null
           boards_page_subtitle?: string | null
           show_inbox?: boolean
+          show_onboarding_boards?: boolean
+          show_onboarding_cockpit?: boolean
+          show_onboarding_focus?: boolean
+          show_onboarding_inbox?: boolean
+          show_onboarding_vigil?: boolean
           show_focus?: boolean
           show_cockpit?: boolean
           show_vigil?: boolean
