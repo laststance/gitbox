@@ -12,6 +12,7 @@ import { delay } from 'msw/utils/delay'
 import {
   GITHUB_API_URL,
   getSearchParams,
+  mockAnsweredIssueIds,
   mockFailingDefaultBranches,
   mockGitHubUser,
   mockGitHubRepos,
@@ -21,6 +22,9 @@ import {
   mockPublicRepoOfAnotherUser,
   mockRenamedRepositories,
   mockRepositoryWithLongName,
+  mockVigilAnswers,
+  mockVigilRepos,
+  toMockVigilAnswer,
   toQuietDefaultBranch,
 } from './data'
 
@@ -53,6 +57,8 @@ function requireBearerAuth(request: Request) {
  * - `ci-unanswered`: GitHub answers them with an error
  * - `ci-refused`: the token may not read the checks of one repository
  * - `list-failing`: GitHub answers the list of repositories with an error
+ * - `vigil-lanes`: seven repositories more, for the lanes of the page `/vigil`
+ * - `vigil-unanswered`: GitHub answers the commits of that page with an error
  *
  * @see e2e/helpers/github-scenario.ts
  */
@@ -65,6 +71,114 @@ const HELD_ANSWER_MS = 30_000
 
 /** `testuser/private-project`, in the scenario `ci-refused`. */
 const MOCK_ID_WITH_REFUSED_CHECKS = 'R_kgDOGq0qMz'
+
+/**
+ * Answers one of the queries of the page `/vigil`, by its name.
+ *
+ * @param ids - The repositories, or the issues of `VigilReplies`.
+ */
+function answerVigilQuery(
+  request: Request,
+  query: string,
+  ids: readonly string[],
+): Response {
+  const name = /^query (\w+)/.exec(query)?.[1]
+  if (name === 'VigilCommits' && hasScenario(request, 'vigil-unanswered')) {
+    return HttpResponse.json({ message: 'Bad Gateway' }, { status: 502 })
+  }
+  if (name === 'VigilReplies') {
+    return HttpResponse.json({
+      data: {
+        nodes: ids.map((id) => ({
+          id,
+          comments: {
+            nodes: mockAnsweredIssueIds.has(id)
+              ? [{ authorAssociation: 'OWNER' }]
+              : [],
+          },
+        })),
+      },
+    })
+  }
+
+  const repos = [
+    ...mockGitHubRepos,
+    ...mockManyGitHubRepos,
+    ...mockVigilRepos,
+    mockRepositoryWithLongName,
+  ]
+  return HttpResponse.json({
+    data: {
+      nodes: ids.map((id) => {
+        const repo = repos.find(({ node_id }) => node_id === id)
+        if (!repo) return null
+        const answer = {
+          ...toMockVigilAnswer(repo.pushed_at),
+          ...mockVigilAnswers[id],
+        }
+        if (name === 'VigilChecks') {
+          return {
+            databaseId: repo.id,
+            defaultBranchRef: {
+              target: {
+                statusCheckRollup: answer.statusCheckRollup,
+                checkSuites: {
+                  nodes: answer.runs.map((run) => ({
+                    conclusion: run.conclusion,
+                    status: 'COMPLETED',
+                    createdAt: run.createdAt,
+                    workflowRun: {
+                      event: run.event,
+                      workflow: { name: run.name },
+                    },
+                  })),
+                },
+              },
+            },
+          }
+        }
+        if (name === 'VigilCommits') {
+          return {
+            databaseId: repo.id,
+            pushedAt: repo.pushed_at,
+            defaultBranchRef: {
+              target: {
+                history: {
+                  totalCount: answer.commits.length,
+                  nodes: answer.commits.map((commit, index) => ({
+                    ...commit,
+                    // Not the same words twice: that would be a sweep
+                    messageHeadline: `feat: change ${index} of ${repo.name}`,
+                  })),
+                },
+              },
+            },
+          }
+        }
+        return {
+          databaseId: repo.id,
+          issues: {
+            nodes: answer.issues.map((issue) => ({
+              id: issue.id,
+              createdAt: issue.createdAt,
+              authorAssociation: 'NONE',
+              author: { login: 'visitor', __typename: 'User' },
+            })),
+          },
+          pullRequests: {
+            nodes: Array.from(
+              { length: answer.outsidePullRequestCount },
+              () => ({
+                authorAssociation: 'NONE',
+                author: { login: 'visitor', __typename: 'User' },
+              }),
+            ),
+          },
+        }
+      }),
+    },
+  })
+}
 
 export const githubApiHandlers: HttpHandler[] = [
   http.get(`${GITHUB_API_URL}/user`, ({ request }) => {
@@ -94,6 +208,7 @@ export const githubApiHandlers: HttpHandler[] = [
       ...(hasScenario(request, 'long-name')
         ? [mockRepositoryWithLongName]
         : []),
+      ...(hasScenario(request, 'vigil-lanes') ? mockVigilRepos : []),
     ]
 
     switch (sort) {
@@ -173,7 +288,8 @@ export const githubApiHandlers: HttpHandler[] = [
       : HttpResponse.json({ message: 'Not Found' }, { status: 404 })
   }),
 
-  // The two GraphQL queries of the app: readOpenWorkCounts and readDefaultBranches
+  // The GraphQL queries of the app: readOpenWorkCounts, readDefaultBranches and
+  // the four of readVigilFacts
   http.post(`${GITHUB_API_URL}/graphql`, async ({ request }) => {
     const unauthorized = requireBearerAuth(request)
     if (unauthorized) return unauthorized
@@ -181,6 +297,9 @@ export const githubApiHandlers: HttpHandler[] = [
     const { query, variables } = (await request.json()) as {
       query: string
       variables: { ids: string[] }
+    }
+    if (query.startsWith('query Vigil')) {
+      return answerVigilQuery(request, query, variables.ids)
     }
     const isAboutBranches = query.startsWith('query DefaultBranches')
     if (
@@ -195,6 +314,7 @@ export const githubApiHandlers: HttpHandler[] = [
     const repos = [
       ...mockGitHubRepos,
       ...mockManyGitHubRepos,
+      ...mockVigilRepos,
       mockPublicRepoOfAnotherUser,
     ]
     const refusedIndex = hasScenario(request, 'ci-refused')

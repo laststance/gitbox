@@ -2,6 +2,7 @@
 
 import {
   Crosshair,
+  Eye,
   Gauge,
   Inbox,
   LayoutDashboard,
@@ -45,6 +46,7 @@ const ICON_SEARCH = <Search className="h-4 w-4 shrink-0" />
 const ICON_INBOX = <Inbox className="h-4 w-4 shrink-0" />
 const ICON_FOCUS = <Crosshair className="h-4 w-4 shrink-0" />
 const ICON_COCKPIT = <Gauge className="h-4 w-4 shrink-0" />
+const ICON_VIGIL = <Eye className="h-4 w-4 shrink-0" />
 const ICON_BOARDS = <LayoutDashboard className="h-4 w-4 shrink-0" />
 const ICON_STAR = <Star className="h-4 w-4 shrink-0" />
 const ICON_SETTINGS = <Settings className="h-4 w-4 shrink-0" />
@@ -251,7 +253,7 @@ interface SidebarProps {
  * A collapsible navigation sidebar for authenticated users.
  * - GitBox logo, a link to the boards
  * - Search, which opens the command palette: it finds a repository on any board
- * - Repository Inbox, Focus Board, Project Cockpit, Boards and Favorites
+ * - Repository Inbox, Focus Board, Project Cockpit, Vigil, Boards and Favorites
  * - Settings and Shortcuts
  * - MCP Server guide, in a new tab: that page has no sidebar to come back by
  * - Theme toggle
@@ -496,6 +498,14 @@ export const Sidebar = memo(function Sidebar({
                 icon={ICON_COCKPIT}
                 label="Project Cockpit"
                 current={markPage(ROUTES.COCKPIT)}
+                isRail={isRail}
+                onNavigate={closeOverPage}
+              />
+              <NavItem
+                href={ROUTES.VIGIL}
+                icon={ICON_VIGIL}
+                label="Vigil"
+                current={markPage(ROUTES.VIGIL)}
                 isRail={isRail}
                 onNavigate={closeOverPage}
               />

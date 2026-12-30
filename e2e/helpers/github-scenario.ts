@@ -18,6 +18,10 @@ import type { Page } from '@playwright/test'
  * - `ci-refused`: the token may not read the checks of
  *   `testuser/private-project`
  * - `list-failing`: it answers the list of repositories with an error
+ * - `vigil-lanes`: the account has seven repositories more, one for each lane of
+ *   the page `/vigil` and two that are quiet: `testuser/red-build`,
+ *   `red-schedule`, `visited`, `broken-updates`, `bots-only`, `calm`, `asleep`
+ * - `vigil-unanswered`: it answers the commits that page asks for with an error
  */
 type GitHubScenario =
   | 'token-rejected'
@@ -30,6 +34,8 @@ type GitHubScenario =
   | 'ci-unanswered'
   | 'ci-refused'
   | 'list-failing'
+  | 'vigil-lanes'
+  | 'vigil-unanswered'
 
 /**
  * Picks what the mock GitHub answers to the pages this test opens.

@@ -44,6 +44,12 @@ test.describe('Page Titles (Authenticated)', () => {
     await expect(page).toHaveTitle('Account | GitBox')
   })
 
+  // Value: protects=the tab and the history name the page; fails_when=the metadata is missing; why_new=new page; seam=none; no_claim=none beyond protects
+  test('Vigil page title should be "Vigil | GitBox"', async ({ page }) => {
+    await page.goto('/vigil')
+    await expect(page).toHaveTitle('Vigil | GitBox')
+  })
+
   test('board detail page title should be "{BoardName} | GitBox"', async ({
     page,
   }) => {

@@ -350,6 +350,7 @@ describe('Sidebar', () => {
       { pathname: '/inbox', row: 'Repository Inbox', ariaCurrent: 'page' },
       { pathname: '/focus', row: 'Focus Board', ariaCurrent: 'page' },
       { pathname: '/cockpit', row: 'Project Cockpit', ariaCurrent: 'page' },
+      { pathname: '/vigil', row: 'Vigil', ariaCurrent: 'page' },
       { pathname: '/settings', row: 'Settings', ariaCurrent: 'page' },
       { pathname: '/account', row: 'octocat', ariaCurrent: 'page' },
     ])(
