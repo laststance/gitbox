@@ -9,7 +9,10 @@
 
 import { LOGIN_ERROR } from '@/lib/constants/login-errors'
 
-/** Cookie that records how many silent refreshes this browser has started. */
+/**
+ * Cookie that records how many silent refreshes this browser has started.
+ * `PortfolioUnavailable` asks whether it is there.
+ */
 export const REFRESH_ATTEMPT_COOKIE = 'gh_refresh_count'
 
 /**

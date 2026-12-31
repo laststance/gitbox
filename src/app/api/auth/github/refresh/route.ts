@@ -19,6 +19,9 @@
  *     `provider_token` cookie via `setGitHubTokenCookie`, and redirects to
  *     `<next>`.
  *
+ * `/inbox`, `/focus`, `/cockpit` and `/vigil` come here by themselves
+ * (`refreshGitHubTokenOfPage`), in place of steps 1 and 2.
+ *
  * A user also gets here by the button "Sign in again" (`signInToGitHubAgain`),
  * with a cookie whose token GitHub has revoked.
  *

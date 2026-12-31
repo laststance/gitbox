@@ -622,7 +622,7 @@ Opens at the right edge, 576px wide, and covers a phone: stage, its boards with 
 - CI and the last human commit are a query of their own beside the counts, 15 repositories in a request and 17 requests at once. The counts do not wait for it
 - Until the counts are there, Open PRs and Open issues show "Loading counts…". Needs attention, the view and the order, waits for CI too. A count that could not be read says "Counts unavailable" and is never a 0
 - Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub gave no answer, or did not name the author of a commit newer than any human one
-- Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/inbox`
+- Without a GitHub token, or with one GitHub refuses, the page gets a new one by itself (`/api/auth/github/refresh`) and leads back to the same address of `/inbox`. The user is still signed in to GitBox then, so nothing asks them to sign in. A tab in the background waits until it is looked at. When such a refresh was started in the last ten minutes and there is still no token GitHub accepts, the page says so and offers "Sign in"
 
 #### Saving
 
@@ -762,7 +762,7 @@ A repository stands in the first lane it matches. Its row names the others: "Als
 
 - The list of repositories comes first. The answers about them are three queries side by side, 25 repositories in a request and 9 requests at once for each, and a fourth for the comments of the issues of outsiders. They stream in behind the page. Until then it says "Loading GitHub's answers…", and no lane is guessed
 - Without an answer about a repository it stands in a lane when another answer puts it there. Else it is in no lane and not quiet, and a line says "GitHub did not answer for 5 repositories." with "Reload page". An empty lane that was read from the missing answer says "None among the repositories GitHub answered for"
-- Without a GitHub token, or with one GitHub refuses, the page offers "Sign in" and leads back to `/vigil`
+- Without a GitHub token, or with one GitHub refuses, the page gets a new one by itself (`/api/auth/github/refresh`) and leads back to the same address of `/vigil`. The user is still signed in to GitBox then, so nothing asks them to sign in. A tab in the background waits until it is looked at. When such a refresh was started in the last ten minutes and there is still no token GitHub accepts, the page says so and offers "Sign in"
 
 ### 3.18 Onboarding
 
@@ -1825,6 +1825,7 @@ export async function cdpBoardDragAndDrop(
 | Security   | `xss-smoke.spec.ts`                        | XSS injection prevention                     |
 | Security   | `repository-names-stay-private.spec.ts`    | No repository name in Referer and page views |
 | Auth       | `silent-token-refresh.spec.ts`             | `/api/auth/github/refresh`                   |
+| Auth       | `silent-token-refresh-of-a-page.spec.ts`   | A page whose GitHub token is refused         |
 | Coverage   | `shipped-todo-coverage.spec.ts`            | Playwright for shipped TODO fixes            |
 
 ---

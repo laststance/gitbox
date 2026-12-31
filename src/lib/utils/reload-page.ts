@@ -9,7 +9,8 @@
  * and shows what the server has.
  * Offered by {@link reportUnconfirmedBoardSave},
  * {@link MoveToAnotherBoardDialog}, {@link CreateDestinationBoardForm} and
- * {@link CreateBoardForm}.
+ * {@link CreateBoardForm}. {@link SilentTokenRefresh} calls it for a tab the
+ * user comes back to.
  *
  * @example
  * <Button onClick={reloadPage}>Reload page</Button>
