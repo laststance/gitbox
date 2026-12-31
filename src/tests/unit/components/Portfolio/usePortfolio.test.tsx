@@ -106,6 +106,7 @@ describe('usePortfolio', () => {
   // A module of its own for each test: the queue of the saves lives in it,
   // and a save without an answer would hold back those of the next test
   let usePortfolio: UsePortfolio
+  let warnWhenOverdue: (typeof UsePortfolioModule)['warnWhenOverdue']
   let store: ReturnType<typeof buildStore>
 
   const buildStore = () =>
@@ -139,10 +140,13 @@ describe('usePortfolio', () => {
   beforeEach(async () => {
     vi.useFakeTimers()
     vi.resetModules()
-    ;({ usePortfolio } = await import('@/components/Portfolio/usePortfolio'))
+    ;({ usePortfolio, warnWhenOverdue } =
+      await import('@/components/Portfolio/usePortfolio'))
     store = buildStore()
   })
-  afterEach(() => {
+  afterEach(async () => {
+    // A save without an answer keeps its listener on the window for that long
+    await act(async () => vi.advanceTimersByTimeAsync(15_000))
     vi.useRealTimers()
     vi.clearAllMocks()
     saveRepositoryPortfolio.mockReset()
@@ -376,6 +380,40 @@ describe('usePortfolio', () => {
       description: 'Refused',
     })
   })
+
+  test.each(['a stage', 'a note or a v1 plan'])(
+    'the browser asks before it leaves the page until %s is saved',
+    async (kind) => {
+      // Arrange
+      const { promise, resolve } = Promise.withResolvers<SaveResult>()
+      saveRepositoryPortfolio.mockReturnValueOnce(promise)
+      const { result } = renderPortfolio()
+      const doesBrowserAsk = (): boolean => {
+        const leaving = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(leaving)
+        return leaving.defaultPrevented
+      }
+      expect(doesBrowserAsk()).toBe(false)
+
+      // Act
+      if (kind === 'a stage') {
+        await save(result.current.saveChange, { stage: 'Active' })
+      } else {
+        void warnWhenOverdue('save-1', promise, 'upsertProjectInfo')
+      }
+
+      // Assert
+      expect(doesBrowserAsk()).toBe(true)
+      await act(async () => {
+        resolve({
+          success: true,
+          data: { change: { stage: 'Active' }, savedAt: AFTER_LOAD },
+        })
+        await vi.advanceTimersByTimeAsync(0)
+      })
+      expect(doesBrowserAsk()).toBe(false)
+    },
+  )
 
   test('the warning stays until every save without an answer has one', async () => {
     // Arrange

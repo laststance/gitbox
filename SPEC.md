@@ -622,13 +622,13 @@ Opens at the right edge, 576px wide, and covers a phone: stage, its boards with 
 - CI and the last human commit are a query of their own beside the counts, 15 repositories in a request and 17 requests at once. The counts do not wait for it
 - Until the counts are there, Open PRs and Open issues show "Loading counts…". Needs attention, the view and the order, waits for CI too. A count that could not be read says "Counts unavailable" and is never a 0
 - Without an answer about CI the list and the counts stay, and a line says "CI and last human commit unavailable for 5 repositories", with "Reload page". A repository of which GitHub left out the checks alone, because the token may not read them or by an error, says "CI unavailable" in its details and is not in that line. "Human commit unavailable" says that GitHub gave no answer, or did not name the author of a commit newer than any human one
-- Without a GitHub token, or with one GitHub refuses, the page gets a new one by itself (`/api/auth/github/refresh`) and leads back to the same address of `/inbox`. The user is still signed in to GitBox then, so nothing asks them to sign in. A tab in the background waits until it is looked at. When such a refresh was started in the last ten minutes and there is still no token GitHub accepts, the page says so and offers "Sign in"
+- Without a GitHub token, or with one GitHub refuses, the page gets a new one by itself (`/api/auth/github/refresh`) and leads back to the same address of `/inbox`. The user is still signed in to GitBox then, so nothing asks them to sign in. Saves that are on their way are waited for first, for 15 seconds at most. A tab in the background waits until it is looked at. When such a refresh was started in the last ten minutes and there is still no token GitHub accepts, the page says so and offers "Sign in"
 
 #### Saving
 
 `saveRepositoryPortfolio(githubRepoIds, change)` stores the named fields of `change` (`stage`, `priority`, `nextAction`) for 1 to 5,000 repositories, all or none.
 
-- A change shows at once, and the list is never locked. Saves are sent one after another, in the order they were made. Behind one without an answer the later ones wait, and a reload drops them
+- A change shows at once, and the list is never locked. Saves are sent one after another, in the order they were made. Behind one without an answer the later ones wait. Until each is answered, for 15 seconds at most, the browser asks before the page is loaded again, closed or left for another site, because those that wait would be lost. A phone may not ask. Other pages of GitBox open without a question, and the saves go on
 - Refused, or the connection broke off: the change goes, and what was there before shows again. A later change of the same repository stays
 - Stored: "… moved to Active" with "Undo" for eight seconds, which brings back the stage each repository had
 - No answer in 15 seconds: the change stays, with "Could not confirm that the change was saved" and "Reload page". A refusal that comes later still takes it back
@@ -762,7 +762,7 @@ A repository stands in the first lane it matches. Its row names the others: "Als
 
 - The list of repositories comes first. The answers about them are three queries side by side, 25 repositories in a request and 9 requests at once for each, and a fourth for the comments of the issues of outsiders. They stream in behind the page. Until then it says "Loading GitHub's answers…", and no lane is guessed
 - Without an answer about a repository it stands in a lane when another answer puts it there. Else it is in no lane and not quiet, and a line says "GitHub did not answer for 5 repositories." with "Reload page". An empty lane that was read from the missing answer says "None among the repositories GitHub answered for"
-- Without a GitHub token, or with one GitHub refuses, the page gets a new one by itself (`/api/auth/github/refresh`) and leads back to the same address of `/vigil`. The user is still signed in to GitBox then, so nothing asks them to sign in. A tab in the background waits until it is looked at. When such a refresh was started in the last ten minutes and there is still no token GitHub accepts, the page says so and offers "Sign in"
+- Without a GitHub token, or with one GitHub refuses, the page gets a new one by itself (`/api/auth/github/refresh`) and leads back to the same address of `/vigil`. The user is still signed in to GitBox then, so nothing asks them to sign in. Saves that are on their way are waited for first, for 15 seconds at most. A tab in the background waits until it is looked at. When such a refresh was started in the last ten minutes and there is still no token GitHub accepts, the page says so and offers "Sign in"
 
 ### 3.18 Onboarding
 
@@ -1790,6 +1790,7 @@ export async function cdpBoardDragAndDrop(
 | V1 plan    | `v1-plan-data-access.spec.ts`              | What the table refuses of a v1 plan          |
 | Portfolio  | `repository-portfolio-data-access.spec.ts` | Who reads and writes a stage, and the checks |
 | Portfolio  | `repository-inbox.spec.ts`                 | Repository Inbox: stages, search, details    |
+| Portfolio  | `waiting-saves.spec.ts`                    | Leaving the page while a stage is not saved  |
 | Portfolio  | `focus-board.spec.ts`                      | Focus Board: drags, the limit, Compare       |
 | Portfolio  | `mark-v1-done-on-ship.spec.ts`             | Focus Board: Mark v1 Done after a move       |
 | Portfolio  | `project-cockpit.spec.ts`                  | Project Cockpit: cards, note, services       |

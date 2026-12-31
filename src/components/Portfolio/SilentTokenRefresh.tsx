@@ -4,6 +4,7 @@ import { memo, useEffect } from 'react'
 
 import { areServerRenderedPropsEqual } from '@/lib/utils/are-server-rendered-props-equal'
 import { refreshGitHubTokenOfPage } from '@/lib/utils/handle-github-token-missing'
+import { waitForOpenSaves } from '@/lib/utils/open-saves'
 import { reloadPage } from '@/lib/utils/reload-page'
 
 /**
@@ -17,20 +18,32 @@ import { reloadPage } from '@/lib/utils/reload-page'
  * server again then. The refresh route takes one try in ten minutes: the
  * second of two tabs would end on the login page.
  *
+ * Saves of the page before that are still on their way go first: leaving for
+ * GitHub takes the document away, and with it those that wait to be sent.
+ *
  * @returns The line that stands there until the browser has left.
  * @example
  * <SilentTokenRefresh />
  */
 export const SilentTokenRefresh = memo(function SilentTokenRefresh() {
   useEffect(() => {
-    if (document.visibilityState === 'visible') {
-      refreshGitHubTokenOfPage()
-      return
+    let hasUserGone = false
+    const renew = async (): Promise<void> => {
+      await waitForOpenSaves()
+      // To another page of GitBox, while the saves were waited for
+      if (hasUserGone) return
+      if (document.visibilityState === 'visible') {
+        refreshGitHubTokenOfPage()
+        return
+      }
+      // Not GitHub right away: the other tab can have got the token by then
+      document.addEventListener('visibilitychange', reloadPage)
     }
-    // Not GitHub right away: the other tab can have got the token by then
-    document.addEventListener('visibilitychange', reloadPage)
-    return (): void =>
+    void renew()
+    return (): void => {
+      hasUserGone = true
       document.removeEventListener('visibilitychange', reloadPage)
+    }
   }, [])
 
   return <p role="status">Renewing access to your GitHub account…</p>

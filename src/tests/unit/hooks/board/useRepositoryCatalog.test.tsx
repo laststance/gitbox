@@ -22,6 +22,7 @@ import {
   clearGitHubRefreshAttempts,
   handleGitHubTokenMissing,
 } from '@/lib/utils/handle-github-token-missing'
+import { settleSave } from '@/lib/utils/open-saves'
 
 vi.mock('@/lib/actions/github', () => ({
   getAuthenticatedRepositoryCatalog: vi.fn(),
@@ -206,6 +207,27 @@ describe('useRepositoryCatalog', () => {
     expect(result.current.isLoadingCatalog).toBe(true)
     expect(result.current.catalogError).toBeNull()
     expect(clearGitHubRefreshAttempts).not.toHaveBeenCalled()
+  })
+
+  test('a stage that is still being saved goes to the server before the picker leaves for GitHub', async () => {
+    // Arrange
+    const { promise: answer, resolve: store } = Promise.withResolvers<void>()
+    void settleSave(answer)
+    vi.mocked(getAuthenticatedRepositoryCatalog).mockResolvedValue({
+      success: false,
+      error: 'GitHub token not found. Please sign in again.',
+      errorCode: 'GITHUB_TOKEN_MISSING',
+    })
+
+    // Act and assert
+    await act(async () => renderHook(() => useRepositoryCatalog(true)))
+    expect(getAuthenticatedRepositoryCatalog).toHaveBeenCalledTimes(1)
+    expect(handleGitHubTokenMissing).not.toHaveBeenCalled()
+
+    store()
+    await waitFor(() =>
+      expect(handleGitHubTokenMissing).toHaveBeenCalledWith('/board/board-1'),
+    )
   })
 
   test('carries the selected column and full board destination through GitHub reauthentication', async () => {

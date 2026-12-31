@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.60.2] - 2026-12-31
+
+### Fixed
+
+- Stages, priorities, next actions and notes you change one after another are no longer lost in silence when you reload or close the page before they are saved. The browser asks first, and what you changed is saved when you stay. When GitBox renews its access to GitHub, it waits for them first.
+
 ## [0.7.60.1] - 2026-12-31
 
 ### Fixed
