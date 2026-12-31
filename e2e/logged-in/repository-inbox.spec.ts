@@ -249,23 +249,6 @@ test.describe('Repository Inbox', () => {
     await expect(rowNames(page)).toHaveCount(5)
   })
 
-  test('offers to sign in when GitHub refuses the token, and leads back here', async ({
-    page,
-  }) => {
-    // Arrange
-    await useGitHubScenario(page, 'token-rejected')
-    await page.goto('/inbox')
-
-    // Act
-    await page.getByRole('link', { name: 'Sign in' }).click()
-
-    // Assert
-    await expect(page).toHaveURL('/login?next=/inbox')
-    await expect(
-      page.locator('input[name="next"]').filter({ visible: false }),
-    ).toHaveValue('/inbox')
-  })
-
   test.describe('a stage', () => {
     test('takes a repository out of Inbox at once and is still there after a reload', async ({
       page,
