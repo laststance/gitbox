@@ -127,6 +127,26 @@ export function signInToGitHubAgain(returnPath: string): void {
 }
 
 /**
+ * Gets a new GitHub token for the page on the screen, which the server drew
+ * without one. Called by {@link SilentTokenRefresh} when it is mounted.
+ *
+ * It counts nothing: the server reads the cookie of the route and does not
+ * draw that component again while a refresh has just been tried. The page
+ * gives its place in the history away, or Back would lead to a page that
+ * waits for nothing.
+ *
+ * @example
+ * // on /inbox?q=git
+ * refreshGitHubTokenOfPage()
+ * // opens /api/auth/github/refresh?next=%2Finbox%3Fq%3Dgit
+ */
+export function refreshGitHubTokenOfPage(): void {
+  const { pathname, search } = window.location
+  const params = new URLSearchParams({ next: `${pathname}${search}` })
+  window.location.replace(`${GITHUB_REFRESH_ROUTE}?${params.toString()}`)
+}
+
+/**
  * Reset the refresh attempt counter.
  *
  * Call this from any GitHub Server Action success path so the counter

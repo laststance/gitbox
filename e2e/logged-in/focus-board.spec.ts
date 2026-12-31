@@ -574,9 +574,7 @@ test.describe('Focus Board', () => {
     )
   })
 
-  test('the command palette leads to the page, and a rejected token to signing in and back', async ({
-    page,
-  }) => {
+  test('the command palette leads to the page', async ({ page }) => {
     // Arrange
     await page.goto('/settings')
     await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
@@ -594,14 +592,6 @@ test.describe('Focus Board', () => {
         '1 card on your boards is not here: GitHub did not return its repository.',
       ),
     ).toBeVisible()
-
-    // Act
-    await useGitHubScenario(page, 'token-rejected')
-    await page.reload()
-    await page.getByRole('link', { name: 'Sign in' }).click()
-
-    // Assert
-    await expect(page).toHaveURL('/login?next=/focus')
   })
 
   for (const { width, columnsBeside } of [

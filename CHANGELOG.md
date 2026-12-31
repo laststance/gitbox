@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.60.1] - 2026-12-31
+
+### Fixed
+
+- Repository Inbox, Focus Board, Project Cockpit and Vigil no longer ask you to sign in while you are signed in. When GitHub has ended GitBox's access, for example after sign-ins on other browsers, the page renews it by itself and comes back to where you were.
+
 ## [0.7.60.0] - 2026-12-31
 
 ### Fixed

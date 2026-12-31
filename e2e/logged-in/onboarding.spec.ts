@@ -22,7 +22,10 @@ import {
   querySingle,
   resetUserSettings,
 } from '../helpers/db-query'
-import { useGitHubScenario } from '../helpers/github-scenario'
+import {
+  useGitHubScenario,
+  useSpentTokenRefresh,
+} from '../helpers/github-scenario'
 
 const beaconOf = (page: Page): Locator =>
   page.getByRole('button', { name: 'Play onboarding' })
@@ -594,6 +597,7 @@ test.describe('Onboarding', () => {
   // Value: protects=who has no GitHub sign-in any more can still see what the page is for; fails_when=the beacon stands in the list only, or the mock page asks GitHub; why_new=new; seam=GitHub is a mock that refuses the token; no_claim=none beyond protects
   test('plays without a GitHub sign-in', async ({ page }) => {
     await useGitHubScenario(page, 'token-rejected')
+    await useSpentTokenRefresh(page)
     await page.goto('/vigil')
     await expect(page.getByText(/no access to your GitHub/)).toBeVisible()
 

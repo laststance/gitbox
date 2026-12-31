@@ -23,7 +23,6 @@ import {
   TEST_USER_ID,
   WORK_PROJECTS_STATUS_IDS,
 } from '../helpers/db-query'
-import { useGitHubScenario } from '../helpers/github-scenario'
 
 /** GitHub's id of `testuser/test-repo`, whose card is card 1. */
 const TEST_REPO_ID = 1
@@ -579,21 +578,5 @@ test.describe('Project Cockpit', () => {
         (element) => element.scrollWidth - element.clientWidth,
       ),
     ).toBe(0)
-  })
-
-  test('offers to sign in when GitHub refuses the token, and leads back here', async ({
-    page,
-  }) => {
-    // Arrange
-    await useGitHubScenario(page, 'token-rejected')
-
-    // Act
-    await page.goto('/cockpit')
-
-    // Assert
-    await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
-      'href',
-      '/login?next=/cockpit',
-    )
   })
 })

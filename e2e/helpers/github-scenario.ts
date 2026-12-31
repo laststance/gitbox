@@ -65,3 +65,26 @@ export async function useGitHubScenario(
     },
   ])
 }
+
+/**
+ * Makes the server believe that this browser has just tried to get a new
+ * GitHub token (`REFRESH_ATTEMPT_COOKIE`). With the scenario `token-rejected`
+ * a page then shows its message and does not leave for GitHub.
+ *
+ * @param page - The page of the test.
+ * @example
+ * await useGitHubScenario(page, 'token-rejected')
+ * await useSpentTokenRefresh(page)
+ * await page.goto('/vigil') // => "GitBox has no access to your GitHub account any more."
+ */
+export async function useSpentTokenRefresh(page: Page): Promise<void> {
+  await page.context().addCookies([
+    {
+      name: 'gh_refresh_count',
+      value: '1',
+      domain: 'localhost',
+      path: '/',
+      httpOnly: true,
+    },
+  ])
+}
