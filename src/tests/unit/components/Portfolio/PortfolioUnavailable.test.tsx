@@ -8,7 +8,7 @@
  * @see src/components/Portfolio/PortfolioUnavailable.tsx
  */
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { PortfolioUnavailable } from '@/components/Portfolio/PortfolioUnavailable'
@@ -43,7 +43,9 @@ test('without a token GitHub accepts the page gets a new one and asks nobody to 
 
   // Assert
   expect(screen.getByRole('heading', { name: 'Vigil' })).toBeVisible()
-  expect(harness.refreshGitHubTokenOfPage).toHaveBeenCalledTimes(1)
+  await waitFor(() =>
+    expect(harness.refreshGitHubTokenOfPage).toHaveBeenCalledTimes(1),
+  )
   expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull()
 })
 

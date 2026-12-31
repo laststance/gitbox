@@ -14,7 +14,6 @@ import { toast, type ExternalToast } from 'sonner'
 
 import { useMockPage } from '@/components/Onboarding/mock-page-context'
 import { saveRepositoryPortfolio } from '@/lib/actions/repository-portfolio'
-import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
 import type { Portfolio } from '@/lib/portfolio/load-portfolio'
 import type {
@@ -29,11 +28,11 @@ import {
   portfolioSaveStored,
 } from '@/lib/redux/slices/portfolioSlice'
 import { useAppDispatch, useAppSelector } from '@/lib/redux/store'
+import { settleSave } from '@/lib/utils/open-saves'
 import {
   RELOAD_PAGE_ACTION,
   reportBrokenSave,
 } from '@/lib/utils/report-broken-save'
-import { settleWithin } from '@/lib/utils/settle-within'
 
 import { useArrived } from './useArrived'
 
@@ -293,10 +292,7 @@ export function usePortfolio(portfolio: Portfolio): UsePortfolioReturn {
         }
       }
 
-      const outcome = await settleWithin(
-        readAnswer(),
-        SERVER_ANSWER_TIME_LIMIT_MS,
-      )
+      const outcome = await settleSave(readAnswer())
       if (outcome.status === 'answered') return outcome.answer
       reportUnconfirmedSave(saveId)
       return false
@@ -363,7 +359,7 @@ export async function warnWhenOverdue(
   action: string,
 ): Promise<void> {
   const answered = answer.catch(() => undefined)
-  const outcome = await settleWithin(answered, SERVER_ANSWER_TIME_LIMIT_MS)
+  const outcome = await settleSave(answered)
   if (outcome.status === 'answered') return
   reportUnconfirmedSave(saveId, action)
   await answered

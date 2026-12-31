@@ -14,6 +14,7 @@ import {
   clearGitHubRefreshAttempts,
   handleGitHubTokenMissing,
 } from '@/lib/utils/handle-github-token-missing'
+import { waitForOpenSaves } from '@/lib/utils/open-saves'
 
 interface RepositoryCatalogState {
   catalog: GitHubRepositoryCatalog | null
@@ -106,6 +107,9 @@ export function useRepositoryCatalog(
 
       if (!result.success) {
         if (result.errorCode === 'GITHUB_TOKEN_MISSING') {
+          // The sign-in takes the document away, and the saves that wait in it
+          await waitForOpenSaves()
+          if (requestId !== latestRequestId.current) return
           const wasHandledByRefresh = refreshAuthentication(wasResumedPicker)
           // Navigation is asynchronous: keep the loading state until this page unloads.
           if (wasHandledByRefresh) {
