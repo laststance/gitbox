@@ -1,5 +1,5 @@
 /**
- * The saves of the portfolio pages that the server has not answered yet.
+ * Saves the server has not answered yet.
  *
  * They belong to the document, not to a page: a save goes on when the user
  * opens another page of GitBox. When the document goes, by a reload, a closed
@@ -21,9 +21,7 @@ function askBeforeLeaving(event: BeforeUnloadEvent): void {
  * browser asks the user before it closes or leaves the document.
  *
  * After 15 seconds it asks no more: the user is told then that nobody knows
- * how the save ended, and is offered to load the page again. Called by
- * {@link usePortfolio} and {@link warnWhenOverdue}, so by every save of these
- * pages.
+ * how the save ended, and is offered to load the page again.
  *
  * @param answer - The answer to the save, also of one that waits to be sent.
  * @returns How it ended, as {@link settleWithin} says it. Never rejects.

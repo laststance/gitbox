@@ -1,7 +1,7 @@
 /**
  * Waiting Saves E2E Tests
  *
- * Stages are saved one after another: a save waits in the browser until the
+ * Server Actions run one after another: a save waits in the browser until the
  * one before it was answered (issue #496). Whoever leaves the page meanwhile
  * is asked first, and a page that leaves by itself, to get a new GitHub token,
  * waits for them.
@@ -15,9 +15,16 @@
 import type { Page } from '@playwright/test'
 
 import { expect, test } from '../fixtures/coverage'
+import { openTestBoard } from '../helpers/board-at-rest'
+import { cdpCardToColumnDragAndDrop } from '../helpers/cdp-drag'
 import {
+  CARD_IDS,
   createServiceRoleSupabaseClient,
+  querySingle,
   querySupabase,
+  resetCardPositions,
+  resetUserSettings,
+  STATUS_IDS,
   TEST_USER_ID,
 } from '../helpers/db-query'
 import { useGitHubScenario } from '../helpers/github-scenario'
@@ -46,18 +53,34 @@ async function removeStages(): Promise<void> {
  * the mock GitHub sends the requests of the page again.
  * @returns Lets the saves go, also those that are sent later.
  */
-async function holdSaves(page: Page): Promise<() => void> {
+async function holdSaves(
+  page: Page,
+  hold: 'request' | 'response' = 'request',
+): Promise<() => void> {
   const { promise: isReleased, resolve: release } =
     Promise.withResolvers<void>()
   await page.context().route('**/*', async (route) => {
     if (route.request().headers()['next-action'] === undefined) {
       return route.fallback()
     }
+    if (hold === 'response') {
+      const response = await route.fetch()
+      await isReleased
+      return route.fulfill({ response })
+    }
     await isReleased
     // The page can be gone by then
     await route.continue().catch(() => undefined)
   })
   return release
+}
+
+async function cancelReload(page: Page): Promise<void> {
+  const question = page.waitForEvent('dialog', { timeout: 5000 })
+  await page.evaluate(() => setTimeout(() => window.location.reload()))
+  const dialog = await question
+  expect(dialog.type()).toBe('beforeunload')
+  await dialog.dismiss()
 }
 
 /** Gives a repository a stage in the list of `/inbox`. */
@@ -86,13 +109,7 @@ test.describe('Stages that wait to be saved', () => {
     await giveStage(page, 'laststance/nsx', 'Active')
     await giveStage(page, 'testuser/test-repo', 'Paused')
     await giveStage(page, 'testuser/private-project', 'Someday')
-    const question = page.waitForEvent('dialog')
-
-    // Act: the reload button of the browser
-    await page.evaluate(() => setTimeout(() => window.location.reload()))
-    const dialog = await question
-    expect(dialog.type()).toBe('beforeunload')
-    await dialog.dismiss()
+    await cancelReload(page)
     release()
 
     // Assert
@@ -161,5 +178,59 @@ test.describe('Stages that wait to be saved', () => {
       5: 'Active',
     })
     expect(questionCount).toBe(0)
+  })
+})
+
+test.describe('Switches that wait to be saved', () => {
+  test.beforeEach(resetUserSettings)
+  test.afterEach(resetUserSettings)
+
+  test('both switches are saved when the user stays', async ({ page }) => {
+    await page.goto('/settings')
+    const release = await holdSaves(page, 'response')
+    for (const name of ['Favorites', 'Vigil']) {
+      const toggle = page.getByRole('switch', { name, exact: true })
+      await toggle.click()
+      await expect(toggle).not.toBeChecked()
+    }
+
+    await cancelReload(page)
+    release()
+
+    await expect
+      .poll(() => querySingle('user_settings', { user_id: TEST_USER_ID }))
+      .toMatchObject({ show_favorites: false, show_vigil: false })
+  })
+})
+
+test.describe('Drags that wait to be saved', () => {
+  test.use({ viewport: { width: 1920, height: 900 } })
+  test.beforeEach(resetCardPositions)
+  test.afterEach(resetCardPositions)
+
+  test('both cards are saved when the user stays', async ({ page }) => {
+    await openTestBoard(page)
+    const release = await holdSaves(page, 'response')
+    const moves = [
+      [CARD_IDS.card4, STATUS_IDS.productionRelease],
+      [CARD_IDS.card2, STATUS_IDS.mvpRelease],
+    ] as const
+    for (const [card, column] of moves) {
+      await cdpCardToColumnDragAndDrop(page, card, column)
+      await expect(
+        page
+          .getByTestId('status-column-' + column)
+          .getByTestId('repo-card-' + card),
+      ).toBeVisible()
+    }
+
+    await cancelReload(page)
+    release()
+
+    for (const [card, column] of moves) {
+      await expect
+        .poll(() => querySingle('repocard', { id: card }))
+        .toMatchObject({ status_id: column })
+    }
   })
 })

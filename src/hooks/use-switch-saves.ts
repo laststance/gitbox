@@ -5,10 +5,9 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 
 import type { ActionResult } from '@/lib/actions/types'
-import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import { TOAST_WITH_ACTION_DURATION_MS } from '@/lib/constants/toast'
+import { settleSave } from '@/lib/utils/open-saves'
 import { reloadPage } from '@/lib/utils/reload-page'
-import { settleWithin } from '@/lib/utils/settle-within'
 
 interface UseSwitchSavesParams<Press, Answer> {
   /** Name of the Server Action, for the report of a save without an answer. */
@@ -66,7 +65,7 @@ export function useSwitchSaves<Press, Answer>({
       () => undefined,
     )
 
-    const outcome = await settleWithin(request, SERVER_ANSWER_TIME_LIMIT_MS)
+    const outcome = await settleSave(request)
     setWaiting((entries) => entries.filter((other) => other !== entry))
     if (outcome.status !== 'answered') {
       reportUnconfirmedSwitch(action, outcome.status)

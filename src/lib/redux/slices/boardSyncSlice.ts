@@ -12,9 +12,9 @@
 import type { Dispatch, PayloadAction } from '@reduxjs/toolkit'
 import { createSlice, isAnyOf } from '@reduxjs/toolkit'
 
-import { SERVER_ANSWER_TIME_LIMIT_MS } from '@/lib/constants/requests'
 import type { RepoCardForRedux, StatusListDomain } from '@/lib/models/domain'
 import type { BoardId, RepoCardId } from '@/lib/types/brands'
+import { settleSave } from '@/lib/utils/open-saves'
 
 import {
   addRepoCards,
@@ -29,7 +29,7 @@ import {
 interface BoardSyncState {
   /**
    * Board writes sent to the server that have neither settled nor waited
-   * longer than {@link SERVER_ANSWER_TIME_LIMIT_MS} for their answer.
+   * longer than {@link settleSave} waits for their answer.
    */
   pendingWriteCount: number
   /**
@@ -340,8 +340,7 @@ function readHydratedBoardId(dispatch: BoardDispatch): BoardId | null {
 }
 
 /**
- * Counts a board write as pending until the server answers, for
- * {@link SERVER_ANSWER_TIME_LIMIT_MS} at most.
+ * Counts a board write as pending until the server answers or the wait expires.
  * Exists so data fetched from the server is never put in the store while a
  * save is still on its way, and never when it was read before the save was
  * sent: that data may not contain the save. Called by {@link useKanbanDnD},
@@ -377,41 +376,27 @@ export async function trackBoardWrite<WriteResult>(
   // was opened still asks for this one.
   const boardId = readHydratedBoardId(dispatch)
 
-  let isCounted = true
-  const countOut = (): void => {
-    isCounted = false
-    dispatch(boardWriteSettled())
-  }
-  const timeLimit = setTimeout(() => {
-    countOut()
-    // No answer in time: what the board shows may not be what was saved.
-    // The write is still in the Server Action queue, so this fetch must not
-    // be one: it would wait behind the write.
-    dispatch(
-      boardRefreshRequested({
-        ...(boardId !== null ? { boardId } : {}),
-        bypassActionQueue: true,
-      }),
-    )
-    onOverdue?.()
-  }, SERVER_ANSWER_TIME_LIMIT_MS)
+  const outcome = await settleSave(write)
+  dispatch(boardWriteSettled())
+  if (outcome.status !== 'overdue') return write
+
+  dispatch(
+    boardRefreshRequested({
+      ...(boardId !== null ? { boardId } : {}),
+      bypassActionQueue: true,
+    }),
+  )
+  onOverdue?.()
 
   try {
     return await write
   } finally {
-    clearTimeout(timeLimit)
-    if (isCounted) {
-      countOut()
-    } else {
-      // Answered after the limit: the fetch sent then may lack this write,
-      // so its answer is dropped and the board is read once more.
-      dispatch(
-        boardRefreshRequested({
-          ...(boardId !== null ? { boardId } : {}),
-          invalidateInFlight: true,
-        }),
-      )
-    }
+    dispatch(
+      boardRefreshRequested({
+        ...(boardId !== null ? { boardId } : {}),
+        invalidateInFlight: true,
+      }),
+    )
   }
 }
 
